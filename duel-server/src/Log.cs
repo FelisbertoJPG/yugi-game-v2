@@ -55,8 +55,17 @@ namespace YGO
             catch { FilePath = null; }
         }
 
+        /// <summary>
+        /// Só o console, nenhum arquivo. É a ARENA (`--arena`): num contêiner o
+        /// disco ao lado do executável é efêmero e ninguém o lê — quem guarda o log
+        /// é o host (o painel do Render lê a saída padrão). Escrever ali seria um
+        /// arquivo crescendo até o próximo deploy, por nada.
+        /// </summary>
+        public static bool SoConsole;
+
         private static void ToFile(string level, string line)
         {
+            if (SoConsole) return;
             Ensure();
             if (FilePath == null) return;
             lock (_lock)

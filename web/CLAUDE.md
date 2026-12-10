@@ -665,7 +665,15 @@ node web/js/cardbuilder.test.mjs # o CARD BUILDER escreve Lua, e Lua errado
                              # números de tipo/raça/atributo lidos do arquivo, o
                              # nome que não vira linha de código, a Contínua que
                              # ganha a ativação para entrar na zona, e a faixa de
-                             # id igual à CHECK da migration 0058
+                             # id igual à CHECK da migration 0058.
+                             # E o `motor` (10/12/2026): a ARENA monta o duelo
+                             # do BANCO, e o tipo/nível/ATK da carta vai na
+                             # coluna `cartas_custom.motor`, que `salvarCarta`
+                             # grava junto com o Lua pelo MESMO `dadosDoMotor`.
+                             # O teste LÊ as chaves de `CartaCustom.Ler` no C# e
+                             # cobra que ele escreva todas — uma que faltasse
+                             # chegaria como 0 lá, e a carta jogaria como
+                             # Armadilha de nível 0, calada
 node web/js/cardmakerpresets.test.mjs # 29 testes dos PRESETS do Card Maker
                              # (a carta-modelo que abre pronta no ygocarder, pela
                              # URL). Tudo aqui erra CALADO: um campo de imagem

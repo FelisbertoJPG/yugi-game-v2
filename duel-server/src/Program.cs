@@ -41,6 +41,12 @@ namespace DuelServer
             try { Console.OutputEncoding = System.Text.Encoding.UTF8; }
             catch { /* sem console: nao ha' codificacao para ajustar */ }
 
+            // ARENA (`--arena`, SAIR-DO-EXE.md F1): o log vai SO' para a saida
+            // padrao — num conteiner quem guarda o log e' o host. Antes da
+            // primeira linha de log, senao a primeira ja' abriria o arquivo.
+            bool arena = Array.IndexOf(args, "--arena") >= 0;
+            if (arena) Log.SoConsole = true;
+
             // Suite do instalador/auto-updater. Vem ANTES de tudo de proposito:
             // nao toca no ocgcore nem precisa dos StreamingAssets, entao roda numa
             // maquina que nem tem o cards.cdb. Monta um Release falso no %TEMP%.
@@ -124,7 +130,8 @@ namespace DuelServer
             }
             else
             {
-                Log.Info(serve
+                Log.Info(arena ? "=== duel-server (ARENA — o motor no servidor) ==="
+                    : serve
                     ? "=== duel-server (modo servidor de treino / web) ==="
                     : "=== duel-server (ocgcore edo9300, sem Unity) ===");
             }
@@ -155,6 +162,11 @@ namespace DuelServer
                 Log.Err("BadImageFormat: a ocgcore.dll e x64 e o processo esta em 32-bit. Rebuild com PlatformTarget x64.");
                 return app ? Segurar(3) : 3;
             }
+
+            // ARENA: o motor num servidor publico, varios duelos por processo, cada
+            // um montado LENDO DO BANCO a partir do id (SAIR-DO-EXE.md, F1). Sem
+            // front, sem updater, sem janela. Ver `src/arena/WebServer.Arena.cs`.
+            if (arena) return Arena.Subir(streamingAssets);
 
             // Modo aplicativo: um processo atende as duas portas (front e duelo) e
             // abre o navegador sozinho. A janela fica aberta porque ELA e' o jogo:
@@ -288,6 +300,11 @@ namespace DuelServer
             // Duelos concorrentes no mesmo processo (base da arena).
             if (Array.IndexOf(args, "--test-salas") >= 0)
                 return TestSalas.Run(streamingAssets);
+
+            // A ARENA sem rede: o token conferido, os dois modos que nao aceitam o
+            // corpo um do outro, o dono, e duelos de verdade ate' o desfecho gravado.
+            if (Array.IndexOf(args, "--test-arena") >= 0)
+                return TestArena.Run(streamingAssets);
 
             if (Array.IndexOf(args, "--test-multiplayer") >= 0)
                 return TestMultiplayer.Run(streamingAssets);

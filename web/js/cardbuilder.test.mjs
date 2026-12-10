@@ -1161,6 +1161,34 @@ t('abrir a carta do banco no painel e salvar sem mexer não muda um byte do Lua'
   }
 });
 
+t('o `motor` gravado com a carta tem TODA chave que o motor lê (a arena monta o duelo dele)', () => {
+  // Na ARENA (SAIR-DO-EXE.md, F1) quem monta o `customCards` é o BANCO:
+  // `arena_montar_duelo` (0063) manda `motor || {id, nome, lua}`, e o motor lê
+  // com `CartaCustom.Ler`. Uma chave que `dadosDoMotor` deixasse de escrever (ou
+  // escrevesse com outro nome) chegaria como 0 lá — `Num` não acusa ausência — e
+  // a carta jogaria como Armadilha de nível 0, calada. As chaves são LIDAS do
+  // C#, nunca copiadas.
+  const cs = ler(new URL('duel-server/src/CartaCustom.cs', RAIZ));
+  const lidas = [...cs.matchAll(/Num\(el, "(\w+)"\)/g)].map((m) => m[1]);
+  assert.ok(lidas.length >= 7, `achei só [${lidas}] em CartaCustom.cs — o leitor mudou de forma?`);
+  for (const carta of [SORCERER, MAX_RIDER, CB.novaCarta()]) {
+    const motor = CB.dadosDoMotor(carta);
+    for (const k of lidas) {
+      if (k === 'id') continue;            // o id vem da LINHA, a RPC o sobrepõe
+      assert.ok(Number.isFinite(motor[k]), `${carta.nome || 'nova'}: dadosDoMotor não escreve \`${k}\`, que o motor lê`);
+    }
+  }
+  // O par CONTROLE: o leitor de chaves acha o que procura num `motor` sem `type`.
+  const semTipo = { ...CB.dadosDoMotor(SORCERER) }; delete semTipo.type;
+  assert.ok(lidas.some((k) => !Number.isFinite(semTipo[k])), 'a conferência não reconhece uma chave faltando');
+
+  // E o salvar grava o `motor` JUNTO com o Lua. O módulo importa o
+  // `supabase.js`, que não roda em Node: a linha é conferida no fonte.
+  const banco = ler(new URL('web/js/cardbuilderbanco.js', RAIZ));
+  assert.match(banco, /const linha = \{[^}]*\blua: gerarLua\(carta\)[^}]*\bmotor: dadosDoMotor\(carta\)/,
+    'salvarCarta não grava `motor: dadosDoMotor(carta)` na mesma linha do Lua — a arena leria uma versão velha');
+});
+
 t('nome de carta sem o id é recusado — só o nome não aponta para nada', () => {
   // Aconteceu de verdade em DUAS cartas salvas (20/09/2026): a caixa "nome dela"
   // preenchida, a "carta (id)" vazia. O motor compara `IsCode`, então o filtro

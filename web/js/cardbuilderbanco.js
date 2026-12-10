@@ -14,7 +14,7 @@
  * COMPLETA importada — `dados.visual` diz qual).
  */
 import { req } from './supabase.js';
-import { ID_MIN, ID_MAX, normalizarCarta, gerarLua, problemasDaCarta } from './cardbuilder.js';
+import { ID_MIN, ID_MAX, normalizarCarta, gerarLua, dadosDoMotor, problemasDaCarta } from './cardbuilder.js';
 
 const FORMATO = /^data:image\//;
 export const TETO_DA_ARTE = 256 * 1024;
@@ -29,6 +29,9 @@ function traduzir(m) {
   if (/cartas_custom_(arte_check|imagem_formato)/i.test(t)) return 'isso não é uma imagem';
   if (/imagem/i.test(t) && /column|coluna|schema cache/i.test(t)) {
     return 'a coluna `imagem` não existe no banco — falta aplicar a migration 0059';
+  }
+  if (/motor/i.test(t) && /column|coluna|schema cache/i.test(t)) {
+    return 'a coluna `motor` não existe no banco — falta aplicar a migration 0063';
   }
   if (/cartas_custom|relation|schema cache/i.test(t) && /not exist|could not find|não existe/i.test(t)) {
     return 'a tabela cartas_custom não existe no banco — falta aplicar a migration 0058';
@@ -96,7 +99,13 @@ export async function salvarCarta(bruta, { arte = null, imagem = null, temImagem
   const carta = normalizarCarta(bruta);
   const dados = { ...carta };
   delete dados.id;                       // o id é a chave da linha, não parte do documento
-  const linha = { nome: carta.nome, dados, lua: gerarLua(carta) };
+  // `motor` é a linha que o `cards.cdb` teria (tipo, nível, ATK…), gravada JUNTO
+  // com o Lua pelo mesmo motivo: a ARENA (SAIR-DO-EXE.md, F1) monta o duelo
+  // lendo do banco, e ela não roda este módulo. Calcular de novo em SQL ou em C#
+  // seria uma segunda `dadosDoMotor`, e as duas divergiriam caladas — a carta
+  // mostraria um tipo no editor e jogaria com outro. O `id` de dentro não manda:
+  // `arena_montar_duelo` (migration 0063) o troca pelo da linha.
+  const linha = { nome: carta.nome, dados, lua: gerarLua(carta), motor: dadosDoMotor(carta) };
   if (arte) linha.arte = arte;
   if (imagem) linha.imagem = imagem;
 

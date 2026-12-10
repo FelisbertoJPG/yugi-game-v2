@@ -18,7 +18,7 @@ namespace DuelServer
     ///   GET  /health                       -> "ok"
     /// Cada resposta: { events:[...], question:{...}|null, ended:bool }.
     /// </summary>
-    public static class WebServer
+    public static partial class WebServer
     {
         static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
         static readonly object _lock = new();
@@ -34,13 +34,29 @@ namespace DuelServer
         /// duelos concorrentes não têm por que esperar um pelo outro, e um duelo
         /// travado não pode congelar o servidor inteiro.
         /// </summary>
-        sealed class Sala
+        internal sealed class Sala
         {
             public readonly object Trava = new();
             public InteractiveDuel Duel;
             public bool Encerrado = true;
             public bool Multiplayer;
             public DateTime Ultimo = DateTime.UtcNow;
+
+            /// <summary>
+            /// COMO o duelo acabou, do ponto de vista do jogador (vitoria, derrota,
+            /// empate, abandonado) — `null` enquanto ele corre. Ver `Anotar`.
+            /// </summary>
+            public string Desfecho;
+
+            // ---- só na ARENA (`WebServer.Arena.cs`); nulos no Game Local
+            /// <summary>Quem abriu: o `sub` do token conferido. Só ele joga aqui.</summary>
+            public Guid? Dono;
+            /// <summary>A linha de `duelos` — e o id desta sala.</summary>
+            public Guid? Duelo;
+            /// <summary>1 depois de `Fechar`: a sala sai, o motor solta e o desfecho é gravado UMA vez.</summary>
+            public int Fechada;
+            /// <summary>O que o banco respondeu ao desfecho (`arena_encerrar_duelo`).</summary>
+            public System.Text.Json.Nodes.JsonNode Gravado;
         }
 
         /// <summary>
@@ -564,8 +580,19 @@ namespace DuelServer
         /// </summary>
         internal static void ConfigurarParaTeste(string streamingAssets) => _sa = streamingAssets;
 
-        internal static object StartDuel(JsonElement body, bool local = true)
+        /// <param name="local">aceita as cartas do Card Builder (Lua no corpo): só
+        /// chamada da própria máquina — ou a ARENA, que as leu do banco.</param>
+        /// <param name="salaDaArena">a sala que a ARENA já criou para este duelo.
+        /// Sem ela, a sala sai do campo `sala` do corpo, como sempre.</param>
+        internal static object StartDuel(JsonElement body, bool local = true, Sala salaDaArena = null)
         {
+            // O corpo da ARENA (`{duelo}`) não vale aqui. Na arena quem monta o
+            // duelo é o servidor, lendo do banco; aceitar aqui um corpo com
+            // `duelo` misturaria os dois modos — e o Game Local não confere token
+            // nem grava desfecho nenhum. Ver `WebServer.Arena.cs`.
+            if (salaDaArena == null && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("duelo", out _))
+                return new { error = "este servidor e' o Game Local: duelo da arena (`duelo`) nao e' aberto aqui" };
+
             uint[] deck = ReadDeck(body);
             if (deck.Length == 0) return new { error = "deck vazio" };
             ulong seed = body.TryGetProperty("seed", out var s) && s.ValueKind == JsonValueKind.Number
@@ -652,8 +679,10 @@ namespace DuelServer
                 if (local) Log.Info($"[rpc] /start com {cartasDoCorpo.GetArrayLength()} carta(s) do Card Builder");
                 else Log.Warn("[rpc] /start de fora da maquina trouxe cartas do Card Builder — ignoradas (Lua so' de chamada local)");
             }
-            Faxina();
-            var sala = SalaDe(body);
+            // A arena tem a faxina dela, num relógio (`FaxinaDaArena`): a daqui
+            // recolheria a sala sem gravar o abandono.
+            if (salaDaArena == null) Faxina();
+            var sala = salaDaArena ?? SalaDe(body);
             lock (sala.Trava)
             {
                 sala.Duel?.Dispose();
@@ -665,10 +694,36 @@ namespace DuelServer
                                                 npcCerebro: cerebro);
                 sala.Multiplayer = multi;
                 sala.Ultimo = DateTime.UtcNow;
+                sala.Desfecho = null;
                 var r = sala.Duel.Advance();
-                sala.Encerrado = r.ended;
+                Anotar(sala, r);
                 return Entregar(r, sala.Multiplayer);
             }
+        }
+
+        /// <summary>
+        /// Guarda na sala se o duelo acabou e COMO. Quem lê o desfecho é a arena,
+        /// que o grava no banco; no Game Local ele fica só na memória, e quem
+        /// conta o fim ao banco continua sendo a página (`encerrar_duelo`).
+        /// </summary>
+        static void Anotar(Sala sala, InteractiveDuel.Result r)
+        {
+            sala.Encerrado = r.ended;
+            if (r.ended && sala.Desfecho == null) sala.Desfecho = DesfechoDe(r);
+        }
+
+        /// <summary>
+        /// O fim do duelo na língua de `duelos.resultado`, do ponto de vista de
+        /// quem está jogando (o jogador 0). A guarda do laço (`travou`) não tem
+        /// vencedor: o duelo parou, ninguém ganhou — é `abandonado`, nunca o
+        /// `winner` 0 de um evento que não o traz.
+        /// </summary>
+        internal static string DesfechoDe(InteractiveDuel.Result r)
+        {
+            if (r == null || !r.ended) return null;
+            if (r.travou || r.vencedor == null) return "abandonado";
+            if (r.vencedor == -1) return "empate";
+            return r.vencedor == HUMANO_LOCAL ? "vitoria" : "derrota";
         }
 
         /// <summary>
@@ -682,7 +737,9 @@ namespace DuelServer
             var limite = DateTime.UtcNow - ValidadeDaSala;
             foreach (var (id, s) in _salas)
             {
-                if (id == SalaPadrao || s.Ultimo > limite) continue;
+                // Sala da ARENA não é daqui: recolhê-la sem gravar o abandono
+                // deixaria o duelo aberto no banco. Ver `FaxinaDaArena`.
+                if (id == SalaPadrao || s.Duelo != null || s.Ultimo > limite) continue;
                 if (!_salas.TryRemove(id, out var morta)) continue;
                 lock (morta.Trava)
                 {
@@ -762,7 +819,7 @@ namespace DuelServer
             return true;
         }
 
-        internal static object RespondDuel(JsonElement body)
+        internal static object RespondDuel(JsonElement body, Sala salaDaArena = null)
         {
             string action = body.TryGetProperty("action", out var a) ? a.GetString() : null;
             int arg = body.TryGetProperty("arg", out var g) && g.ValueKind == JsonValueKind.Number ? g.GetInt32() : 0;
@@ -788,13 +845,13 @@ namespace DuelServer
             Log.Info($"[rpc] /respond {action ?? "endturn"} arg={arg}"
                      + (args != null ? $" args=[{string.Join(",", args)}]" : "")
                      + (porJogador.HasValue ? $" jogador={porJogador}" : ""));
-            var sala = SalaDe(body);
+            var sala = salaDaArena ?? SalaDe(body);
             lock (sala.Trava)
             {
                 if (sala.Duel == null) return new { error = "nenhum duelo ativo — dê /start" };
                 sala.Ultimo = DateTime.UtcNow;
                 var r = sala.Duel.Respond(action ?? "endturn", arg, args, porJogador);
-                sala.Encerrado = r.ended;
+                Anotar(sala, r);
                 return Entregar(r, sala.Multiplayer);
             }
         }

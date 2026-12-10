@@ -1113,6 +1113,43 @@ respondida com `chain arg=-1` um segundo depois — quem respondeu foi o modo
 > O par CONTROLE é a Jar of Greed baixada: as janelas de troca de fase em que ela
 > é a única oferta vêm com spe 0 — sem ele, "0x7f pergunta" não provaria nada,
 > bastaria todo cabeçalho vir com o mesmo número.)
+`--test-arena` (a **ARENA**, 10/12/2026 — o motor num servidor público, F1 do
+`SAIR-DO-EXE.md`. 77 asserções, sem rede e sem a chave de serviço: o banco é
+uma fonte de mentira que responde o que `arena_montar_duelo` responderia e
+conta cada `arena_encerrar_duelo`; os duelos são DE VERDADE, pelo mesmo
+`WebServer.Atender` que a porta HTTP chama.
+> Cada trava da arena erra CALADA, e é isso que a suíte guarda: um token mal
+> conferido faz qualquer um dono de qualquer duelo; um corpo de Game Local
+> aceito na arena deixa quem joga escolher o próprio adversário; um desfecho lido
+> do lado errado grava derrota como vitória, ou paga duas vezes. O duelo roda
+> igual nos três casos.
+>
+> **O token**, com uma chave P-256 gerada no teste: o `sub` trocado depois de
+> assinar, `alg: none`, HS256 com a chave pública de segredo, outra chave com o
+> mesmo `kid`, `kid` desconhecido, vencido (e o CONTROLE dentro da folga),
+> outro projeto, papel `anon`, `aud` errado (e o CONTROLE em lista), `sub` que
+> não é uuid, sem `exp`; e o JWKS que rende só a chave ES256 de assinatura.
+> **Os dois modos**: o `/start` do Game Local recusa `duelo`, e a arena recusa
+> com 400 `deck`, `npcDeck`, `customCards`, `fieldSpell` e `sala` — sem ler o
+> banco. Sem token ou com token ruim é 401; `/espiar`, `/shutdown`, `/__versao`,
+> `/__vivo` e arquivo do front são 404.
+> **O duelo**: quem fica sem cartas no deck perde, sem jogada nenhuma (o NPC
+> com 5 cartas → `vitoria`; o CONTROLE é o jogador com 5 → `derrota`), gravado
+> UMA vez, a sala sai da arena e jogar depois é 404. Outra conta é 403, no
+> `/respond` e no `/encerrar`. Sair no meio grava `abandonado` com o token no
+> CORPO (o `sendBeacon` não manda cabeçalho); a faxina recolhe a sala parada e
+> deixa a em uso (o CONTROLE), e a faxina do Game Local não encosta na arena.
+> O teto de salas recusa ANTES de ler o banco. Dois duelos em paralelo, cada um
+> gravado no duelo certo. A jogada que passa do prazo vira 503 e `abandonado`,
+> o `/health` vai a 503 e volta a 200 quando ela destrava; a que lança vira 500 e
+> `abandonado`. E a montagem: o `.ydk` (main, Extra, side fora, `#cerebro` em
+> qualquer linha — a regra de `metaDoYdk`), o campo sempre do NPC, as cartas do
+> Card Builder chegando ao `CartaCustom.Ler`.
+>
+> No fim, **sem asserção**, a memória por duelo aberto (8 de 40 cartas): ~6,7 MB
+> no Windows. A conta que vale é a do contêiner Linux, que o Dockerfile vai rodar
+> com a mesma suíte. Os `[ERRO] [arena] … TRAVOU` e `… a jogada quebrou` da
+> saída são ESPERADOS: são os dois casos provocados.)
 As sondas do protocolo binário são `--probe-idle`, `--probe-pos`, `--probe-battle`,
 `--probe-chain`, `--probe-tribute`, `--brute-tribute`, e `--selfplay` despeja as
 mensagens cruas do motor. `npm run duel:test` só roda `--test-npc` +
@@ -1321,6 +1358,20 @@ mudaram de lugar**: continuam em `duel-server/src/`.
 
 O contrato do RPC: `POST /start {deck,npcDeck?,seed?,flags?,npc?}`
 e `POST /respond {action,arg,args?}` → `{events:[…], question:{…}|null, ended}`.
+
+> **A ARENA (`--arena`, `src/arena/`) é OUTRA porta para o mesmo motor**, e as
+> duas não aceitam o corpo uma da outra. Lá o `/start` recebe só `{duelo}` com
+> `Authorization: Bearer <JWT do Supabase>` e monta o resto LENDO DO BANCO
+> (`arena_montar_duelo`, migration 0063, com a chave de serviço do
+> `SUPABASE_SERVICE_KEY`); o fim é gravado por ela (`arena_encerrar_duelo`), e a
+> resposta da jogada que acaba traz `arena: {resultado, premio}`. Várias
+> requisições ao mesmo tempo, cada jogada com prazo (`ARENA_PRAZO_JOGADA_S`),
+> teto de salas (`ARENA_MAX_SALAS`), sala parada recolhida (`ARENA_OCIOSA_MIN`)
+> e log só na saída padrão. O Game Local continua exatamente como é: o
+> `StartDuel` dele **recusa** `duelo`, e as funções do motor que a arena reusa
+> (`StartDuel`/`RespondDuel`) recebem a sala dela em vez de procurá-la pelo
+> corpo. O porquê de cada peça, e o que falta (Dockerfile, hospedar, a tela),
+> está no `SAIR-DO-EXE.md` (F1/F2); a prova, em `--test-arena`.
 `InteractiveDuel.cs` é o coração: avança o motor até a *sua* decisão, resolve
 sozinho o que não é decisão (correntes, posição, oponente) e traduz o buffer
 binário em eventos + a pergunta pendente. `NpcBrain.cs` é a IA do adversário —

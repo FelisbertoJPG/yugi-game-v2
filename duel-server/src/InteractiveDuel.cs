@@ -342,6 +342,20 @@ namespace DuelServer
             public bool ended;
 
             /// <summary>
+            /// COMO acabou, para quem grava o desfecho (a arena, `WebServer.Arena`):
+            /// o vencedor (0/1, ou -1 empate) quando o motor declarou o fim, e
+            /// `travou` quando quem encerrou foi a guarda do laço — aí não há
+            /// vencedor nenhum, e ler o `winner` de um evento que não o tem daria 0,
+            /// isto é, uma VITÓRIA do jogador num duelo que simplesmente parou.
+            /// Fora da rede pelo mesmo motivo do `events`: a página já recebe o fim
+            /// pelo evento `end`.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonIgnore]
+            public int? vencedor;
+            [System.Text.Json.Serialization.JsonIgnore]
+            public bool travou;
+
+            /// <summary>
             /// A resposta pronta para UM jogador: os mesmos eventos, com o que ele
             /// não pode ver apagado. Chame uma vez por espectador.
             /// </summary>
@@ -826,7 +840,8 @@ namespace DuelServer
                 // duelo segue com o LP travado em 0, sem nunca encerrar.
                 if (status == END || _gameOver)
                 {
-                    r.events.Add(new { type = "end", winner = Winner() });
+                    r.vencedor = Winner();
+                    r.events.Add(new { type = "end", winner = r.vencedor.Value });
                     r.ended = true; return r;
                 }
                 if (status != AWAITING) continue;
@@ -915,6 +930,7 @@ namespace DuelServer
             string travou = _pending == null ? "null" : $"{_pending.kind} p{_pending.player} raw={_pending.rawType}";
             Log.Err($"[guard] laco fechado — pergunta pendente: {travou}");
             r.events.Add(new { type = "end", reason = "guard", stuck = travou });
+            r.travou = true;
             r.ended = true;
             return r;
         }

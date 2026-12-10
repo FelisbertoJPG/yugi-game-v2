@@ -29,7 +29,13 @@
  * Node e o servidor de duelo é outro processo — o `/__vivo` não existe ali, o
  * `fetch` falha, e o `catch` engole. O relógio do lado do servidor também só é
  * armado no modo `--app`.
+ *
+ * **Na URL pública (`ehWeb`) não liga nada**: não há `.exe` para manter aberto,
+ * e um `POST /__vivo` a cada 5s num host estático é um 404 no console a cada 5s.
+ * A linha continua em toda página (a varredura de `vivo.test.mjs` não muda): é
+ * o mesmo HTML servido nos dois lugares, e quem decide é o endereço.
  */
+import { ehWeb } from './hospedagem.js';
 
 /** De quanto em quanto tempo a página avisa que está viva. */
 export const INTERVALO_MS = 5000;
@@ -65,7 +71,7 @@ async function bater() {
  * servidor e o navegador terminar de abrir.
  */
 export function manterVivo() {
-  if (relogio !== null) return;
+  if (relogio !== null || ehWeb()) return;
   bater();
   relogio = setInterval(bater, INTERVALO_MS);
 

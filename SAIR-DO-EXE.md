@@ -7,8 +7,13 @@
 Este documento é o mapa da mudança: o que já está pronto, o que prende o jogo ao
 `.exe` hoje, a peça que muda de natureza (o motor deixa de confiar no
 navegador) e as fases, cada uma publicável sozinha. **O `.exe` continua
-funcionando em todas as fases.** Ele só sai de cena no fim, e só se o dono
-decidir.
+funcionando até o corte** (F5), e o corte só vem depois do multiplayer na arena
+(F4): a ponte de hoje depende do motor do `.exe` e está em uso.
+
+> **Decidido em 10/12/2026** (§7): arena no **Render grátis**, front no
+> **GitHub Pages** (os dois como o MMO), e o `.exe` **aposentado de vez** —
+> ele vira um atalho que abre a URL, sem jogo próprio e sem modo offline. A
+> **refatoração geral do front** fica para depois e vira a F3 (a do celular).
 
 ---
 
@@ -80,7 +85,7 @@ Levantado no código em 10/12/2026:
 | **`/__store`, `/__decks`, `/__boards`** | `projectstore`, `projectdecks`, `projectboards`, `cena.js`, `estrutural.html` | gravam no disco da máquina do admin, além do banco | só o banco (já é tolerante na maior parte; ver F0) |
 | **Lua do Card Builder no corpo do `/start`** | `duel.html` → `customCards` | o motor roda o Lua que o navegador mandou (só de chamada local) | **nunca do corpo**: a arena lê de `cartas_custom` |
 | **o `payload.zip`** (`store/` e `decks/` como semente) | o `.exe` | o jogo abre sem rede | não há modo offline (um service worker pode vir depois) |
-| **452 caminhos absolutos** (`/web/…`, `/ygo-data/…`) | 63 arquivos de `web/` | funcionam porque o `.exe` e o `npm run dev` servem na raiz | o host precisa servir na RAIZ do domínio, ou os caminhos mudam (ver §7) |
+| **580 caminhos absolutos** (`/web/…`, `/ygo-data/…`, `/store/…`) | 76 arquivos de `web/` (medido em 10/12) | funcionam porque o `.exe` e o `npm run dev` servem na raiz | o GitHub Pages serve em `/yugi-game-v2/`: **viram relativos** (F0), como o MMO já faz |
 | **`logs/duel-server.log`** | o motor | log em disco ao lado do exe | a saída do processo (o disco do host some) |
 
 O que o navegador precisa receber é pouco: `web/` (432 arquivos, 18 MB, dos
@@ -171,24 +176,35 @@ aproveitado inteiro.
 
 ## 6. As fases
 
-Cada fase é publicável sozinha, e o `.exe` continua jogando em todas.
+Cada fase é publicável sozinha, e o `.exe` continua jogando até o corte (F5).
 
 ### F0 — Fundação, sem quebrar o `.exe`
 
-- **`web/js/hospedagem.js`**: o MESMO papel do `hospedagem.js` do MMO, um lugar
-  só para dizer onde cada coisa está. No `.exe` e no `npm run dev`, o motor é o
-  de hoje (`acharServidor`). Servido de um host estático, é a URL da arena.
-  `servidor.js` passa a consultá-lo.
-- **Modo web** (`ehWeb()`): sem `/__vivo`, sem `/__update`, sem `/__versao`. O
-  selo de versão diz "web".
-- **A trava de versão aceita o cliente web.** `checar_versao`/`iniciar_duelo`
-  (0041) hoje esperam `exe`/`game`. Numa migration, o canal `web` passa, e quem
-  tem versão é a arena (o duelo de arena vai pela arena).
+- ✅ **`web/js/hospedagem.js`** (10/12/2026): o MESMO papel do `hospedagem.js`
+  do MMO. `ondeEstou()` responde `local` (o `.exe`, o `npm run dev`, a rede de
+  casa do `--lan`) ou `web` (um host público) **pelo endereço da página, sem
+  rede nenhuma** — o `.exe` e o dev sempre servem em `localhost`/IP privado, um
+  host estático nunca. Na `web`: `servidor.js` devolve a arena
+  (`ARENA_PADRAO`) sem varrer `localhost:8770…`, `vivo.js` não bate e
+  `versao.js` não pergunta ao `/__versao`. `hospedagem.test.mjs` (12 testes)
+  prova os dois lados, cada um com o par CONTROLE do outro endereço.
+- **Os 580 caminhos absolutos viram relativos.** Toda página mora em `web/*.html`
+  (nenhuma em subpasta), então a regra é uma só: na página, `/web/js/x.js` →
+  `js/x.js` e `/ygo-data/…` → `../ygo-data/…`; num módulo, o `import` vira
+  `./x.js`, e o `fetch` — que resolve contra a PÁGINA, não contra o módulo —
+  vira `../ygo-data/…` (vale de qualquer página, porque todas estão no mesmo
+  nível). Feito por script e guardado por uma varredura em Node que reprova
+  caminho absoluto novo; as varreduras que procuram `'/web/js/…'` no fonte
+  (`vivo.test.mjs` é uma) mudam junto.
+- **A trava de versão NÃO precisa mudar agora.** Ela está em `avisar` desde
+  24/08 (`versao_minima`: `exe ≥ 0.16.0`), e em `avisar` nem `iniciar_duelo`
+  barra nem a tela sobe parede — o cliente web, que manda `exe` vazio, passa.
+  **Antes de voltar para `bloquear`**, a trava tem de reconhecer o cliente web;
+  senão ele é barrado junto com o `.exe` velho. É trabalho do corte (F5).
 - **Auditar as gravações em disco** (`/__store`, `/__decks`, `/__boards`,
   `cena.js`, o rascunho do Estrutural): toda tela de admin tem de concluir pelo
-  banco e tratar "sem disco" como normal, nunca como erro.
-- Testes em Node para `hospedagem.js` e para o modo web: o endereço certo em
-  cada um dos três mundos (`.exe`, dev, web).
+  banco e tratar "sem disco" como normal, nunca como erro — na URL não existe
+  disco nenhum.
 
 ### F1 — A arena
 
@@ -217,20 +233,37 @@ Cada fase é publicável sozinha, e o `.exe` continua jogando em todas.
 
 ### F2 — Hospedar
 
-- A arena no host escolhido (§7), com a chave de serviço do Supabase e a do
-  JWKS como **segredo do painel**, nunca no repositório (o mesmo cuidado do
-  `TURN_CF_*` no `render.yaml` do MMO).
-- O front no host estático escolhido (§7), publicando só o que o navegador usa.
+- **A arena no Render grátis**, serviço `classicduels-arena` (o nome que
+  `ARENA_PADRAO` já espera), runtime Docker, num `render.yaml` como o do MMO. A
+  chave de serviço do Supabase vai como **segredo do painel** (`sync: false`),
+  nunca no repositório — **o repositório é PÚBLICO** (conferido em 10/12).
+- **O front no GitHub Pages**, publicado por uma GitHub Action
+  (`actions/deploy-pages`) a cada push na `main`, com SÓ o que o navegador usa:
+  `web/`, `ygo-data/data` sem os `scripts/`, e o punhado de `store/`, `decks/`
+  e `boards/` que o front ainda lê por HTTP. Publicar pela Action, e não "a
+  branch inteira", deixa de fora os 51 MB de Lua do motor e o resto do repo, e
+  dispensa o Jekyll (que ignora pastas começando com `_`). Endereço:
+  `https://felisbertojpg.github.io/yugi-game-v2/web/index.html`, com um
+  `index.html` na raiz do artefato redirecionando para lá.
 - **Supabase Auth**: a URL nova entra em *Site URL* e *Redirect URLs*. Sem
   isso, o link de "recuperar senha" do e-mail aponta para lugar nenhum.
-- **CORS da arena** só para o domínio do front (hoje é `*`, porque era
-  localhost).
+- **CORS da arena** só para `https://felisbertojpg.github.io` (o origin não
+  leva o caminho do projeto; hoje é `*`, porque era localhost).
 - **Tela de "acordando o servidor…"** antes do primeiro `/start`, se a arena
   dormir (o mesmo aviso do MMO).
 
-### F3 — O celular
+### F3 — O celular, e a refatoração do front
 
-É a fase da tela, e a maior em volume de trabalho:
+É a fase da tela, e a maior em volume de trabalho. **É também onde entra a
+refatoração geral do front que o dono quer** (decidido em 10/12): refatorar
+ANTES de existir a URL seria refatorar sem poder abrir o resultado no celular,
+que é o alvo; e misturar "onde o jogo roda" com "como o front é escrito" na
+mesma leva faz cada defeito ter duas causas possíveis. Por isso F0–F2 mexem no
+front o mínimo (o `hospedagem.js` e os caminhos relativos, que qualquer
+refatoração manteria) e a F3 começa com a decisão que é do dono: continuar
+**zero dependência e sem build**, ou adotar ferramenta com build — a Action do
+Pages roda um build sem custo, então as duas cabem. O que já se sabe que a
+tela precisa:
 
 - **O duelo** (`duel.html`) tem 11 pontos de arrastar-e-soltar do HTML5, 1 regra
   `@media` e 12 de `:hover`. Arrastar do HTML5 não é confiável com o dedo, e
@@ -252,22 +285,44 @@ Cada fase é publicável sozinha, e o `.exe` continua jogando em todas.
   cada um (SSE, ou o canal do Supabase Realtime que a ponte já usa).
 - `partidas.modo = 'arena'` passa a poder pagar e contar ranking. A `ponte`
   (um navegador hospedando o motor) se aposenta.
+- **Tem de vir ANTES do corte.** A ponte é usada: 25 partidas em `partidas`, a
+  última em 10/12/2026 às 17:54. Ela roda o motor no `.exe` de quem hospeda, e
+  na URL não há `.exe` — o `acharServidor()` da web devolve a arena, que não
+  aceita o corpo do `/start` da ponte. Cortar o `.exe` antes da F4 é desligar
+  o multiplayer.
 
-### F5 — O destino do `.exe`
+### F5 — O corte: o `.exe` vira atalho
 
-Decisão do dono, no fim. Ou ele vira o "modo offline contra os NPCs"
-(`OQ-FALTOU.md` §5 sugeria isso), ou é aposentado junto com o updater, o
-`publicar.exe` e os Releases.
+**Decidido em 10/12/2026: aposentado de vez, sem modo offline.** Quem tem o
+`.exe` continua abrindo o jogo com dois cliques, mas ele só abre a janela na
+URL; o jogo é um só, o hospedado.
+
+- **A troca chega pelo updater, sem `-ComExe`.** Quem abre a janela é o MOTOR
+  (`Program.AbrirJanela`, Edge/Chrome com `--app=`), e o motor é o pacote
+  `engine` desde 19/08/2026 — a casca (`host/`) não muda. O último Release
+  publica um motor cujo `--app` abre `https://felisbertojpg.github.io/
+  yugi-game-v2/web/index.html` e sai, sem servidor local, sem `/__vivo`.
+- **O banco é quem aposenta de verdade** (a regra de sempre: cliente obedece
+  ao servidor). No corte, `encerrar_duelo`/`premiar_vitoria` deixam de pagar
+  duelo que não seja de arena — o `.exe` velho que nunca atualizou ainda abre,
+  mas não ganha nada. E a trava de versão passa a reconhecer o cliente web
+  antes de alguém pô-la de novo em `bloquear` (ver F0).
+- **Depois, apagar o que só o `.exe` usava**: o updater (`src/update/`), o
+  payload, o `StaticServer`, as rotas `/__vivo`/`/__versao`/`/__update`, o
+  `publicar.exe`, o `launcher/`, o ritual de Release e os documentos dele
+  (`INSTALADOR.md`, `INSTALADOR-PENDENCIAS.md`). Publicar passa a ser `git
+  push` (front) e o deploy automático do Render (arena).
 
 ---
 
-## 7. Decisões em aberto
+## 7. Decisões (tomadas em 10/12/2026)
 
-| decisão | opção A | opção B |
+| decisão | escolhido | o que ficou de fora, e por quê |
 |---|---|---|
-| **onde a arena roda** | **Render grátis**, como o MMO: custo zero, dorme após 15 min (o primeiro duelo espera ~1 min), região Virginia (~130 ms de ida e volta a partir do Brasil) | **Fly.io São Paulo** (`gru`): sempre ligado, ~20 ms. `OQ-FALTOU.md` estimou ~US$ 3–5/mês e recomendou esta, pela latência |
-| **onde o front fica** | **GitHub Pages**, como o MMO: serve em `/yugi-game-v2/`, então os 452 caminhos `/web/…` têm de virar relativos (ou o site ganha um domínio próprio) | **Cloudflare Pages**: serve na raiz de `<projeto>.pages.dev`, os caminhos ficam como estão, CDN grátis (teto de 20 mil arquivos e 25 MB por arquivo; o front tem ~450) |
-| **o `.exe` no fim** | continua como modo offline | é aposentado |
+| **onde a arena roda** | **Render grátis**, como o MMO: custo zero, dorme após 15 min (o primeiro duelo espera ~1 min), região Virginia (~130 ms de ida e volta a partir do Brasil) | Fly.io São Paulo (~20 ms, sempre ligado, ~US$ 3–5/mês). A imagem Docker é a mesma nos dois: trocar depois é mudar de painel e o `ARENA_PADRAO` |
+| **onde o front fica** | **GitHub Pages**, como o MMO (o repositório é público, então sai de graça) | Cloudflare Pages, que serviria na raiz sem mexer nos caminhos. Com o Pages os caminhos viram relativos (F0), o que um domínio próprio futuro também aceitaria |
+| **o `.exe` no fim** | **aposentado de vez**: vira atalho que abre a URL, sem modo offline (F5) | o "modo offline contra os NPCs" de `OQ-FALTOU.md` §5 |
+| **a refatoração do front** | **depois, como a F3** | refatorar antes da URL existir seria refatorar sem poder abrir no celular |
 
 O jogo é por turnos e cada jogada é uma requisição, então 130 ms não estragam o
 duelo. O que pesa no Render grátis é a espera de ~1 min para acordar.
@@ -290,6 +345,12 @@ duelo. O que pesa no Render grátis é a espera de ~1 min para acordar.
   regra escrita no CLAUDE.md dele.
 - **O disco do host some** (Render). Log vai para a saída, e nada de estado em
   arquivo.
+- **As horas grátis do Render são da CONTA, não do serviço.** O plano grátis dá
+  um teto de horas de instância por mês para o workspace inteiro (750, na regra
+  publicada pelo Render; conferir no painel), e quem dorme não gasta. A arena e
+  o servidor do MMO na mesma conta dividem esse teto: os dois acordados o mês
+  inteiro passam dele, e aí o Render suspende os serviços grátis até o mês
+  virar.
 - **Aba fechada no meio do duelo não avisa ninguém.** A `Faxina` recolhe a sala,
   mas na arena o desfecho também tem de ser gravado: abandono vira `abandonado`,
   como `iniciar_duelo` já faz com o duelo anterior.
@@ -309,6 +370,9 @@ select prosrc like '%arena%' as sabe_da_arena
 ```
 
 ```bash
+# onde o jogo acha que está, e o que muda na URL pública
+node web/js/hospedagem.test.mjs
+
 # o que ainda pede o .exe no front (deve sobrar só o que o modo .exe usa)
 rg -n "/__(versao|vivo|update|store|decks|boards)|localhost:8770" web --glob '!pecas/**'
 

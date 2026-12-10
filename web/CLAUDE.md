@@ -828,6 +828,19 @@ node web/js/sessao.test.mjs   # 16 testes de ONDE a sessão do jogador é guarda
                              # "funcionou". Cobre também o `sair()`, que precisa
                              # limpar os DOIS (limpar um só é um sair que não
                              # sai, num PC compartilhado)
+node web/js/hospedagem.test.mjs # 12 testes de ONDE o jogo está rodando
+                             # (`hospedagem.js`, 10/12/2026 — ver
+                             # SAIR-DO-EXE.md). O mesmo HTML abre do `.exe`/
+                             # `npm run dev` (`local`) e da URL pública (`web`,
+                             # o GitHub Pages), e quem decide é o ENDEREÇO da
+                             # página, sem rede. Erra calado nos dois sentidos:
+                             # a URL tomada por local procura o motor em
+                             # `localhost:8770…` no celular de quem joga e bate
+                             # `/__vivo` num host estático para sempre; o `.exe`
+                             # tomado por web para de bater e se FECHA sozinho
+                             # 15s depois de abrir. Cada lado tem o par CONTROLE
+                             # do outro endereço, e o reconhecimento tem o de
+                             # nome que só PARECE local (`192.168.0.1.nip.io`)
 node web/js/esconder.test.mjs # varre TODA página de web/ **e todo módulo de
                              # web/js/** perguntando uma coisa
                              # só: o atributo `hidden` realmente esconde? Ele

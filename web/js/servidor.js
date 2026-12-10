@@ -23,7 +23,13 @@
  *
  * Falhar em achar não é erro fatal: devolve o endereço padrão, e a primeira
  * chamada dá a mensagem de "sem conexão" que já existia.
+ *
+ * **Servido de um host estático (o GitHub Pages), não se procura nada**: o
+ * motor é a ARENA (`hospedagem.js`). Varrer `localhost:8770…8779` dali seria
+ * perguntar ao celular de quem joga por um servidor que só existe no PC do dev
+ * — dez tentativas perdidas antes de cada duelo.
  */
+import { ehWeb, ARENA_PADRAO } from './hospedagem.js';
 
 /** Porta onde o motor começa a procurar — a mesma do `WebServer`. */
 export const PORTA_PADRAO = 8770;
@@ -48,6 +54,9 @@ let cache = null;
 
 export async function acharServidor() {
   if (cache) return cache;
+
+  // 0. na URL pública o motor é a arena, e só ela
+  if (ehWeb()) { cache = ARENA_PADRAO; return cache; }
 
   // 1. o próprio origin (o `.exe`: front e motor no mesmo processo)
   const origem = typeof location !== 'undefined' ? location.origin : null;

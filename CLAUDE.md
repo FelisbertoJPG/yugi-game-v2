@@ -188,8 +188,11 @@ nenhuma conta nova herda esses dados automaticamente.
   ainda prende o jogo ao `.exe`, e a peça que muda de natureza: **na arena o
   `/start` recebe só o id do duelo e monta o resto lendo do Supabase**. Aceitar
   deck de NPC, nível ou Lua vindos do navegador num servidor público é deixar
-  quem joga escolher o próprio adversário. As fases (F0–F5) e as decisões de
-  hospedagem em aberto estão lá.
+  quem joga escolher o próprio adversário. As fases (F0–F5) e as decisões
+  tomadas em 10/12/2026 estão lá: arena no Render grátis, front no GitHub
+  Pages, o `.exe` aposentado (vira atalho para a URL) e a refatoração do front
+  como F3. **Onde o jogo está rodando** (`.exe`/dev × URL pública) quem
+  responde é `web/js/hospedagem.js` — não adivinhe por conta própria.
 - **`CONTEUDO-COMPRADO-E-ATUALIZADO.md`** — o que fazer com quem já pagou no dia
   em que o conteúdo muda. A trava de 1 por conta (`compras_estruturais`, PK
   composta) é permanente, e por isso editar um Deck Estrutural já vendido era

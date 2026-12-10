@@ -21,6 +21,7 @@
  * ninguém ver.
  */
 import { req } from './supabase.js';
+import { ehWeb } from './hospedagem.js';
 
 /** A resposta de `/__versao`, lida uma vez por página. */
 let minha = null;
@@ -38,6 +39,13 @@ let minha = null;
  */
 export async function minhaVersao() {
   if (minha !== null) return minha;
+  // Na URL pública não há `.exe` nem marcador em disco: o cliente é o último
+  // deploy, e `/__versao` seria um 404 por tela. `exe`/`game` vão VAZIOS, como
+  // no `npm run dev` — vazio não alcança piso nenhum, então a trava continua
+  // valendo inteira no servidor (hoje ela está em `avisar`; ver SAIR-DO-EXE.md
+  // antes de voltar a `bloquear`, senão o cliente web é barrado junto com o
+  // `.exe` velho).
+  if (ehWeb()) { minha = { web: true, exe: '', game: '' }; return minha; }
   try {
     const r = await fetch('/__versao', { cache: 'no-store' });
     minha = r.ok ? await r.json() : null;

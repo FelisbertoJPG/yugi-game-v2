@@ -11,9 +11,15 @@ funcionando até o corte** (F5), e o corte só vem depois do multiplayer na aren
 (F4): a ponte de hoje depende do motor do `.exe` e está em uso.
 
 > **Decidido em 10/12/2026** (§7): arena no **Render grátis**, front no
-> **GitHub Pages** (os dois como o MMO), e o `.exe` **aposentado de vez** —
-> ele vira um atalho que abre a URL, sem jogo próprio e sem modo offline. A
-> **refatoração geral do front** fica para depois e vira a F3 (a do celular).
+> **GitHub Pages** (os dois como o MMO). O `.exe` **deixa de ser o caminho
+> online**: ele oferece **[Jogar online]**, que é a URL, e **[Jogar offline]**,
+> sem login e sem conta, com o motor dele mesmo (F5). O modo offline vale
+> também no navegador (F2b). A **refatoração geral do front** fica para depois
+> e vira a F3 (a do celular).
+>
+> **O admin não acorda servidor nenhum para editar** (§1): DP de NPC, boosters,
+> decks, banlist — tudo isso vai do navegador direto para o Supabase, que não
+> dorme. Só DUELO acorda a arena.
 
 ---
 
@@ -40,6 +46,35 @@ Duas lições de lá valem igual aqui:
 
 O Classic Duels segue o mesmo desenho: **front estático + o motor hospedado (a
 "arena") + Supabase.**
+
+### O que acorda a arena, e o que não acorda
+
+A pergunta do dono (10/12/2026): *"como adm eu preciso poder fazer tudo que eu
+fazia antes sem acordar o servidor toda hora — as manipulações por dentro do
+jogo; hoje um amigo testou o jogo e eu manipulei o DP dos NPCs enquanto ele
+jogava, e os boosters"*.
+
+Essas manipulações **nunca passaram pelo motor**. O editor grava direto no
+Supabase, do navegador, com o token de admin (`projectstore.js` → `enviar()`
+→ `conteudo`; `projectdecks.js` → `decks_npc`), e a RLS (`eh_admin()`) é quem
+autoriza. O disco (`/__store`) é só uma cópia a mais, que na URL não existe e
+não faz falta. O Supabase não dorme, então na URL isso continua instantâneo, de
+qualquer aparelho, inclusive com alguém jogando: o jogo do amigo lê o valor
+novo ao abrir a próxima tela, e o prêmio é calculado no servidor no fim do
+duelo (pelo deck enfrentado, desde a 0062).
+
+| acorda a arena (~1 min, se ela dormiu) | não acorda nada |
+|---|---|
+| começar um duelo, inclusive o "Testar Duelo" do admin | login, Loja, abrir pacote, Inventário, Deck Builder, Trilha, home, amigos |
+| | todo editor de admin: NPCs, DP, drops, boosters, banlist, listas, estruturais, tabuleiros, Card Builder, ícones, itens |
+
+Para o admin testar um DUELO sem acordar nada, existe o modo offline do `.exe`
+(F5), com o motor na própria máquina.
+
+> **Uma exceção hoje, e ela sai no F0:** o editor de tabuleiros (`campo.html`)
+> abre um duelo de verdade (`/start` com o deck no corpo) só para desenhar uma
+> mão de exemplo na prévia. Na arena esse corpo é recusado (§4), e a prévia é
+> LAYOUT, não regra: ela passa a sortear a mão no navegador.
 
 ---
 
@@ -205,6 +240,8 @@ Cada fase é publicável sozinha, e o `.exe` continua jogando até o corte (F5).
   `cena.js`, o rascunho do Estrutural): toda tela de admin tem de concluir pelo
   banco e tratar "sem disco" como normal, nunca como erro — na URL não existe
   disco nenhum.
+- **A prévia do editor de tabuleiros sem motor** (`campo.html`): sorteia a mão
+  no navegador em vez de abrir um duelo (ver §1).
 
 ### F1 — A arena
 
@@ -252,6 +289,42 @@ Cada fase é publicável sozinha, e o `.exe` continua jogando até o corte (F5).
 - **Tela de "acordando o servidor…"** antes do primeiro `/start`, se a arena
   dormir (o mesmo aviso do MMO).
 
+### F2b — O modo offline (sem conta)
+
+Pedido em 10/12/2026: *"se eu abrir o .exe ele pode dar a opção de jogar
+offline — sem login e sem conta, apenas local. Isso vai valer pro navegador
+também. Vai servir pra muitas coisas, tipo testes quando eu não quiser abrir o
+servidor pra 'ver uma tela'"*.
+
+- **Onde**: um **[Jogar offline]** na tela de login, ao lado do [Entrar]. É o
+  MESMO `login.html` no `.exe` e na URL; o que muda é o motor (abaixo).
+- **Nada sobe, nada conta.** Sem sessão, nenhuma RPC é chamada: carteira,
+  coleção, prêmio, decks, tudo fica no aparelho. O servidor não precisa
+  confiar no offline porque o offline nunca fala com ele para escrever — não há
+  o que forjar.
+- **O conteúdo é o publicado**, só para LER: `conteudo`, `decks_npc`,
+  `tabuleiros` e `cartas_custom` são legíveis sem login (RLS `*_ler_todos`,
+  conferido em 10/12). Com internet, o offline vê os NPCs, boosters e decks de
+  agora; sem internet, a última cópia que aquele aparelho viu (os caches de
+  `npcs`, `boosters`, `banlist`, `cardlists` já existem), e na falta dela a
+  semente que viaja com o site (`store/`, `decks/`).
+- **O duelo** precisa de um motor:
+  - no **`.exe`**, o dele mesmo, na máquina: o `/start` com o deck no corpo
+    continua valendo ali, como hoje (é o computador de quem joga);
+  - no **navegador**, não há motor local. A arena recusa o `/start` com corpo
+    (§4), e é essa recusa que a protege. As saídas estão em §7.
+- **A armadilha que já existe esperando**: um editor de admin usado offline
+  grava no `localStorage` e, sem sessão, a publicação falha — e o que falha vai
+  para a fila de pendências (`pendencias.js`), que é reenviada **na próxima
+  sessão ONLINE, com o token do admin**. Uma edição de teste feita offline
+  seria publicada sozinha dias depois. No offline a fila tem de ficar
+  desligada, e o teste em Node tem de provar isso (com o par CONTROLE do
+  online, que continua enfileirando).
+- **O teste que manda**: no modo offline, nenhum `fetch` de ESCRITA sai para o
+  Supabase em tela nenhuma (stub do `fetch`, contando método e destino).
+- **Vem antes da F3** porque a refatoração do front é exatamente quando "ver
+  uma tela sem logar" mais vale.
+
 ### F3 — O celular, e a refatoração do front
 
 É a fase da tela, e a maior em volume de trabalho. **É também onde entra a
@@ -291,27 +364,39 @@ tela precisa:
   aceita o corpo do `/start` da ponte. Cortar o `.exe` antes da F4 é desligar
   o multiplayer.
 
-### F5 — O corte: o `.exe` vira atalho
+### F5 — O corte: o `.exe` vira lançador (online ou offline)
 
-**Decidido em 10/12/2026: aposentado de vez, sem modo offline.** Quem tem o
-`.exe` continua abrindo o jogo com dois cliques, mas ele só abre a janela na
-URL; o jogo é um só, o hospedado.
+**Decidido em 10/12/2026** (e ajustado no mesmo dia): o `.exe` deixa de ser o
+caminho ONLINE. Ele abre a tela de login com as duas portas:
 
+- **[Entrar]** leva à URL. Online é um só, o hospedado: duelo na arena,
+  resultado gravado pelo servidor.
+- **[Jogar offline]** fica no `.exe`: a cópia local do front, servida por ele, e
+  o motor dele na máquina, sem conta (F2b). É também a bancada do admin para
+  testar um duelo sem acordar a arena.
+
+O que isso muda no resto:
+
+- **O updater, o `StaticServer`, o motor local e o `publicar.exe` FICAM**: são
+  o que mantém o offline do `.exe` em dia com o front publicado. O que sai é o
+  `.exe` como caminho para ganhar alguma coisa.
 - **A troca chega pelo updater, sem `-ComExe`.** Quem abre a janela é o MOTOR
   (`Program.AbrirJanela`, Edge/Chrome com `--app=`), e o motor é o pacote
-  `engine` desde 19/08/2026 — a casca (`host/`) não muda. O último Release
-  publica um motor cujo `--app` abre `https://felisbertojpg.github.io/
-  yugi-game-v2/web/index.html` e sai, sem servidor local, sem `/__vivo`.
-- **O banco é quem aposenta de verdade** (a regra de sempre: cliente obedece
-  ao servidor). No corte, `encerrar_duelo`/`premiar_vitoria` deixam de pagar
-  duelo que não seja de arena — o `.exe` velho que nunca atualizou ainda abre,
-  mas não ganha nada. E a trava de versão passa a reconhecer o cliente web
-  antes de alguém pô-la de novo em `bloquear` (ver F0).
-- **Depois, apagar o que só o `.exe` usava**: o updater (`src/update/`), o
-  payload, o `StaticServer`, as rotas `/__vivo`/`/__versao`/`/__update`, o
-  `publicar.exe`, o `launcher/`, o ritual de Release e os documentos dele
-  (`INSTALADOR.md`, `INSTALADOR-PENDENCIAS.md`). Publicar passa a ser `git
-  push` (front) e o deploy automático do Render (arena).
+  `engine` desde 19/08/2026 — a casca (`host/`) não muda.
+- **O banco é quem aposenta o `.exe` online** (a regra de sempre: cliente
+  obedece ao servidor). No corte, `encerrar_duelo`/`premiar_vitoria` deixam de
+  pagar duelo que não seja de arena — o `.exe` velho que nunca atualizou ainda
+  abre, mas não ganha nada. E a trava de versão passa a reconhecer o cliente
+  web antes de alguém pô-la de novo em `bloquear` (ver F0).
+- **O que sai de verdade**: a gravação em disco do admin (`/__store`,
+  `/__decks`, `/__boards` — online, quem grava é o banco), o `/__versao` e a
+  trava de versão do `.exe` (online é a URL, sempre o último deploy), e a
+  ponte do multiplayer (substituída pela F4).
+- **O `.exe` offline e a URL têm origens diferentes** (`localhost` × `github.io`),
+  e o `localStorage` é por origem: o cache que o jogador enche jogando online
+  não chega ao offline do `.exe`. Por isso o offline do `.exe` lê o conteúdo
+  publicado direto do Supabase quando há rede (é legível sem login), em vez de
+  depender do cache.
 
 ---
 
@@ -321,8 +406,16 @@ URL; o jogo é um só, o hospedado.
 |---|---|---|
 | **onde a arena roda** | **Render grátis**, como o MMO: custo zero, dorme após 15 min (o primeiro duelo espera ~1 min), região Virginia (~130 ms de ida e volta a partir do Brasil) | Fly.io São Paulo (~20 ms, sempre ligado, ~US$ 3–5/mês). A imagem Docker é a mesma nos dois: trocar depois é mudar de painel e o `ARENA_PADRAO` |
 | **onde o front fica** | **GitHub Pages**, como o MMO (o repositório é público, então sai de graça) | Cloudflare Pages, que serviria na raiz sem mexer nos caminhos. Com o Pages os caminhos viram relativos (F0), o que um domínio próprio futuro também aceitaria |
-| **o `.exe` no fim** | **aposentado de vez**: vira atalho que abre a URL, sem modo offline (F5) | o "modo offline contra os NPCs" de `OQ-FALTOU.md` §5 |
+| **o `.exe` no fim** | **lançador**: [Entrar] leva à URL, [Jogar offline] roda local, sem conta (F5). Ajustado no mesmo dia: a primeira resposta era "aposentado de vez, sem offline" | o `.exe` como caminho online, que ganharia prêmio sem prova |
+| **modo offline** | **sim, no `.exe` e no navegador** (F2b): sem login, sem conta, nada sobe | — |
 | **a refatoração do front** | **depois, como a F3** | refatorar antes da URL existir seria refatorar sem poder abrir no celular |
+
+**Ainda em aberto (do dono), para a F2b:**
+
+| pergunta | proposta | a outra opção |
+|---|---|---|
+| **o que o offline guarda** | **tudo liberado e nada guardado**: a coleção inteira à mão, DP sem uso, as telas de admin abertas como "admin local" com a edição presa no aparelho. É o que teste pede, e não duplica regra nenhuma | progresso LOCAL (DP e coleção só daquele aparelho): exige reescrever no navegador o abrir pacote e o prêmio, que hoje são SQL — duas cópias de cada regra, que divergem caladas |
+| **duelo offline no navegador** | **não há**: sem `.exe`, o offline do navegador é para telas, decks e editores; duelo offline é no `.exe` | um modo **treino** na arena, sem login e sem prêmio, com deck do corpo e nunca Lua do corpo. Funciona no celular, mas acorda a arena — o que o offline queria evitar |
 
 O jogo é por turnos e cada jogada é uma requisição, então 130 ms não estragam o
 duelo. O que pesa no Render grátis é a espera de ~1 min para acordar.

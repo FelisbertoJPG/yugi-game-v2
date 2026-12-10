@@ -190,8 +190,10 @@ nenhuma conta nova herda esses dados automaticamente.
   deck de NPC, nível ou Lua vindos do navegador num servidor público é deixar
   quem joga escolher o próprio adversário. As fases (F0–F5) e as decisões
   tomadas em 10/12/2026 estão lá: arena no Render grátis, front no GitHub
-  Pages, o `.exe` aposentado (vira atalho para a URL) e a refatoração do front
-  como F3. **Onde o jogo está rodando** (`.exe`/dev × URL pública) quem
+  Pages, o `.exe` como lançador (online é a URL; offline é local e sem conta,
+  e vale também no navegador) e a refatoração do front como F3. **Editar
+  conteúdo como admin nunca acorda a arena**: vai do navegador direto ao
+  Supabase; só duelo passa pelo motor. **Onde o jogo está rodando** (`.exe`/dev × URL pública) quem
   responde é `web/js/hospedagem.js` — não adivinhe por conta própria.
 - **`CONTEUDO-COMPRADO-E-ATUALIZADO.md`** — o que fazer com quem já pagou no dia
   em que o conteúdo muda. A trava de 1 por conta (`compras_estruturais`, PK

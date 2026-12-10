@@ -902,6 +902,27 @@ node web/js/semdisco.test.mjs # 19 testes de que NA URL NÃO HÁ DISCO, E ISSO
                              # `canWrite` antigo guardava a resposta em cache, e
                              # um caso da URL rodado antes deixaria o do `.exe`
                              # passar sem chegar ao portão
+node web/js/previacampo.test.mjs # 13 testes da PRÉVIA do editor de
+                             # tabuleiro (`campo.html`), que deixou de abrir um
+                             # duelo para desenhar a mão de amostra (10/12/2026,
+                             # F0 do SAIR-DO-EXE.md). O `/start` dela não levava
+                             # sala e caía na sala PADRÃO, e o servidor descarta
+                             # o duelo que estiver nela: abrir o editor, ou
+                             # clicar em [sortear de novo], encerrava a partida
+                             # aberta em outra janela do `.exe`. Na URL ele iria
+                             # para a arena, que recusa deck vindo do navegador.
+                             # A prévia é LAYOUT, então `previacampo.js` a
+                             # sorteia aqui. O tamanho da mão é LIDO do C#
+                             # (`TAMANHO_MAO_PADRAO`), nunca copiado; a mão sai
+                             # do deck sem inventar cópia; e o sorteio é medido
+                             # UNIFORME, com os pares CONTROLE de um sorteio que
+                             # não embaralha e do Fisher–Yates com `i` no lugar
+                             # de `i + 1` (a carta das pontas quase não chega à
+                             # mão, e a prévia parece sortear normalmente). A
+                             # varredura do `campo.html` procura a CHAMADA
+                             # (`fetch(…/start` e `acharServidor(`), não a
+                             # palavra: o comentário dele cita o `/start` para
+                             # dizer por que saiu
 node web/js/esconder.test.mjs # varre TODA página de web/ **e todo módulo de
                              # web/js/** perguntando uma coisa
                              # só: o atributo `hidden` realmente esconde? Ele

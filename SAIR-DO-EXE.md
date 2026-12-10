@@ -77,10 +77,11 @@ duelo (pelo deck enfrentado, desde a 0062).
 Para o admin testar um DUELO sem acordar nada, existe o **Game Local** (o
 `.exe`), com o motor na própria máquina, como sempre foi.
 
-> **Uma exceção hoje, e ela sai no F0:** o editor de tabuleiros (`campo.html`)
-> abre um duelo de verdade (`/start` com o deck no corpo) só para desenhar uma
-> mão de exemplo na prévia. Na arena esse corpo é recusado (§4), e a prévia é
-> LAYOUT, não regra: ela passa a sortear a mão no navegador.
+> **A exceção que havia saiu no F0 (10/12/2026):** o editor de tabuleiros
+> (`campo.html`) abria um duelo de verdade (`/start` com o deck no corpo) só para
+> desenhar uma mão de exemplo na prévia. Na arena esse corpo é recusado (§4), e a
+> prévia é LAYOUT, não regra: hoje ela sorteia a mão no navegador
+> (`previacampo.js`).
 
 ---
 
@@ -294,8 +295,22 @@ todas — ele não sai de cena (F5).
   cada caso da URL tem o CONTROLE no `.exe`; contra o código antigo, 14 dos 19
   falham. O `cena.js` não precisou de nada (a gravação dele é a do
   `projectstore`; o `caminhoDaCena` com `/__store` só é usado pelo teste).
-- **A prévia do editor de tabuleiros sem motor** (`campo.html`): sorteia a mão
-  no navegador em vez de abrir um duelo (ver §1).
+- ✅ **A prévia do editor de tabuleiros sem motor** (10/12/2026): `campo.html`
+  sorteia a mão no navegador (`web/js/previacampo.js`) em vez de abrir um duelo
+  (ver §1). A mudança consertou também um defeito do `.exe`: o `/start` da
+  prévia não levava sala, caía na sala PADRÃO, e o servidor descarta o duelo que
+  estiver nela (`sala.Duel?.Dispose()`). Abrir o editor, ou clicar em [sortear
+  de novo], encerrava o duelo aberto em outra janela. A mão tem o tamanho que o
+  motor compra (`TAMANHO_MAO_PADRAO`, lido do C# pelo teste), e o adversário,
+  sem `npcDeck`, joga com o mesmo deck, então as contagens dos dois lados são
+  iguais. `previacampo.test.mjs` (13 testes) prova a mão, as pilhas e a
+  uniformidade do sorteio, com os pares CONTROLE de um sorteio que não embaralha
+  e do Fisher–Yates com `i` no lugar de `i + 1`, e que o `campo.html` não chama
+  mais o motor.
+
+**Com isso o F0 está fechado.** A trava de versão (acima) só precisa mudar
+antes de voltar para `bloquear`, e isso é decisão para quando houver cliente
+web de verdade.
 
 ### F1 — A arena
 

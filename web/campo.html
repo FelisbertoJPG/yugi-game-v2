@@ -198,7 +198,7 @@ import {
   listProjectBoards, saveProjectBoard, deleteProjectBoard, slugify,
 } from './js/projectboards.js';
 import { createEditor } from './js/campoeditor.js';
-import { acharServidor } from './js/servidor.js';
+import { previaDoDeck } from './js/previacampo.js';
 import { temDisco } from './js/hospedagem.js';
 
 import { requireAdmin } from './js/auth.js';
@@ -208,7 +208,6 @@ import { requireAdmin } from './js/auth.js';
 if (!(await requireAdmin())) throw new Error('Área de Teste: só admin');
 
 const $ = (id) => document.getElementById(id);
-const SRV = await acharServidor();
 const ART = (id) => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
 
 let boards = [];          // [{path, board}] vindos do projeto
@@ -255,42 +254,14 @@ await hydrateDecks();   // o preview usa deck de verdade: leia decks/player/ ant
 populateDecks();
 
 // ------------------------------------------------------------ preview viva --
-async function startPreview() {
-  const decks = listDecks();
-  const i = Number($('deck-sel').value);
-  const deck = decks[i];
-  if (!deck) { editor.setPreview(null); return; }
-  try {
-    const body = { deck: deck.main, npc: false };
-    if (deck.extra?.length) body.extra = deck.extra;
-    const r = await fetch(`${SRV}/start`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-    });
-    if (!r.ok) throw new Error(String(r.status));
-    const j = await r.json();
-    $('conn').textContent = '● duel-server conectado';
-    $('conn').style.color = 'var(--green)';
-
-    let hand0 = [], hand1 = 0;
-    const deckCount = { 0: deck.main.length, 1: deck.main.length };
-    for (const ev of j.events || []) {
-      if (ev.type !== 'draw') continue;
-      if (ev.player === 0) hand0.push(...ev.cards.map((c) => c.code));
-      else hand1 += ev.cards.length;
-      deckCount[ev.player] = Math.max(0, deckCount[ev.player] - ev.cards.length);
-    }
-    const extraLen = deck.extra?.length ?? 0;
-    editor.setPreview({
-      hand: { 0: hand0.map(ART), 1: hand1 },
-      deck: deckCount,
-      extra: { 0: extraLen, 1: extraLen },
-      gy: { 0: 0, 1: 0 },
-    });
-  } catch {
-    $('conn').textContent = '○ sem duel-server (preview com placeholders)';
-    $('conn').style.color = 'var(--dim)';
-    editor.setPreview(null);
-  }
+// A mão de amostra é sorteada AQUI, sem motor (`previacampo.js` diz por quê:
+// o `/start` de antes encerrava o duelo aberto em outra janela do `.exe`, e na
+// URL iria para a arena, que recusa deck vindo do navegador).
+function startPreview() {
+  const deck = listDecks()[Number($('deck-sel').value)];
+  const previa = previaDoDeck(deck, { arte: ART });
+  editor.setPreview(previa);
+  $('conn').textContent = previa ? 'mão de amostra, sorteada aqui' : 'sem deck para a prévia';
 }
 $('btn-redraw').onclick = startPreview;
 $('deck-sel').onchange = startPreview;

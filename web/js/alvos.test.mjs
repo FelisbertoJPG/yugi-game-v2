@@ -281,7 +281,7 @@ teste('o overlay transparente solta o clique, e a caixa o recupera', () => {
 });
 
 teste('o duel.html usa mesmo o módulo (a regra não voltou a morar lá dentro)', () => {
-  assert.match(duel, /from '\/web\/js\/alvos\.js'/);
+  assert.match(duel, /from '\.\/js\/alvos\.js'/);
   assert.match(duel, /escolhaNoCampo\(q, zonaClicavel\)/);
   assert.match(duel, /agruparEscolhas\(q\.choices/);
   // O selo é montado pelo módulo, e não por um `if` solto na tela: é ele que

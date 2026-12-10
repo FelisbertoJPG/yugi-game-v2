@@ -13,21 +13,21 @@
  * (`rarityIndex`); carta que não está em nenhum booster vale como Normal.
  */
 
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { rarityIndex, RARITIES, hydrateBoosters } from '/web/js/boosters.js';
-import { listCustom } from '/web/js/customcards.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
+import { rarityIndex, RARITIES, hydrateBoosters } from './boosters.js';
+import { listCustom } from './customcards.js';
 import {
   getDP, getCollection, totalCards, distinctCards,
   sellCards, sellPriceOf, SELL_PRICE, hydrateWallet, removeCards,
-} from '/web/js/wallet.js';
-import { listDecks, saveDeck, getActiveIndex, setActiveIndex, hydrateDecks } from '/web/js/storage.js';
-import { RULES } from '/web/js/deck.js';
-import { showCardDetail, configureCardDetail } from '/web/js/carddetail.js';
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { requireLogin } from '/web/js/auth.js';
-import { meusIcones } from '/web/js/icones.js';
-import { meusItens } from '/web/js/itens.js';
-import { itensDoJogador, etiquetaDe } from '/web/js/inventarioitens.js';
+} from './wallet.js';
+import { listDecks, saveDeck, getActiveIndex, setActiveIndex, hydrateDecks } from './storage.js';
+import { RULES } from './deck.js';
+import { showCardDetail, configureCardDetail } from './carddetail.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
+import { requireLogin } from './auth.js';
+import { meusIcones } from './icones.js';
+import { meusItens } from './itens.js';
+import { itensDoJogador, etiquetaDe } from './inventarioitens.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -462,7 +462,7 @@ function renderDecks() {
 
     // textContent, não innerHTML: nome de deck é texto do jogador.
     el.querySelector('.name').textContent = deck.name;
-    el.querySelector('.abrir').onclick = () => (location.href = `/web/deck.html?owned=1&deck=${i}`);
+    el.querySelector('.abrir').onclick = () => (location.href = `deck.html?owned=1&deck=${i}`);
     el.querySelector('.moldura').onclick = () => abrirMoldura(i);
     el.querySelector('.ativar')?.addEventListener('click', () => {
       setActiveIndex(i);
@@ -520,7 +520,7 @@ function renderDP() {
   $('dp').textContent = `${getDP()} DP`;
 }
 
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-home').onclick = () => (location.href = 'index.html');
 $('tab-cards').onclick = () => mostrarAba('cards');
 $('tab-decks').onclick = () => mostrarAba('decks');
 $('tab-itens').onclick = () => mostrarAba('itens');
@@ -557,7 +557,7 @@ await hydrateWallet();     // DP + coleção (store/users/<u>/wallet.json)
 await hydrateDecks();      // decks do jogador (decks/users/<u>/player/*.ydk)
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch { /* segue sem nomes; a arte ainda vem por id */ }
 
 for (const c of listCustom()) if (c.art) customArt.set(c.id, c.art);

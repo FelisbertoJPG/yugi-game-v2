@@ -3,26 +3,26 @@
  * aleatórias (raridade pesa), que entram na Coleção do jogador. Os boosters aqui
  * são os que foram marcados com "inserir na Loja" no Booster Builder.
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   listShopBoosters, boosterSize, hydrateBoosters, rarityIndex,
   chancesDoPacote, DEFAULT_PRICE, PACK_SIZE, PITY_EVERY, UR_PITY_PACKS,
-} from '/web/js/boosters.js';
-import { renderGavetas, fraseDaColecao } from '/web/js/gavetas.js';
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
-import { hydrateBanlist, getBanlist } from '/web/js/banlist.js';
-import { selosDaBanlist, textoDaBanlist } from '/web/js/selobanlist.js';
-import { montarRevelacao } from '/web/js/revelacao.js';
-import { listCustom } from '/web/js/customcards.js';
+} from './boosters.js';
+import { renderGavetas, fraseDaColecao } from './gavetas.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
+import { configureCardDetail, showCardDetail } from './carddetail.js';
+import { hydrateBanlist, getBanlist } from './banlist.js';
+import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
+import { montarRevelacao } from './revelacao.js';
+import { listCustom } from './customcards.js';
 import {
   getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds,
-} from '/web/js/wallet.js';
-import { requireLogin } from '/web/js/auth.js';
+} from './wallet.js';
+import { requireLogin } from './auth.js';
 import {
   listarEstruturais, jaComprados, comprarEstrutural,
-} from '/web/js/estruturais.js';
-import { deYdk, gavetasDoDeck, totalDoDeck } from '/web/js/ydk.js';
+} from './estruturais.js';
+import { deYdk, gavetasDoDeck, totalDoDeck } from './ydk.js';
 
 const priceOf = (b) => (Number.isFinite(b.price) ? b.price : DEFAULT_PRICE);
 // O tamanho do pacote vem do modulo, nao de um "5" escrito na frase.
@@ -478,7 +478,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-home').onclick = () => (location.href = 'index.html');
 $('conteudo-fechar').onclick = () => $('conteudo-back').classList.remove('show');
 $('conteudo-back').addEventListener('click', (e) => {
   if (e.target === $('conteudo-back')) $('conteudo-back').classList.remove('show');
@@ -528,7 +528,7 @@ try {
 } catch { /* sem banlist a Loja fica como era antes: sem selo nenhum */ }
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch { /* segue sem nomes; a arte ainda vem por id */ }
 
 // As cartas customizadas não existem no `cards.json`: quem sabe delas é o

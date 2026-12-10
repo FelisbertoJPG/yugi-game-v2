@@ -391,8 +391,9 @@ for (const [tela, { codigo, base }] of Object.entries(TELAS)) {
     const js = codigo ? ler(codigo) : html;
     assert.deepEqual(copiasDaRegra(html + js), [], 'a regra antiga voltou');
     assert.ok(/montarFiltro\(\{/.test(js), 'não monta o painel');
-    assert.ok(js.includes("from '/web/js/filtropainel.js'"), 'não importa o painel');
-    assert.ok(html.includes('href="/web/css/filtro.css"'), 'sem a folha da barra');
+    // `./filtropainel.js` de um módulo, `./js/filtropainel.js` de uma página
+    assert.ok(/from '\.\/(js\/)?filtropainel\.js'/.test(js), 'não importa o painel');
+    assert.ok(html.includes('href="css/filtro.css"'), 'sem a folha da barra');
     // o contrato com o painel: a busca é a PRIMEIRA coisa da 1ª linha
     assert.ok(/class="fb-barra" id="filtros">\s*<div class="fb-linha">\s*<input type="text" id="f-name"/.test(html),
       'a barra não começa pela busca na 1ª linha');

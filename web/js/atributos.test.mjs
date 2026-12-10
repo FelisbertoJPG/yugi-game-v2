@@ -76,8 +76,8 @@ t('pedindo dois, um só não vale', respostaDoAtributo([FIRE], dois) === null);
 // ---- a tela usa ESTA regra ----
 {
   const html = readFileSync(new URL('../duel.html', import.meta.url), 'utf8');
-  t('duel.html importa a regra de /web/js/atributos.js',
-    /import\s*\{[^}]*respostaDoAtributo[^}]*\}\s*from\s*'\/web\/js\/atributos\.js'/.test(html));
+  t('duel.html importa a regra de web/js/atributos.js',
+    /import\s*\{[^}]*respostaDoAtributo[^}]*\}\s*from\s*'\.\/js\/atributos\.js'/.test(html));
   t('o quadro do sim/não desenha a pergunta announceattrib',
     /\['yesno',\s*'option',\s*'announcenumber',\s*'announceattrib'\]\.includes\(question\.kind\)/.test(html));
   t('a resposta sai pela regra (a máscara), nunca pelo índice do botão',

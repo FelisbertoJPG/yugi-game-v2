@@ -578,7 +578,7 @@ t('o VISUAL não muda o Lua, e visual torto cai no layout do builder', () => {
 t('a tela é de admin e está na Área de Teste', () => {
   const pagina = ler(new URL('web/cardbuilder.html', RAIZ));
   assert.match(pagina, /await requireAdmin\(\)/);
-  assert.match(ler(new URL('web/teste.html', RAIZ)), /\/web\/cardbuilder\.html/);
+  assert.match(ler(new URL('web/teste.html', RAIZ)), /'cardbuilder\.html'/);
 });
 
 /**

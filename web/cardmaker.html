@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Card Maker</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   body { margin: 0; }
   .tela { display: flex; flex-direction: column; height: 100vh; }
@@ -87,15 +87,15 @@
   <iframe id="carder" class="quadro" title="Card Maker" referrerpolicy="no-referrer" allow="clipboard-write"></iframe>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { requireAdmin } from '/web/js/auth.js';
-import { SUPABASE_URL, SUPABASE_KEY, tokenValido } from '/web/js/supabase.js';
-import { pullFileEx, pushFileGuardado, aoGravar } from '/web/js/projectstore.js';
+import { requireAdmin } from './js/auth.js';
+import { SUPABASE_URL, SUPABASE_KEY, tokenValido } from './js/supabase.js';
+import { pullFileEx, pushFileGuardado, aoGravar } from './js/projectstore.js';
 import {
   CHAVE, lerCartaDoCardmaker, imagensEmbutidas, montarPreset, urlDoPreset,
   normalizarPresets, comPreset, semPreset, subirImagem,
-} from '/web/js/cardmakerpresets.js';
+} from './js/cardmakerpresets.js';
 
 // Ferramenta de conteúdo, como o resto da Área de Teste: só admin. Aqui não há
 // fechadura de servidor a acompanhar (a tela não grava nada — quem grava é o
@@ -136,8 +136,8 @@ function abrirNoQuadro(url) {
 }
 abrirNoQuadro(CARD_MAKER_URL);
 
-$('btn-voltar').onclick = () => (location.href = '/web/teste.html');
-$('btn-builder').onclick = () => (location.href = '/web/cardbuilder.html');
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
+$('btn-builder').onclick = () => (location.href = 'cardbuilder.html');
 document.addEventListener('keydown', (e) => {
   // Só quando o foco está FORA do quadro: dentro dele o Escape é do card maker,
   // que usa a tecla para fechar os próprios diálogos. E fora dos campos desta
@@ -278,7 +278,7 @@ async function salvarDoArquivo(arquivo) {
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

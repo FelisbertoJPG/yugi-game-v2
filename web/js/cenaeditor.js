@@ -49,21 +49,21 @@
  *   ela sai lavada (não quebra, só fica errado); sem o segundo, um UV que passa
  *   de 0..1 estica a última fileira de pixels pela peça inteira.
  */
-import * as THREE from '/web/vendor/three/three.module.min.js';
+import * as THREE from '../vendor/three/three.module.min.js';
 import {
   cenaVazia, acrescentar, mexer, remover, duplicar, caminhoDaPeca, caminhoDaTextura,
   grudar, passoDe, caixaDoItem, alturaDePouso, PASSO_PADRAO, LIMITE,
   relevoVazio, alturaDoRelevo, esculpir, aplainar, relevoNaArea, temRelevo, PASSO_RELEVO,
   terrenoCoberto, criarHistorico, colisoresDaCena, caixaDeColisao,
   segueRelevo, colide, porRegra, regrasVazias, colisorNeutro, lerColisor,
-} from '/web/js/cena.js';
+} from './cena.js';
 // A COLISÃO do teste é a do Mundo, e não uma segunda: `mover`/`livre` são as
 // mesmas funções que movem o jogador na floresta. Uma cópia aqui divergiria
 // calada, e o sintoma seria o pior que este editor pode produzir — um ambiente
 // aprovado no teste e intransitável no jogo.
-import { MUNDO, mover, livre } from '/web/js/floresta.js';
-import { ehPecaBase, geometriaBase, ladoDoTerreno } from '/web/js/pecasbase.js';
-import { subdividir, deformarPeloRelevo } from '/web/js/malha.js';
+import { MUNDO, mover, livre } from './floresta.js';
+import { ehPecaBase, geometriaBase, ladoDoTerreno } from './pecasbase.js';
+import { subdividir, deformarPeloRelevo } from './malha.js';
 
 /** Peças já baixadas: id → `{ geo, mat }`, compartilhados por todas as cópias. */
 const _pecas = new Map();

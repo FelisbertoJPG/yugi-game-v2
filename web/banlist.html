@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banlist — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
-<link rel="stylesheet" href="/web/css/filtro.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/filtro.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
 
@@ -208,22 +208,22 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { CARD_LISTS, getCardList, hydrateCardLists } from '/web/js/cardlists.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from '/web/js/boosters.js';
-import { ordenarPool } from '/web/js/poolordem.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { CARD_LISTS, getCardList, hydrateCardLists } from './js/cardlists.js';
+import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './js/boosters.js';
+import { ordenarPool } from './js/poolordem.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from '/web/js/filtropainel.js';
+import { montarFiltro } from './js/filtropainel.js';
 import {
   hydrateBanlist, getBanlist, saveBanlist,
   addRule, removeRule, assignCardToRule, unassignCard, cardsInRule,
-} from '/web/js/banlist.js';
-import { aoGravar } from '/web/js/projectstore.js';
-import { carregarCartasDoBuilder } from '/web/js/cartasdobuilder.js';
+} from './js/banlist.js';
+import { aoGravar } from './js/projectstore.js';
+import { carregarCartasDoBuilder } from './js/cartasdobuilder.js';
 
-import { requireAdmin } from '/web/js/auth.js';
+import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -525,7 +525,7 @@ $('btn-save').onclick = () => { publicar(); toast('publicando…'); };
 
 $('btn-home').onclick = () => {
   if (dirty && !confirm('Há mudanças que ainda não chegaram ao servidor. Sair mesmo assim?')) return;
-  location.href = '/web/teste.html';
+  location.href = 'teste.html';
 };
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
@@ -551,7 +551,7 @@ $('budget').value = banlist.pointBudget || '';
 fillListSelect();
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch (e) {
   $('pool-grid').textContent = 'Não consegui carregar o banco. Rode `npm run dev` a partir da raiz do projeto.';
   throw e;
@@ -578,7 +578,7 @@ applyFilters();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

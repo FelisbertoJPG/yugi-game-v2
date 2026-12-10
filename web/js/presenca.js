@@ -16,7 +16,7 @@
  * decidisse, duas máquinas com relógios diferentes discordariam sobre quem está
  * online — cada uma certa pela sua conta.
  */
-import { req, sessao } from '/web/js/supabase.js';
+import { req, sessao } from './supabase.js';
 
 /**
  * De quanto em quanto tempo se bate o ponto.

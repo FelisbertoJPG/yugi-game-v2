@@ -9,14 +9,14 @@
  * É ferramenta de ADMIN: `requireAdmin` na porta, com a RLS de `conteudo` como
  * fechadura (a cena é publicada por `pushFile`, que exige `eh_admin()`).
  */
-import { requireAdmin } from '/web/js/auth.js';
-import { pullFileEx, pushFile, aoGravar } from '/web/js/projectstore.js';
-import { lerCena, paraGravar, ehNomeDeCena, chaveDaCena, CATALOGO, PASSOS } from '/web/js/cena.js';
-import { montarEditor, estadoDaBiblioteca } from '/web/js/cenaeditor.js';
-import { catalogoBase } from '/web/js/pecasbase.js';
-import { juntarCatalogos, agrupar, desenharGaveta as pintarGaveta } from '/web/js/cenagaveta.js';
-import { criarBoneco } from '/web/js/boneco3d.js';
-import { prepararModelos } from '/web/js/modelos.js';
+import { requireAdmin } from './auth.js';
+import { pullFileEx, pushFile, aoGravar } from './projectstore.js';
+import { lerCena, paraGravar, ehNomeDeCena, chaveDaCena, CATALOGO, PASSOS } from './cena.js';
+import { montarEditor, estadoDaBiblioteca } from './cenaeditor.js';
+import { catalogoBase } from './pecasbase.js';
+import { juntarCatalogos, agrupar, desenharGaveta as pintarGaveta } from './cenagaveta.js';
+import { criarBoneco } from './boneco3d.js';
+import { prepararModelos } from './modelos.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -53,8 +53,8 @@ async function criarJogador() {
   return criarBoneco({ id: perfil.id ?? perfil.usuario ?? 'admin' });
 }
 
-$('btn-teste').onclick = () => { location.href = '/web/teste.html'; };
-$('btn-mundo').onclick = () => { location.href = '/web/mundo3d.html'; };
+$('btn-teste').onclick = () => { location.href = 'teste.html'; };
+$('btn-mundo').onclick = () => { location.href = 'mundo3d.html'; };
 
 // A biblioteca. Sem ela não há o que colocar — e isso é um estado LEGÍTIMO (as
 // peças são geradas por uma ferramenta que só quem tem o ISO roda), então é

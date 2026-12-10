@@ -75,7 +75,7 @@ import { acharOssos, frenteDoModelo, ehVrm } from './corpovivo.js';
 import { religarPelaPose, humanoideDoVrm, ossosDoMixamo } from './animacao.js';
 
 /** Onde os arquivos moram, e onde o manifesto é procurado. */
-export const PASTA = '/web/modelos';
+export const PASTA = 'modelos';
 export const MANIFESTO = 'modelos.json';
 
 /**

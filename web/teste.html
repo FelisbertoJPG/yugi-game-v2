@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Área de Teste — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   body {
     display: flex; align-items: center; justify-content: center;
@@ -169,12 +169,12 @@
   <button class="back" id="btn-home">← voltar para a home</button>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { getDP, hydrateWallet, creditarDP } from '/web/js/wallet.js';
-import { requireAdmin } from '/web/js/auth.js';
-import { listarDecksNoBanco, apagarDeckNoBanco, playerDeckPath } from '/web/js/projectdecks.js';
-import { esquecerDeckLocal } from '/web/js/storage.js';
+import { getDP, hydrateWallet, creditarDP } from './js/wallet.js';
+import { requireAdmin } from './js/auth.js';
+import { listarDecksNoBanco, apagarDeckNoBanco, playerDeckPath } from './js/projectdecks.js';
+import { esquecerDeckLocal } from './js/storage.js';
 const $ = (id) => document.getElementById(id);
 
 // A Área de Teste inteira é de admin: as ferramentas daqui publicam conteúdo
@@ -262,27 +262,27 @@ async function renderDecksDoBanco() {
   nota.textContent = `${r.decks.length} deck(s) — o que vale no Multiplayer e em outra máquina`;
 }
 
-$('btn-deck').onclick = () => (location.href = '/web/deck.html');
-$('btn-booster').onclick = () => (location.href = '/web/booster.html');
-$('btn-estrutural').onclick = () => (location.href = '/web/estrutural.html');
-$('btn-npcs').onclick = () => (location.href = '/web/npcs.html');
+$('btn-deck').onclick = () => (location.href = 'deck.html');
+$('btn-booster').onclick = () => (location.href = 'booster.html');
+$('btn-estrutural').onclick = () => (location.href = 'estrutural.html');
+$('btn-npcs').onclick = () => (location.href = 'npcs.html');
 // O Treino antigo (`duel.html` sem nada) punha o NPC jogando com o SEU deck;
 // o Testar Duelo escolhe o deck, o adversário e a mão inicial.
-$('btn-train').onclick = () => (location.href = '/web/testarduelo.html');
-$('btn-cards').onclick = () => (location.href = '/ygo-data/examples/web-demo.html');
-$('btn-campo').onclick = () => (location.href = '/web/campo.html');
-$('btn-banlist').onclick = () => (location.href = '/web/banlist.html');
-$('btn-listas').onclick = () => (location.href = '/web/listas.html');
-$('btn-icones').onclick = () => (location.href = '/web/icones.html');
-$('btn-itens').onclick = () => (location.href = '/web/itens.html');
-$('btn-cardbuilder').onclick = () => (location.href = '/web/cardbuilder.html');
-$('btn-cardmaker').onclick = () => (location.href = '/web/cardmaker.html');
-$('btn-mundo').onclick = () => (location.href = '/web/mundo.html');
-$('btn-mundo3d').onclick = () => (location.href = '/web/mundo3d.html');
-$('btn-cena').onclick = () => (location.href = '/web/cena.html');
-$('btn-ordenar').onclick = () => (location.href = '/web/ordenar.html');
-$('btn-adv-grade').onclick = () => (location.href = '/web/adversario.html');
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-train').onclick = () => (location.href = 'testarduelo.html');
+$('btn-cards').onclick = () => (location.href = '../ygo-data/examples/web-demo.html');
+$('btn-campo').onclick = () => (location.href = 'campo.html');
+$('btn-banlist').onclick = () => (location.href = 'banlist.html');
+$('btn-listas').onclick = () => (location.href = 'listas.html');
+$('btn-icones').onclick = () => (location.href = 'icones.html');
+$('btn-itens').onclick = () => (location.href = 'itens.html');
+$('btn-cardbuilder').onclick = () => (location.href = 'cardbuilder.html');
+$('btn-cardmaker').onclick = () => (location.href = 'cardmaker.html');
+$('btn-mundo').onclick = () => (location.href = 'mundo.html');
+$('btn-mundo3d').onclick = () => (location.href = 'mundo3d.html');
+$('btn-cena').onclick = () => (location.href = 'cena.html');
+$('btn-ordenar').onclick = () => (location.href = 'ordenar.html');
+$('btn-adv-grade').onclick = () => (location.href = 'adversario.html');
+$('btn-home').onclick = () => (location.href = 'index.html');
 document.addEventListener('keydown', (e) => {
   if (e.key === '1') $('btn-deck').click();
   if (e.key === '2') $('btn-booster').click();
@@ -304,7 +304,7 @@ document.addEventListener('keydown', (e) => {
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

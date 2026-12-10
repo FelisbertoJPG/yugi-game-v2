@@ -14,14 +14,14 @@
  * CSS. Todas as contas daqui são em pixel lógico; só as etiquetas de nome
  * (DOM, pra o texto não borrar) convertem pra pixel de tela.
  */
-import { getScenario, isUnlocked, scenarioForCampaign } from '/web/js/world.js';
-import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from '/web/js/npcs.js';
-import { getDP, hydrateWallet } from '/web/js/wallet.js';
-import { TILE, buildGround, getProp, rnd } from '/web/js/tileset.js';
-import { makeActor, coresPara, CORES_JOGADOR, ACTOR_W, ACTOR_H, QUADROS } from '/web/js/actors.js';
-import { buildMap } from '/web/js/citymap.js';
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { requireAdmin } from '/web/js/auth.js';
+import { getScenario, isUnlocked, scenarioForCampaign } from './world.js';
+import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from './npcs.js';
+import { getDP, hydrateWallet } from './wallet.js';
+import { TILE, buildGround, getProp, rnd } from './tileset.js';
+import { makeActor, coresPara, CORES_JOGADOR, ACTOR_W, ACTOR_H, QUADROS } from './actors.js';
+import { buildMap } from './citymap.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
+import { requireAdmin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
@@ -34,7 +34,7 @@ const PE_W = 9, PE_H = 6;   // caixa de colisão (só os pés — a cabeça pass
 const scenarioId = new URLSearchParams(location.search).get('id') || 'cidade';
 const scenario = getScenario(scenarioId);
 if (!scenario || !isUnlocked(scenario)) {
-  location.href = '/web/mundo.html?blocked=1';
+  location.href = 'mundo.html?blocked=1';
   throw new Error('cenário bloqueado ou inexistente');
 }
 
@@ -62,7 +62,7 @@ document.title = `${scenario.name} — Classic Duels`;
 
 await hydrateWallet();
 $('dp').textContent = `${getDP()} DP`;
-try { db = await YgoDB.load('/ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
+try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
 await hydrateCustomNpcs();
 await loadNpcDecks();
 
@@ -151,7 +151,7 @@ function fechaPainel() { $('overlay').classList.remove('show'); alvoPainel = nul
 $('btn-close').onclick = fechaPainel;
 $('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') fechaPainel(); });
 $('btn-duelar').onclick = () => {
-  if (alvoPainel?.temDeck) location.href = `/web/duel.html?npc=${alvoPainel.npc.id}`;
+  if (alvoPainel?.temDeck) location.href = `duel.html?npc=${alvoPainel.npc.id}`;
 };
 
 // ---------------------------------------------------------------- movimento
@@ -391,6 +391,6 @@ cv.addEventListener('click', (e) => {
   }
 });
 
-$('btn-mundo').onclick = () => (location.href = '/web/mundo.html');
-$('btn-lista').onclick = () => (location.href = '/web/adversario.html');
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-mundo').onclick = () => (location.href = 'mundo.html');
+$('btn-lista').onclick = () => (location.href = 'adversario.html');
+$('btn-home').onclick = () => (location.href = 'index.html');

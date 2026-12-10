@@ -3,9 +3,9 @@
  * pontilhada. Cenário liberado abre `cidade.html?id=<id>`; bloqueado só
  * mostra o motivo num toast.
  */
-import { SCENARIOS, isUnlocked } from '/web/js/world.js';
-import { getDP, hydrateWallet } from '/web/js/wallet.js';
-import { requireAdmin } from '/web/js/auth.js';
+import { SCENARIOS, isUnlocked } from './world.js';
+import { getDP, hydrateWallet } from './wallet.js';
+import { requireAdmin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -62,14 +62,14 @@ function render() {
       `<span class="sub">${n.subtitle ?? ''}</span>`;
     btn.onclick = () => {
       if (!unlocked) { toast(n.unlockHint || 'ainda bloqueado'); return; }
-      location.href = `/web/cidade.html?id=${encodeURIComponent(n.id)}`;
+      location.href = `cidade.html?id=${encodeURIComponent(n.id)}`;
     };
     frag.append(btn);
   }
   $('nodes').replaceChildren(frag);
 }
 
-$('btn-home').onclick = () => (location.href = '/web/teste.html');
+$('btn-home').onclick = () => (location.href = 'teste.html');
 
 // ---------------------------------------------------------------- boot
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.

@@ -202,9 +202,10 @@ node web/js/gavetas.test.mjs # 8 testes das GAVETAS por raridade (a caixa "ver a
                              # gesto falha calado para quem não segura a mão
                              # parada), e a caixa da Trilha ficando INERTE sem
                              # `aoAmpliar`. O módulo é carregado com o import de
-                             # `wallet.js` trocado por dois retornos fixos (o
-                             # caminho é absoluto e não resolve em Node, e a
-                             # carteira arrastaria o Supabase junto) — a troca é
+                             # `wallet.js` trocado por dois retornos fixos (ele
+                             # sai de uma `data:` URL, onde import relativo não
+                             # resolve, e a carteira arrastaria o Supabase
+                             # junto) — a troca é
                              # conferida, senão o teste rodaria num arquivo que
                              # não existe mais
 node web/js/cardlists.test.mjs  # 15 testes das listas de cartas (pool permitido + resolução)
@@ -841,6 +842,29 @@ node web/js/hospedagem.test.mjs # 12 testes de ONDE o jogo está rodando
                              # 15s depois de abrir. Cada lado tem o par CONTROLE
                              # do outro endereço, e o reconhecimento tem o de
                              # nome que só PARECE local (`192.168.0.1.nip.io`)
+node web/js/caminhos.test.mjs # 9 testes de que TODO caminho do front é
+                             # RELATIVO (10/12/2026, F0 do SAIR-DO-EXE.md). O
+                             # GitHub Pages serve o jogo debaixo de
+                             # `/yugi-game-v2/`, e um `/web/js/x.js` sai dele —
+                             # mas no `.exe` funciona, então quem testa em casa
+                             # não vê nada, e um import que dá 404 mata o
+                             # `<script type="module">` inteiro, calado. Cobra
+                             # quatro coisas: nenhum `/web/…`/`/ygo-data/…` (nem
+                             # endereço montado do `location.origin`, como era o
+                             # link de recuperar senha); toda página em
+                             # `web/*.html`, nunca em subpasta — é o que deixa um
+                             # `fetch('../ygo-data/…')` ESCRITO NUM MÓDULO valer
+                             # em toda tela, porque fetch e `location.href`
+                             # resolvem contra a PÁGINA, e o import contra o
+                             # MÓDULO (de `web/js/` o banco é `../ygo-data/` no
+                             # fetch e `../../ygo-data/` no import, e trocar um
+                             # pelo outro é o erro mais provável); e que todo
+                             # import, `src`/`href`, `url()` de folha e `.html`
+                             # de navegação aponta para um arquivo que EXISTE,
+                             # com a GRAFIA exata — o Windows acha `Deck.js`, o
+                             # Pages não. Cada regra tem o caso ruim provado.
+                             # As rotas `/__store`, `/__decks`, `/__vivo`… são
+                             # API do servidor local e continuam absolutas
 node web/js/esconder.test.mjs # varre TODA página de web/ **e todo módulo de
                              # web/js/** perguntando uma coisa
                              # só: o atributo `hidden` realmente esconde? Ele
@@ -3651,7 +3675,12 @@ ali que se vê.
   índice: a lista é ordenada por nome, então um deck novo entrando antes trocaria
   o adversário de todo mundo sem ninguém mexer em nada
   (`node web/js/npcativo.test.mjs`).
-- **Caminhos são absolutos** (`/web/js/...`) e o dev-server redireciona `/` com
-  302 de verdade. Servir o HTML direto em `/` faz os módulos darem 404 e a página
-  morre em silêncio. Não troque por relativos.
+- **Caminhos são RELATIVOS** (`./js/x.js` na página, `./x.js` no módulo,
+  `../ygo-data/…` no fetch) desde 10/12/2026 — eram absolutos (`/web/js/...`), e
+  absoluto sai do jogo no GitHub Pages, que o serve debaixo de `/yugi-game-v2/`.
+  `caminhos.test.mjs` reprova o absoluto novo. Os DOIS servidores locais
+  (`tools/serve.mjs` e `StaticServer.cs`) redirecionam `/` para
+  `/web/index.html` com 302 de verdade, e isso é o que segura o relativo: servir
+  o HTML direto em `/` faria `js/x.js` virar `/js/x.js`, e a página morreria em
+  silêncio. Não troque o redirecionamento por servir o arquivo.
 - O pool do builder renderiza no máximo `MAX_RENDER` (240) miniaturas de 13.728.

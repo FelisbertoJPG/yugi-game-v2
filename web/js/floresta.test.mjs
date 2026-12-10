@@ -426,8 +426,8 @@ await ta('o boneco tem altura de gente e o rosto para +Z', async () => {
  */
 t('o Mundo saiu do menu da home, e a porta dele é a Área de Teste', () => {
   const html = readFileSync(new URL('../mundo3d.html', import.meta.url), 'utf8');
-  assert.ok(/\/web\/js\/mundo3d\.js/.test(html), 'a página não carrega o módulo');
-  assert.ok(/\/web\/js\/bootguard\.js/.test(html), 'sem bootguard, um erro de boot é uma tela em branco');
+  assert.ok(/src="js\/mundo3d\.js"/.test(html), 'a página não carrega o módulo');
+  assert.ok(/src="js\/bootguard\.js"/.test(html), 'sem bootguard, um erro de boot é uma tela em branco');
   // O guarda geral do `hidden` (ver `esconder.test.mjs`): sem ele o aviso de
   // "sem WebGL" fica na tela por cima do mundo que abriu normalmente.
   assert.ok(/\[hidden\]\s*\{[^}]*display\s*:\s*none/.test(html), 'falta o guarda [hidden]');
@@ -438,7 +438,7 @@ t('o Mundo saiu do menu da home, e a porta dele é a Área de Teste', () => {
   // (explicando por que as telas de admin continuam se guardando sozinhas), e
   // uma varredura que gritasse por causa disso deixaria de ser lida. Chamar o
   // que não se importou é que não dá.
-  const deAuth = modulo.match(/import \{([^}]*)\} from '\/web\/js\/auth\.js'/);
+  const deAuth = modulo.match(/import \{([^}]*)\} from '\.\/auth\.js'/);
   assert.ok(deAuth, 'o Mundo não importa mais nada de auth.js — a porta ficou aberta');
   assert.ok(!/requireAdmin/.test(deAuth[1]),
     'o Mundo ainda pede admin — nenhum jogador comum passaria pela porta que a home abriu');
@@ -456,7 +456,7 @@ t('o Mundo saiu do menu da home, e a porta dele é a Área de Teste', () => {
   // aparece no comentário que explica por que ele saiu, e uma varredura que
   // gritasse por causa disso deixaria de ser lida.
   const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(!/location\.href = '\/web\/mundo3d\.html'/.test(home),
+  assert.ok(!/location\.href = '(\.\/)?mundo3d\.html'/.test(home),
     'o Mundo voltou ao menu da home — ele saiu de lá de propósito');
 
   const teste = readFileSync(new URL('../teste.html', import.meta.url), 'utf8');

@@ -18,23 +18,23 @@
  *    (`NPCS`), respeitando um campo `ordem` quando ele existir. Não há tela para
  *    editar essa ordem ainda — quem manda é a ordem de criação.
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   NPCS, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs,
   listCampaignNames, npcLevel,
-} from '/web/js/npcs.js';
+} from './npcs.js';
 import {
   getDP, hydrateWallet, npcsVencidos, decksVencidos, vitoriasPorNpc,
-} from '/web/js/wallet.js';
+} from './wallet.js';
 import {
   carregarDrops, dropsDoDeck, chancesDe, totalDoPool,
-} from '/web/js/drops.js';
-import { renderGavetas, fraseDaColecao } from '/web/js/gavetas.js';
-import { pullFile } from '/web/js/projectstore.js';
-import { ordenarCampanha, liberados } from '/web/js/trilhaordem.js';
-import { quantosCabem } from '/web/js/serpentina.js';
-import { decksLiberados } from '/web/js/decksnpc.js';
-import { requireLogin } from '/web/js/auth.js';
+} from './drops.js';
+import { renderGavetas, fraseDaColecao } from './gavetas.js';
+import { pullFile } from './projectstore.js';
+import { ordenarCampanha, liberados } from './trilhaordem.js';
+import { quantosCabem } from './serpentina.js';
+import { decksLiberados } from './decksnpc.js';
+import { requireLogin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
@@ -174,7 +174,7 @@ function mostrarPainel(npc) {
     if (!temDeck) return;
     // O nome do deck viaja na URL e daí para o banco: é ele que decide de que
     // pool o drop sai e qual deck a vitória destranca.
-    location.href = `/web/duel.html?npc=${encodeURIComponent(npc.id)}`
+    location.href = `duel.html?npc=${encodeURIComponent(npc.id)}`
       + `&deck=${encodeURIComponent(deck.name)}`;
   };
   $('pn-drops').onclick = () => abrirDrops(npc, cfg, deck?.name);
@@ -354,7 +354,7 @@ function render() {
 // ------------------------------------------------------------------ boot
 if (!(await requireLogin())) throw new Error('sem sessão');
 
-$('btn-home').onclick = () => { location.href = '/web/index.html'; };
+$('btn-home').onclick = () => { location.href = 'index.html'; };
 $('drops-fechar').onclick = () => $('drops-back').classList.remove('show');
 $('drops-back').onclick = (e) => { if (e.target === $('drops-back')) $('drops-back').classList.remove('show'); };
 $('camp-ant').onclick = () => { iCampanha = (iCampanha - 1 + campanhas.length) % campanhas.length; render(); };
@@ -398,7 +398,7 @@ function agendarRedesenho() {
   });
 }
 
-try { db = await YgoDB.load('/ygo-data/data', { full: false }); } catch { /* sem arte/nome */ }
+try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* sem arte/nome */ }
 
 /**
  * O carregamento morria CALADO. Este bloco é `await`-atrás-de-`await` num

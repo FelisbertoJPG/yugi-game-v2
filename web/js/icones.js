@@ -33,7 +33,7 @@ import { req } from './supabase.js';
  * que dependesse de conteúdo publicado poderia sumir, e aí a home nasceria com
  * um quadrado vazio no lugar do avatar.
  */
-export const PADRAO = '/web/img/icone.png';
+export const PADRAO = 'img/icone.png';
 
 /** O formato que a coluna `imagem` aceita — o MESMO `check` da 0039. */
 const IMAGEM = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;

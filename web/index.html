@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Home</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   /* A lateral social (perfil, amigos, notificações) é FIXA na borda esquerda da
      janela, do topo ao rodapé — é um painel de estado do jogo, não conteúdo da
@@ -345,7 +345,7 @@
     <div class="cartao">
       <div class="eu">
         <button class="avatar" id="btn-icone" title="trocar o ícone do perfil">
-          <img id="eu-icone" src="/web/img/icone.png" alt="">
+          <img id="eu-icone" src="img/icone.png" alt="">
         </button>
         <div class="quem">
           <div class="nome">
@@ -478,27 +478,27 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { getActiveDeck, listDecks, hydrateDecks } from '/web/js/storage.js';
-import { RULES } from '/web/js/deck.js';
-import { getDP, totalCards, hydrateWallet } from '/web/js/wallet.js';
-import { requireLogin, logout, desviarParaRecuperacao } from '/web/js/auth.js';
-import { contaAtual } from '/web/js/supabase.js';
-import { montarDoca, abrirConversa, fecharTudo as fecharChats, chegouAlgo } from '/web/js/chatdoca.js';
+import { getActiveDeck, listDecks, hydrateDecks } from './js/storage.js';
+import { RULES } from './js/deck.js';
+import { getDP, totalCards, hydrateWallet } from './js/wallet.js';
+import { requireLogin, logout, desviarParaRecuperacao } from './js/auth.js';
+import { contaAtual } from './js/supabase.js';
+import { montarDoca, abrirConversa, fecharTudo as fecharChats, chegouAlgo } from './js/chatdoca.js';
 import {
   meuPerfil, amigos as listarAmigos, desafiar, meusDecks,
   buscar as buscarJogador, pedirAmizade, removerAmigo,
-} from '/web/js/multiplayer.js';
-import { vigiar, aceitar, recusar } from '/web/js/notificacoesvivo.js';
-import { baterPonto } from '/web/js/presenca.js';
-import { textoVistoEm } from '/web/js/vistoem.js';
+} from './js/multiplayer.js';
+import { vigiar, aceitar, recusar } from './js/notificacoesvivo.js';
+import { baterPonto } from './js/presenca.js';
+import { textoVistoEm } from './js/vistoem.js';
 import {
   meusIcones, escolherIcone, artesDe,
   caminhoDoIcone, PADRAO,
-} from '/web/js/icones.js';
+} from './js/icones.js';
 
-// A rede de seguranca deste boot mora em `/web/js/bootguard.js`, importado por
+// A rede de seguranca deste boot mora em `web/js/bootguard.js`, importado por
 // uma tag ACIMA desta: um `throw` em qualquer `await` daqui para o modulo
 // inteiro, e sem ele a home ficava nos "carregando…" de fabrica para sempre,
 // sem erro em lugar nenhum. Ele nao conserta causa — cada uma se guarda no
@@ -595,13 +595,13 @@ document.addEventListener('click', (e) => {
 // ------------------------------------------------------------- navegação
 $('user-tag').textContent = username;
 $('eu-nome').textContent = username;
-$('btn-logout').onclick = async () => { await logout(); location.href = '/web/login.html'; };
+$('btn-logout').onclick = async () => { await logout(); location.href = 'login.html'; };
 
-$('btn-shop').onclick = () => (location.href = '/web/loja.html');
-$('btn-deck').onclick = () => (location.href = '/web/deck.html?owned=1');
-$('btn-inv').onclick = () => (location.href = '/web/inventario.html');
-$('btn-adv').onclick = () => (location.href = '/web/trilha.html');
-$('btn-test').onclick = () => (location.href = '/web/teste.html');
+$('btn-shop').onclick = () => (location.href = 'loja.html');
+$('btn-deck').onclick = () => (location.href = 'deck.html?owned=1');
+$('btn-inv').onclick = () => (location.href = 'inventario.html');
+$('btn-adv').onclick = () => (location.href = 'trilha.html');
+$('btn-test').onclick = () => (location.href = 'teste.html');
 
 document.addEventListener('keydown', (e) => {
   // Com o cartão aberto, os números seriam atalhos para SAIR da tela em cima de
@@ -792,7 +792,7 @@ function abrirDesafio(amigo) {
     // home, o convite seria aceito do outro lado e o desafiante continuaria
     // parado olhando o menu — a falha calada de sempre. Duplicar o vaivém aqui
     // daria dois caminhos para o mesmo estado, e eles divergiriam.
-    location.href = '/web/multiplayer.html';
+    location.href = 'multiplayer.html';
   };
   corpo.append(botoes);
 
@@ -1189,7 +1189,7 @@ window.addEventListener('pagehide', () => fecharChats());
 setInterval(pintarAmigos, 45_000);
 
 try {
-  const meta = await (await fetch('/ygo-data/data/meta.json')).json();
+  const meta = await (await fetch('../ygo-data/data/meta.json')).json();
   $('foot').textContent =
     `sua Coleção: ${totalCards()} cartas · banco: ${meta.counts.cards.toLocaleString('pt-BR')} cartas`;
 } catch {
@@ -1200,7 +1200,7 @@ try {
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

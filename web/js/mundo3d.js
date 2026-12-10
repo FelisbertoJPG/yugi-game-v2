@@ -18,25 +18,25 @@
  * o redimensionamento (feito no LAÇO, nunca num `ResizeObserver`) e o WebGL
  * que não sobe (que sem tratamento é uma tela preta sem uma linha no console).
  */
-import * as THREE from '/web/vendor/three/three.module.min.js';
-import { MUNDO, construirFloresta, alturaDoChao, mover } from '/web/js/floresta.js';
-import { montarCena } from '/web/js/floresta3d.js';
-import { criarBoneco, ALTURA } from '/web/js/boneco3d.js';
-import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from '/web/js/npcs.js';
-import { SLOTS, NOME_DO_SLOT, PALETA, normalizar, pecasDoSlot, paraGravar } from '/web/js/aparencia.js';
-import { getDP, hydrateWallet } from '/web/js/wallet.js';
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { requireLogin } from '/web/js/auth.js';
-import { SUPABASE_URL, SUPABASE_KEY, tokenValido, contaAtual, perfilAtual, req } from '/web/js/supabase.js';
-import { baterPonto } from '/web/js/presenca.js';
-import { entrarNoMundo, desvioDeEntrada, normalizarGiro } from '/web/js/mundovivo.js';
-import { prepararModelos } from '/web/js/modelos.js';
-import { nomeDoCenario, carregarCenario, assentar, colisoresDoCenario } from '/web/js/cenario.js';
-import { montarCenario } from '/web/js/cenario3d.js';
-import { coresPara } from '/web/js/actors.js';
-import { catalogoDe } from '/web/js/personagens.js';
-import { prepararPersonagens, estadoDosPersonagens } from '/web/js/personagens3d.js';
-import { meusItens } from '/web/js/itens.js';
+import * as THREE from '../vendor/three/three.module.min.js';
+import { MUNDO, construirFloresta, alturaDoChao, mover } from './floresta.js';
+import { montarCena } from './floresta3d.js';
+import { criarBoneco, ALTURA } from './boneco3d.js';
+import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from './npcs.js';
+import { SLOTS, NOME_DO_SLOT, PALETA, normalizar, pecasDoSlot, paraGravar } from './aparencia.js';
+import { getDP, hydrateWallet } from './wallet.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
+import { requireLogin } from './auth.js';
+import { SUPABASE_URL, SUPABASE_KEY, tokenValido, contaAtual, perfilAtual, req } from './supabase.js';
+import { baterPonto } from './presenca.js';
+import { entrarNoMundo, desvioDeEntrada, normalizarGiro } from './mundovivo.js';
+import { prepararModelos } from './modelos.js';
+import { nomeDoCenario, carregarCenario, assentar, colisoresDoCenario } from './cenario.js';
+import { montarCenario } from './cenario3d.js';
+import { coresPara } from './actors.js';
+import { catalogoDe } from './personagens.js';
+import { prepararPersonagens, estadoDosPersonagens } from './personagens3d.js';
+import { meusItens } from './itens.js';
 
 const $ = (id) => document.getElementById(id);
 const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
@@ -152,7 +152,7 @@ if (pintados.base) {
 let db = null;
 let nomeDaCarta = (id) => String(id);
 if (NPCS_NO_MUNDO) {
-  try { db = await YgoDB.load('/ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
+  try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
   nomeDaCarta = (id) => db?.brief(id)?.name ?? String(id);
   await hydrateCustomNpcs();
   await loadNpcDecks();
@@ -535,7 +535,7 @@ function fechaPainel() { $('overlay').classList.remove('show'); alvoPainel = nul
 $('btn-close').onclick = fechaPainel;
 $('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') fechaPainel(); });
 $('btn-duelar').onclick = () => {
-  if (alvoPainel?.temDeck) location.href = `/web/duel.html?npc=${alvoPainel.npc.id}`;
+  if (alvoPainel?.temDeck) location.href = `duel.html?npc=${alvoPainel.npc.id}`;
 };
 
 // ------------------------------------------------------------- vestiário
@@ -703,7 +703,7 @@ $('vest-salvar').onclick = salvarVestiario;
  */
 function sairDoMundo() {
   presenca?.sair();
-  location.href = '/web/index.html';
+  location.href = 'index.html';
 }
 
 // ---------------------------------------------------------------- entrada
@@ -967,7 +967,7 @@ requestAnimationFrame(quadro);
 
 if (NPCS_NO_MUNDO && !gente.length) toast('nenhum adversário cadastrado ainda');
 
-$('btn-2d').onclick = () => (location.href = '/web/cidade.html');
-$('btn-teste').onclick = () => (location.href = '/web/teste.html');
-$('btn-personagens').onclick = () => { location.href = '/web/personagens.html'; };
+$('btn-2d').onclick = () => (location.href = 'cidade.html');
+$('btn-teste').onclick = () => (location.href = 'teste.html');
+$('btn-personagens').onclick = () => { location.href = 'personagens.html'; };
 $('btn-home').onclick = sairDoMundo;

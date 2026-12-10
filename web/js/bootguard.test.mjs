@@ -88,13 +88,13 @@ t('toda página com módulo tem a rede de segurança, e antes do próprio módul
 // O CONTROLE. Sem ele, "nenhum culpado" não prova que a varredura funciona —
 // prova só que ela não acusou nada, que é o que uma varredura quebrada faz.
 t('a varredura reconhece a página SEM a rede', () => {
-  assert.match(culpa('<script type="module">import "/web/js/loja.js";</script>'),
+  assert.match(culpa('<script type="module">import "./js/loja.js";</script>'),
                /nao importa/);
 });
 
 t('a varredura reconhece a rede na ORDEM ERRADA', () => {
   const torto = '<script type="module">await boot();</script>'
-              + '<script type="module">import "/web/js/bootguard.js";</script>';
+              + '<script type="module">import "./js/bootguard.js";</script>';
   assert.match(culpa(torto), /DEPOIS/);
 });
 

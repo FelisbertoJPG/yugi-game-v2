@@ -16,11 +16,14 @@ import { dirname, join } from 'node:path';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..') + '/';
 
 const ui = readFileSync(RAIZ + 'web/css/ui.css', 'utf8');
-// O verso da carta é buscado por caminho ABSOLUTO no jogo (`/web/assets/…`),
-// que em `file://` aponta para a raiz do disco. Aqui ele vira relativo — a
-// bancada é gerada na raiz do repositório, ao lado da pasta `web/`.
+// O verso da carta é buscado relativo à FOLHA no jogo (`../assets/…`, de
+// `web/css/`). A bancada embute a folha num HTML gerado na raiz do
+// repositório, ao lado da pasta `web/` — então daqui ele é `web/assets/…`.
 const css = readFileSync(RAIZ + 'web/css/revelacao.css', 'utf8')
-  .replace("url('/web/assets/", "url('web/assets/");
+  .replace("url('../assets/", "url('web/assets/");
+if (!css.includes("url('web/assets/back_card.png')")) {
+  throw new Error('o verso da carta mudou de forma em revelacao.css — conserte a troca aqui');
+}
 const js = readFileSync(RAIZ + 'web/js/revelacao.js', 'utf8')
   .replace(/^export /gm, '');   // sem módulos: file:// não carrega import
 

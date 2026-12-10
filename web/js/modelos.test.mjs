@@ -504,7 +504,8 @@ console.log('\n  ---- o que está no repositório ----\n');
  */
 await t('o manifesto do repositório carrega, na escala e com material', async () => {
   const daPasta = async (url) => {
-    const p = 'web' + String(url).replace(/^\/web/, '');
+    // o módulo pede RELATIVO à página (`modelos/…`), e toda página mora em web/
+    const p = 'web/' + String(url).replace(/^\.?\//, '');
     try {
       const b = readFileSync(new URL(`../../${p}`, import.meta.url));
       return {

@@ -14,7 +14,7 @@
  * anônima, porque a vitrine da Loja carrega antes do login.
  */
 
-import { req, sessao } from '/web/js/supabase.js';
+import { req, sessao } from './supabase.js';
 // O formato `.ydk` mora em `ydk.js`: sem `supabase.js` por perto ele é
 // importável no Node e tem teste (`ydk.test.mjs`). Reexportado aqui para
 // quem já pedia `paraYdk`/`deYdk` a este módulo continuar funcionando.

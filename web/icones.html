@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Ícones</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   .wrap { width: min(1000px, 94vw); margin: 0 auto; padding: 18px 0 60px; }
 
@@ -202,20 +202,20 @@
   <button class="back" id="btn-voltar">← voltar para a Área de Teste</button>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { requireAdmin } from '/web/js/auth.js';
-import { contaAtual } from '/web/js/supabase.js';
+import { requireAdmin } from './js/auth.js';
+import { contaAtual } from './js/supabase.js';
 import {
   catalogo, salvarIcone, apagarIcone, darIcone, escolherIcone,
   caminhoDoIcone, slug, semImagem, PADRAO,
-} from '/web/js/icones.js';
+} from './js/icones.js';
 // A conta do enquadramento mora fora do HTML e se prova em Node
 // (node web/js/recorte.test.mjs): ela erra calada.
 import {
   escalaMinima, limitarOffset, areaDeOrigem, prenderEscala, zoomNoCentro,
   enquadrarInicial, TETO_DE_ZOOM,
-} from '/web/js/recorte.js';
+} from './js/recorte.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -559,7 +559,7 @@ async function recarregar() {
   pintarLista();
 }
 
-$('btn-voltar').onclick = () => (location.href = '/web/teste.html');
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
 
 await recarregar();
 limpar();
@@ -568,7 +568,7 @@ limpar();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

@@ -14,10 +14,10 @@
  * boosters.js. Gravar antes de ler é como um estado vazio sobrescreve dados bons.
  */
 
-// RELATIVO, e isto não é estilo: `banlist.js` importa este arquivo, e
-// `banlist.test.mjs` roda em Node — que não resolve `/web/js/...` (vira
-// `C:\web\js\...`). No browser os dois caminhos dão na mesma URL; em Node só
-// este funciona. Trocar por absoluto quebra `node web/js/banlist.test.mjs`.
+// RELATIVO, como todo caminho do front (`caminhos.test.mjs`): o GitHub Pages
+// serve o jogo debaixo de `/yugi-game-v2/`, e um caminho a partir da raiz do
+// site sairia dele. Era também o que já deixava `banlist.test.mjs` importar
+// este arquivo em Node, que resolve um absoluto contra a raiz do DISCO.
 import { cabecalhoAuth, req } from './supabase.js';
 import {
   memoriaFalsa, enfileirar, desenfileirar, listar, resumo,

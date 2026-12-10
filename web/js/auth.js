@@ -26,7 +26,7 @@ import {
   cadastrar, entrar, sair, sessao, req, atualizarSessao,
   manterLogin, definirManterLogin,
   recuperarSenha, sessaoDoHash, trocarSenha, contaAtual, perfilAtual,
-} from '/web/js/supabase.js';
+} from './supabase.js';
 
 export { manterLogin, definirManterLogin };
 
@@ -60,7 +60,7 @@ export async function logout() {
 
 export { recuperarSenha, sessaoDoHash, trocarSenha, contaAtual };
 
-const PAGINA_RECUPERAR = '/web/recuperar.html';
+const PAGINA_RECUPERAR = 'recuperar.html';
 
 /**
  * Manda para a tela de recuperação quem chegou com um link de recuperação na
@@ -134,7 +134,7 @@ export async function me() {
 export async function requireLogin() {
   const username = await me();
   if (username) return username;
-  location.href = '/web/login.html';
+  location.href = 'login.html';
   return null;
 }
 
@@ -167,6 +167,6 @@ export async function requireAdmin() {
 
   // `replace`, e não `href`: quem foi barrado não pode voltar para cá com o
   // botão de voltar do navegador e encontrar a página já montada atrás.
-  location.replace('/web/index.html');
+  location.replace('index.html');
   return null;
 }

@@ -25,7 +25,8 @@
  * Sem DOM e sem rede: é o que deixa `cardbuilder.test.mjs` rodar em Node. A
  * persistência mora em `cardbuilderbanco.js`.
  *
- * RELATIVO de propósito: em Node `/web/js/...` não resolve.
+ * Imports RELATIVOS, como todo o front (`caminhos.test.mjs`): é o que carrega
+ * igual no navegador, no GitHub Pages e em Node.
  */
 import { buildTypeLabel, parseCardmaker } from './customcards.js';
 

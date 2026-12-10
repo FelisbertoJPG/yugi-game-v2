@@ -9,7 +9,7 @@
  * Quando houver backend, só esta camada muda. Espelha o papel de storage.js.
  */
 
-import { pushFile, pushFileGuardado, pullFileEx } from '/web/js/projectstore.js';
+import { pushFile, pushFileGuardado, pullFileEx } from './projectstore.js';
 // A CONTA das chances mora fora daqui de propósito: sem `localStorage` e sem
 // `projectstore`, ela é importável no Node e tem teste (`pacote.test.mjs`).
 // Reexportada para quem já importava `PACK_ODDS` daqui continuar funcionando.

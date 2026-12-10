@@ -61,8 +61,8 @@ t('ordemDoMotor(3) e\' [0,1,2]', igual(ordemDoMotor(3), [0, 1, 2]));
 // ---- a tela usa ESTA regra ----
 {
   const html = readFileSync(new URL('../duel.html', import.meta.url), 'utf8');
-  t('duel.html importa a regra de /web/js/ordenarcartas.js',
-    /import\s*\{[^}]*respostaDaOrdem[^}]*\}\s*from\s*'\/web\/js\/ordenarcartas\.js'/.test(html));
+  t('duel.html importa a regra de web/js/ordenarcartas.js',
+    /import\s*\{[^}]*respostaDaOrdem[^}]*\}\s*from\s*'\.\/js\/ordenarcartas\.js'/.test(html));
   t('duel.html manda a resposta pela regra (nao pela fila crua)',
     /const\s+lugares\s*=\s*respostaDaOrdem\(/.test(html) && /act\('sort',[^\n]*lugares\)/.test(html));
   t('o quadro de ordenar tem guarda de [hidden]', /#sort-overlay\[hidden\]\s*\{\s*display:\s*none/.test(html));

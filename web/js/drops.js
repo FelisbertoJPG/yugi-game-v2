@@ -23,9 +23,9 @@
  * `raridade_da_carta`). Carta que não está em booster nenhum é N.
  */
 
-// Relativo, e não `/web/js/...`: assim o módulo carrega igual no navegador e no
-// Node, que é o que permite o `drops.test.mjs` existir. Caminho absoluto é para
-// o que o HTML importa.
+// Relativo, como todo caminho do front (`caminhos.test.mjs`): assim o módulo
+// carrega igual no navegador, no GitHub Pages e no Node, que é o que permite o
+// `drops.test.mjs` existir.
 import { pullFile, pushFile, aoGravar } from './projectstore.js';
 
 const ARQUIVO = 'npc-drops';

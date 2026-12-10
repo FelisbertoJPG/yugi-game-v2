@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Entrar</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   body {
     display: flex; align-items: center; justify-content: center;
@@ -96,11 +96,11 @@
   </div>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
 import {
   login, register, recuperarSenha, desviarParaRecuperacao, manterLogin,
-} from '/web/js/auth.js';
+} from './js/auth.js';
 
 // Antes de tudo: se o link de recuperação caiu aqui (o Supabase ignora o
 // `redirect_to` que não está na lista de URLs permitidas e usa a Site URL),
@@ -110,7 +110,7 @@ if (desviarParaRecuperacao()) throw new Error('indo para a recuperacao');
 const $ = (id) => document.getElementById(id);
 
 // Entrar e criar conta terminam os dois na home, sempre — ver `requireLogin`.
-const HOME = '/web/index.html';
+const HOME = 'index.html';
 
 let mode = 'login'; // 'login' | 'register'
 
@@ -168,7 +168,11 @@ $('esqueci').onclick = async () => {
   if (!email) { $('error').textContent = 'escreva o e-mail primeiro'; return; }
   $('esqueci').disabled = true;
   // O link do e-mail leva à tela de recuperação, não de volta para cá.
-  const r = await recuperarSenha(email, `${location.origin}/web/recuperar.html`);
+  // Resolvida contra ESTA página, e não montada a partir do `origin`: no GitHub
+  // Pages o jogo mora debaixo de `/yugi-game-v2/`, e `origin + caminho` levaria
+  // o e-mail para fora dele. O endereço tem de estar nas Redirect URLs do
+  // Supabase Auth (SAIR-DO-EXE.md, F2), senão ele cai na Site URL.
+  const r = await recuperarSenha(email, new URL('recuperar.html', location.href).href);
   $('esqueci').disabled = false;
   if (!r.ok) { $('error').textContent = r.error; return; }
   $('aviso').hidden = false;
@@ -187,7 +191,7 @@ render();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

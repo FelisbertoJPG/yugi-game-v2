@@ -8,7 +8,7 @@
  * basta para tudo o mais.
  */
 
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
 
 const ART = (id, small = false) =>
   `https://images.ygoprodeck.com/images/cards${small ? '_small' : ''}/${id}.jpg`;
@@ -123,7 +123,7 @@ export async function showCardDetail(id) {
   if (cfg.full) fullDb = cfg.full;
   if (!fullDb) {
     q('.desc').textContent = 'carregando…';
-    try { fullDb = await YgoDB.load('/ygo-data/data', { full: true }); }
+    try { fullDb = await YgoDB.load('../ygo-data/data', { full: true }); }
     catch { q('.desc').textContent = '(não consegui carregar o texto da carta)'; return; }
   }
 

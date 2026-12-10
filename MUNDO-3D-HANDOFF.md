@@ -174,15 +174,16 @@ os três arquivos estão no lugar.
 // floresta3d.js e boneco3d.js (precisam rodar em Node, no teste)
 import * as THREE from '../vendor/three/three.module.min.js';
 
-// mundo3d.js (só navegador, segue a convenção de módulo-de-página)
-import * as THREE from '/web/vendor/three/three.module.min.js';
+// mundo3d.js (só navegador) — a MESMA forma desde 10/12/2026
+import * as THREE from '../vendor/three/three.module.min.js';
 ```
 
-Os dois resolvem para a **mesma URL** no navegador, então há **uma instância
-só** do three. A forma relativa nos dois primeiros não é estilo: é o que faz
-`node web/js/floresta.test.mjs` conseguir importá-los (`/web/...` em Node
-resolveria contra a raiz do disco). Essa é a mesma convenção que os outros
-módulos testáveis do projeto já seguem (`drops.js` importa `./projectstore.js`).
+Os três resolvem para a **mesma URL** no navegador, então há **uma instância
+só** do three. A forma relativa é o que faz `node web/js/floresta.test.mjs`
+conseguir importá-los (`/web/...` em Node resolveria contra a raiz do disco) e,
+desde 10/12/2026, a regra do front INTEIRO: o GitHub Pages serve o jogo debaixo
+de `/yugi-game-v2/`, onde um caminho absoluto sai do site.
+`web/js/caminhos.test.mjs` reprova o absoluto novo.
 
 ### 3.4. O que isso custa no Release
 
@@ -859,8 +860,9 @@ sessão nova tropeça nelas.
    do navegador, a especificidade mais baixa que existe, e qualquer `display`
    nosso ganha dela. `mundo3d.html` resolve com um `[hidden] { display: none
    !important }` global, que `esconder.test.mjs` reconhece como saída legítima.
-4. **Caminhos absolutos** (`/web/js/...`) nas páginas; **relativos**
-   (`./x.js`, `../vendor/...`) nos módulos que precisam rodar em Node.
+4. **Todo caminho é relativo** (`./js/x.js` na página, `./x.js` e
+   `../vendor/...` nos módulos) desde 10/12/2026 — `caminhos.test.mjs` reprova o
+   absoluto (`/web/js/...`), que sai do jogo no GitHub Pages.
 5. **`web/teste.html` e o `CLAUDE.md` são CRLF.** Um `old_string` multi-linha
    com `\n` **não casa**, mesmo idêntico ao que o Read mostrou. Use edições de
    uma linha só, ou um script que preserve `newline=''` e monte o bloco com

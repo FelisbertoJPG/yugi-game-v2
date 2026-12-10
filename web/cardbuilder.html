@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Card Builder</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   .wrap { width: min(1320px, 96vw); margin: 0 auto; padding: 18px 0 60px; }
 
@@ -158,15 +158,15 @@
   </div>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { requireAdmin } from '/web/js/auth.js';
-import { downscaleDataUrl } from '/web/js/customcards.js';
-import * as CB from '/web/js/cardbuilder.js';
+import { requireAdmin } from './js/auth.js';
+import { downscaleDataUrl } from './js/customcards.js';
+import * as CB from './js/cardbuilder.js';
 import {
   listarCartas, salvarCarta, apagarCarta, cartaDaLinha, problemasDeImagem,
-} from '/web/js/cardbuilderbanco.js';
-import { desenharCarta } from '/web/js/cartasdobuilder.js';
+} from './js/cardbuilderbanco.js';
+import { desenharCarta } from './js/cartasdobuilder.js';
 
 // Ferramenta de conteúdo: só admin. A fechadura de verdade é a RLS de
 // `cartas_custom` (migration 0058); isto é a porta.
@@ -852,7 +852,7 @@ $('btn-texto').onclick = () => {
 // card maker. O endereço do site mora LÁ, uma vez só: repetido aqui, os dois
 // envelheceriam separados. Abre em outra aba de propósito — a carta que estiver
 // pela metade nesta tela continua aqui, esperando.
-$('btn-layout').onclick = () => window.open('/web/cardmaker.html', '_blank', 'noopener');
+$('btn-layout').onclick = () => window.open('cardmaker.html', '_blank', 'noopener');
 
 $('cardmaker').onchange = async () => {
   const arquivos = [...($('cardmaker').files ?? [])];
@@ -942,7 +942,7 @@ $('btn-baixar').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-$('btn-voltar').onclick = () => (location.href = '/web/teste.html');
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
 
 // ---------------------------------------------------------------- a lista
 
@@ -999,7 +999,7 @@ async function pintarLista() {
 pintarTudo();
 await pintarLista();
 </script>
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

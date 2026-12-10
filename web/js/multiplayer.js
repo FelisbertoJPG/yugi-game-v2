@@ -8,7 +8,7 @@
  * É deliberado: o cliente é a parte que o jogador controla. Toda checagem que
  * vive só aqui é uma checagem que não existe.
  */
-import { req, sessao, contaAtual } from '/web/js/supabase.js';
+import { req, sessao, contaAtual } from './supabase.js';
 
 /** Chama uma função do banco. Devolve `{ok, dados, erro}`. */
 async function rpc(nome, args = {}) {

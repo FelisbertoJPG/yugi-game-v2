@@ -38,7 +38,7 @@ t('toda página de web/ liga a batida', () => {
     const html = readFileSync(new URL(p, DIR), 'utf8');
     // O `manterVivo()` junto: importar sem chamar não bate em nada, e é
     // exatamente o tipo de meia-linha que passa numa revisão de olho.
-    return !(/\/web\/js\/vivo\.js/.test(html) && /manterVivo\s*\(\s*\)/.test(html));
+    return !(/['"]\.\/js\/vivo\.js['"]/.test(html) && /manterVivo\s*\(\s*\)/.test(html));
   });
 
   assert.deepEqual(faltando, [],
@@ -56,11 +56,11 @@ t('a varredura encontrou as telas de verdade', () => {
 
 // E que ela reconhece o caso ruim — senão "nenhuma faltando" não prova nada.
 t('a varredura reconhece a página que esqueceu', () => {
-  const bom = `<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>`;
-  const soImporta = `<script type="module">import { manterVivo } from '/web/js/vivo.js';</script>`;
+  const bom = `<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>`;
+  const soImporta = `<script type="module">import { manterVivo } from './js/vivo.js';</script>`;
   const nada = `<script type="module">console.log('oi');</script>`;
 
-  const ok = (h) => /\/web\/js\/vivo\.js/.test(h) && /manterVivo\s*\(\s*\)/.test(h);
+  const ok = (h) => /['"]\.\/js\/vivo\.js['"]/.test(h) && /manterVivo\s*\(\s*\)/.test(h);
   assert.ok(ok(bom));
   assert.ok(!ok(soImporta), 'importar sem chamar teria passado');
   assert.ok(!ok(nada));

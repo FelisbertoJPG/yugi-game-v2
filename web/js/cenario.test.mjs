@@ -212,7 +212,7 @@ teste('nome torto não vira caminho (ele entra numa URL)', () => {
 });
 
 teste('o caminho vai para web/cenarios/, que VIAJA no game.zip', () => {
-  assert.equal(caminhoDoCenario('dormitorio'), '/web/cenarios/dormitorio.json');
+  assert.equal(caminhoDoCenario('dormitorio'), 'cenarios/dormitorio.json');
 });
 
 await testeAsync('sem nome, não busca nada (faltar é normal)', async () => {

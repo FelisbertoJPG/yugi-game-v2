@@ -262,7 +262,7 @@ console.log('\n  ---- o que a tela precisa ter ----\n');
  */
 t('o Mundo liga a presença e desenha as pessoas com a paleta de sempre', () => {
   const modulo = readFileSync(new URL('mundo3d.js', import.meta.url), 'utf8');
-  assert.ok(/from '\/web\/js\/mundovivo\.js'/.test(modulo),
+  assert.ok(/from '\.\/mundovivo\.js'/.test(modulo),
     'o Mundo não importa a presença — a floresta fica sempre vazia, sem erro nenhum');
   assert.ok(/entrarNoMundo\(/.test(modulo), 'a presença é importada e nunca ligada');
   assert.ok(/padraoDe|aparencia\.js/.test(modulo),

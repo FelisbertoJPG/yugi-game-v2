@@ -95,7 +95,7 @@
    só no jogo empacotado. */
 .rev-back {
   display: block; width: 100%; height: 100%; box-sizing: border-box;
-  background: #0c141d url('/web/assets/back_card.png') center / cover no-repeat;
+  background: #0c141d url('../assets/back_card.png') center / cover no-repeat;
   border: 1px solid #2a1c08;
 }
 .rev-carta:not(.aberta):hover .rev-verso { border-color: var(--gold); }

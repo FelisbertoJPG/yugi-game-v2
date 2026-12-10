@@ -185,7 +185,7 @@ export const nomeDoCenario = (armazem) => {
   return /^[a-z0-9][a-z0-9-]{0,47}$/.test(nome) ? nome : null;
 };
 
-export const caminhoDoCenario = (nome) => `/web/cenarios/${nome}.json`;
+export const caminhoDoCenario = (nome) => `cenarios/${nome}.json`;
 
 /**
  * Busca e valida. **Nunca levanta**: devolve `null` quando não há cenário (o

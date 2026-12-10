@@ -319,7 +319,7 @@ t('a chave está na conteudo_chave_check mais recente', () => {
 // a URL à mão) perderia a proteção do `+` e do teto em silêncio.
 t('a tela usa o módulo para montar a URL e salvar na chave certa', () => {
   const html = readFileSync(join(RAIZ, 'web', 'cardmaker.html'), 'utf8');
-  assert.match(html, /from '\/web\/js\/cardmakerpresets\.js'/);
+  assert.match(html, /from '\.\/js\/cardmakerpresets\.js'/);
   assert.match(html, /urlDoPreset\(/);
   assert.match(html, /montarPreset\(/);
   assert.match(html, /pushFileGuardado\(CHAVE/);

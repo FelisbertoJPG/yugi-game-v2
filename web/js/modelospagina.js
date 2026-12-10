@@ -34,12 +34,12 @@
  * - **`URL.createObjectURL` vaza** se não for revogado: uma tarde trocando
  *   modelos seguraria dezenas de arquivos na memória do navegador.
  */
-import * as THREE from '/web/vendor/three/three.module.min.js';
-import { GLTFLoader } from '/web/vendor/three/addons/GLTFLoader.js';
+import * as THREE from '../vendor/three/three.module.min.js';
+import { GLTFLoader } from '../vendor/three/addons/GLTFLoader.js';
 import {
   lerCabecalhoGlb, conferir, trechoDoManifesto, juntasReconhecidas, ALTURA_BONECO,
-} from '/web/js/conferirmodelo.js';
-import { ANCORAS } from '/web/js/modelos.js';
+} from './conferirmodelo.js';
+import { ANCORAS } from './modelos.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,8 +52,8 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-$('btn-teste').onclick = () => { location.href = '/web/teste.html'; };
-$('btn-mundo').onclick = () => { location.href = '/web/mundo3d.html'; };
+$('btn-teste').onclick = () => { location.href = 'teste.html'; };
+$('btn-mundo').onclick = () => { location.href = 'mundo3d.html'; };
 
 // ---------------------------------------------------------------- a cena
 let renderer, scene, camera;

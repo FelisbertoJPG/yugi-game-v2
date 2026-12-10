@@ -22,7 +22,7 @@
  * - **`colorSpace`**: textura sem `SRGBColorSpace` no three moderno sai
  *   lavada. Não quebra nada, só fica errado, que é o pior tipo de errado.
  */
-import * as THREE from '/web/vendor/three/three.module.min.js';
+import * as THREE from '../vendor/three/three.module.min.js';
 
 /** Enquanto a arte não chega, o cinza do concreto — nunca branco (some na névoa). */
 const SEM_TEXTURA = 0xb9bcc2;

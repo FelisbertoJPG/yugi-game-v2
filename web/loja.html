@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loja — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <!-- As gavetas por raridade — as MESMAS da lista de drops da Trilha. -->
-<link rel="stylesheet" href="/web/css/gavetas.css">
+<link rel="stylesheet" href="css/gavetas.css">
 <!-- A revelação carta a carta — a MESMA do drop de NPC no fim de duelo. -->
-<link rel="stylesheet" href="/web/css/revelacao.css">
+<link rel="stylesheet" href="css/revelacao.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
   .dp {
@@ -191,13 +191,13 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
-<script type="module" src="/web/js/loja.js"></script>
+<script type="module" src="js/bootguard.js"></script>
+<script type="module" src="js/loja.js"></script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

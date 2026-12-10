@@ -3,10 +3,10 @@
  * duel-server, NpcBrain). O duelo em si roda em duel.html?npc=<id>, que aplica a
  * recompensa (+100 DP e a carta-assinatura) ao vencer.
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs, listCampaignNames, npcLevel } from '/web/js/npcs.js';
-import { getDP, hydrateWallet } from '/web/js/wallet.js';
-import { requireAdmin } from '/web/js/auth.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
+import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs, listCampaignNames, npcLevel } from './npcs.js';
+import { getDP, hydrateWallet } from './wallet.js';
+import { requireAdmin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
@@ -48,7 +48,7 @@ function npcCard(npc) {
     `</div>`;
   el.querySelector('.go').onclick = () => {
     if (!temDeck) return;
-    location.href = `/web/duel.html?npc=${npc.id}`;
+    location.href = `duel.html?npc=${npc.id}`;
   };
   return el;
 }
@@ -88,7 +88,7 @@ function render() {
   wrap.replaceChildren(frag);
 }
 
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-home').onclick = () => (location.href = 'index.html');
 
 // ---------------------------------------------------------------- boot
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -99,7 +99,7 @@ if (!perfil) throw new Error('Área de Teste: só admin');
 
 await hydrateWallet();
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch { /* segue sem nomes */ }
 await hydrateCustomNpcs();
 await loadNpcDecks();

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NPCs — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   .wrap { width: min(880px, 94vw); margin: 0 auto; padding: 18px 0 40px; }
   .lead { color: var(--dim); font-size: 11px; margin: 4px 0 18px; letter-spacing: .5px; }
@@ -156,18 +156,18 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
 import {
   listNpcState, setNpcActiveIndex, deleteNpcDeck,
   loadNpcDecks, canPersistToProject, migrateLegacyToProject,
   hydrateCustomNpcs, createNpc, updateNpc, deleteNpc, npcLevel, npcLevelLabel,
-} from '/web/js/npcs.js';
-import { listProjectBoards } from '/web/js/projectboards.js';
-import { carregarDrops, totalDoPool } from '/web/js/drops.js';
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+} from './js/npcs.js';
+import { listProjectBoards } from './js/projectboards.js';
+import { carregarDrops, totalDoPool } from './js/drops.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
 
-import { requireAdmin } from '/web/js/auth.js';
+import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -300,10 +300,10 @@ function render() {
 
     card.querySelector('[data-edit]').onclick = () => {
       const q = active ? `&deck=${activeIndex}` : '&deck=new';
-      location.href = `/web/deck.html?npc=${npc.id}${q}`;
+      location.href = `deck.html?npc=${npc.id}${q}`;
     };
     card.querySelector('[data-new]').onclick = () => {
-      location.href = `/web/deck.html?npc=${npc.id}&deck=new`;
+      location.href = `deck.html?npc=${npc.id}&deck=new`;
     };
     const pick = card.querySelector('[data-pick]');
     if (pick) pick.onchange = (e) => {
@@ -437,7 +437,7 @@ function renderOrigin() {
   bar.textContent = 'Decks salvos em decks/npc/ — versionados no git.';
 }
 
-$('btn-home').onclick = () => (location.href = '/web/index.html');
+$('btn-home').onclick = () => (location.href = 'index.html');
 
 await hydrateCustomNpcs();
 await loadNpcDecks();
@@ -446,14 +446,14 @@ await loadBoardsCache();
 // dos dois pode derrubar a página: sem eles o resto do editor funciona igual, e
 // só o campo de pool fica sem autocompletar.
 try { dropsCfg = await carregarDrops(); } catch { dropsCfg = {}; }
-YgoDB.load('/ygo-data/data', { full: false }).then((d) => { dbIndice = d; }).catch(() => {});
+YgoDB.load('../ygo-data/data', { full: false }).then((d) => { dbIndice = d; }).catch(() => {});
 render();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

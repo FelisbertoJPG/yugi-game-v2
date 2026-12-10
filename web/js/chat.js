@@ -17,9 +17,8 @@
  * entrega com o socket caído, o token vencido ou o serviço fora do ar. *Um push
  * que falha calado é pior que nenhum push.*
  */
-// RELATIVO, e não `/web/js/…`: o caminho absoluto funciona no navegador e não
-// resolve em Node, e é ele que torna este arquivo testável (`chat.test.mjs`) —
-// a mesma escolha de `drops.js` e `banlist.js`.
+// RELATIVO, como todo caminho do front (`caminhos.test.mjs`) — e é o que torna
+// este arquivo testável em Node (`chat.test.mjs`).
 import { req } from './supabase.js';
 
 /**

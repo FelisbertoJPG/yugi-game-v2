@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treino de Duelo — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <!-- A revelacao carta a carta (o drop virado do fim de duelo) — a MESMA que a
      Loja usa ao abrir um pacote. Ver `web/js/revelacao.js`. -->
-<link rel="stylesheet" href="/web/css/revelacao.css">
+<link rel="stylesheet" href="css/revelacao.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
   .status-line { font-size: 11px; }
@@ -146,7 +146,7 @@
      e evita a tarja de fundo que o contain deixaria. */
   .back {
     width: 100%; height: 100%; box-sizing: border-box;
-    background: #0c141d url('/web/assets/back_card.png') center / cover no-repeat;
+    background: #0c141d url('assets/back_card.png') center / cover no-repeat;
     border: 1px solid #2a1c08;
   }
   /* A barra do meio ficou só com a FASE: os LP subiram para o placar do topo
@@ -1168,68 +1168,68 @@
   </div>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { getActiveDeck, hydrateDecks, listDecks } from '/web/js/storage.js';
-import { getNpc, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs, npcLevel } from '/web/js/npcs.js';
-import { encerrarDuelo, iniciarDuelo, WIN_REWARD, hydrateWallet } from '/web/js/wallet.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { getActiveDeck, hydrateDecks, listDecks } from './js/storage.js';
+import { getNpc, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs, npcLevel } from './js/npcs.js';
+import { encerrarDuelo, iniciarDuelo, WIN_REWARD, hydrateWallet } from './js/wallet.js';
 // A BANLIST vale na PORTA do duelo, e nao so' na hora de salvar. Ver
 // `podeDuelar` mais abaixo — e a migration 0047, que e' quem tranca de verdade.
-import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from '/web/js/banlist.js';
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
+import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './js/banlist.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 // A revelação carta a carta — a mesma que a Loja usa na abertura de pacote.
-import { montarRevelacao } from '/web/js/revelacao.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
-import { carregarCartasDoBuilder, cartasCustomDoDuelo } from '/web/js/cartasdobuilder.js';
-import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from '/web/js/boards.js';
-import { listProjectBoards } from '/web/js/projectboards.js';
-import { requireLogin, contaAtual } from '/web/js/auth.js';
+import { montarRevelacao } from './js/revelacao.js';
+import { configureCardDetail, showCardDetail } from './js/carddetail.js';
+import { carregarCartasDoBuilder, cartasCustomDoDuelo } from './js/cartasdobuilder.js';
+import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from './js/boards.js';
+import { listProjectBoards } from './js/projectboards.js';
+import { requireLogin, contaAtual } from './js/auth.js';
 // Direto do `supabase.js`, como `builder.js` e `listas.html`: o `auth.js` não
 // reexporta o `perfilAtual`, e o caminho curto é o mesmo que as outras telas de
 // admin já usam.
-import { perfilAtual } from '/web/js/supabase.js';
-import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from '/web/js/ponte.js';
-import { encerrar as encerrarPartida } from '/web/js/multiplayer.js';
-import { decidirCorrente, normalizarModo, MODOS, MODO_PADRAO } from '/web/js/correntes.js';
-import { criarFilaDeVisoes } from '/web/js/filavisoes.js';
-import { acharServidor } from '/web/js/servidor.js';
+import { perfilAtual } from './js/supabase.js';
+import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from './js/ponte.js';
+import { encerrar as encerrarPartida } from './js/multiplayer.js';
+import { decidirCorrente, normalizarModo, MODOS, MODO_PADRAO } from './js/correntes.js';
+import { criarFilaDeVisoes } from './js/filavisoes.js';
+import { acharServidor } from './js/servidor.js';
 // O rótulo de "mudar posição" é REGRA (o motor tem um comando só e decide o
 // resultado sozinho), então mora fora do HTML e é provado em Node:
 // `node web/js/posicao.test.mjs`. Um rótulo errado não quebra nada — só
 // promete ao jogador uma jogada diferente da que vai acontecer.
-import { rotuloReposicao, estaVirada } from '/web/js/posicao.js';
+import { rotuloReposicao, estaVirada } from './js/posicao.js';
 // A ORDEM das cartas devolvidas ao Deck (Card Advance): a fila de cliques vira o
 // lugar de cada carta — ver o módulo.
-import { alternarNaOrdem, lugarNaOrdem, respostaDaOrdem, ordemDoMotor } from '/web/js/ordenarcartas.js';
-import { atributosOferecidos, quantosDeclarar, alternarAtributo, respostaDoAtributo } from '/web/js/atributos.js';
+import { alternarNaOrdem, lugarNaOrdem, respostaDaOrdem, ordemDoMotor } from './js/ordenarcartas.js';
+import { atributosOferecidos, quantosDeclarar, alternarAtributo, respostaDoAtributo } from './js/atributos.js';
 // A pilha de cartas BANIDAS. Também é regra (a carta virada que entra sem
 // código e volta com ele), então mora fora do HTML e se prova em Node:
 // `node web/js/banimento.test.mjs`.
-import { banir, desbanir, topoBanido, contarAbertas, LOCATION_BANIDO } from '/web/js/banimento.js';
-import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito } from '/web/js/ofertas.js';
+import { banir, desbanir, topoBanido, contarAbertas, LOCATION_BANIDO } from './js/banimento.js';
+import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito } from './js/ofertas.js';
 // DE QUEM e' a carta que estou escolhendo. A lista do motor mistura os dois
 // lados e nao diz de quem e' nada — e a carta SETADA dele chega sem codigo,
 // desenhada com o mesmo verso das minhas. Ver `web/js/alvos.js`.
 import { escolhaNoCampo, agruparEscolhas, eixosQueVariam, seloDaCarta,
          donoDaCarta, nomeDoLocal, ROTULO, LOCAL,
-         estaNoCampo, ancoraDe } from '/web/js/alvos.js';
+         estaNoCampo, ancoraDe } from './js/alvos.js';
 // PARA ONDE a carta foi. A MAO nao e' uma zona, entao ela nao tinha ancora — e
 // `flyGhost` desiste calado sem destino: a carta sumia da mesa entre dois
 // quadros. Ver `web/js/movimento.js`.
-import { lugarDaCarta, ancoraDaCarta } from '/web/js/movimento.js';
-import { geometriaDaSeta, centroDe, haloDoAlvo, mostrarCamada, esconderCamada } from '/web/js/setaataque.js';
+import { lugarDaCarta, ancoraDaCarta } from './js/movimento.js';
+import { geometriaDaSeta, centroDe, haloDoAlvo, mostrarCamada, esconderCamada } from './js/setaataque.js';
 // Os CINCO momentos do ataque (declaracao, a virada do alvo, a janela de
 // resposta, a colisao e o calculo). A regra mora fora da tela porque erra
 // calada: momento velho promete "responda ao ataque" quando nao ha ataque
 // nenhum, e momento que morre cedo apaga a seta no meio da etapa de dano.
-import { ETAPAS, proximaEtapa, emBatalha, textoDoAtaque, calculoDaBatalha } from '/web/js/batalha.js';
+import { ETAPAS, proximaEtapa, emBatalha, textoDoAtaque, calculoDaBatalha } from './js/batalha.js';
 // Duelar conta como estar jogando: sem o batimento aqui, quem esta no meio de
 // um duelo aparece OFFLINE na lista de amigos dos outros e some do contador.
-import { baterPonto } from '/web/js/presenca.js';
+import { baterPonto } from './js/presenca.js';
 // O ícone ganho na vitória: a arte vem na resposta como data URL, e é esta
 // função que recusa o que não é imagem em vez de pôr um src quebrado na tela.
-import { caminhoDoIcone } from '/web/js/icones.js';
+import { caminhoDoIcone } from './js/icones.js';
 
 // Com ou sem `?npc=`, o duelo sempre usa SEU deck/wallet — as duas coisas
 // agora são dado de conta. Gate incondicional, diferente do deck.html (lá
@@ -1297,7 +1297,7 @@ const PHASE_NOME = {
 };
 
 let db = null;
-try { db = await YgoDB.load('/ygo-data/data', { full: false }); } catch {}
+try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch {}
 // As cartas do Card Builder entram no índice (nome, tipo, ATK/DEF) e nos mapas
 // de arte e texto. Sem rede a lista vem vazia: o duelo com carta do builder é
 // recusado lá no `start`, com o aviso, em vez de rodar com uma carta muda.
@@ -1345,7 +1345,7 @@ let dbFull = null;
 // é içado — tocar `inspecionada` antes da declaração seria ReferenceError em
 // execução, com a sintaxe passando limpa. Já aconteceu uma vez hoje.
 let inspecionada = null;
-YgoDB.load('/ygo-data/data', { full: true }).then((completo) => {
+YgoDB.load('../ygo-data/data', { full: true }).then((completo) => {
   dbFull = completo;
   configureCardDetail({ db, full: completo });
   if (inspecionada) inspecionar(inspecionada);   // repinta com o efeito
@@ -2438,7 +2438,7 @@ function motivoDaCorrente(q) {
  * texto de sistema que não mora no banco de cartas) — aí a tela não diz nada,
  * em vez de dizer algo inventado.
  */
-// `textoDoEfeito` mora em `/web/js/ofertas.js` — e' regra, e o teste a usa.
+// `textoDoEfeito` mora em `web/js/ofertas.js` — e' regra, e o teste a usa.
 
 function renderChain() {
   const q = (question && question.kind === 'chain' && question.player === 0
@@ -2586,7 +2586,7 @@ function renderYesno() {
   } else if (q.kind === 'announceattrib') {
     // "Declare um atributo" (MSG_ANNOUNCE_ATTRIB) — o Genex Ally Changer. A
     // resposta é a MÁSCARA dos atributos, e não o índice do botão como no número
-    // logo acima: quem a monta é `/web/js/atributos.js`, sem DOM e com teste.
+    // logo acima: quem a monta é `web/js/atributos.js`, sem DOM e com teste.
     // Pedindo UM, o clique já declara; pedindo mais, os cliques marcam e o
     // "declarar" confirma. A carta pergunta na ATIVAÇÃO, e quem pergunta vem do
     // motor (`askCode`); sem ele, a frase não inventa um nome.
@@ -2660,7 +2660,7 @@ function renderYesno() {
 //
 // A pergunta `sortcard` (MSG_SORT_CARD). O jogador monta uma FILA de cliques — a
 // 1ª clicada fica por cima — e quem converte a fila no que o motor lê é
-// `/web/js/ordenarcartas.js`, sem DOM e com teste: o motor quer o LUGAR de cada
+// `web/js/ordenarcartas.js`, sem DOM e com teste: o motor quer o LUGAR de cada
 // carta, e a fila crua é uma permutação que ele aceita e que deixa o Deck numa
 // ordem que ninguém pediu.
 //
@@ -2962,7 +2962,7 @@ function desenharSeta(a = ataquePendente) {
   if (!a || prefersReduced) return;
   const { from, to, raio, rect } = pontosDoAtaque(a);
   const svg = $('atk-seta');
-  // A conta mora em `/web/js/setaataque.js` — ela erra calado (um `NaN` no
+  // A conta mora em `web/js/setaataque.js` — ela erra calado (um `NaN` no
   // caminho não desenha nada e não avisa), então é testada de verdade.
   const g = geometriaDaSeta(from, to, raio);
   if (!g) { limparSeta(); return; }
@@ -5433,12 +5433,12 @@ $('chain-pass').onclick = () => { $('chain-overlay').hidden = true; act('chain',
 // O Testar Duelo volta para a tela de teste, com a mesma escolha na URL.
 $('end-home').onclick = () => {
   encerrarDueloNoServidor();
-  location.href = modoTeste ? `/web/testarduelo.html${location.search}` : '/web/index.html';
+  location.href = modoTeste ? `testarduelo.html${location.search}` : 'index.html';
 };
 // No online a sala ja' acabou: "novo duelo" e' procurar OUTRA partida, nao
 // reabrir a que fechou (o `start()` tentaria carregar uma partida encerrada).
 $('end-again').onclick = () => {
-  if (ehMultiplayer()) { encerrarDueloNoServidor(); location.href = '/web/multiplayer.html'; return; }
+  if (ehMultiplayer()) { encerrarDueloNoServidor(); location.href = 'multiplayer.html'; return; }
   fecharFimDuelo(); start();
 };
 $('gv-close').onclick = () => $('gv-back').classList.remove('show');
@@ -5536,7 +5536,7 @@ start();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

@@ -18,7 +18,7 @@
  * SERVIDOR faz. Um Deck Estrutural não passa chance nenhuma: ele vem inteiro.
  */
 
-import { ownsCard, ownedCount } from '/web/js/wallet.js';
+import { ownsCard, ownedCount } from './wallet.js';
 
 /** As mesmas quatro de sempre, da mais alta para a mais baixa. */
 export const RARIDADES = ['UR', 'SR', 'R', 'N'];

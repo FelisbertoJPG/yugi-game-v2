@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deck Estrutural — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
-<link rel="stylesheet" href="/web/css/filtro.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/filtro.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
 
@@ -171,7 +171,7 @@
   <button id="btn-novo">novo</button>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
 /**
  * Builder do Deck Estrutural (Área de Teste).
@@ -184,26 +184,26 @@
  * vendido e depois recusado por `salvar_deck` na primeira reedição — pior que
  * não deixar montar.
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { inLista1 } from '/web/js/lista1.js';
-import { hydrateCardLists } from '/web/js/cardlists.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { inLista1 } from './js/lista1.js';
+import { hydrateCardLists } from './js/cardlists.js';
 import {
   RARITIES, RARITY_LABEL, listBoosters, hydrateBoosters, annotateDb, allBoosterTags,
-} from '/web/js/boosters.js';
-import { ordenarPool } from '/web/js/poolordem.js';
+} from './js/boosters.js';
+import { ordenarPool } from './js/poolordem.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from '/web/js/filtropainel.js';
+import { montarFiltro } from './js/filtropainel.js';
 import {
   listarEstruturais, salvarEstrutural, apagarEstrutural,
   validarYdk, paraYdk, deYdk, travadaPorBooster,
-} from '/web/js/estruturais.js';
+} from './js/estruturais.js';
 // Segurar a carta abre o efeito dela — o mesmo gesto e a mesma janela do
 // Booster Builder e do Deck Builder. Sem isto, montar um estrutural obrigava a
 // decorar o que cada carta faz.
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
+import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 
-import { requireAdmin } from '/web/js/auth.js';
+import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -684,7 +684,7 @@ $('btn-apagar').onclick = async () => {
 $('btn-novo').onclick = limpar;
 $('btn-voltar').onclick = () => {
   if (total() && !confirm('Sair? O rascunho fica guardado e volta quando você reabrir esta tela.')) return;
-  location.href = '/web/teste.html';
+  location.href = 'teste.html';
 };
 
 // Nome/preço/vitrine também entram no rascunho — recuperar as 40 cartas e
@@ -698,7 +698,7 @@ injectHoldStyles();   // o anel de progresso do "segurar"
 armarSolta($('pool-zone'), 'pool');   // arrastar do deck para cá tira a carta
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
   // A janela de detalhes usa o índice já carregado; o `cards.json` completo
   // (~14 MB, onde mora o texto do efeito) só é buscado no primeiro detalhe.
   configureCardDetail({ db });
@@ -734,7 +734,7 @@ pintarPool();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

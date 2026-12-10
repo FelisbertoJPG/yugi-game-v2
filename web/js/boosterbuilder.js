@@ -6,22 +6,22 @@
  * Reaproveita YgoDB, o navegador de detalhes, o "segurar para ver" e as cartas
  * customizadas. A lógica de pool/filtro é irmã da do builder.js (deck).
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   RARITIES, RARITY_LABEL, listBoosters, listBoostersOrdered, getBoosterAt, saveBooster, deleteBooster,
   boosterSize, emptyBooster, downloadBooster, importBoosterFile, annotateDb,
   allBoosterTags, hydrateBoosters, salvarNoProjeto, reprintsOf,
-} from '/web/js/boosters.js';
-import { listCustom } from '/web/js/customcards.js';
-import { ordenarPool } from '/web/js/poolordem.js';
-import { inLista1 } from '/web/js/lista1.js';
-import { hydrateCardLists } from '/web/js/cardlists.js';
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
+} from './boosters.js';
+import { listCustom } from './customcards.js';
+import { ordenarPool } from './poolordem.js';
+import { inLista1 } from './lista1.js';
+import { hydrateCardLists } from './cardlists.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
+import { configureCardDetail, showCardDetail } from './carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from '/web/js/filtropainel.js';
+import { montarFiltro } from './filtropainel.js';
 
-import { requireAdmin } from '/web/js/auth.js';
+import { requireAdmin } from './auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -511,7 +511,7 @@ $('btn-import').onclick = async () => {
 
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = '/web/index.html';
+  location.href = 'index.html';
 };
 
 $('booster-select').onchange = (e) => {
@@ -572,7 +572,7 @@ setupDropZone($('pool-zone'), 'pool');
 // ---------------------------------------------------------------- boot
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch (e) {
   $('status').textContent =
     'Não consegui carregar o banco. Rode `npm run dev` a partir da raiz do projeto.';

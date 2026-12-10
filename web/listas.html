@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Listas de cartas — Classic Duels</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
-<link rel="stylesheet" href="/web/css/filtro.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/filtro.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
 
@@ -205,25 +205,25 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { YgoDB } from '/ygo-data/src/ygodb.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
 import {
   hydrateCardLists, fonteDasListas, salvarListas, resolverLista, apagarListaPublicada,
-} from '/web/js/cardlists.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from '/web/js/boosters.js';
-import { ordenarPool } from '/web/js/poolordem.js';
-import { hydrateBanlist, getBanlist } from '/web/js/banlist.js';
-import { perfilAtual } from '/web/js/supabase.js';
+} from './js/cardlists.js';
+import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './js/boosters.js';
+import { ordenarPool } from './js/poolordem.js';
+import { hydrateBanlist, getBanlist } from './js/banlist.js';
+import { perfilAtual } from './js/supabase.js';
 // Segurar a carta abre o efeito dela — mesmo gesto e mesma janela do Deck
 // Builder, do Booster Builder e do Deck Estrutural. Aqui faz ainda mais falta:
 // decidir se uma carta entra no pool permitido é ler o que ela faz.
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
+import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from '/web/js/filtropainel.js';
+import { montarFiltro } from './js/filtropainel.js';
 
-import { requireAdmin } from '/web/js/auth.js';
+import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -530,7 +530,7 @@ $('btn-save').onclick = async () => {
 
 $('btn-home').onclick = () => {
   if (dirty && !confirm('Sair sem salvar? As últimas mudanças serão perdidas.')) return;
-  location.href = '/web/teste.html';
+  location.href = 'teste.html';
 };
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
@@ -541,7 +541,7 @@ window.addEventListener('beforeunload', (e) => {
 injectHoldStyles();   // o anel de progresso do "segurar"
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
   // A janela de detalhes usa este índice; o `cards.json` completo (~14 MB, onde
   // mora o texto do efeito) só é buscado no primeiro detalhe aberto.
   configureCardDetail({ db });
@@ -588,7 +588,7 @@ aplicarFiltros();
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

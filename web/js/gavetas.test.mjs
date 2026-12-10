@@ -46,10 +46,10 @@ function elemento(tag) {
 globalThis.document = { createElement: elemento };
 
 // ------------------------------------------------------ a carteira de mentira
-// `gavetas.js` importa `wallet.js` pelo caminho ABSOLUTO do navegador
-// (`/web/js/wallet.js`), que em Node não resolve — e importar a carteira de
+// `gavetas.js` importa `wallet.js` (`./wallet.js`), e importar a carteira de
 // verdade arrastaria o Supabase junto, para responder uma pergunta que este
-// teste não faz (o ✔ de "você tem" é assunto da coleção, não do gesto).
+// teste não faz (o ✔ de "você tem" é assunto da coleção, não do gesto). E o
+// módulo é carregado de uma `data:` URL, onde um import relativo não resolve.
 //
 // Então o módulo é carregado com a linha do import TROCADA por dois retornos
 // fixos. O `assert` no meio é o que impede o teste de virar um espelho vazio no
@@ -57,7 +57,7 @@ globalThis.document = { createElement: elemento };
 // arquivo carregado seria outro.
 const fonte = readFileSync(new URL('./gavetas.js', import.meta.url), 'utf8');
 const trocado = fonte.replace(
-  /^import \{[^}]*\} from '\/web\/js\/wallet\.js';$/m,
+  /^import \{[^}]*\} from '\.\/wallet\.js';$/m,
   'const ownsCard = () => false, ownedCount = () => 0;');
 assert.notEqual(trocado, fonte,
   'o import de wallet.js mudou de forma — conserte a troca aqui, senao o teste roda no arquivo errado');
@@ -167,14 +167,14 @@ t('quem usa o modulo tambem carrega o CSS dele', () => {
 
   const telas = readdirSync(JS)
     .filter((f) => f.endsWith('.js'))
-    .filter((f) => /from '\/web\/js\/gavetas\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
+    .filter((f) => /from '\.\/gavetas\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
   assert.ok(telas.length >= 2,
     `so ${telas.length} modulo(s) importam as gavetas — a varredura cegou`);
 
   const paginas = readdirSync(DIR).filter((f) => f.endsWith('.html'));
   let checadas = 0;
   for (const tela of telas) {
-    const usa = new RegExp(`src="/web/js/${tela.replace('.', '\\.')}"`);
+    const usa = new RegExp(`src="js/${tela.replace('.', '\\.')}"`);
     for (const p of paginas) {
       const html = readFileSync(new URL(p, DIR), 'utf8');
       if (!usa.test(html)) continue;

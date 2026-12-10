@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Criar item</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   .wrap { width: min(1000px, 94vw); margin: 0 auto; padding: 18px 0 60px; }
 
@@ -155,14 +155,14 @@
   </div>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
-import { requireAdmin } from '/web/js/auth.js';
-import { downscaleDataUrl } from '/web/js/customcards.js';
+import { requireAdmin } from './js/auth.js';
+import { downscaleDataUrl } from './js/customcards.js';
 import {
   catalogo, salvarItem, apagarItem, slug,
   OPCOES_DE_TIPO, ROTULO_DO_TIPO, ehIcone,
-} from '/web/js/itens.js';
+} from './js/itens.js';
 
 await requireAdmin();
 
@@ -189,8 +189,8 @@ function pintarTipo() {
 $('tipo').onchange = pintarTipo;
 pintarTipo();
 
-$('btn-icones').onclick = () => (location.href = '/web/icones.html');
-$('btn-voltar').onclick = () => (location.href = '/web/teste.html');
+$('btn-icones').onclick = () => (location.href = 'icones.html');
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
 
 // -------------------------------------------------------------- a imagem
 $('arquivo').onchange = async () => {
@@ -321,7 +321,7 @@ async function pintarLista() {
 
 await pintarLista();
 </script>
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

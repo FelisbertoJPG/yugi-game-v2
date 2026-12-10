@@ -16,10 +16,10 @@
  * que a trilha usa para desenhar. Duas cópias divergiriam em silêncio, e o
  * sintoma seria "ordenei e no jogo está diferente".
  */
-import { NPCS, hydrateCustomNpcs, loadNpcDecks, getNpcActiveDeck, listCampaignNames } from '/web/js/npcs.js';
-import { ordenarCampanha } from '/web/js/trilhaordem.js';
-import { pullFile, pushFile, aoGravar } from '/web/js/projectstore.js';
-import { requireAdmin } from '/web/js/auth.js';
+import { NPCS, hydrateCustomNpcs, loadNpcDecks, getNpcActiveDeck, listCampaignNames } from './npcs.js';
+import { ordenarCampanha } from './trilhaordem.js';
+import { pullFile, pushFile, aoGravar } from './projectstore.js';
+import { requireAdmin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 const ART = (id) => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
@@ -179,7 +179,7 @@ function trocarCampanha(passo) {
 // A trava de verdade é a RLS do servidor. Ver requireAdmin() em auth.js.
 if (!(await requireAdmin())) throw new Error('Área de Teste: só admin');
 
-$('btn-voltar').onclick = () => { location.href = '/web/teste.html'; };
+$('btn-voltar').onclick = () => { location.href = 'teste.html'; };
 $('camp-ant').onclick = () => trocarCampanha(-1);
 $('camp-prox').onclick = () => trocarCampanha(1);
 $('btn-publicar').onclick = publicar;

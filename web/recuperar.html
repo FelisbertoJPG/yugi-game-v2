@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Recuperar senha</title>
-<link rel="icon" href="/web/img/icone.png">
-<link rel="stylesheet" href="/web/css/ui.css">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
 <style>
   body {
     display: flex; align-items: center; justify-content: center;
@@ -67,7 +67,7 @@
   </div>
 </div>
 
-<script type="module" src="/web/js/bootguard.js"></script>
+<script type="module" src="js/bootguard.js"></script>
 <script type="module">
 /**
  * Destino do link de recuperação que o Supabase manda por e-mail.
@@ -80,11 +80,11 @@
  * A sessão que chega por aqui já autentica: trocar a senha é um `PUT` em
  * `/auth/v1/user`, sem precisar da senha antiga (que é justamente a esquecida).
  */
-import { sessaoDoHash, trocarSenha, contaAtual } from '/web/js/auth.js';
+import { sessaoDoHash, trocarSenha, contaAtual } from './js/auth.js';
 
 const $ = (id) => document.getElementById(id);
-const HOME = '/web/index.html';
-const LOGIN = '/web/login.html';
+const HOME = 'index.html';
+const LOGIN = 'login.html';
 
 $('voltar').onclick = () => (location.href = LOGIN);
 
@@ -119,7 +119,7 @@ if (!tipo) {
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
-<script type="module">import { manterVivo } from '/web/js/vivo.js'; manterVivo();</script>
-<script type="module">import { exigirVersao } from '/web/js/versao.js'; exigirVersao();</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

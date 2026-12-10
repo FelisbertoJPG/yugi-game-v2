@@ -16,7 +16,7 @@
  */
 
 import { Deck } from './deck.js';
-import { cabecalhoAuth, req, sessao } from '/web/js/supabase.js';
+import { cabecalhoAuth, req, sessao } from './supabase.js';
 
 const API = '/__decks';
 

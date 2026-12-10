@@ -48,7 +48,9 @@ const AMIGOS = [
 
 // O amigo sem ícone escolhido (o último da lista) cai no padrão do jogo — é o
 // estado de todo jogador novo, e por isso está aqui.
-const arte = (f) => (f ? `/web/img/icones/${f}` : '/web/img/icone.png');
+// Relativo à RAIZ do repositório, onde a bancada é gerada (o jogo escreve
+// `img/…`, relativo a `web/`).
+const arte = (f) => (f ? `web/img/icones/${f}` : 'web/img/icone.png');
 
 const linhas = AMIGOS.map(([nome, on, icone]) => `
       <button class="amigo${on ? ' on' : ''}"${on ? '' : ' disabled'}>
@@ -70,7 +72,7 @@ const html = `<!doctype html>
 <body>
 <div class="home">${corpo
   .replace('<span id="eu-nome">…</span>', '<span id="eu-nome">Felisberto</span>')
-  .replace('src="/web/img/icone.png"', 'src="/web/img/icones/ouro.png"')
+  .replace('src="img/icone.png"', 'src="web/img/icones/ouro.png"')
   .replace('<span class="etiqueta" id="eu-etiqueta"></span>',
            '<span class="etiqueta" id="eu-etiqueta">[22502]</span>')
   .replace('<div class="dp" id="dp">— DP</div>', '<div class="dp" id="dp">5600 DP</div>')

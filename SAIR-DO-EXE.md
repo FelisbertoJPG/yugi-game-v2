@@ -126,7 +126,7 @@ Levantado no código em 10/12/2026:
 | **`/__store`, `/__decks`, `/__boards`** | `projectstore`, `projectdecks`, `projectboards`, `cena.js`, `estrutural.html` | gravam no disco da máquina do admin, além do banco | só o banco (já é tolerante na maior parte; ver F0) |
 | **Lua do Card Builder no corpo do `/start`** | `duel.html` → `customCards` | o motor roda o Lua que o navegador mandou (só de chamada local) | **nunca do corpo**: a arena lê de `cartas_custom` |
 | **o `payload.zip`** (`store/` e `decks/` como semente) | o `.exe` | a primeira instalação do Game Local | não se aplica: a URL é sempre o último deploy (um service worker pode vir depois) |
-| **580 caminhos absolutos** (`/web/…`, `/ygo-data/…`, `/store/…`) | 76 arquivos de `web/` (medido em 10/12) | funcionam porque o `.exe` e o `npm run dev` servem na raiz | o GitHub Pages serve em `/yugi-game-v2/`: **viram relativos** (F0), como o MMO já faz |
+| ~~**580 caminhos absolutos**~~ (`/web/…`, `/ygo-data/…`) | ✅ **feito em 10/12**: 557 trocas em 67 arquivos, mais o link de recuperar senha | funcionavam porque o `.exe` e o `npm run dev` servem na raiz | o GitHub Pages serve em `/yugi-game-v2/`: **viraram relativos** (F0), como o MMO já faz; `caminhos.test.mjs` reprova o absoluto novo |
 | **`logs/duel-server.log`** | o motor | log em disco ao lado do exe | a saída do processo (o disco do host some) |
 
 O que o navegador precisa receber é pouco: `web/` (432 arquivos, 18 MB, dos
@@ -230,14 +230,25 @@ todas — ele não sai de cena (F5).
   (`ARENA_PADRAO`) sem varrer `localhost:8770…`, `vivo.js` não bate e
   `versao.js` não pergunta ao `/__versao`. `hospedagem.test.mjs` (12 testes)
   prova os dois lados, cada um com o par CONTROLE do outro endereço.
-- **Os 580 caminhos absolutos viram relativos.** Toda página mora em `web/*.html`
-  (nenhuma em subpasta), então a regra é uma só: na página, `/web/js/x.js` →
-  `js/x.js` e `/ygo-data/…` → `../ygo-data/…`; num módulo, o `import` vira
-  `./x.js`, e o `fetch` — que resolve contra a PÁGINA, não contra o módulo —
-  vira `../ygo-data/…` (vale de qualquer página, porque todas estão no mesmo
-  nível). Feito por script e guardado por uma varredura em Node que reprova
-  caminho absoluto novo; as varreduras que procuram `'/web/js/…'` no fonte
-  (`vivo.test.mjs` é uma) mudam junto.
+- ✅ **Os caminhos absolutos viraram relativos** (10/12/2026): 557 trocas em
+  67 arquivos, por script. Toda página mora em `web/*.html` (nenhuma em
+  subpasta), então a regra é uma só: na página, `/web/js/x.js` → `./js/x.js` e
+  `/ygo-data/…` → `../ygo-data/…`; num módulo, o `import` vira `./x.js` (ou
+  `../../ygo-data/…`, contado a partir do MÓDULO), e o `fetch`/`location.href`
+  — que resolvem contra a PÁGINA — viram `../ygo-data/…` e `deck.html` (valem de
+  qualquer página, porque todas estão no mesmo nível); o `url()` de uma folha
+  conta a partir dela (`../assets/…`). O link do e-mail de recuperar senha era
+  montado de `location.origin + '/web/recuperar.html'` e hoje é
+  `new URL('recuperar.html', location.href)`. As rotas `/__store`, `/__decks`,
+  `/__vivo`, `/__update` continuam absolutas: são API do `.exe`, não arquivos.
+  **`web/js/caminhos.test.mjs`** (9 testes) guarda tudo isso: nenhum absoluto
+  novo, nenhuma página em subpasta, e todo import, `src`/`href`, `url()` e
+  `.html` de navegação apontando para um arquivo que EXISTE, com a grafia exata
+  (o Pages diferencia maiúscula). As 15 suítes que procuravam `'/web/js/…'` no
+  fonte mudaram junto, com as contagens de teste iguais às de antes; as
+  bancadas da home e da revelação também. O banco (`conteudo`, `icones`,
+  `itens`, `perfis.aparencia`) e o `store/`/`boards/`/`decks/` foram conferidos:
+  nenhum guarda caminho absoluto.
 - **A trava de versão NÃO precisa mudar agora.** Ela está em `avisar` desde
   24/08 (`versao_minima`: `exe ≥ 0.16.0`), e em `avisar` nem `iniciar_duelo`
   barra nem a tela sobe parede — o cliente web, que manda `exe` vazio, passa.
@@ -294,8 +305,10 @@ todas — ele não sai de cena (F5).
   dispensa o Jekyll (que ignora pastas começando com `_`). Endereço:
   `https://felisbertojpg.github.io/yugi-game-v2/web/index.html`, com um
   `index.html` na raiz do artefato redirecionando para lá.
-- **Supabase Auth**: a URL nova entra em *Site URL* e *Redirect URLs*. Sem
-  isso, o link de "recuperar senha" do e-mail aponta para lugar nenhum.
+- **Supabase Auth**: a URL nova entra em *Site URL* e *Redirect URLs* — a de
+  recuperar senha é `https://felisbertojpg.github.io/yugi-game-v2/web/recuperar.html`
+  (o `login.html` a monta relativa à página desde a F0). Sem isso, o link de
+  "recuperar senha" do e-mail cai na Site URL.
 - **CORS da arena** só para `https://felisbertojpg.github.io` (o origin não
   leva o caminho do projeto; hoje é `*`, porque era localhost).
 - **Tela de "acordando o servidor…"** antes do primeiro `/start`, se a arena
@@ -397,7 +410,7 @@ maior de opções além do Render"*.
 | decisão | escolhido | o que ficou de fora, e por quê |
 |---|---|---|
 | **onde a arena roda** | **Render grátis**, como o MMO: custo zero, dorme após 15 min (o primeiro duelo espera ~1 min), região Virginia (~130 ms de ida e volta a partir do Brasil) | Fly.io São Paulo (~20 ms, sempre ligado, ~US$ 3–5/mês). A imagem Docker é a mesma nos dois: trocar depois é mudar de painel e o `ARENA_PADRAO` |
-| **onde o front fica** | **GitHub Pages**, como o MMO (o repositório é público, então sai de graça) | Cloudflare Pages, que serviria na raiz sem mexer nos caminhos. Com o Pages os caminhos viram relativos (F0), o que um domínio próprio futuro também aceitaria |
+| **onde o front fica** | **GitHub Pages**, como o MMO (o repositório é público, então sai de graça) | Cloudflare Pages, que serviria na raiz sem mexer nos caminhos. Com o Pages os caminhos viraram relativos (F0, feito), o que um domínio próprio futuro também aceita |
 | **os modos** | **Game Local** (o `.exe` de hoje, com conta e sem mudar regra) e **Jogar no Servidor** (a URL, com outros players). O celular só tem o servidor (F5) | duas versões anteriores do mesmo dia: "o `.exe` aposentado de vez" e "um offline sem conta, no `.exe` e no navegador" |
 | **vários servidores** | **depois** (F6), com teto de jogadores por servidor | — |
 | **a refatoração do front** | **depois, como a F3** | refatorar antes da URL existir seria refatorar sem poder abrir no celular |
@@ -419,7 +432,9 @@ duelo. O que pesa no Render grátis é a espera de ~1 min para acordar.
   existe (`OQ-FALTOU.md` §2).
 - **`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`** numa imagem sem locales.
 - **Linux diferencia maiúscula de minúscula; o Windows não.** Um
-  `/web/js/Builder.js` que funciona hoje quebra no host. O MMO tem a mesma
+  `js/Builder.js` que funciona hoje quebra no host — no Render e no Pages. Do
+  lado do front, `caminhos.test.mjs` confere a grafia de todo caminho; do lado
+  do motor (os `.lua`, o `cards.cdb`) não há varredura ainda. O MMO tem a mesma
   regra escrita no CLAUDE.md dele.
 - **O disco do host some** (Render). Log vai para a saída, e nada de estado em
   arquivo.
@@ -450,6 +465,9 @@ select prosrc like '%arena%' as sabe_da_arena
 ```bash
 # onde o jogo acha que está, e o que muda na URL pública
 node web/js/hospedagem.test.mjs
+
+# todo caminho do front é relativo e aponta para um arquivo que existe
+node web/js/caminhos.test.mjs
 
 # o que ainda pede o .exe no front (deve sobrar só o que o modo .exe usa)
 rg -n "/__(versao|vivo|update|store|decks|boards)|localhost:8770" web --glob '!pecas/**'

@@ -185,8 +185,8 @@ t('VARREDURA reconhece o caso RUIM: a janela do Cemiterio so de leitura, como er
 });
 
 t('o duel.html importa ESTA regra (nada de copia propria da reparticao)', () => {
-  assert.match(DUEL, /import\s*\{[^}]*ofertasPorLugar[^}]*\}\s*from '\/web\/js\/ofertas\.js'/);
-  assert.match(DUEL, /import\s*\{[^}]*quantasOfertasEm[^}]*\}\s*from '\/web\/js\/ofertas\.js'/);
+  assert.match(DUEL, /import\s*\{[^}]*ofertasPorLugar[^}]*\}\s*from '\.\/js\/ofertas\.js'/);
+  assert.match(DUEL, /import\s*\{[^}]*quantasOfertasEm[^}]*\}\s*from '\.\/js\/ofertas\.js'/);
 });
 
 console.log('\nrotulo de cada linha');

@@ -251,9 +251,9 @@ export const caminhoDaCena = (nome) => `/__store/${arquivoDaCena(nome)}`;
 /** Um nome de cena: slug curto, porque ele vira nome de arquivo. */
 export const ehNomeDeCena = (v) => typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,30}$/.test(v);
 
-export const CATALOGO = '/web/pecas/catalogo.json';
-export const caminhoDaPeca = (id) => `/web/pecas/p/${id}.json`;
-export const caminhoDaTextura = (slug) => `/web/pecas/tex/${slug}.png`;
+export const CATALOGO = 'pecas/catalogo.json';
+export const caminhoDaPeca = (id) => `pecas/p/${id}.json`;
+export const caminhoDaTextura = (slug) => `pecas/tex/${slug}.png`;
 
 // ===========================================================================
 // GRUDAR NA GRADE, EMPILHAR E COLIDIR

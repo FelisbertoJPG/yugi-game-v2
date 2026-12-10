@@ -25,16 +25,16 @@
  * > escolha não depende de desenhar. Uma página que morre inteira porque o 3D
  * > não subiu é pior do que uma sem prévia.
  */
-import * as THREE from '/web/vendor/three/three.module.min.js';
-import { requireLogin } from '/web/js/auth.js';
-import { contaAtual, req } from '/web/js/supabase.js';
-import { NPCS, hydrateCustomNpcs } from '/web/js/npcs.js';
-import { coresPara } from '/web/js/actors.js';
-import { normalizar, paraGravar } from '/web/js/aparencia.js';
-import { prepararModelos } from '/web/js/modelos.js';
-import { criarBoneco, ALTURA } from '/web/js/boneco3d.js';
-import { catalogoDe, acharPersonagem, PERSONAGEM_PADRAO } from '/web/js/personagens.js';
-import { prepararPersonagens, estadoDosPersonagens } from '/web/js/personagens3d.js';
+import * as THREE from '../vendor/three/three.module.min.js';
+import { requireLogin } from './auth.js';
+import { contaAtual, req } from './supabase.js';
+import { NPCS, hydrateCustomNpcs } from './npcs.js';
+import { coresPara } from './actors.js';
+import { normalizar, paraGravar } from './aparencia.js';
+import { prepararModelos } from './modelos.js';
+import { criarBoneco, ALTURA } from './boneco3d.js';
+import { catalogoDe, acharPersonagem, PERSONAGEM_PADRAO } from './personagens.js';
+import { prepararPersonagens, estadoDosPersonagens } from './personagens3d.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -62,8 +62,8 @@ if (meuId) {
 }
 let minhaAparencia = normalizar(aparenciaSalva, meuId);
 
-$('btn-home').onclick = () => { location.href = '/web/index.html'; };
-$('btn-mundo').onclick = () => { location.href = '/web/mundo3d.html'; };
+$('btn-home').onclick = () => { location.href = 'index.html'; };
+$('btn-mundo').onclick = () => { location.href = 'mundo3d.html'; };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('btn-home').click(); });
 
 // A arte modelada. Sem ela não há personagem para escolher — e isso é um

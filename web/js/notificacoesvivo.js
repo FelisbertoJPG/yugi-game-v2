@@ -18,12 +18,12 @@
  * devolve o que chegou nos últimos 10 minutos); reimplementar isso a partir da
  * linha crua faria a tela mentir sobre um desafio já expirado.
  */
-import { SUPABASE_URL, SUPABASE_KEY, tokenValido } from '/web/js/supabase.js';
+import { SUPABASE_URL, SUPABASE_KEY, tokenValido } from './supabase.js';
 import {
   meusDesafios, amigos, aceitarDesafio, recusarDesafio, responderAmizade,
-} from '/web/js/multiplayer.js';
-import { ouvirMudancas } from '/web/js/realtime.js';
-import { montarNotificacoes, novidades, paraDesafio, paraAmizade } from '/web/js/notificacoes.js';
+} from './multiplayer.js';
+import { ouvirMudancas } from './realtime.js';
+import { montarNotificacoes, novidades, paraDesafio, paraAmizade } from './notificacoes.js';
 
 /** Intervalo da consulta de reserva. Ver o cabeçalho: ela é o seguro. */
 export const RESERVA_MS = 15_000;
@@ -137,7 +137,7 @@ export async function aceitar(n, deck = null) {
     if (!deck) return { ok: false, erro: 'escolha um deck para aceitar o duelo', ir: null };
     const r = await aceitarDesafio(n.partida, deck);
     return r.ok
-      ? { ok: true, erro: null, ir: `/web/duel.html?partida=${encodeURIComponent(n.partida)}` }
+      ? { ok: true, erro: null, ir: `duel.html?partida=${encodeURIComponent(n.partida)}` }
       : { ok: false, erro: r.erro, ir: null };
   }
 

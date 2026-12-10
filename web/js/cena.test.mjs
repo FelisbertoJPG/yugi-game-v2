@@ -197,7 +197,7 @@ teste('os caminhos são os que o servidor JÁ serve (sem rota nova)', () => {
   // `/__store/` existe nos dois back-ends; uma rota nova teria de ser escrita
   // duas vezes, e divergir entre elas grava no dev e falha no jogo instalado
   assert.equal(caminhoDaCena('praca'), '/__store/cena-praca.json');
-  assert.equal(caminhoDaPeca('bg-01-01-02'), '/web/pecas/p/bg-01-01-02.json');
+  assert.equal(caminhoDaPeca('bg-01-01-02'), 'pecas/p/bg-01-01-02.json');
 });
 
 teste('nome de cena vira NOME DE ARQUIVO, então é slug ou nada', () => {

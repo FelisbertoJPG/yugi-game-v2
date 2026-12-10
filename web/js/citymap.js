@@ -14,7 +14,7 @@
  * Convenção: prédio tem a porta EMBAIXO, então caminho de terra sempre desce da
  * porta até a rua.
  */
-import { TILE, PROPS, AGUA } from '/web/js/tileset.js';
+import { TILE, PROPS, AGUA } from './tileset.js';
 
 /** A cidade inicial — praça com fonte, avenidas em cruz, lago e a arena. */
 const CIDADE = {

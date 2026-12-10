@@ -16,8 +16,8 @@
  * no banco seria decoração.
  */
 
-import { req, sessao } from '/web/js/supabase.js';
-import { selo } from '/web/js/versao.js';
+import { req, sessao } from './supabase.js';
+import { selo } from './versao.js';
 
 const KEY_CACHE = 'ygo:wallet-cache';
 

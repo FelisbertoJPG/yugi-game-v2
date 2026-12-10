@@ -91,7 +91,7 @@ teste('sem destino, a tela faz a carta SUMIR NO LUGAR (nunca nada)', () => {
 });
 
 teste('a tela usa o módulo — a regra não voltou a morar dentro do duel.html', () => {
-  assert.match(duel, /from '\/web\/js\/movimento\.js'/);
+  assert.match(duel, /from '\.\/js\/movimento\.js'/);
   assert.match(duel, /rectDoLugar\(lugarDaCarta\(ev\.controller, ev\.loc, ev\.seq\), from\)/);
   // A compra passou a usar a MESMA conta do meio da fileira. Duas contas para o
   // mesmo ponto se desencontram no primeiro ajuste, e o sintoma seria a carta

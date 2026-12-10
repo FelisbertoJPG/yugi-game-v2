@@ -12,7 +12,7 @@
  * rede que caiu uma vez não pode deixar a busca por texto morta até o F5.
  */
 
-const URL_TEXTOS = '/ygo-data/data/cards.json';
+const URL_TEXTOS = '../ygo-data/data/cards.json';
 
 let promessa = null;
 let originais = null;   // id → texto como está no banco

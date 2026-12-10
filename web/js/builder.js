@@ -5,53 +5,53 @@
  * filtro. Carrega só o índice (~2 MB); o `cards.json` completo (~14 MB) entra
  * sob demanda, na primeira vez que alguém pede o detalhe de uma carta.
  */
-import { YgoDB } from '/ygo-data/src/ygodb.js';
-import { Deck, RULES, isExtraDeck } from '/web/js/deck.js';
+import { YgoDB } from '../../ygo-data/src/ygodb.js';
+import { Deck, RULES, isExtraDeck } from './deck.js';
 import {
   listDecks, saveDeck, deleteDeck, getActiveIndex, setActiveIndex,
   downloadYdk, importYdk, hydrateDecks,
-} from '/web/js/storage.js';
+} from './storage.js';
 // Só a LEITURA das cartas importadas de um card maker: o "＋ carta" que as
 // criava saiu (09/12/2026) — carta nova nasce no Card Builder.
-import { listCustom } from '/web/js/customcards.js';
+import { listCustom } from './customcards.js';
 import {
   getNpc, getNpcState, getNpcDeckAt, getNpcDecks, saveNpcDeckAt, loadNpcDecks,
   hydrateCustomNpcs,
-} from '/web/js/npcs.js';
-import { CEREBROS, normalizarCerebro } from '/web/js/decksnpc.js';
-import { inLista1 } from '/web/js/lista1.js';
-import { hydrateCardLists, getCardList, foraDaLista } from '/web/js/cardlists.js';
+} from './npcs.js';
+import { CEREBROS, normalizarCerebro } from './decksnpc.js';
+import { inLista1 } from './lista1.js';
+import { hydrateCardLists, getCardList, foraDaLista } from './cardlists.js';
 // A raridade tambem vem dos Decks Estruturais, nao so' dos boosters — a mesma
 // ordem do servidor (`raridade_da_carta`, migration 0019).
-import { listarEstruturaisEx } from '/web/js/estruturais.js';
-import { raridadesDosEstruturais } from '/web/js/ydk.js';
-import { montarAuto } from '/web/js/automontagem.js';
-import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from '/web/js/banlist.js';
-import { selosDaBanlist, textoDaBanlist } from '/web/js/selobanlist.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from '/web/js/boosters.js';
-import { ordenarPool } from '/web/js/poolordem.js';
+import { listarEstruturaisEx } from './estruturais.js';
+import { raridadesDosEstruturais } from './ydk.js';
+import { montarAuto } from './automontagem.js';
+import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './banlist.js';
+import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
+import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './boosters.js';
+import { ordenarPool } from './poolordem.js';
 // A ordem DENTRO do deck (Ritual → Efeito → Normal → Magia → Armadilha, e as
 // de 3 cópias na frente). Mora fora daqui porque erra calada: carta na gaveta
 // errada continua sendo um deck plausível.
-import { ordenarDeck, jaOrganizado } from '/web/js/organizardeck.js';
+import { ordenarDeck, jaOrganizado } from './organizardeck.js';
 import {
   carregarDrops, salvarDrops, dropsDoDeck, chancesDe, totalDoPool, poolVazio,
   RARIDADES, MAX_DROPS, planoRapido, chanceDoIcone,
   bonusVazio, normalizarBonus, MAX_COPIAS_BONUS,
-} from '/web/js/drops.js';
-import { ownsCard, ownedCount, hydrateWallet } from '/web/js/wallet.js';
+} from './drops.js';
+import { ownsCard, ownedCount, hydrateWallet } from './wallet.js';
 // O ícone como prêmio de vitória: a lista sai do catálogo publicado, e quem
 // sorteia é o servidor (`premiar_vitoria`, migration 0038).
-import { catalogo as catalogoDeIcones, caminhoDoIcone } from '/web/js/icones.js';
-import { requireLogin, requireAdmin } from '/web/js/auth.js';
-import { perfilAtual } from '/web/js/supabase.js';
-import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
-import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
-import { carregarCartasDoBuilder } from '/web/js/cartasdobuilder.js';
+import { catalogo as catalogoDeIcones, caminhoDoIcone } from './icones.js';
+import { requireLogin, requireAdmin } from './auth.js';
+import { perfilAtual } from './supabase.js';
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
+import { configureCardDetail, showCardDetail } from './carddetail.js';
+import { carregarCartasDoBuilder } from './cartasdobuilder.js';
 // A barra de filtros (busca, famílias, filtro detalhado, lupa): a mesma das
 // cinco telas que montam coisa com carta.
-import { montarFiltro } from '/web/js/filtropainel.js';
-import { carregarTextos as carregarTextosDoBanco } from '/web/js/textoscartas.js';
+import { montarFiltro } from './filtropainel.js';
+import { carregarTextos as carregarTextosDoBanco } from './textoscartas.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_RENDER = 240;
@@ -492,7 +492,7 @@ function enterNpcModeUI() {
   renderCover();
 
   $('npc-back').onclick = () => {
-    if (confirmDiscard()) location.href = '/web/npcs.html';
+    if (confirmDiscard()) location.href = 'npcs.html';
   };
   // salva o deck atual do NPC como um deck SEU (ex.: "joey 1"). Vira deck do
   // JOGADOR — o "ignorar banlist" do NPC não viaja junto, checa sem essa liberdade.
@@ -1609,7 +1609,7 @@ $('btn-import').onclick = async () => {
 
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = '/web/index.html';
+  location.href = 'index.html';
 };
 
 // Limpar deck: tira todas as cartas (Main + Extra), mas mantém o deck aberto.
@@ -1697,7 +1697,7 @@ window.addEventListener('beforeunload', (e) => {
 // ---------------------------------------------------------------- boot
 
 try {
-  db = await YgoDB.load('/ygo-data/data', { full: false });
+  db = await YgoDB.load('../ygo-data/data', { full: false });
 } catch (e) {
   $('status').textContent =
     'Não consegui carregar o banco. Rode `npm run dev` a partir da raiz do projeto.';

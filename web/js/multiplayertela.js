@@ -5,11 +5,11 @@
  * camada fina que chama). Quando algo é recusado, a mensagem que aparece é a que
  * o Postgres escreveu, porque ela foi redigida para ser lida por gente.
  */
-import { requireLogin } from '/web/js/auth.js';
-import * as mp from '/web/js/multiplayer.js';
+import { requireLogin } from './auth.js';
+import * as mp from './multiplayer.js';
 // Estar nesta tela conta como estar jogando: sem bater o ponto aqui, quem
 // espera um adversario aparece OFFLINE na lista de amigos e ninguem o chama.
-import { baterPonto } from '/web/js/presenca.js';
+import { baterPonto } from './presenca.js';
 
 const $ = (id) => document.getElementById(id);
 const texto = (s) => document.createTextNode(String(s ?? ''));
@@ -180,7 +180,7 @@ function pintarDesafios(lista) {
 /** A sala fechou: os dois entram no mesmo duelo. */
 function entrarNoDuelo(partida) {
   if (!partida) { avisar('aviso-sala', 'sala sem id — nao consegui abrir o duelo'); return; }
-  location.href = `/web/duel.html?partida=${encodeURIComponent(partida)}`;
+  location.href = `duel.html?partida=${encodeURIComponent(partida)}`;
 }
 
 // ---------------------------------------------------------------- a partida
@@ -333,7 +333,7 @@ async function boot() {
     await pintarPartida();
   });
 
-  $('btn-voltar').addEventListener('click', () => { location.href = '/web/index.html'; });
+  $('btn-voltar').addEventListener('click', () => { location.href = 'index.html'; });
 
   await pintarAmigos();
   await pintarPartida();

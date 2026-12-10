@@ -51,14 +51,17 @@ const ctx = {
   slug: (x) => String(x).normalize('NFD').replace(/\p{Diacritic}/gu, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'estrutural',
   fetch: (url, opts) => { gravou.push({ url, corpo: JSON.parse(opts.body) }); return respostaDoDisco(); },
+  // `.exe`/dev por padrão; os casos da URL trocam para `false`.
+  temDisco: () => haDisco,
 };
+let haDisco = true;
 
 /** O que o `arquivarRascunho` mandou para `/__store/`, e como o disco respondeu. */
 let gravou = [];
 let respostaDoDisco = async () => ({ ok: true, json: async () => ({ ok: true }) });
 
 const fabrica = new Function('ctx', `
-  const { $, total, msg, pintarDeck, pintarPool, slug, fetch } = ctx;
+  const { $, total, msg, pintarDeck, pintarPool, slug, fetch, temDisco } = ctx;
   let idAtual = ctx.idAtual, quantidades = ctx.quantidades, raridades = ctx.raridades;
   ${bloco}
   return {
@@ -168,6 +171,66 @@ await t('disco recusando (ok:false) tambem preserva o rascunho', async () => {
   respostaDoDisco = async () => ({ ok: true, json: async () => ({ ok: true }) });
   ok(r === null, 'devia dizer que nao arquivou');
   ok(localStorage.getItem('ygo:estrutural:rascunho') !== null, 'perdeu o rascunho numa recusa');
+});
+
+// ------------------------------------------------- na URL não há disco
+//
+// Deixar o rascunho na chave de sempre não basta ali: ela é UMA só, e o próximo
+// trabalho nesta tela a sobrescreve — o backup morreria na primeira edição. Ele
+// vai para uma chave PRÓPRIA deste navegador, e nada bate no disco.
+
+/** As chaves de backup que este navegador guardou. */
+const backups = () => [...loja.keys()].filter((k) => k.startsWith('ygo:estrutural:bkp/'));
+
+await t('na URL: nada vai ao disco, o rascunho vai para uma chave propria', async () => {
+  for (const k of backups()) loja.delete(k);
+  gravou = [];
+  haDisco = false;
+  campos.nome.value = 'Deck do Dragao Branco';
+  api.por({ 46986414: 3 }, { 46986414: 'UR' });
+  api.salvarRascunho();
+
+  const arquivo = await api.arquivarRascunho();
+  haDisco = true;
+
+  ok(gravou.length === 0, 'bateu no disco na URL: ' + gravou.map((g) => g.url).join(', '));
+  ok(/^bkp\/estrutural-deck-do-dragao-branco-\d/.test(arquivo), 'nome: ' + arquivo);
+  ok(backups().length === 1, 'devia haver um backup no navegador, ha ' + backups().length);
+  const guardado = JSON.parse(loja.get(`ygo:estrutural:${arquivo}`));
+  ok(guardado.quantidades['46986414'] === 3, 'o backup perdeu as cartas');
+  ok(typeof guardado.arquivadoEm === 'string', 'sem carimbo de arquivamento');
+  ok(localStorage.getItem('ygo:estrutural:rascunho') === null, 'deixou o rascunho na chave que a proxima edicao sobrescreve');
+});
+
+await t('na URL: o proximo trabalho NAO sobrescreve o backup', async () => {
+  haDisco = false;
+  campos.nome.value = 'Outro deck';
+  api.por({ 89631139: 2 }, {});
+  api.salvarRascunho();                         // a edição seguinte na tela
+  const segundo = await api.arquivarRascunho(); // e o boot seguinte
+  haDisco = true;
+
+  ok(backups().length === 2, 'os dois backups deviam existir, ha ' + backups().length);
+  ok(backups().some((k) => JSON.parse(loja.get(k)).quantidades['46986414'] === 3),
+    'o primeiro backup foi sobrescrito');
+  ok(segundo && segundo.includes('outro-deck'), 'segundo: ' + segundo);
+});
+
+await t('na URL, sem espaco no navegador: o rascunho FICA onde estava', async () => {
+  haDisco = false;
+  api.por({ 46986414: 1 }, {});
+  api.salvarRascunho();
+  const real = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = (k, v) => {
+    if (k.startsWith('ygo:estrutural:bkp/')) throw new Error('QuotaExceededError');
+    return real(k, v);
+  };
+  const r = await api.arquivarRascunho();
+  globalThis.localStorage.setItem = real;
+  haDisco = true;
+
+  ok(r === null, 'devia dizer que nao arquivou');
+  ok(localStorage.getItem('ygo:estrutural:rascunho') !== null, 'APAGOU o unico backup por falta de espaco');
 });
 
 await t('rascunho corrompido nao explode, so devolve null', () => {

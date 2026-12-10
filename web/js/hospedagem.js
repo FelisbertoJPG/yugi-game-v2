@@ -55,3 +55,25 @@ export function ondeEstou(loc = globalThis.location) {
 
 /** A página veio de um host estático (o motor é a arena, sem rotas `/__*`)? */
 export const ehWeb = (loc) => ondeEstou(loc) === 'web';
+
+/**
+ * **Há um DISCO nosso atrás desta página?** — as rotas `/__store`, `/__decks` e
+ * `/__boards` do `.exe`/`npm run dev`, que gravam os arquivos versionados no git.
+ *
+ * É a pergunta que `projectstore.js`, `projectdecks.js`, `projectboards.js` e o
+ * rascunho do Estrutural fazem ANTES de tocar no disco. Na URL a resposta é não,
+ * e as consequências de perguntar ao disco assim mesmo eram todas caladas:
+ *
+ *   • o 404 do GitHub Pages em `/__store/banlist.json` é lido como "o servidor
+ *     respondeu: o arquivo não existe" (`alcancou: true`) — e isso DESTRAVA a
+ *     publicação de um estado que a máquina inventou, por cima do banco;
+ *   • `canWrite()` dizia "sem servidor" e `storage.js` usava isso para desistir
+ *     dos decks do JOGADOR, que moram no banco: na URL eles nem carregavam nem
+ *     salvavam;
+ *   • a publicação recusada caía no "baixa o arquivo" — no editor de tabuleiro, a
+ *     cada salvamento automático;
+ *   • cada POST levava o token do Supabase no cabeçalho para o github.io.
+ *
+ * Sem disco não é erro: é a hospedagem. Quem conclui é o BANCO.
+ */
+export const temDisco = (loc) => ondeEstou(loc) === 'local';

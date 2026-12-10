@@ -1,10 +1,13 @@
 /**
  * Persistência dos decks do JOGADOR.
  *
- * A verdade mora em `decks/player/*.ydk`, versionado no git — igual a carteira
- * (`store/wallet.json`) e aos decks de NPC. O `localStorage` é só a cópia de
- * trabalho, rápida e síncrona; ele NÃO acompanha você para outra máquina nem
- * sobrevive a uma limpeza de dados do navegador, então nunca pode ser a fonte.
+ * A verdade mora no BANCO (`decks_jogador`, gravado só por `salvar_deck`, que
+ * confere cada carta contra a sua coleção) — já foi `decks/player/*.ydk`, e por
+ * isso o resto do código ainda chama o deck pelo "caminho" `player/<nome>.ydk`.
+ * O `localStorage` é só a cópia de trabalho, rápida e síncrona; ele NÃO
+ * acompanha você para outra máquina nem sobrevive a uma limpeza de dados do
+ * navegador, então nunca pode ser a fonte. Nada aqui depende de disco: o mesmo
+ * código vale no `.exe` e na URL.
  *
  * Isso já foi diferente: por muito tempo o deck do jogador era o único dado do
  * jogo que só existia no navegador. O sintoma era mudar de máquina, levar a
@@ -17,8 +20,9 @@
  */
 import { Deck } from './deck.js';
 import {
-  canWrite, listProjectDecks, saveProjectDeck, deleteProjectDeck, playerDeckPath,
+  lerDecksDoJogador, saveProjectDeck, deleteProjectDeck, playerDeckPath,
 } from './projectdecks.js';
+import { sessao } from './supabase.js';
 
 const KEY_DECKS = 'ygo:decks';
 const KEY_ACTIVE = 'ygo:activeDeck';
@@ -130,17 +134,20 @@ function caminhoLivre(nome, ocupados) {
 /**
  * Espelha um deck no servidor (o seu vai para o banco, via `salvar_deck`).
  *
- * A falha de REDE continua silenciosa — sem servidor no ar não há o que fazer, e
- * o `localStorage` já guardou. A falha de REGRA, não: "cartas que você não
- * possui" é uma decisão do jogo, e o jogador precisa saber para poder corrigir
- * o deck. Eram as duas tratadas como uma só, e a segunda sumia junto.
+ * Sem sessão não há o que fazer, e o `localStorage` já guardou. A recusa do
+ * banco, não: "cartas que você não possui" é uma decisão do jogo, e o jogador
+ * precisa saber para poder corrigir o deck.
+ *
+ * O portão era `canWrite()` — o DISCO local —, de quando o deck do jogador era
+ * um `.ydk` em `decks/player/`. Ele foi para o banco e o portão ficou: na URL,
+ * onde não há disco, salvar um deck nunca chegava ao `salvar_deck`, e o deck
+ * vivia só naquele navegador.
  */
 async function pushDeckToProject(index, deck, path, aoFalhar = null, opcoes = {}) {
-  if (!(await canWrite())) return;
+  if (!sessao()) return;
   let alvo = path;
   if (!alvo) {
-    const ocupados = new Set((await listProjectDecks())
-      .filter((p) => p.path.startsWith('player/')).map((p) => p.path));
+    const ocupados = new Set((await lerDecksDoJogador()).decks.map((p) => p.path));
     alvo = caminhoLivre(deck.name, ocupados);
   }
   const r = await saveProjectDeck(alvo, deck, { updated: new Date().toISOString() }, opcoes);
@@ -154,25 +161,34 @@ async function pushDeckToProject(index, deck, path, aoFalhar = null, opcoes = {}
 }
 
 /**
- * Traz `decks/player/*.ydk` (disco) para o `localStorage`. Chame no boot, antes
- * de qualquer gravação.
+ * Traz os decks desta conta (`decks_jogador`, no banco) para o `localStorage`.
+ * Chame no boot, antes de qualquer gravação.
  *
  * Antes de sobrescrever, MIGRA: todo deck que só existe neste navegador sobe
- * para o projeto primeiro — e num arquivo livre, nunca por cima de um `.ydk`
- * que veio de outra máquina. Assim trocar de máquina não pode custar um deck de
+ * para o banco primeiro — e com um nome livre, nunca por cima de um deck que
+ * veio de outra máquina. Assim trocar de máquina não pode custar um deck de
  * nenhum dos dois lados; no pior caso os dois aparecem na lista e você escolhe.
  *
- * Sem servidor no ar não faz nada: mexer no `localStorage` sem conseguir ler o
- * disco só destruiria a cópia de trabalho.
+ * **Sem alcançar o BANCO não faz nada**: mexer no `localStorage` sem conseguir
+ * ler a fonte só destruiria a cópia de trabalho. O portão era o DISCO local
+ * (`canWrite`), e por isso na URL — onde não há disco — os seus decks nunca
+ * carregavam; e no `.exe`, com o disco no ar e o banco não, a lista era
+ * regravada VAZIA por cima da cópia de trabalho.
+ *
+ * E o deck que o banco RECUSA na migração (cartas que a conta não possui, por
+ * exemplo) FICA no navegador, sem caminho: antes ele ficava de fora da lista
+ * regravada — ou seja, era apagado do único lugar onde existia.
+ *
+ * @returns {{server: boolean, migrados: number, carregados: number}} `server`:
+ *   a leitura alcançou o banco.
  */
 export async function hydrateDecks() {
-  if (!(await canWrite())) return { server: false, migrados: 0, carregados: 0 };
+  const lidos = await lerDecksDoJogador();
+  if (!lidos.alcancou) return { server: false, migrados: 0, carregados: 0 };
 
-  // Só `player/` — `listProjectDecks()` devolve a pasta `decks/` inteira, e os
-  // decks de NPC (`npc/<id>/*.ydk`) têm dono próprio em `npcs.js`. Sem este
-  // filtro eles apareceriam como se fossem seus.
-  const projeto = (await listProjectDecks()).filter((p) => p.path.startsWith('player/'));
+  const projeto = lidos.decks;
   const ocupados = new Set(projeto.map((p) => p.path));
+  const soAqui = [];   // recusados pelo banco: continuam só neste navegador
 
   let migrados = 0;
   for (const d of read(KEY_DECKS, [])) {
@@ -183,28 +199,35 @@ export async function hydrateDecks() {
     // `await hydrateDecks()` do topo da home, que nao tinha catch: a tela
     // ficava em 'carregando…' PARA SEMPRE naquela maquina, porque o registro
     // ruim continuava la' no boot seguinte.
+    let deck;
     try {
-      const deck = new Deck(d);
-      const r = await saveProjectDeck(caminhoLivre(deck.name, ocupados), deck,
-                                      { updated: new Date().toISOString() });
-      if (!r.ok) continue;
-      ocupados.add(r.path);
-      projeto.push({ path: r.path, deck });
-      migrados++;
+      deck = new Deck(d);
     } catch (e) {
       console.warn('[decks] deck local ilegivel; deixando para tras', d, e);
+      continue;
     }
+    const r = await saveProjectDeck(caminhoLivre(deck.name, ocupados), deck,
+                                    { updated: new Date().toISOString() });
+    if (!r.ok) {
+      console.warn(`[decks] o banco recusou "${deck.name}"; ele fica so neste navegador:`, r.error);
+      soAqui.push({ path: null, deck });
+      continue;
+    }
+    ocupados.add(r.path);
+    projeto.push({ path: r.path, deck });
+    migrados++;
   }
 
+  const lista = [...projeto, ...soAqui];
   const nomeAtivo = getActiveDeck()?.name ?? null;
-  write(KEY_DECKS, projeto.map(({ path, deck }) => ({ ...deck.toJSON(), path })));
+  write(KEY_DECKS, lista.map(({ path, deck }) => ({ ...deck.toJSON(), path })));
 
   // O índice ativo é posicional: depois de recarregar a lista ele apontaria
   // para outro deck. Reancora pelo nome.
-  const i = nomeAtivo === null ? -1 : projeto.findIndex(({ deck }) => deck.name === nomeAtivo);
-  setActiveIndex(projeto.length ? (i >= 0 ? i : 0) : null);
+  const i = nomeAtivo === null ? -1 : lista.findIndex(({ deck }) => deck.name === nomeAtivo);
+  setActiveIndex(lista.length ? (i >= 0 ? i : 0) : null);
 
-  if (migrados) console.info(`[decks] ${migrados} deck(s) so deste navegador migraram para decks/player/`);
+  if (migrados) console.info(`[decks] ${migrados} deck(s) so deste navegador migraram para o banco`);
   return { server: true, migrados, carregados: projeto.length };
 }
 

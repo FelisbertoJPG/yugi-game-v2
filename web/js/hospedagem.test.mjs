@@ -18,7 +18,7 @@
  * outro endereço.
  */
 import assert from 'node:assert/strict';
-import { ondeEstou, ehWeb, ARENA_PADRAO } from './hospedagem.js';
+import { ondeEstou, ehWeb, temDisco, ARENA_PADRAO } from './hospedagem.js';
 
 let pass = 0, fail = 0;
 const t = async (nome, fn) => {
@@ -92,6 +92,19 @@ await t('file:// (as bancadas) e Node (sem location) seguem LOCAIS, como antes',
   assert.equal(ondeEstou({ protocol: 'file:', hostname: '' }), 'local');
   assert.equal(ondeEstou(undefined), 'local');
   assert.equal(ehWeb(undefined), false);
+});
+
+// `temDisco` é o portão de TODA gravação em `/__store`, `/__decks` e
+// `/__boards` — quem prova que cada módulo o respeita é `semdisco.test.mjs`.
+await t('temDisco: só onde há servidor nosso atrás da página (o .exe, o dev, a rede de casa)', () => {
+  for (const url of [
+    'http://localhost:8770/web/deck.html',
+    'http://192.168.0.12:8770/web/deck.html',
+  ]) assert.equal(temDisco(em(url)), true, url);
+  for (const url of [
+    'https://felisbertojpg.github.io/yugi-game-v2/web/deck.html',
+    'https://192.168.0.1.nip.io/web/deck.html',
+  ]) assert.equal(temDisco(em(url)), false, url);
 });
 
 await t('a arena é https (página https não fala com servidor http)', () => {

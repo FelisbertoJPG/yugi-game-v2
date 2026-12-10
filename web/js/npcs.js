@@ -526,7 +526,7 @@ export async function saveNpcDeckAt(id, index, {
   // caso do deck do Pegasus, que precisou ser inserido no banco na mao.
   return {
     index: i, path: entry.path, downloaded: r.downloaded, error: r.error,
-    publicado: r.publicado, erroRemoto: r.erroRemoto,
+    publicado: r.publicado, erroRemoto: r.erroRemoto, semDisco: r.semDisco,
   };
 }
 

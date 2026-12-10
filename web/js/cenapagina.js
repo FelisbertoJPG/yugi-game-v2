@@ -295,7 +295,9 @@ $('btn-salvar').onclick = () => {
   aoGravar(chaveDaCena(nome), ({ banco, disco }) => {
     if (banco?.ok) toast(`cena "${nome}" publicada`);
     else if (disco?.ok) toast(`salva em disco — a nuvem recusou: ${banco?.erro ?? 'sem conexão'}`);
-    else toast('não consegui salvar');
+    // Sem disco (a URL) a recusa do banco é o resultado inteiro: diga o motivo.
+    // A edição não se perde — `projectstore` a guarda e tenta de novo sozinho.
+    else toast(`cena NÃO publicada: ${banco?.erro ?? 'sem conexão'} — guardada nesta máquina`);
   });
   pushFile(chaveDaCena(nome), paraGravar(cena));
 };

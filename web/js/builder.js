@@ -1063,11 +1063,17 @@ async function saveNpcDeckFromUI() {
   // O aviso e' separado do "salvo em decks/..." de proposito — sao dois fatos
   // diferentes, e juntar os dois foi o que escondeu o problema ate' agora.
   if (r.publicado === false) {
-    toast(`deck NAO publicado: ${r.erroRemoto || 'sem sessao de admin'} — vale so nesta maquina`);
+    // "Vale só nesta máquina" só é verdade se o disco guardou. Na URL não há
+    // disco: o deck continua só NESTA ABA, e dizer outra coisa faria fechá-la.
+    const onde = (r.path || r.downloaded) ? 'vale so nesta maquina' : 'nada foi salvo, continua so nesta aba';
+    toast(`deck NAO publicado: ${r.erroRemoto || 'sem sessao de admin'} — ${onde}`);
   }
   npcDeckIndex = r.index;
   npcSignature = sig;
-  markDirty(false);
+  // Só limpa o "sujo" se o deck ficou guardado em ALGUM lugar. Na URL não há
+  // disco: banco recusado = nada guardado, e limpar aqui deixaria sair da tela
+  // sem o "descartar alterações?" — o deck sumiria com a aba.
+  if (r.path || r.downloaded) markDirty(false);
 
   // O pool de drop vai junto, mas para OUTRO lugar: `conteudo/npc-drops`. Ele
   // e' por DECK — e' o que faz destrancar o deck dificil valer a pena, ja' que
@@ -1122,12 +1128,19 @@ async function saveNpcDeckFromUI() {
     toast(`pool de drop publicado: ${partes.join(' + ')}`);
   }
 
-  if (r.path) {
+  if (r.semDisco && r.publicado) {
+    // A URL (ou o `.exe` com o disco fora): publicado é o fim da linha, e
+    // "salvo em decks/…" apontaria para uma pasta que não existe aqui.
+    toast('deck publicado — já vale para quem joga');
+  } else if (r.path) {
     toast(`salvo em decks/${r.path}`);
   } else if (r.downloaded) {
     // Sem servidor de desenvolvimento não dá para escrever no projeto; o .ydk
     // foi baixado e precisa ser colocado em decks/ na mão.
     toast('servidor fora do ar — .ydk baixado, mova para decks/npc/');
+  } else if (r.publicado === false) {
+    // Nada guardado em lugar nenhum (a URL, banco recusado): o "NAO publicado"
+    // já saiu acima, e um "salvo" aqui o desmentiria.
   } else {
     toast('salvo');
   }

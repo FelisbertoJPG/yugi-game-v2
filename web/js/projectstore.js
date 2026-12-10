@@ -19,6 +19,7 @@
 // site sairia dele. Era também o que já deixava `banlist.test.mjs` importar
 // este arquivo em Node, que resolve um absoluto contra a raiz do DISCO.
 import { cabecalhoAuth, req } from './supabase.js';
+import { temDisco } from './hospedagem.js';
 import {
   memoriaFalsa, enfileirar, desenfileirar, listar, resumo,
 } from './pendencias.js';
@@ -46,6 +47,14 @@ export async function pullFileEx(name) {
     // Respondeu e não tem a chave: para o conteúdo global isso não é "vazio
     // confirmado", é "ainda não publiquei". Cai no disco em vez de devolver
     // null, senão o primeiro boot sobrescreveria o arquivo local com nada.
+  }
+
+  // Na URL não há disco, e o banco é a única fonte: ele respondeu sem a chave
+  // = ainda não existe (criar é o certo); ele não respondeu = não sei. Perguntar
+  // ao disco assim mesmo era pior que inútil — o 404 do GitHub Pages passava
+  // por "arquivo não existe" e destravava a publicação (ver `temDisco`).
+  if (!temDisco()) {
+    return { alcancou: remoto.ok && Array.isArray(remoto.dados), data: null };
   }
 
   // 2. Disco (dev-server ou o `.exe`). Continua sendo o caminho offline.
@@ -106,7 +115,9 @@ async function enviar(name, data) {
     banco = r.ok ? { ok: true, erro: null } : { ok: false, erro: r.error };
   }
 
-  const disco = await fetch(`/__store/${name}.json`, {
+  // `null` = esta hospedagem não tem disco (a URL). Não é falha: quem ouve o
+  // resultado decide pelo `banco`, e o disco é só a cópia que o git versiona.
+  const disco = !temDisco() ? null : await fetch(`/__store/${name}.json`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...cabecalho },
     body: JSON.stringify(data),
@@ -274,8 +285,10 @@ export function pushFile(name, data) {
 /**
  * Escuta o fim de cada `pushFile` desta chave.
  *
- * `cb({ banco: {ok, erro}, disco: {ok} })`. Um só ouvinte por chave — quem
- * registra depois substitui, o que basta: é a tela aberta que quer saber.
+ * `cb({ banco: {ok, erro}, disco: {ok} | null })`. Um só ouvinte por chave —
+ * quem registra depois substitui, o que basta: é a tela aberta que quer saber.
+ * `disco` é `null` na URL, onde não há disco nenhum (`temDisco`): leia sempre
+ * `disco?.ok`.
  */
 export function aoGravar(name, cb) {
   if (cb) ouvintes.set(name, cb); else ouvintes.delete(name);

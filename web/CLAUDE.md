@@ -209,9 +209,13 @@ node web/js/gavetas.test.mjs # 8 testes das GAVETAS por raridade (a caixa "ver a
                              # conferida, senão o teste rodaria num arquivo que
                              # não existe mais
 node web/js/cardlists.test.mjs  # 15 testes das listas de cartas (pool permitido + resolução)
-node web/js/estrutural.test.mjs # 10 testes do rascunho do Deck Estrutural: ele salva
+node web/js/estrutural.test.mjs # 13 testes do rascunho do Deck Estrutural: ele salva
                              # o trabalho, mas NUNCA é carregado de volta — ao abrir a
-                             # tela vai para store/bkp/ e sai do navegador
+                             # tela vai para store/bkp/ e sai do navegador. Na URL,
+                             # que não tem disco, vai para uma chave PRÓPRIA do
+                             # navegador (`ygo:estrutural:bkp/…`): deixá-lo na chave
+                             # de sempre não bastava, porque ela é uma só e a
+                             # primeira edição seguinte o sobrescreveria
 node web/js/trilha.test.mjs  # 19 testes da Trilha de Duelos: a liberação (cada vitória
                              # abre o próximo), a ordem publicada por campanha e o
                              # CHAMADOR — trilha.js passando os vencidos a liberados()
@@ -829,7 +833,7 @@ node web/js/sessao.test.mjs   # 16 testes de ONDE a sessão do jogador é guarda
                              # "funcionou". Cobre também o `sair()`, que precisa
                              # limpar os DOIS (limpar um só é um sair que não
                              # sai, num PC compartilhado)
-node web/js/hospedagem.test.mjs # 12 testes de ONDE o jogo está rodando
+node web/js/hospedagem.test.mjs # 13 testes de ONDE o jogo está rodando
                              # (`hospedagem.js`, 10/12/2026 — ver
                              # SAIR-DO-EXE.md). O mesmo HTML abre do `.exe`/
                              # `npm run dev` (`local`) e da URL pública (`web`,
@@ -865,6 +869,39 @@ node web/js/caminhos.test.mjs # 9 testes de que TODO caminho do front é
                              # Pages não. Cada regra tem o caso ruim provado.
                              # As rotas `/__store`, `/__decks`, `/__vivo`… são
                              # API do servidor local e continuam absolutas
+node web/js/semdisco.test.mjs # 19 testes de que NA URL NÃO HÁ DISCO, E ISSO
+                             # NÃO É ERRO (10/12/2026, F0 do SAIR-DO-EXE.md). O
+                             # `.exe` tem `/__store`, `/__decks` e `/__boards`
+                             # atrás da página; o GitHub Pages responde 404 a
+                             # tudo, e o front perguntava ao disco assim mesmo.
+                             # Cada módulo leu o 404 do seu jeito, todos calados:
+                             # `pullFileEx` o tomava por "o arquivo não existe"
+                             # (`alcancou: true`) e, com o banco fora, DESTRAVAVA
+                             # a publicação de um estado inventado por cima do
+                             # publicado; `storage.js` decidia os decks do
+                             # JOGADOR (que moram no banco) pelo `canWrite()` do
+                             # DISCO, então na URL eles nem carregavam nem
+                             # salvavam; a publicação recusada virava download —
+                             # no editor de tabuleiro, a cada salvamento
+                             # automático; e todo POST levava o token do Supabase
+                             # ao github.io. O portão hoje é UM (`temDisco`, em
+                             # `hospedagem.js`).
+                             # Os módulos rodam de verdade e a REDE é de
+                             # mentira: responde como o Supabase para o Supabase
+                             # e como o Pages (404) para o resto. Cada caso da
+                             # URL tem o CONTROLE no `.exe`, e a suíte foi rodada
+                             # contra o código antigo (14 de 19 falham).
+                             # Guarda também dois defeitos de antes, que
+                             # valiam no `.exe`: o banco fora regravava a lista
+                             # de decks VAZIA por cima da cópia de trabalho (o
+                             # portão era o disco, que estava no ar), e o deck só
+                             # deste navegador que o banco RECUSAVA na migração
+                             # ficava fora da lista regravada — era apagado do
+                             # único lugar onde existia.
+                             # A ORDEM dos casos do `storage` importa: o
+                             # `canWrite` antigo guardava a resposta em cache, e
+                             # um caso da URL rodado antes deixaria o do `.exe`
+                             # passar sem chegar ao portão
 node web/js/esconder.test.mjs # varre TODA página de web/ **e todo módulo de
                              # web/js/** perguntando uma coisa
                              # só: o atributo `hidden` realmente esconde? Ele

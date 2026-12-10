@@ -540,7 +540,7 @@ aoGravar('banlist', ({ banco, disco }) => {
   mostrarEstado(
     banco.erro === 'sem sessão' ? 'não publicado — entre com a conta de admin'
     : /permission|denied|403/i.test(banco.erro ?? '') ? 'não publicado — só admin pode'
-    : `não publicado — ${banco.erro ?? 'erro'}${disco.ok ? ' (gravado só no disco)' : ''}`,
+    : `não publicado — ${banco.erro ?? 'erro'}${disco?.ok ? ' (gravado só no disco)' : ''}`,
     true);
 });
 

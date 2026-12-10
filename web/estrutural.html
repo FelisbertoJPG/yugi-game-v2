@@ -202,6 +202,7 @@ import {
 // decorar o que cada carta faz.
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
+import { temDisco } from './js/hospedagem.js';
 
 import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -595,6 +596,12 @@ function lerRascunho() {
  *
  * Só apaga o localStorage se a gravação em disco der certo: arquivar e perder
  * seria pior que o problema que isto resolve.
+ *
+ * **Na URL não há disco** (`temDisco`). Deixar o rascunho onde está não
+ * bastava: a chave é UMA só, e o próximo trabalho nesta tela o sobrescreveria —
+ * o backup morria na primeira edição. Ali ele vai para uma chave PRÓPRIA deste
+ * navegador (`ygo:estrutural:bkp/…`, com o mesmo nome que o arquivo teria),
+ * onde nada o sobrescreve e nada o carrega de volta.
  */
 async function arquivarRascunho() {
   const r = lerRascunho();
@@ -603,6 +610,20 @@ async function arquivarRascunho() {
   const quando = new Date(r.em ?? Date.now());
   const carimbo = quando.toISOString().slice(0, 19).replace(/[:T-]/g, '').slice(0, 13);
   const arquivo = `bkp/estrutural-${slug(r.nome || r.idAtual || 'sem-nome')}-${carimbo}.json`;
+
+  if (!temDisco()) {
+    try {
+      localStorage.setItem(`ygo:estrutural:${arquivo}`,
+        JSON.stringify({ ...r, arquivadoEm: new Date().toISOString() }));
+    } catch (e) {
+      // Cota cheia: o rascunho FICA na chave de sempre — perder o único backup
+      // por falta de espaço seria pior que deixá-lo onde está.
+      console.warn('[estrutural] nao consegui guardar o rascunho neste navegador:', e);
+      return null;
+    }
+    apagarRascunho();
+    return arquivo;
+  }
 
   try {
     const res = await fetch(`/__store/${arquivo}`, {
@@ -727,7 +748,11 @@ await pintarSalvos();
 // fazia a versão local vencer a publicada.
 const arquivado = await arquivarRascunho();
 limpar();
-if (arquivado) msg(`rascunho anterior arquivado em store/${arquivado} — a tela abre pela nuvem`, 'ok');
+if (arquivado) {
+  msg(temDisco()
+    ? `rascunho anterior arquivado em store/${arquivado} — a tela abre pela nuvem`
+    : `rascunho anterior guardado neste navegador (${arquivado}) — a tela abre pela nuvem`, 'ok');
+}
 pintarPool();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.

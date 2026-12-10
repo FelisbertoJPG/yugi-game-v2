@@ -102,6 +102,11 @@ por falta de servidor.
    NPCs/decks sem escrever nada).
    Sem servidor no ar, a leitura ainda funciona por HTTP estático e a gravação
    cai para download do arquivo.
+   **Na URL (o GitHub Pages) este nível NÃO EXISTE, e isso não é erro:** quem
+   conclui é o banco, nada toca em `/__*` e nada vira download. O portão é UM,
+   `temDisco()` em `web/js/hospedagem.js` — um 404 do Pages lido como "o arquivo
+   não existe" destrava a publicação de um estado inventado por cima do banco
+   (ver `semdisco.test.mjs`).
 3. `.ydk` é o formato do ygopro — o mesmo que o `ocgcore` consome; nossos
    metadados vão em comentários `#chave valor`, que qualquer parser ignora.
 
@@ -111,12 +116,17 @@ estado vazio sobrescreve dados bons — já aconteceu.
 
 O deck do jogador foi o último a entrar nesse esquema (antes só existia no
 `localStorage`, e mudar de máquina mostrava os decks antigos daquele navegador).
+Hoje ele mora no BANCO (`decks_jogador`, gravado só por `salvar_deck`), e o
+"caminho" `player/<nome>.ydk` é só o nome que o resto do código ainda usa.
 `hydrateDecks` (`web/js/storage.js`) faz uma coisa a mais que os outros
 `hydrate*`: antes de sobrescrever o cache local ele **migra** todo deck que só
-existe naquele navegador para `decks/player/`, sempre num arquivo livre — nunca
-por cima de um `.ydk` vindo de outra máquina. Sem servidor no ar ele não faz
-nada, de propósito: mexer no `localStorage` sem conseguir ler o disco só
-destruiria a cópia de trabalho.
+existe naquele navegador para o banco, sempre com um nome livre — nunca por
+cima de um deck vindo de outra máquina. O deck que o banco RECUSA (cartas que a
+conta não tem) fica no navegador, sem caminho. Sem alcançar o banco ele não faz
+nada, de propósito: mexer no `localStorage` sem conseguir ler a fonte só
+destruiria a cópia de trabalho. (O portão era o DISCO até 10/12/2026 — na URL
+os decks nunca carregavam, e no `.exe` com o banco fora a lista era regravada
+vazia.)
 
 ### Dado de conta não vai pro git
 

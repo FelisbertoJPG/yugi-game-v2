@@ -16,8 +16,14 @@
  * A ordem de LEITURA é banco → disco: quem tem o dado mais novo ganha, e sem
  * rede o jogo continua abrindo com o que veio no pacote. A ESCRITA vai nos
  * dois, porque o disco é o que o git versiona e o banco é o que distribui.
+ *
+ * **Na URL só existe o 1** (`temDisco`, em `hospedagem.js`): nada daqui toca em
+ * `/__boards`, e a publicação recusada volta como recusa — nunca como download.
+ * Era o caso pior do jogo: o editor salva sozinho a cada 700 ms, e cada
+ * salvamento recusado baixava um arquivo.
  */
 import { req, cabecalhoAuth } from './supabase.js';
+import { temDisco } from './hospedagem.js';
 
 const API = '/__boards';
 
@@ -33,8 +39,9 @@ export function slugify(name, fallback = 'tabuleiro') {
 
 let serverOk = null;
 
-/** O servidor de desenvolvimento está no ar e aceita gravar? */
+/** O DISCO local (`boards/`) está no ar e aceita gravar? Na URL, nunca. */
 export async function canWrite() {
+  if (!temDisco()) return false;
   if (serverOk !== null) return serverOk;
   try {
     const r = await fetch(`${API}/list`);
@@ -58,18 +65,20 @@ export async function canWrite() {
 export async function listProjectBoards() {
   const porNome = new Map();
 
-  // 1. disco (também é quem define `serverOk`, usado pelo editor)
-  try {
-    const r = await fetch(`${API}/list`);
-    if (!r.ok) throw new Error(String(r.status));
-    const { boards = [] } = await r.json();
-    serverOk = true;
-    for (const { path, content } of boards) {
-      try { porNome.set(path, { path, board: JSON.parse(content), deOnde: 'disco' }); }
-      catch { /* JSON quebrado no disco: ignora esse, não derruba a lista */ }
+  // 1. disco (também é quem define `serverOk`, usado pelo editor) — onde há disco
+  if (temDisco()) {
+    try {
+      const r = await fetch(`${API}/list`);
+      if (!r.ok) throw new Error(String(r.status));
+      const { boards = [] } = await r.json();
+      serverOk = true;
+      for (const { path, content } of boards) {
+        try { porNome.set(path, { path, board: JSON.parse(content), deOnde: 'disco' }); }
+        catch { /* JSON quebrado no disco: ignora esse, não derruba a lista */ }
+      }
+    } catch {
+      serverOk = false;
     }
-  } catch {
-    serverOk = false;
   }
 
   // 2. banco por cima — publicado ganha do que está no disco desta máquina
@@ -100,6 +109,13 @@ export async function saveProjectBoard(path, board, opts = {}) {
   //    resto com 403), e a falha aqui não impede a gravação no disco: editar
   //    tabuleiro sem sessão continua valendo localmente.
   const remoto = await publicarNoBanco(path, board);
+
+  // Na URL o banco é o fim da linha: sem disco e sem download.
+  if (!temDisco()) {
+    return remoto.ok
+      ? { ok: true, path, publicado: true, semDisco: true }
+      : { ok: false, publicado: false, error: remoto.error };
+  }
 
   // 2. DISCO — a cópia que o git versiona e que viaja no game.zip.
   try {
@@ -146,6 +162,7 @@ export async function deleteProjectBoard(path) {
   // Apaga nos dois: deixar a linha no banco faria o tabuleiro "ressuscitar" na
   // próxima leitura, já que o banco vence o disco.
   const remoto = await req(`tabuleiros?nome=eq.${encodeURIComponent(path)}`, { method: 'DELETE' });
+  if (!temDisco()) return { ok: remoto.ok, error: remoto.ok ? null : remoto.error, apagadoNoBanco: remoto.ok };
   try {
     const r = await fetch(`${API}/delete`, {
       method: 'POST',

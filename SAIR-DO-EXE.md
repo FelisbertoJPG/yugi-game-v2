@@ -123,7 +123,7 @@ Levantado no código em 10/12/2026:
 | **`/__versao`** | `versao.js` | diz ao banco qual `exe`/`game` este cliente é (trava da 0041) | não há `.exe`: o cliente web é sempre o último deploy, e quem precisa de versão é a ARENA |
 | **`/__vivo`** | `vivo.js` | a batida que fecha o `.exe` quando a janela fecha | desligada |
 | **`/__update/*`** | `atualizando.html` | o auto-updater | não existe: publicar é o deploy |
-| **`/__store`, `/__decks`, `/__boards`** | `projectstore`, `projectdecks`, `projectboards`, `cena.js`, `estrutural.html` | gravam no disco da máquina do admin, além do banco | só o banco (já é tolerante na maior parte; ver F0) |
+| ~~**`/__store`, `/__decks`, `/__boards`**~~ | ✅ **feito em 10/12**: `projectstore`, `projectdecks`, `projectboards`, `storage`, `estrutural.html` (o `cena.js` grava por `projectstore`) | gravam no disco da máquina do admin, além do banco | **só o banco**: na URL nenhuma tela toca em `/__*` (`temDisco`), e `semdisco.test.mjs` o prova |
 | **Lua do Card Builder no corpo do `/start`** | `duel.html` → `customCards` | o motor roda o Lua que o navegador mandou (só de chamada local) | **nunca do corpo**: a arena lê de `cartas_custom` |
 | **o `payload.zip`** (`store/` e `decks/` como semente) | o `.exe` | a primeira instalação do Game Local | não se aplica: a URL é sempre o último deploy (um service worker pode vir depois) |
 | ~~**580 caminhos absolutos**~~ (`/web/…`, `/ygo-data/…`) | ✅ **feito em 10/12**: 557 trocas em 67 arquivos, mais o link de recuperar senha | funcionavam porque o `.exe` e o `npm run dev` servem na raiz | o GitHub Pages serve em `/yugi-game-v2/`: **viraram relativos** (F0), como o MMO já faz; `caminhos.test.mjs` reprova o absoluto novo |
@@ -228,7 +228,7 @@ todas — ele não sai de cena (F5).
   rede nenhuma** — o `.exe` e o dev sempre servem em `localhost`/IP privado, um
   host estático nunca. Na `web`: `servidor.js` devolve a arena
   (`ARENA_PADRAO`) sem varrer `localhost:8770…`, `vivo.js` não bate e
-  `versao.js` não pergunta ao `/__versao`. `hospedagem.test.mjs` (12 testes)
+  `versao.js` não pergunta ao `/__versao`. `hospedagem.test.mjs` (13 testes)
   prova os dois lados, cada um com o par CONTROLE do outro endereço.
 - ✅ **Os caminhos absolutos viraram relativos** (10/12/2026): 557 trocas em
   67 arquivos, por script. Toda página mora em `web/*.html` (nenhuma em
@@ -256,10 +256,44 @@ todas — ele não sai de cena (F5).
   senão ele é barrado junto com o `.exe` velho. Ela continua sendo a trava do
   Game Local (o `.exe` fica), então o que falta é ela saber que o cliente da
   URL não tem `exe` para mandar.
-- **Auditar as gravações em disco** (`/__store`, `/__decks`, `/__boards`,
-  `cena.js`, o rascunho do Estrutural): toda tela de admin tem de concluir pelo
-  banco e tratar "sem disco" como normal, nunca como erro — na URL não existe
-  disco nenhum.
+- ✅ **As gravações em disco foram auditadas** (10/12/2026): toda tela conclui
+  pelo banco e trata "sem disco" como normal. O portão é UM,
+  **`temDisco()`** em `hospedagem.js` (`ondeEstou() === 'local'`), e a auditoria
+  achou mais do que "tela que reclama":
+  - **`pullFileEx` lia o 404 do Pages como "o arquivo não existe"**
+    (`alcancou: true`). Com o banco fora, isso DESTRAVAVA as travas `leu*Disco`
+    e a banlist montada do `localStorage` daquele navegador subia por cima da
+    publicada assim que o banco voltasse. Na URL, `alcancou` hoje sai só do
+    banco.
+  - **Os decks do JOGADOR dependiam do disco.** `storage.js` usava o
+    `canWrite()` de `projectdecks` (o disco) como portão de `hydrateDecks` e do
+    `salvar_deck`, de quando o deck era um `.ydk` em `decks/player/`. Na URL eles
+    nem carregavam nem salvavam. Hoje o portão é o BANCO
+    (`lerDecksDoJogador().alcancou`) e a sessão.
+  - **Dois defeitos antigos, do `.exe`, saíram junto:** com o disco no ar e o
+    banco fora, `hydrateDecks` regravava a lista VAZIA por cima da cópia de
+    trabalho; e o deck só daquele navegador que o banco recusava na migração
+    (cartas que a conta não tem) ficava fora da lista regravada, ou seja, era
+    apagado do único lugar onde existia. Hoje ele fica, sem caminho.
+  - **Publicação recusada não vira mais download na URL** (deck de NPC e
+    tabuleiro). No editor de tabuleiro isso era um arquivo baixado a cada
+    salvamento automático.
+  - **Nenhum POST para o disco sai na URL**, e com ele o token do Supabase que
+    ia no cabeçalho para o github.io.
+  - **As telas falam a língua da URL:** npcs.html troca a faixa vermelha de
+    "servidor fora do ar" por "publicados no banco"; o Deck Builder do NPC diz
+    "publicado" em vez de "salvo em decks/…", e não limpa o "sujo" quando nada
+    foi guardado; o tabuleiro diz "✓ publicado" sem o "(sem disco local)"; a
+    cena diz por que não publicou; a banlist lê `disco?.ok`.
+  - **O rascunho do Estrutural** vai, na URL, para uma chave própria do
+    navegador (`ygo:estrutural:bkp/…`, com o nome que o arquivo teria). Deixá-lo
+    na chave de sempre não bastava: a primeira edição seguinte o sobrescreveria.
+
+  `web/js/semdisco.test.mjs` (19 testes) roda os módulos de verdade contra uma
+  rede de mentira (o Supabase responde como o Supabase, o resto como o Pages) e
+  cada caso da URL tem o CONTROLE no `.exe`; contra o código antigo, 14 dos 19
+  falham. O `cena.js` não precisou de nada (a gravação dele é a do
+  `projectstore`; o `caminhoDaCena` com `/__store` só é usado pelo teste).
 - **A prévia do editor de tabuleiros sem motor** (`campo.html`): sorteia a mão
   no navegador em vez de abrir um duelo (ver §1).
 

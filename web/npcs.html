@@ -164,6 +164,7 @@ import {
   hydrateCustomNpcs, createNpc, updateNpc, deleteNpc, npcLevel, npcLevelLabel,
 } from './js/npcs.js';
 import { listProjectBoards } from './js/projectboards.js';
+import { temDisco } from './js/hospedagem.js';
 import { carregarDrops, totalDoPool } from './js/drops.js';
 import { YgoDB } from '../ygo-data/src/ygodb.js';
 
@@ -410,7 +411,10 @@ function renderOrigin() {
   const soltos = listNpcState()
     .flatMap((n) => n.decks.filter((d) => !d.path).map(() => n.name));
 
-  if (!canPersistToProject()) {
+  // Na URL não há disco, e isso não é defeito nenhum: os decks vão direto para
+  // o banco (`decks_npc`). A faixa vermelha de "servidor fora do ar" é só do
+  // `.exe`/`npm run dev`, onde o disco devia estar e não está.
+  if (temDisco() && !canPersistToProject()) {
     bar.className = 'banner err';
     bar.textContent = 'Servidor de desenvolvimento fora do ar — os decks não podem '
       + 'ser gravados no projeto. Rode `npm run dev` (ou o classic-duels.exe).';
@@ -434,7 +438,9 @@ function renderOrigin() {
     return;
   }
   bar.className = 'banner ok';
-  bar.textContent = 'Decks salvos em decks/npc/ — versionados no git.';
+  bar.textContent = temDisco()
+    ? 'Decks salvos em decks/npc/ — versionados no git.'
+    : 'Decks publicados no banco — já valem para quem joga.';
 }
 
 $('btn-home').onclick = () => (location.href = 'index.html');

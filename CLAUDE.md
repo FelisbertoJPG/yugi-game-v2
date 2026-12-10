@@ -181,6 +181,15 @@ nenhuma conta nova herda esses dados automaticamente.
   trabalho; o repositório fica na pasta original (§13 do documento).
   `MECANISMO-INSTALADOR.md` é o documento genérico de origem (instalador do
   Souls Craft), útil como referência do mecanismo em abstrato.
+- **`SAIR-DO-EXE.md`** — obrigatório antes de qualquer trabalho de levar o jogo
+  para a URL (jogar no navegador do celular, sem instalar). Traz o modelo do
+  MMO (front estático + servidor hospedado + Supabase), o que já está pronto (o
+  build Linux do motor, as salas por id do `WebServer`), o inventário do que
+  ainda prende o jogo ao `.exe`, e a peça que muda de natureza: **na arena o
+  `/start` recebe só o id do duelo e monta o resto lendo do Supabase**. Aceitar
+  deck de NPC, nível ou Lua vindos do navegador num servidor público é deixar
+  quem joga escolher o próprio adversário. As fases (F0–F5) e as decisões de
+  hospedagem em aberto estão lá.
 - **`CONTEUDO-COMPRADO-E-ATUALIZADO.md`** — o que fazer com quem já pagou no dia
   em que o conteúdo muda. A trava de 1 por conta (`compras_estruturais`, PK
   composta) é permanente, e por isso editar um Deck Estrutural já vendido era

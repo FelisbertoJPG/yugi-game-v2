@@ -5,7 +5,8 @@
  * pergunta, em vez de cada módulo adivinhar por conta própria. O plano inteiro
  * está em `SAIR-DO-EXE.md`.
  *
- * O jogo abre de dois jeitos:
+ * O jogo abre de dois jeitos, que na tela se chamam **Game Local** (`local`) e
+ * **Jogar no Servidor** (`web`):
  *
  *   • **`local`** — há um servidor NOSSO nesta máquina (ou nesta rede): o
  *     `ClassicDuels.exe` (`--app`, front e motor no mesmo processo) ou o

@@ -189,11 +189,13 @@ nenhuma conta nova herda esses dados automaticamente.
   `/start` recebe só o id do duelo e monta o resto lendo do Supabase**. Aceitar
   deck de NPC, nível ou Lua vindos do navegador num servidor público é deixar
   quem joga escolher o próprio adversário. As fases (F0–F5) e as decisões
-  tomadas em 10/12/2026 estão lá: arena no Render grátis, front no GitHub
-  Pages, o `.exe` como lançador (online é a URL; offline é local e sem conta,
-  e vale também no navegador) e a refatoração do front como F3. **Editar
-  conteúdo como admin nunca acorda a arena**: vai do navegador direto ao
-  Supabase; só duelo passa pelo motor. **Onde o jogo está rodando** (`.exe`/dev × URL pública) quem
+  tomadas em 10/12/2026 estão lá. São DOIS modos: o **Game Local** (o `.exe`
+  exatamente como é hoje, com conta, motor na máquina e updater — ele não sai
+  de cena) e o **Jogar no Servidor** (a URL: arena no Render grátis, front no
+  GitHub Pages, com outros players; o único modo do celular). A refatoração do
+  front é a F3, e vários servidores menores, a F6. **Editar conteúdo como
+  admin nunca acorda a arena**: vai do navegador direto ao Supabase; só duelo
+  passa pelo motor. **Onde o jogo está rodando** (`.exe`/dev × URL pública) quem
   responde é `web/js/hospedagem.js` — não adivinhe por conta própria.
 - **`CONTEUDO-COMPRADO-E-ATUALIZADO.md`** — o que fazer com quem já pagou no dia
   em que o conteúdo muda. A trava de 1 por conta (`compras_estruturais`, PK

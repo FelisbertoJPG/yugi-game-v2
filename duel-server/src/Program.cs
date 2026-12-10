@@ -354,6 +354,16 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-synchro") >= 0)
                 return TestSynchro.Run(streamingAssets);
 
+            // O CEREBRO DE SINCRO (`#cerebro sincro`): o plano de Invocacao-Sincro
+            // em mesas montadas, com par controle, e o deck do Yusei jogando sozinho.
+            if (Array.IndexOf(args, "--test-cerebro-sincro") >= 0)
+                return TestCerebroSincro.Run(streamingAssets);
+
+            // O CEREBRO DO MAJESTIC (`#cerebro majestic`): o deck Majestic Road do
+            // Yusei chegando ao Majestic Star Dragon. `--diag` loga cada decisao.
+            if (Array.IndexOf(args, "--test-cerebro-majestic") >= 0)
+                return TestCerebroMajestic.Run(streamingAssets, args);
+
             // Teste de aceitacao da Invocacao-Xyz (Extra Deck via spsummon).
             if (Array.IndexOf(args, "--test-xyz") >= 0)
                 return TestXyz.Run(streamingAssets);
@@ -507,6 +517,18 @@ namespace DuelServer
             // num laco de RETRY.
             if (Array.IndexOf(args, "--test-card-advance") >= 0)
                 return TestCardAdvance.Run(streamingAssets);
+
+            // O GENEX ALLY CHANGER: "declare 1 Atributo" (141) na ATIVACAO do
+            // efeito — a declaracao nao tinha traducao e o duelo parava em "acao
+            // nao suportada".
+            if (Array.IndexOf(args, "--test-genex-changer") >= 0)
+                return TestGenexChanger.Run(streamingAssets);
+
+            // OS GATILHOS DO JOGADOR: o efeito de gatilho que a janela de
+            // corrente oferece (e o modo `auto` passava sozinho), e o efeito
+            // ativavel no CEMITERIO, que a tela nao tinha onde mostrar.
+            if (Array.IndexOf(args, "--test-gatilhos") >= 0)
+                return TestGatilhos.Run(streamingAssets);
 
             // A ETAPA DE DANO: declaracao -> janela de resposta -> o alvo virado
             // abre -> colisao -> calculo. As tres fronteiras que o motor manda e

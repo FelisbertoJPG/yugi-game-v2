@@ -20,7 +20,7 @@ import {
   listProjectDecks, saveProjectDeck, deleteProjectDeck, npcDeckPath, canWrite, slugify,
 } from './projectdecks.js';
 import { pushFileGuardado, pullFileEx } from './projectstore.js';
-import { normalizarDificuldade, normalizarLibera } from './decksnpc.js';
+import { normalizarDificuldade, normalizarLibera, normalizarCerebro } from './decksnpc.js';
 
 /** Os 3 NPCs fixos desta fase. `signatureId` é o drop padrão de um deck novo. */
 const BASE_NPCS = [
@@ -343,6 +343,9 @@ export async function loadNpcDecks() {
       // Qual OUTRO deck deste NPC esta vitória destranca, pelo NOME — índice
       // trocaria de significado quando um deck novo entrasse (migrations 0030/0032).
       libera: normalizarLibera(meta.libera, nomeDoDeck),
+      // Qual cérebro o motor usa com ESTE deck ('' = o NpcBrain de sempre).
+      // Ao contrário da dificuldade, isto muda como ele joga — ver `decksnpc.js`.
+      cerebro: normalizarCerebro(meta.cerebro),
       updatedAt: meta.updated ?? null,
       path,
     });
@@ -406,6 +409,7 @@ export function getNpcDecks(id) {
     // `decksnpc.js`, que é quem sabe transformar isso em trilha.
     dificuldade: d.dificuldade ?? '',
     libera: d.libera ?? null,
+    cerebro: d.cerebro ?? '',
     // `path` null = o deck ainda não está versionado no projeto (só no navegador).
     path: d.path ?? null,
   }));
@@ -448,13 +452,16 @@ async function religarLibera(id, nomeAntigo, nomeNovo, list, recemSalvo) {
       name: d.name, npc: id, signature: d.signatureId, cover: d.coverId,
       reward: d.rewardDp, updated: new Date().toISOString(),
       ...(d.dificuldade ? { dificuldade: d.dificuldade } : {}),
+      // Regravar sem ele trocaria o cérebro do deck pelo padrão, calado, só
+      // porque OUTRO deck do NPC foi renomeado.
+      ...(d.cerebro ? { cerebro: d.cerebro } : {}),
       libera: nomeNovo,
     });
   }
 }
 
 export async function saveNpcDeckAt(id, index, {
-  name, deck, signatureId, coverId, rewardDp, dificuldade, libera,
+  name, deck, signatureId, coverId, rewardDp, dificuldade, libera, cerebro,
 }) {
   const npc = getNpc(id);
   if (!npc) return { index: -1, error: 'NPC inexistente' };
@@ -468,6 +475,7 @@ export async function saveNpcDeckAt(id, index, {
   const reward = Number.isFinite(Number(rewardDp)) ? Math.max(0, Number(rewardDp)) : DEFAULT_REWARD;
   const dif = normalizarDificuldade(dificuldade);
   const abre = normalizarLibera(libera, finalName);
+  const cer = normalizarCerebro(cerebro);
   const entry = {
     name: finalName,
     main: [...deck.main],
@@ -477,6 +485,7 @@ export async function saveNpcDeckAt(id, index, {
     rewardDp: reward,
     dificuldade: dif,
     libera: abre,
+    cerebro: cer,
     updatedAt: new Date().toISOString(),
     path: null,
   };
@@ -490,6 +499,7 @@ export async function saveNpcDeckAt(id, index, {
     name: finalName, npc: id, signature: sig, cover, reward, updated: entry.updatedAt,
     ...(dif ? { dificuldade: dif } : {}),
     ...(abre ? { libera: abre } : {}),
+    ...(cer ? { cerebro: cer } : {}),
   });
   entry.path = r.ok ? r.path : null;
 

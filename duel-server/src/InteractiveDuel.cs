@@ -106,11 +106,33 @@ namespace DuelServer
             (pos & 0xa) != 0 && ctrl != espectador;
         const int POS_FACEUP = 0x1 | 0x4;   // ataque OU defesa com a face para cima
 
-        readonly NpcBrain _npc;
+        /// <summary>
+        /// Quem decide pelo NPC. Era sempre o `NpcBrain`; desde 09/12/2026 é
+        /// quem o DECK pedir (`#cerebro`) — ver <see cref="Cerebros"/>. O host só
+        /// conhece a interface.
+        /// </summary>
+        readonly ICerebroNpc _npc;
         readonly bool _npcEnabled;
 
         /// <summary>A DECKLIST com que o NPC entrou no duelo — ver <see cref="ListaDoDeck"/>.</summary>
         readonly uint[] _npcDeckList;
+
+        /// <summary>
+        /// O EXTRA DECK com que o NPC entrou no duelo — a mesma ideia da
+        /// `_npcDeckList`: o que ele pôs, não o que sobrou. É dele que o
+        /// `CerebroSincro` tira as receitas para planejar ("se eu invocar este
+        /// Tuner, que Sincro sai?") — o motor só lista o que é invocável AGORA.
+        /// </summary>
+        readonly uint[] _npcExtraList;
+
+        /// <summary>
+        /// **O CEMITÉRIO de cada jogador**, por código, alimentado pelo MSG_MOVE.
+        /// É informação PÚBLICA (o cemitério fica aberto na mesa), então não passa
+        /// pelo `npcLeitura`. Entrou com o `CerebroSincro`: o Junk Synchron revive
+        /// um Nível ≤ 2 do cemitério, o Quillbolt Hedgehog volta de lá sozinho, e
+        /// planejar a Sincro sem saber o que está lá é planejar no escuro.
+        /// </summary>
+        readonly List<uint>[] _grave = { new(), new() };
 
         /// <summary>
         /// MULTIPLAYER: os dois lados são gente, e ninguém joga por ninguém.
@@ -231,6 +253,19 @@ namespace DuelServer
             public int sumNeeded;                // selectsum: quanto ainda falta somar
             public bool sumOverflow;             // selectsum: soma "OU MAIS" (ritual) vs exata
             public bool chainForced;             // chain: TEM de ativar algo (não pode recusar)
+            // chain: o `speCount` do cabeçalho do SELECT_CHAIN — a marca que o
+            // PRÓPRIO motor põe na janela (medido em `--test-gatilhos`):
+            //   0x7f = ESCOLHA DE GATILHOS. Dois ou mais efeitos de gatilho
+            //          opcionais dispararam juntos ("quando for Invocado por
+            //          Sincro: compre 1" + o Arrive in Light; o Stardust Synchron
+            //          + os Stardust Trail do Cemitério). Passar é PERDÊ-LOS — o
+            //          mesmo gatilho sozinho chega como `yesno` (EFFECTYN).
+            //   1..n = há efeito no momento dele (um gatilho da MÃO, uma
+            //          resposta à ativação).
+            //   0    = rotina: livre encadeamento numa troca de fase.
+            // É o `select_trigger = (specount == 0x7f)` dos clientes do YGOPro/
+            // EDOPro, que nunca passam essa janela sozinhos.
+            public int chainSpeCount;
             // O QUE abriu esta janela de corrente. O SELECT_CHAIN só lista as
             // MINHAS cartas ativáveis — ele não diz a que elas estariam
             // respondendo. Sem isto o NPC decidiria uma negação no escuro
@@ -241,7 +276,7 @@ namespace DuelServer
             public string chainTriggerKind = "";  // "summon" | "activation" | "attack" | ""
             public uint chainTriggerCode;         // a carta invocada/ativada
             public int chainTriggerPlayer = -1;   // de quem é (−1 = não sei)
-            public uint askCode;                 // yesno (EFFECTYN) / position: carta em questão; announcenumber / sortcard: a carta RESOLVENDO (0 = não sei)
+            public uint askCode;                 // yesno (EFFECTYN) / position: carta em questão; announcenumber / sortcard: a carta RESOLVENDO; announceattrib: a que pergunta, resolvendo OU sendo ativada (ver QuemPergunta) (0 = não sei)
             // yesno (EFFECTYN): QUAL efeito da carta esta' sendo oferecido.
             public ulong askDesc; public string askText;
             public byte posMask;                 // position: posições que o motor aceita
@@ -418,7 +453,8 @@ namespace DuelServer
                                uint[] extra = null, uint[] npcExtra = null, uint? fieldSpell = null,
                                bool npcLeitura = false, bool doisHumanos = false,
                                int fieldSpellController = 0, CartaCustom[] cartasCustom = null,
-                               uint[] maoInicial = null, int tamanhoMao = DuelSession.TAMANHO_MAO_PADRAO)
+                               uint[] maoInicial = null, int tamanhoMao = DuelSession.TAMANHO_MAO_PADRAO,
+                               string npcCerebro = null)
         {
             // Sem `npcDeck` o oponente joga com o SEU deck; o Extra segue a mesma
             // regra, senão ele duelaria com o seu main e o extra de outro deck.
@@ -430,7 +466,9 @@ namespace DuelServer
             // Sem `npcDeck` o oponente joga com o SEU deck — a mesma regra da
             // linha acima, e por isso a lista tem de seguir a mesma escolha.
             _npcDeckList = npcDeck ?? deck ?? Array.Empty<uint>();
-            _npc = new NpcBrain(_s.Cards, FaceUpMonsters, m => Log.Info($"[npc] {m}"),
+            // O Extra segue a MESMA escolha que a `DuelSession` fez acima.
+            _npcExtraList = (npcDeck != null ? npcExtra : (npcExtra ?? extra)) ?? Array.Empty<uint>();
+            var nucleo = new NpcBrain(_s.Cards, FaceUpMonsters, m => Log.Info($"[npc] {m}"),
                                 npcLeitura ? HandOf : HandHonesta,
                                 StCountOf, FaceUpMonstersPos, SetStCountOf, FaceUpStOf, LpOf,
                                 npcLeitura ? AllMonstersPos : MonstrosHonestos,
@@ -456,7 +494,28 @@ namespace DuelServer
                                 // E o que ele viu ir para a mão dele — a memória
                                 // com que se aposta em qual carta foi setada.
                                 VistosNaMaoDele);
+            // O cérebro do DECK. O de Sincro não substitui o núcleo: ele decide o
+            // que é dele (planejar e invocar Sincro) e pergunta ao núcleo o resto —
+            // batalha, corrente, posição, armadilha a baixar.
+            string cerebro = Cerebros.Normalizar(npcCerebro);
+            _npc = cerebro == Cerebros.SINCRO
+                ? new CerebroSincro(nucleo, _s.Cards, m => Log.Info($"[npc] {m}"),
+                                    // Campo dos dois lados: o próprio inteiro, o do
+                                    // jogador com a mesma honestidade do núcleo.
+                                    npcLeitura ? AllMonstersPos : MonstrosHonestos,
+                                    npcLeitura ? HandOf : HandHonesta,
+                                    CemiterioDe, ExtraDoDeck, StatsEmCampo)
+                : cerebro == Cerebros.MAJESTIC
+                ? new CerebroMajestic(nucleo, _s.Cards, m => Log.Info($"[npc] {m}"),
+                                      npcLeitura ? AllMonstersPos : MonstrosHonestos,
+                                      npcLeitura ? HandOf : HandHonesta,
+                                      CemiterioDe, ExtraDoDeck, StatsEmCampo,
+                                      // A decklist de construção: o que ainda pode
+                                      // estar no deck para o tutor e a Illumination.
+                                      ListaDoDeck)
+                : nucleo;
             Log.Info($"[npc] nivel: {(npcLeitura ? "AVANCADO (le a mao e as cartas baixadas)" : "iniciante (so' o que esta com a face para cima)")}");
+            Log.Info($"[npc] cerebro: {(_npc is CerebroMajestic ? "majestic (planeja o Majestic Star Dragon sobre o de Sincro)" : _npc is CerebroSincro ? "sincro (planeja Invocacao-Sincro; o resto e' o nucleo)" : "padrao (NpcBrain)")}");
             // `DuelSession` já colocou a carta no motor (antes de OCG_StartDuel),
             // mas isso não gera MSG_MOVE — o front só sabe de campo por evento.
             // Sem isto, o Bônus de Campo funciona (o motor aplica o efeito) mas
@@ -576,6 +635,14 @@ namespace DuelServer
         /// </summary>
         IReadOnlyList<uint> ListaDoDeck(int player) =>
             player == HUMAN ? Array.Empty<uint>() : _npcDeckList;
+
+        /// <summary>O Extra Deck de CONSTRUÇÃO do NPC — mesma regra da `ListaDoDeck`.</summary>
+        IReadOnlyList<uint> ExtraDoDeck(int player) =>
+            player == HUMAN ? Array.Empty<uint>() : _npcExtraList;
+
+        /// <summary>O cemitério de um jogador, por código (ver `_grave`). Público.</summary>
+        internal IReadOnlyList<uint> CemiterioDe(int player) =>
+            player >= 0 && player <= 1 ? _grave[player] : (IReadOnlyList<uint>)Array.Empty<uint>();
 
         /// <summary>Zonas de magia/armadilha ocupadas de um jogador.</summary>
         int StCountOf(int player) => player >= 0 && player <= 1 ? _st[player] : 0;
@@ -782,10 +849,12 @@ namespace DuelServer
                     return Entregar(r, q);
                 }
 
-                // Ordenar UMA carta ou declarar entre UM numero nao e' decisao:
+                // Ordenar UMA carta, declarar entre UM numero, ou declarar tantos
+                // atributos quantos o motor oferece (1 de 1) nao e' decisao:
                 // perguntar seria so' uma etapa a mais na tela.
                 if (q.kind == "sortcard" && q.choices.Count == 1) { _s.Respond(EncodeSort(new[] { 0 })); continue; }
                 if (q.kind == "announcenumber" && q.options.Count == 1) { _s.Respond(I32(0)); continue; }
+                if (q.kind == "announceattrib" && q.options.Count == q.selMin) { _s.Respond(I32(MascaraDosPrimeiros(q))); continue; }
 
                 // Sem gente do outro lado, o motor joga por ele (NPC ou auto-passe).
                 // Com gente, a pergunta sobe e o duelo ESPERA — inclusive quando é a
@@ -937,6 +1006,51 @@ namespace DuelServer
         }
 
         /// <summary>
+        /// SELECT_UNSELECT_CARD do NPC — o seletor incremental, por onde o motor
+        /// pede os MATERIAIS de uma Sincro e os tributos, uma carta por vez.
+        ///
+        /// Até 09/12/2026 o host respondia aqui por dentro: sempre a primeira
+        /// carta. O `NpcBrain` continua fazendo isso (`DecideUnselect`); o
+        /// `CerebroSincro` escolhe o material de menor valor e encerra assim que
+        /// o motor deixa.
+        ///
+        /// A REDE DE SEGURANÇA é a mesma ideia da `NpcSelect`: o cérebro nunca é a
+        /// última palavra. Encerrar (−1) sem o motor permitir CANCELA a invocação
+        /// inteira (o `cancel` do Synchro.Target com nada escolhido) ou vira
+        /// RETRY — então −1 só passa com `canFinish` ou sem opção nenhuma, e um
+        /// índice que não está na lista vira a primeira carta.
+        /// </summary>
+        byte[] NpcUnselect(Question q)
+        {
+            if (q.choices.Count == 0) return I32(-1);
+            int idx = _npcEnabled ? _npc.DecideUnselect(q, q.player) : q.choices[0].index;
+            if (idx < 0)
+            {
+                if (q.canFinish) return I32(-1);
+                Log.Err("[npc] o cerebro quis encerrar uma selecao que o motor ainda nao deixa — " +
+                        "escolhendo a primeira para a invocacao nao ser cancelada");
+                idx = q.choices[0].index;
+            }
+            if (!q.choices.Any(c => c.index == idx)) idx = q.choices[0].index;
+            var esc = q.choices.First(c => c.index == idx);
+            if (_npcEnabled)
+            {
+                // Ao contrário do SELECT_CARD, esta pergunta NÃO chega projetada
+                // (`ParseSelectUnselect` não mascara nada). Carta virada do outro
+                // lado vai como 0 — senão o evento entregaria à tela o que o
+                // jogador baixou.
+                bool oculta = esc.location == LOCATION_MZONE && esc.controller != q.player
+                    && _board.TryGetValue((esc.controller, esc.sequence), out var bi)
+                    && Oculta(bi.pos, esc.controller, HUMAN);
+                uint code = oculta || esc.location == LOCATION_SZONE && esc.controller != q.player ? 0u : esc.code;
+                _events?.Add(new { type = "npc", action = "select",
+                                   why = "escolhe " + (code != 0 ? code.ToString() : "(virada)"),
+                                   codes = new[] { code } });
+            }
+            return PickOne(idx);
+        }
+
+        /// <summary>
         /// Soma do ritual (SELECT_SUM) para o NPC: prefere alimentar o cemitério com
         /// o monstro de MAIOR nível, então ordena as opções por nível decrescente
         /// antes de procurar a combinação — assim o dragão grande entra como material.
@@ -962,6 +1076,14 @@ namespace DuelServer
             if (!_npcEnabled) return I32(3);
 
             var play = _npc.DecideBattle(q, q.player);
+            // ATIVAR na Battle Phase (Urgent Tuning). Índice fora da lista não
+            // vira resposta: o motor recusaria e o laço fecharia no `[guard]`.
+            if (play.Ativar && play.Index >= 0 && play.Index < q.activatable.Count)
+            {
+                _events?.Add(new { type = "npc", action = "activate", why = play.Why });
+                Log.Info($"[npc] activate (battle) -> {play.Why}");
+                return I32(play.Index << 16);   // battlecmd, comando 0 = ativar
+            }
             _events?.Add(new { type = "npc", action = play.Attack ? "attack" : "endbattle", why = play.Why });
             Log.Info($"[npc] {(play.Attack ? "attack" : "endbattle")} -> {play.Why}");
 
@@ -1016,6 +1138,7 @@ namespace DuelServer
             ["yesno"] = new[] { "yesno" },
             ["option"] = new[] { "option" },
             ["announcenumber"] = new[] { "number" },
+            ["announceattrib"] = new[] { "attrib" },
             ["sortcard"] = new[] { "sort" },
         };
 
@@ -1063,6 +1186,20 @@ namespace DuelServer
                 return torta;
             }
 
+            // O atributo declarado tambem chega da TELA, e o core so' aceita a
+            // mascara com EXATAMENTE a quantidade pedida, so' com atributos que ele
+            // ofereceu — fora disso e' RETRY e a tela ficaria parada. Recusar aqui
+            // devolve a MESMA pergunta.
+            if (action == "attrib" && !AtributoValido(arg, _pending))
+            {
+                Log.Err($"[respond] atributo invalido 0x{arg:x} para a pergunta " +
+                        $"[{string.Join(",", _pending?.options ?? new List<ulong>())}] " +
+                        $"x{_pending?.selMin ?? 0} — recusado");
+                var fora = new Result { question = _pending };
+                fora.events.Add(new { type = "refused", action, reason = "atributo invalido" });
+                return fora;
+            }
+
             _s.Respond(action switch
             {
                 "select" => EncodeSelect(args ?? new[] { arg }),  // lista de uma vez
@@ -1105,6 +1242,7 @@ namespace DuelServer
             "yesno" => I32(arg),                      // sim/não: 1 = sim, 0 = não
             "option" => I32(arg),                      // SELECT_OPTION: índice da opção escolhida
             "number" => I32(arg),                      // ANNOUNCE_NUMBER: índice do número declarado
+            "attrib" => I32(arg),                      // ANNOUNCE_ATTRIB: a MÁSCARA dos atributos declarados — não um índice
             // Posição escolhida: 0x1 ataque, 0x4 defesa com a FACE PARA CIMA.
             // Faltava aqui: "position" já constava em AcoesValidas, mas caía no
             // `_ => I32(-1)` e o motor recusava tudo. Passou despercebido porque
@@ -1153,11 +1291,7 @@ namespace DuelServer
                     break;
                 case "selectcard":
                 case "selecttribute": _s.Respond(NpcSelect(q)); break;
-                case "selectunselect":
-                    // Oponente desligado: escolhe a primeira; se não há o que
-                    // escolher, encerra.
-                    _s.Respond(q.choices.Count > 0 ? PickOne(q.choices[0].index) : I32(-1));
-                    break;
+                case "selectunselect": _s.Respond(NpcUnselect(q)); break;
                 case "selectsum": _s.Respond(NpcSum(q)); break;   // ritual: prefere nível alto
                 case "announcenumber":
                 {
@@ -1165,6 +1299,16 @@ namespace DuelServer
                     if (i < 0 || i >= q.options.Count) i = 0;
                     _events?.Add(new { type = "npc", action = "number", why = $"declara {q.options[i]}" });
                     _s.Respond(I32(i));
+                    break;
+                }
+                case "announceattrib":
+                {
+                    int m = _npcEnabled ? _npc.DecideAttribute(q, q.player) : MascaraDosPrimeiros(q);
+                    // Resposta fora do que o core aceita vira RETRY e laco no
+                    // `[guard]`: a regra do NPC nunca e' a ultima palavra aqui.
+                    if (!AtributoValido(m, q)) m = MascaraDosPrimeiros(q);
+                    _events?.Add(new { type = "npc", action = "attrib", why = $"declara o atributo 0x{m:x}" });
+                    _s.Respond(I32(m));
                     break;
                 }
                 case "sortcard":
@@ -1372,6 +1516,10 @@ namespace DuelServer
                     // Mão e zonas de magia/armadilha do NPC (código real).
                     if (pl == LOCATION_HAND && pc <= 1) _hand[pc].Remove(code);
                     if (cl == LOCATION_HAND && cc <= 1) _hand[cc].Add(code);
+                    // Cemitério (público). Igualdade EXATA com 0x10: material de Xyz
+                    // vem com o bit de overlay junto e não está no cemitério.
+                    if (pl == LOCATION_GRAVE && pc <= 1) _grave[pc].Remove(code);
+                    if (cl == LOCATION_GRAVE && cc <= 1 && code != 0) _grave[cc].Add(code);
 
                     // **A MEMÓRIA DO QUE FOI MOSTRADO.** Carta que vai para a mão
                     // vinda do DECK, do CEMITÉRIO ou das BANIDAS foi BUSCADA,
@@ -1555,6 +1703,10 @@ namespace DuelServer
                 // script oferece (`AnnounceNumber`, `AnnounceNumberRange`, `AnnounceLevel`).
                 // A Card Advance pede "quantas cartas do topo olhar".
                 case 143: _pending = ParseAnnounceNumber(d, o, mlen); break;
+                // MSG_ANNOUNCE_ATTRIB (141): DECLARAR atributo(s) — o Genex Ally
+                // Changer ("declare 1 Atributo"), por `Duel.AnnounceAttribute` ou
+                // pelo `AnnounceAnotherAttribute` do utility.lua.
+                case 141: _pending = ParseAnnounceAttrib(d, o, mlen); break;
                 default:
                     // qualquer PERGUNTA que ainda não trato: marca como não suportada
                     // em vez de deixar o _pending velho travar tudo em silêncio.
@@ -1568,6 +1720,8 @@ namespace DuelServer
                     // respondia igual, e o duelo morria em 5000 RETRY no `[guard]`.
                     // Foi exatamente a Card Advance (a 143 respondida com o -1 de
                     // uma janela de corrente).
+                    // A 141 (atributo) e a 143 (numero) ja' tem traducao acima;
+                    // sobram a 140 (raca) e a 142 (carta).
                     if ((type >= 10 && type <= 29) || (type >= 140 && type <= 143))
                     {
                         _pending = new Question { kind = "unsupported", player = d[o + 1], rawType = type };
@@ -1636,6 +1790,81 @@ namespace DuelServer
                 q.options.Add(entrada == 8 ? BitConverter.ToUInt64(d, p) : BitConverter.ToUInt32(d, p));
             Log.Info($"[announce number] p={q.player} de={q.askCode} len={mlen} valores=[{string.Join(",", q.options)}]");
             return q;
+        }
+
+        /// <summary>
+        /// MSG_ANNOUNCE_ATTRIB (141) — "declare N atributo(s)".
+        ///
+        ///   type(1) player(1) quantidade(1) disponiveis(4)
+        ///
+        /// `disponiveis` e' a MASCARA dos atributos que o script aceita (EARTH 0x1
+        /// … DIVINE 0x40, os do constant.lua). A pergunta sobe com UM bit por
+        /// opcao em `options`, na ordem dos bits, e a quantidade em
+        /// `selMin`/`selMax`: a tela desenha um botao por atributo sem decodificar
+        /// mascara nenhuma.
+        ///
+        /// A resposta, ao contrario da 143, NAO e' um indice: e' a mascara dos
+        /// declarados, com EXATAMENTE `quantidade` bits e todos dentro da
+        /// oferecida — fora disso o core devolve RETRY (ver `AtributoValido`).
+        ///
+        /// O tamanho e' conferido EXATO, e o que nao fechar vira "nao suportada"
+        /// na hora, com os bytes no log: a licao do SELECT_OPTION e' que um layout
+        /// errado devolve uma lista plausivel, e ninguem acusa. Medido no Genex
+        /// Ally Changer (`--test-genex-changer`): len 7.
+        /// </summary>
+        Question ParseAnnounceAttrib(byte[] d, int o, int mlen)
+        {
+            const uint ATTRIBUTE_ALL = 0x7F;
+            if (mlen != 7) return LayoutDesconhecido(d, o, mlen, "announce attrib");
+            int count = d[o + 2];
+            uint disponiveis = BitConverter.ToUInt32(d, o + 3);
+            if (count < 1 || disponiveis == 0 || (disponiveis & ~ATTRIBUTE_ALL) != 0)
+                return LayoutDesconhecido(d, o, mlen, "announce attrib");
+
+            var q = new Question
+            {
+                kind = "announceattrib", player = d[o + 1], askCode = QuemPergunta(),
+                selMin = count, selMax = count,
+            };
+            for (uint bit = 0x1; bit <= 0x40; bit <<= 1)
+                if ((disponiveis & bit) != 0) q.options.Add(bit);
+            if (q.options.Count < count) return LayoutDesconhecido(d, o, mlen, "announce attrib");
+            Log.Info($"[announce attrib] p={q.player} de={q.askCode} len={mlen} " +
+                     $"quantos={count} disponiveis=0x{disponiveis:x}");
+            return q;
+        }
+
+        /// <summary>
+        /// A carta que FAZ a pergunta. No meio da RESOLUCAO e' o elo que resolve
+        /// (`_resolvendo`, do MSG_CHAIN_SOLVING) — e' o caso da Card Advance. Na
+        /// ATIVACAO, onde moram as perguntas da funcao de alvo (o Genex Ally
+        /// Changer declara o atributo ali), nenhum elo resolveu ainda e a carta e'
+        /// a ULTIMA ativada: o MSG_CHAINING chega antes da funcao de alvo
+        /// (medido no `--test-genex-changer`). Sem nenhum dos dois, 0 — "nao sei"
+        /// —, nunca o codigo de outra carta.
+        /// </summary>
+        uint QuemPergunta() => _resolvendo != 0 ? _resolvendo : (_elos.Count > 0 ? _elos[^1] : 0u);
+
+        /// <summary>
+        /// A mascara declarada e' o que o core confere: EXATAMENTE `selMin` bits,
+        /// todos entre os oferecidos. Fora disso ele responde RETRY — e o host,
+        /// respondendo igual, fechava o laco do `[guard]`.
+        /// </summary>
+        internal static bool AtributoValido(int mascara, Question q)
+        {
+            if (q == null || q.kind != "announceattrib" || mascara <= 0) return false;
+            ulong oferecidos = 0;
+            foreach (var b in q.options) oferecidos |= b;
+            if (((ulong)(uint)mascara & ~oferecidos) != 0) return false;
+            return System.Numerics.BitOperations.PopCount((uint)mascara) == q.selMin;
+        }
+
+        /// <summary>Os `selMin` primeiros atributos oferecidos: a resposta de quem nao tem criterio.</summary>
+        internal static int MascaraDosPrimeiros(Question q)
+        {
+            int m = 0;
+            for (int i = 0; i < q.options.Count && i < Math.Max(1, q.selMin); i++) m |= (int)q.options[i];
+            return m;
         }
 
         /// <summary>
@@ -1897,6 +2126,38 @@ namespace DuelServer
         }
 
         /// <summary>
+        /// O ATRIBUTO atual de um monstro na zona (QUERY_ATTRIBUTE, 0x40), com toda
+        /// troca ja' aplicada pelo core — a do Genex Ally Changer, por exemplo.
+        /// Mesmo formato de campo do `QueryAtk`. Existe para o
+        /// `--test-genex-changer` perguntar ao MOTOR, e nao deduzir do Lua, se a
+        /// declaracao pegou.
+        /// </summary>
+        internal uint? QueryAtributo(int controller, int sequence)
+        {
+            var info = new OCG_QueryInfo
+            {
+                flags = 0x40, // QUERY_ATTRIBUTE
+                con = (byte)controller,
+                loc = LOCATION_MZONE,
+                seq = (uint)sequence,
+            };
+            IntPtr ptr = YgoCoreAPI.OCG_DuelQuery(_s.Handle, out uint len, ref info);
+            if (ptr == IntPtr.Zero || len == 0) return null;
+            var data = new byte[len];
+            Marshal.Copy(ptr, data, 0, (int)len);
+            for (int p = 0; p + 6 <= data.Length;)
+            {
+                int size = BitConverter.ToUInt16(data, p);
+                if (size < 4 || p + 2 + size > data.Length) break;
+                uint flag = BitConverter.ToUInt32(data, p + 2);
+                if (flag == 0x80000000) break; // QUERY_END
+                if (flag == 0x40 && size >= 8) return BitConverter.ToUInt32(data, p + 6);
+                p += 2 + size;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// DEF atual e DEF base de um monstro na zona — mesmo padrão do
         /// `QueryAtk` (própria consulta nativa; o equip clássico "+400 ATK /
         /// -200 DEF por atributo" da Lista 1 já reduz DEF de verdade, só nunca
@@ -1977,6 +2238,16 @@ namespace DuelServer
 
             q.canBattle = d[limit - 3] != 0;
             q.canEnd = d[limit - 2] != 0;
+
+            // O que o motor oferece FORA da mão e da mesa (Cemitério, banidas,
+            // Extra). É raro — e foi exatamente o que faltou no relato *"o
+            // Stardust Synchron não ativa estando no GY, apenas na mão"*: o
+            // motor oferecia, a tela não tinha onde desenhar, e o log não dizia
+            // nenhuma das duas coisas. Uma linha só quando existe.
+            var fora = q.activatable.Where(a => a.location != 0x02 && a.location != 0x04 && a.location != 0x08)
+                                    .Select(a => $"{a.code}@{NomeDoLugar(a.location)}").ToList();
+            if (fora.Count > 0)
+                Log.Info($"[idle] p{q.player} ativavel fora da mao/mesa: {string.Join(" | ", fora)}");
             return q;
         }
 
@@ -2131,6 +2402,7 @@ namespace DuelServer
                 kind = "chain",
                 player = d[o + 1],
                 chainForced = d[o + 3] != 0,
+                chainSpeCount = d[o + 2],
                 // A que esta janela está respondendo (ver MarcaGatilho). Fica no
                 // Question de propósito: assim o NpcBrain continua sendo uma
                 // função pura da pergunta, e os testes montam a situação na mão.
@@ -2165,12 +2437,37 @@ namespace DuelServer
                 // nem chega aqui). E' o unico lugar onde se ve qual EFEITO o
                 // motor esta' oferecendo — duas linhas com o mesmo codigo e
                 // descricoes diferentes sao os dois efeitos da mesma carta.
-                Log.Info("[chain] " + string.Join(" | ", q.choices.ConvertAll(
-                    c => $"{c.code}#{c.index} desc={c.desc}" +
+                //
+                // O `@lugar` e o `spe=` entraram em 09/12/2026: o relato *"o
+                // Stardust Trail nao entra quando tributo monstro"* tinha a
+                // janela certinha no log — `63184227#1 "Special Summon"` — e
+                // nenhum dos dois dados que diziam POR QUE a tela a passou
+                // sozinha (os Trail estavam no Cemiterio, numa escolha de
+                // gatilhos `spe=127`). Sem eles a pergunta "de onde?" so' se
+                // responde reproduzindo o duelo.
+                Log.Info($"[chain] p{q.player} spe={q.chainSpeCount} " + string.Join(" | ", q.choices.ConvertAll(
+                    c => $"{c.code}#{c.index}@{NomeDoLugar(c.location)} desc={c.desc}" +
                          (c.descText != null ? $" \"{c.descText}\"" : ""))));
             }
             return q;
         }
+
+        /// <summary>
+        /// O lugar de uma carta, para o LOG (os `LOCATION_*` do constant.lua).
+        /// Escrito por extenso porque é lido por gente caçando bug, não por código.
+        /// </summary>
+        internal static string NomeDoLugar(byte loc) => loc switch
+        {
+            0x01 => "deck",
+            0x02 => "mao",
+            0x04 => "campo",
+            0x08 => "magia",
+            0x10 => "cemiterio",
+            0x20 => "banidas",
+            0x40 => "extra",
+            0x80 => "material",
+            _ => $"0x{loc:x}",
+        };
 
         Question ParseSelectCards(byte[] d, int o, int mlen, string kind)
         {
@@ -2182,6 +2479,12 @@ namespace DuelServer
                 selMin = BitConverter.ToInt32(d, o + 3),
                 selMax = BitConverter.ToInt32(d, o + 7),
                 selCount = BitConverter.ToInt32(d, o + 11),
+                // QUEM está perguntando (o elo resolvendo, ou o último ativado —
+                // ver `QuemPergunta`). Entrou com o `CerebroSincro`: "escolha 1
+                // monstro do cemitério" é a mesma pergunta para o Junk Synchron
+                // e para uma remoção, e só a carta que pergunta as separa. A tela
+                // não usa este campo no selectcard; 0 = não sei.
+                askCode = QuemPergunta(),
             };
 
             const int header = 15;

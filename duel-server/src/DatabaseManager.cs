@@ -923,6 +923,121 @@ public class DatabaseManager : IDisposable
     public bool ReanimacaoAlcanca(uint reanimacao, uint alvo) =>
         VoltaDoCemiterio(alvo) && ExigenciaDaReanimacao(reanimacao).Alcanca(Stats(alvo));
 
+    // ================= FILTROS AVALIADOS (and/or/not/arquétipo) ================
+
+    /// <summary>Um número literal ou uma constante nomeada do jogo (`SET_MAJESTIC`,
+    /// `CARD_STARDUST_DRAGON`…), lidos dos `constant.lua`. −1 = não sei.</summary>
+    public long ValorLua(string bruto) => Valor(bruto ?? "");
+
+    private readonly System.Collections.Generic.Dictionary<uint, ushort[]> _arquetiposCache = new();
+
+    /// <summary>
+    /// **Os arquétipos de uma carta** (o `setcode` do cards.cdb: até quatro de 16
+    /// bits empilhados). É a mesma coluna que o motor recebe no
+    /// <see cref="CardReaderCallback"/> — aqui para o CÉREBRO perguntar o que o
+    /// `Card.IsSetCard` do Lua perguntaria. Carta do Card Builder não tem.
+    /// </summary>
+    public ushort[] Arquetipos(uint code)
+    {
+        if (_arquetiposCache.TryGetValue(code, out var hit)) return hit;
+        var lista = new System.Collections.Generic.List<ushort>();
+        if (db != IntPtr.Zero && !_custom.ContainsKey(code)
+            && sqlite3_prepare_v2(db, $"SELECT setcode FROM datas WHERE id = {code}", -1, out IntPtr stmt, IntPtr.Zero) == 0)
+        {
+            if (sqlite3_step(stmt) == 100)
+            {
+                long sc = sqlite3_column_int64(stmt, 0);
+                for (int i = 0; i < 4; i++)
+                {
+                    ushort s = (ushort)((sc >> (i * 16)) & 0xffff);
+                    if (s != 0) lista.Add(s);
+                }
+            }
+            sqlite3_finalize(stmt);
+        }
+        return _arquetiposCache[code] = lista.ToArray();
+    }
+
+    /// <summary>
+    /// A regra do motor para `IsSetCard(pedido)`: os 12 bits baixos são o
+    /// arquétipo e os 4 altos o SUB-arquétipo — "Synchron" (0x1017) é um
+    /// "Synchro" (0x17), e o contrário não.
+    /// </summary>
+    public static bool CasaArquetipo(long pedido, System.Collections.Generic.IEnumerable<ushort> daCarta)
+    {
+        foreach (ushort s in daCarta)
+            if ((s & 0xfff) == (pedido & 0xfff) && (s & pedido) == pedido) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// **Algum filtro desta carta aceita este monstro?** Avalia cada função-filtro
+    /// de uma linha do Lua da carta com o <see cref="DuelServer.FiltroLua"/>
+    /// (`and`/`or`/`not`, nível, arquétipo). `soInvocacao` restringe aos filtros
+    /// que citam `IsCanBeSpecialSummoned` — os de QUEM a carta invoca —, deixando
+    /// de fora os de condição (o "se você controla um Dragão Sincro Nv8+" do
+    /// Stardust Wurm não é alvo de nada).
+    ///
+    /// `onde` (máscara de `LOCATION_*`, 0 = qualquer) restringe aos filtros que a
+    /// carta usa NAQUELE lugar, lido das chamadas que os citam
+    /// (`IsExistingTarget(s.filter,tp,LOCATION_GRAVE,…)`). É o que separa a
+    /// Stardust Illumination — que invoca do DECK — de uma reanimação: as duas
+    /// têm `SpecialSummon` e `LOCATION_GRAVE` no script, e o `Perfil` não as
+    /// distingue.
+    ///
+    /// true = algum aceita; false = todos recusam; null = nenhum aceita e algum
+    /// eu não sei ler (ou a carta não tem filtro de uma linha). Quem pergunta
+    /// trata `null` como "não conte com esta carta".
+    /// </summary>
+    public bool? FiltrosAceitam(uint carta, uint alvo, bool soInvocacao, int onde = 0)
+    {
+        string lua = LuaDaCarta(carta);
+        System.Collections.Generic.HashSet<string> nomes = null;
+        if (onde != 0)
+        {
+            nomes = new System.Collections.Generic.HashSet<string>();
+            foreach (System.Text.RegularExpressions.Match c in CHAMADA_COM_FILTRO.Matches(lua))
+            {
+                long locs = 0;
+                bool ok = true;
+                foreach (string p in c.Groups[2].Value.Split('|', '+'))
+                {
+                    long v = Valor(p);
+                    if (v <= 0) { ok = false; break; }
+                    locs |= v;
+                }
+                if (ok && (locs & onde) != 0) nomes.Add(c.Groups[1].Value);
+            }
+        }
+        bool algum = false, duvida = false;
+        foreach (System.Text.RegularExpressions.Match m in FILTRO_NOMEADO.Matches(lua))
+        {
+            if (nomes != null && !nomes.Contains(m.Groups[1].Value)) continue;
+            string expr = System.Text.RegularExpressions.Regex.Replace(m.Groups[2].Value, @"\s+", " ");
+            if (soInvocacao && !expr.Contains("IsCanBeSpecialSummoned")) continue;
+            algum = true;
+            var r = DuelServer.FiltroLua.Avaliar(expr, this, carta, alvo);
+            if (r == true) return true;
+            if (r == null) duvida = true;
+        }
+        return !algum || duvida ? null : false;
+    }
+
+    /// <summary>A função-filtro de UM `return`, COM o nome (`s.spfilter`). O
+    /// `return` pode seguir em linhas que começam com `and`/`or` — é a forma da
+    /// Synchro Rumble (`return (Tuner or Dragão Sincro Nv7/8)` e, embaixo,
+    /// `and c:IsCanBeSpecialSummoned(...)`), que o leitor de uma linha só
+    /// respondia com "não sei".</summary>
+    private static readonly System.Text.RegularExpressions.Regex FILTRO_NOMEADO =
+        new(@"function\s+s\.(\w+)\(\s*c\b[^)]*\)\s*\r?\n[ \t]*return\s+([^\r\n]+?(?:\s*\r?\n[ \t]+(?:and|or)\b[^\r\n]*?)*)\s*\r?\n[ \t]*end\b",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Uma chamada que procura cartas por um filtro, e ONDE (o lado de
+    /// quem ativa): `Duel.SelectMatchingCard(tp,aux.NecroValleyFilter(s.spfilter),tp,LOCATION_HAND|LOCATION_GRAVE,0,…)`.</summary>
+    private static readonly System.Text.RegularExpressions.Regex CHAMADA_COM_FILTRO =
+        new(@"Duel\.(?:IsExistingMatchingCard|SelectMatchingCard|IsExistingTarget|SelectTarget|GetMatchingGroup|GetMatchingGroupCount)\(\s*(?:tp\s*,\s*)?(?:aux\.NecroValleyFilter\(\s*)?s\.(\w+)\s*\)?\s*,\s*tp\s*,\s*([A-Z_|+ ]+?)\s*,",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
     /// <summary>
     /// O idioma do Lua para "o efeito alcança o campo dos DOIS lados": o par de
     /// localizações numa chamada só (`LOCATION_ONFIELD,LOCATION_ONFIELD`). Quem
@@ -1121,6 +1236,15 @@ public class DatabaseManager : IDisposable
     }
 
     private readonly System.Collections.Generic.Dictionary<uint, string> _luaCache = new();
+
+    /// <summary>
+    /// O script da carta, para quem precisa ler uma forma que o `Perfil` não
+    /// resume — a RECEITA de uma Sincro (`Synchro.AddProcedure`) e o nível que
+    /// um material declara valer (`EFFECT_SYNCHRO_LEVEL`), lidos por
+    /// `CerebroSincro`. Mesma fonte e mesmo cache do `Perfil`; "" quando não há
+    /// script, que é a resposta honesta de "não sei".
+    /// </summary>
+    internal string Lua(uint code) => LuaDaCarta(code);
 
     /// <summary>
     /// O script da carta, lido do disco. Busca DIRIGIDA (dois caminhos

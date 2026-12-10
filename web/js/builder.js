@@ -11,14 +11,14 @@ import {
   listDecks, saveDeck, deleteDeck, getActiveIndex, setActiveIndex,
   downloadYdk, importYdk, hydrateDecks,
 } from '/web/js/storage.js';
-import {
-  listCustom, saveCustom, parseCardmaker, buildCard, downscaleDataUrl,
-  renderFramedCard, RACES, ATTRIBUTES, MONSTER_KINDS, SUBTYPES, isExtraKind,
-} from '/web/js/customcards.js';
+// Só a LEITURA das cartas importadas de um card maker: o "＋ carta" que as
+// criava saiu (09/12/2026) — carta nova nasce no Card Builder.
+import { listCustom } from '/web/js/customcards.js';
 import {
   getNpc, getNpcState, getNpcDeckAt, getNpcDecks, saveNpcDeckAt, loadNpcDecks,
   hydrateCustomNpcs,
 } from '/web/js/npcs.js';
+import { CEREBROS, normalizarCerebro } from '/web/js/decksnpc.js';
 import { inLista1 } from '/web/js/lista1.js';
 import { hydrateCardLists, getCardList, foraDaLista } from '/web/js/cardlists.js';
 // A raridade tambem vem dos Decks Estruturais, nao so' dos boosters — a mesma
@@ -48,6 +48,10 @@ import { perfilAtual } from '/web/js/supabase.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
 import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
 import { carregarCartasDoBuilder } from '/web/js/cartasdobuilder.js';
+// A barra de filtros (busca, famílias, filtro detalhado, lupa): a mesma das
+// cinco telas que montam coisa com carta.
+import { montarFiltro } from '/web/js/filtropainel.js';
+import { carregarTextos as carregarTextosDoBanco } from '/web/js/textoscartas.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_RENDER = 240;
@@ -709,9 +713,15 @@ function renderDropPool() {
         el.draggable = true;
         el.dataset.id = id;
         el.title = `${c?.name ?? id}\nclique: tirar do pool`
-                 + '\narraste para outro quadro: trocar a raridade';
+                 + '\narraste para outro quadro: trocar a raridade'
+                 + '\nsegurar: ver detalhes';
         el.innerHTML = `<img loading="lazy" src="${ART(id)}" alt="" draggable="false">`;
+        // Segurar abre o detalhe, o mesmo gesto do deck e do pool da direita. A
+        // consulta ao `segurou()` não é enfeite AQUI: o clique nesta carta a TIRA
+        // do pool, então soltar o botão depois de ler a carta a apagaria.
+        const segurou = wireLongPress(el, HOLD_MS, () => showDetail(id));
         el.onclick = () => {
+          if (segurou()) return;
           tiraDoDropPool(id);
           markDirty();
           renderDropPool();
@@ -829,8 +839,12 @@ function renderBonus() {
     const c = brief(id);
     const el = document.createElement('div');
     el.className = 'thumb';
-    el.title = `${c?.name ?? id}\nclique no × para tirar · mude o número para a quantidade`;
+    el.title = `${c?.name ?? id}\nclique: tirar · mude o número para a quantidade`
+             + '\nsegurar: ver detalhes';
     el.innerHTML = `<img loading="lazy" src="${ART(id)}" alt="" draggable="false">`;
+    // O mesmo gesto dos quadros de raridade, e pelo mesmo motivo o clique
+    // consulta o `segurou()`: aqui ele também TIRA a carta.
+    const segurou = wireLongPress(el, HOLD_MS, () => showDetail(id));
 
     // A quantidade é um CONTROLE, não um contador: aqui ela é o que se está
     // escolhendo, ao contrário do `×N` do pool, que só informa.
@@ -840,6 +854,9 @@ function renderBonus() {
     n.value = String(qtd);
     n.title = `quantas cópias desta carta o jogador ganha (1 a ${MAX_COPIAS_BONUS})`;
     n.onclick = (e) => e.stopPropagation();   // senão o clique na carta a remove
+    // E o apertar também: segurar a setinha do número para subir a quantidade
+    // contaria como segurar a CARTA e abriria o detalhe por cima.
+    n.onpointerdown = (e) => e.stopPropagation();
     n.oninput = () => {
       const v = Math.max(1, Math.min(MAX_COPIAS_BONUS, Number(n.value) || 1));
       const alvo = bonus.cartas.find((x) => x.id === id);
@@ -850,6 +867,7 @@ function renderBonus() {
     el.append(n);
 
     el.onclick = () => {
+      if (segurou()) return;
       bonus.cartas = bonus.cartas.filter((x) => x.id !== id);
       markDirty();
       renderBonus();
@@ -1009,6 +1027,18 @@ function preencherLibera(npcId, nomeDoProprio, atual) {
   sel.value = atual || '';
 }
 
+/**
+ * Preenche o select "cérebro" com a lista de `decksnpc.js` — a mesma que o
+ * teste confere contra o motor. Opções escritas à mão no HTML seriam uma
+ * TERCEIRA lista, e a que ficasse para trás gravaria um cérebro que o motor
+ * descarta calado.
+ */
+function preencherCerebro(atual) {
+  const sel = $('npc-cerebro');
+  sel.replaceChildren(...CEREBROS.map((c) => new Option(c.rotulo, c.id)));
+  sel.value = normalizarCerebro(atual);
+}
+
 async function saveNpcDeckFromUI() {
   const st = deckStatus({ ignoreBanlist: $('npc-ignore-banlist').checked });
   if (!st.ok) return void toast(`não é possível salvar: ${st.message}`);
@@ -1026,6 +1056,7 @@ async function saveNpcDeckFromUI() {
     name, deck, signatureId: sig, coverId: npcCover || sig, rewardDp,
     dificuldade: $('npc-dificuldade').value,
     libera: $('npc-libera').value,
+    cerebro: $('npc-cerebro').value,
   });
   if (r.index < 0) return void toast(r.error ?? 'falha ao salvar');
   // Salvou no disco mas NAO publicou: o adversario continua so' nesta maquina.
@@ -1120,7 +1151,17 @@ function wireDragSource(el, id, from, rar = null) {
   el.addEventListener('dragstart', (e) => {
     drag = { id: Number(id), from, rar };
     el.classList.add('dragging');
-    e.dataTransfer.effectAllowed = from === 'pool' ? 'copy' : 'move';
+    // `copyMove` para TODA origem, e não "copy ou move conforme de onde veio".
+    // O navegador cruza este valor com o `dropEffect` que o ALVO escreve no
+    // dragover, e a combinação que a especificação não prevê — origem `move`,
+    // alvo `copy` — vira operação NENHUMA: o `drop` nem dispara, a carta volta
+    // para o lugar e nada acusa. Era a linha antiga (`from === 'pool' ? 'copy'
+    // : 'move'`), e com ela morriam calados arrastar de um quadro de raridade
+    // para outro (o R → UR), do deck para um quadro, de um quadro para o bônus
+    // e reordenar o deck. Só o pool da direita funcionava, por sair `copy`.
+    // Quem diz o que o gesto FAZ continua sendo o alvo; a origem só não pode
+    // recusar o que ele pedir. Guardado por `drops.test.mjs`.
+    e.dataTransfer.effectAllowed = 'copyMove';
     e.dataTransfer.setData('text/plain', String(id));   // exigido pelo Firefox
     // Destaca o quadro que os boosters SUGEREM para esta carta. É só sugestão:
     // quem manda é onde ela for solta.
@@ -1326,43 +1367,31 @@ const showDetail = (id) => showCardDetail(id);
 
 // ---------------------------------------------------------------- filtros
 
-/**
- * Resolve o filtro de tipo dos 3 selects (só 1 fica ativo por vez).
- * `sub` null = a categoria inteira (opção "todos"); string = uma variação.
- */
-function activeTypeFilter() {
-  const mon = $('f-mon').value, sp = $('f-spell').value, tr = $('f-trap').value;
-  if (mon) return { cardType: 'Monster', sub: mon === '*' ? null : mon };
-  if (sp) return { cardType: 'Spell', sub: sp === '*' ? null : sp };
-  if (tr) return { cardType: 'Trap', sub: tr === '*' ? null : tr };
-  return { cardType: undefined, sub: null };
-}
-
-/** A carta bate com a variação escolhida? (deriva do typeLabel). */
-function matchesSub(c, cardType, sub) {
-  const tl = c.tl || '';
-  if (cardType === 'Monster') {
-    if (sub === 'Normal') return /Normal/.test(tl);
-    // "Efeito" = monstro de efeito do Main (exclui Ritual/Extra Deck)
-    if (sub === 'Effect') return /Effect/.test(tl) && !/Ritual|Fusion|Synchro|Xyz|Link/.test(tl);
-    return new RegExp(sub).test(tl); // Ritual/Fusion/Synchro/Xyz/Link/Pendulum
-  }
-  return tl.startsWith(sub); // "Continuous Spell", "Counter Trap", "Field Spell"...
-}
+// Busca, famílias, tipo, atributo, raça, magia/armadilha, efeito e arquétipo
+// moram no painel (`filtropainel.js` + a regra em `filtrocartas.js`); aqui
+// ficam só os filtros RÁPIDOS que são desta tela. Os três <select> de tipo
+// mutuamente exclusivos que existiam antes eram uma das quatro cópias da mesma
+// regra — e cópia de filtro diverge calada.
+const filtro = montarFiltro({
+  barra: $('filtros'),
+  aoMudar: () => applyFilters(),
+  aoLimpar: () => {
+    for (const id of FILTER_IDS) $(id).value = '';
+    $('f-lista1').checked = false;
+    renderDeck();   // a Lista 1 muda o status do deck (ver o comentário do listener)
+  },
+  grade: $('pool-grid'),
+  base: 76,
+  chave: 'deck',
+  textoDe: (id) => customDesc.get(Number(id)),
+});
 
 function applyFilters() {
   const num = (id) => ($(id).value === '' ? null : Number($(id).value));
-  const { cardType, sub } = activeTypeFilter();
-  poolResults = db.filter({
-    name: $('f-name').value || undefined,
-    cardType,
-    attribute: $('f-attr').value || undefined,
-    race: $('f-race').value || undefined,
-    archetype: $('f-arch').value || undefined,
+  poolResults = filtro.filtrar(db.filter({
     levelMin: num('f-lvmin'),
     levelMax: num('f-lvmax'),
-  });
-  if (sub) poolResults = poolResults.filter((c) => matchesSub(c, cardType, sub));
+  }));
   // ATK/DEF EXATOS (cada um opcional): combina entre si e com o nível. Ex.: nível
   // 4 + DEF 2000 traz todos os 4 com 2000 de defesa; + ATK 800 afunila p/ 800/2000.
   const atk = num('f-atk');
@@ -1392,6 +1421,7 @@ function applyFilters() {
   // que conhece as 36 cartas que so' existem em Deck Estrutural, e ordenar sem
   // elas as jogaria todas para o fim como "sem raridade".
   poolResults = ordenarPool(poolResults, $('f-sort').value, (c) => raridadeReal(c.id));
+  filtro.contagem(poolResults.length);
   renderPool();
 }
 
@@ -1541,15 +1571,12 @@ $('btn-auto').onclick = async () => {
   }
 };
 
-/** `id -> desc`, carregado uma vez e guardado. */
-let textosCache = null;
-async function carregarTextos() {
-  if (textosCache) return textosCache;
-  const r = await fetch('/ygo-data/data/cards.json');
-  if (!r.ok) throw new Error('não achei o texto das cartas');
-  textosCache = new Map((await r.json()).map((c) => [Number(c.id), c.desc ?? '']));
-  return textosCache;
-}
+/**
+ * `id -> desc`, carregado uma vez por página. É o MESMO carregador da busca por
+ * texto da barra de filtros (`textoscartas.js`): duas cópias baixariam e
+ * parseariam os mesmos 14 MB duas vezes.
+ */
+const carregarTextos = () => carregarTextosDoBanco();
 
 $('btn-delete').onclick = () => {
   if (deckIndex === null) return;
@@ -1640,9 +1667,8 @@ $('npc-drop-chance-icone').oninput = () => {
   renderIcones();
 };
 
-const TYPE_IDS = ['f-mon', 'f-spell', 'f-trap'];
-const FILTER_IDS = ['f-name', 'f-attr', 'f-race', 'f-arch', 'f-tag', 'f-rar', 'f-banlist', 'f-sort',
-                    'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
+// Os filtros RÁPIDOS desta tela. A busca (`f-name`) é do painel, que a escuta.
+const FILTER_IDS = ['f-tag', 'f-rar', 'f-banlist', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
 for (const id of [...FILTER_IDS, 'f-lista1']) $(id).addEventListener('input', applyFilters);
 // A banlist só vale com a Lista 1 ligada — ligar/desligar o filtro muda o
 // status de validade do deck sem tocar em nenhuma carta, então precisa
@@ -1650,225 +1676,6 @@ for (const id of [...FILTER_IDS, 'f-lista1']) $(id).addEventListener('input', ap
 // "ignorar banlist" do modo NPC.
 $('f-lista1').addEventListener('input', renderDeck);
 $('npc-ignore-banlist').addEventListener('input', renderDeck);
-
-// os 3 selects de tipo são mutuamente exclusivos: ativar um zera os outros
-for (const id of TYPE_IDS) {
-  $(id).addEventListener('change', () => {
-    if ($(id).value) for (const other of TYPE_IDS) if (other !== id) $(other).value = '';
-    applyFilters();
-  });
-}
-
-$('f-clear').onclick = () => {
-  for (const id of [...FILTER_IDS, ...TYPE_IDS]) $(id).value = '';
-  $('f-lista1').checked = false;
-  applyFilters();
-};
-
-// ---------------------------------------------------------------- importar carta
-
-// Estado do import. `importRawArt` = o desenho cru (para a moldura automática);
-// `importFrame` = imagem renderizada que o usuário subiu (tem prioridade).
-let importRawArt = null;
-let importFrame = null;
-let previewTimer = null;
-
-const fillSelect = (sel, values) =>
-  sel.replaceChildren(...values.map((v) => new Option(v, v)));
-
-// selects estáticos do formulário, populados uma vez
-fillSelect($('im-kind'), MONSTER_KINDS);
-fillSelect($('im-sub'), SUBTYPES);
-fillSelect($('im-attr'), ATTRIBUTES);
-$('race-list').replaceChildren(...RACES.map((r) => new Option(r)));
-
-/** Mostra/esconde os campos conforme a categoria (monstro × magia/armadilha). */
-function syncImportFields() {
-  const monster = $('im-cat').value === 'Monster';
-  for (const id of ['wrap-kind', 'wrap-attr', 'wrap-race', 'wrap-level', 'wrap-atk', 'wrap-def'])
-    $(id).hidden = !monster;
-  $('wrap-sub').hidden = monster;
-  if (monster) $('wrap-def').hidden = $('im-kind').value === 'Link'; // Link não tem DEF
-}
-$('im-cat').addEventListener('change', syncImportFields);
-$('im-kind').addEventListener('change', syncImportFields);
-
-function openImportModal(draft, missing) {
-  $('im-name').value = draft.name || '';
-  $('im-cat').value = draft.cat;
-  $('im-kind').value = draft.kind || 'Effect';
-  $('im-sub').value = draft.subtype || 'Normal';
-  $('im-attr').value = draft.attribute || 'DARK';
-  $('im-race').value = draft.race || '';
-  $('im-level').value = draft.level == null ? '' : draft.level;
-  $('im-atk').value = draft.atk == null ? '' : draft.atk;
-  $('im-def').value = draft.def == null ? '' : draft.def;
-  $('im-desc').value = draft.desc || '';
-  $('im-tags').value = (draft.tags || ['custom', 'sem-efeito']).join(', ');
-  $('im-level').classList.toggle('miss', missing.includes('level'));
-  $('im-err').textContent = missing.includes('level')
-    ? 'O card maker não guarda o nível — preencha antes de salvar.'
-    : '';
-  syncImportFields();
-  updateFrameStatus();
-  updateArtPreview();
-  $('import-back').classList.add('show');
-}
-
-function closeImportModal() {
-  $('import-back').classList.remove('show');
-  importArt = null;
-}
-
-const fileToDataUrl = (file) => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(r.result);
-  r.onerror = () => reject(r.error);
-  r.readAsDataURL(file);
-});
-
-const pickFile = (accept) => new Promise((resolve) => {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.onchange = () => resolve(input.files?.[0] ?? null);
-  input.click();
-});
-
-/** Lê os campos atuais do formulário (para desenhar a moldura automática). */
-function readImportFields() {
-  return {
-    name: $('im-name').value.trim(),
-    cat: $('im-cat').value,
-    kind: $('im-kind').value,
-    subtype: $('im-sub').value,
-    attribute: $('im-attr').value,
-    race: $('im-race').value.trim(),
-    level: $('im-level').value,
-    atk: Number($('im-atk').value || 0),
-    def: Number($('im-def').value || 0),
-    desc: $('im-desc').value.trim(),
-  };
-}
-
-function updateFrameStatus() {
-  $('im-frame-auto').hidden = !importFrame;
-  $('im-frame-status').textContent = importFrame
-    ? 'usando a imagem enviada'
-    : 'moldura automática (pelo tipo)';
-}
-
-/** Atualiza a prévia: imagem enviada, ou a moldura automática desenhada. */
-async function updateArtPreview() {
-  const box = $('im-art');
-  const src = importFrame || await renderFramedCard(readImportFields(), importRawArt);
-  box.replaceChildren(Object.assign(new Image(), { src, alt: '' }));
-}
-
-/** Re-renderiza a moldura automática (com debounce) enquanto se edita o form. */
-const schedulePreview = () => {
-  if (importFrame) return;   // imagem enviada não depende dos campos
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(updateArtPreview, 180);
-};
-
-async function setFrameFromFile(file) {
-  $('im-art').textContent = 'reduzindo imagem…';
-  try {
-    importFrame = await downscaleDataUrl(await fileToDataUrl(file));
-  } catch {
-    importFrame = null;
-    toast('não consegui processar essa imagem');
-  }
-  updateFrameStatus();
-  updateArtPreview();
-}
-
-/** Rascunho em branco para quando se importa só uma imagem, sem .json. */
-function blankDraft() {
-  return {
-    name: '', cat: 'Monster', kind: 'Effect', subtype: 'Normal',
-    attribute: 'DARK', race: '', level: null, atk: 0, def: 0,
-    desc: '', tags: ['custom', 'sem-efeito'],
-  };
-}
-
-async function handleImportFile(file) {
-  const isJson = /\.json$/i.test(file.name) || file.type.includes('json');
-  importRawArt = null;
-  importFrame = null;
-
-  if (isJson) {
-    let json;
-    try { json = JSON.parse(await file.text()); }
-    catch { return void toast('arquivo .json inválido'); }
-    const { draft, missing, art } = parseCardmaker(json);
-    importRawArt = art;   // o desenho cru alimenta a moldura automática
-    openImportModal(draft, missing);
-    return;
-  }
-
-  if (file.type.startsWith('image/')) {   // imagem renderizada, já com moldura
-    importFrame = await downscaleDataUrl(await fileToDataUrl(file));
-    openImportModal(blankDraft(), ['name', 'level', 'race']);
-    return;
-  }
-
-  toast('formato não reconhecido (use .json ou uma imagem)');
-}
-
-$('f-import').onclick = async () => {
-  const f = await pickFile('.json,application/json,image/*');
-  if (f) handleImportFile(f);
-};
-
-$('im-frame-pick').onclick = async () => {
-  const f = await pickFile('image/*');
-  if (f) setFrameFromFile(f);
-};
-$('im-art').onclick = $('im-frame-pick').onclick;   // clicar na prévia = subir moldura
-
-$('im-frame-auto').onclick = () => {
-  importFrame = null;
-  updateFrameStatus();
-  updateArtPreview();
-};
-
-for (const id of ['im-name', 'im-cat', 'im-kind', 'im-sub', 'im-attr', 'im-race',
-                  'im-level', 'im-atk', 'im-def', 'im-desc']) {
-  $(id).addEventListener('input', schedulePreview);
-}
-
-$('im-cancel').onclick = closeImportModal;
-$('import-back').addEventListener('click', (e) => {
-  if (e.target === $('import-back')) closeImportModal();
-});
-
-$('im-save').onclick = async () => {
-  const cat = $('im-cat').value;
-  const err = $('im-err');
-  const fields = { ...readImportFields(), tags: $('im-tags').value };
-
-  if (!fields.name) return void (err.textContent = 'Dê um nome à carta.');
-  if (cat === 'Monster') {
-    if (fields.level === '') {
-      $('im-level').classList.add('miss');
-      return void (err.textContent = 'Informe o nível do monstro (falta no .json).');
-    }
-    if (!fields.race) return void (err.textContent = 'Informe a raça do monstro.');
-  }
-
-  // Moldura: a imagem enviada tem prioridade; senão, desenha a automática.
-  const finalArt = importFrame || await renderFramedCard(fields, importRawArt);
-  const saved = saveCustom(buildCard(fields, finalArt));
-  injectCustom(saved);
-  refreshTagSelect();
-  applyFilters();
-  refresh();
-  closeImportModal();
-  const zone = cat === 'Monster' && isExtraKind(fields.kind) ? 'Extra' : 'pool';
-  toast(`carta "${saved.name}" adicionada${zone === 'Extra' ? ' (Extra)' : ' ao pool'}`);
-};
 
 // A janela de detalhes é um <dialog>: fecha sozinha no Esc e no clique fora.
 document.addEventListener('keydown', (e) => {
@@ -1957,12 +1764,10 @@ rarIdx = rarityIndex();
 briefCache.clear();
 refreshTagSelect();
 
-// popula os selects a partir dos dados reais
+// O painel oferece o que ESTA tela tem: no Deck Builder da Coleção, só o que o
+// jogador possui — opção sem carta nenhuma fica apagada em vez de devolver zero.
 const all = db.filter({});
-const uniq = (fn) => [...new Set(all.map(fn).filter(Boolean))].sort();
-$('f-attr').append(...uniq((c) => c.at).map((v) => new Option(v, v)));
-$('f-race').append(...uniq((c) => c.r).map((v) => new Option(v, v)));
-$('f-arch').append(...uniq((c) => c.a[0]).map((v) => new Option(v, v)));
+filtro.definirPool(ownedMode ? all.filter((c) => ownsCard(c.id)) : all);
 
 // modo NPC (?npc=<id>&deck=<i|new>) tem prioridade sobre os decks do jogador
 // (params/npcId já foram lidos lá em cima, antes do gate de login)
@@ -1993,6 +1798,7 @@ if (npc) {
   // depois de ja' estar aberto.
   $('npc-dificuldade').value = slot?.dificuldade ?? '';
   preencherLibera(npcId, slot?.name ?? null, slot?.libera ?? '');
+  preencherCerebro(slot?.cerebro ?? '');
 
   // O POOL DE DROP e' do DECK (`conteudo/npc-drops`, em `decks[<nome>]`), com o
   // pool do NPC como reserva para o deck que ainda nao tem o seu. Falha de rede
@@ -2045,12 +1851,10 @@ if (npc) {
   else { $('deck-name').value = deck.name; refreshDeckSelect(); }
 }
 
-// No Deck Builder "real" (Coleção), deixa claro o modo e some com o "＋ carta"
-// (criar carta é coisa da Área de Teste, não do fluxo do jogador).
+// No Deck Builder "real" (Coleção), deixa claro o modo.
 if (ownedMode && !npcMode) {
   const h1 = document.querySelector('.topbar h1');
   if (h1) h1.textContent = '▚ DECK BUILDER — COLEÇÃO';
-  const imp = $('f-import'); if (imp) imp.hidden = true;
 }
 
 applyFilters();

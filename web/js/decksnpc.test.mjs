@@ -12,6 +12,7 @@
  */
 import {
   decksLiberados, deckPadrao, normalizarDificuldade, normalizarLibera,
+  normalizarCerebro, CEREBROS,
 } from './decksnpc.js';
 
 let ok = 0, falhou = 0;
@@ -116,6 +117,34 @@ t('dificuldade ausente vira vazio', normalizarDificuldade(undefined) === '');
 t('libera vazio vira null', normalizarLibera('  ', 'a') === null);
 t('libera a si mesmo vira null', normalizarLibera('a', 'a') === null);
 t('libera outro deck e preservado', normalizarLibera('b', 'a') === 'b');
+
+// ------------------------------------------------------------------- cérebro
+// O `#cerebro` MUDA como o adversário joga (ao contrário da dificuldade), e o
+// motor só conhece os nomes que ele mesmo lista. Nome desconhecido cai no
+// padrão dos DOIS lados — é o que deixa um .ydk de front novo rodar num motor
+// velho.
+t('cerebro conhecido passa', normalizarCerebro('sincro') === 'sincro');
+t('cerebro ignora caixa e espaco', normalizarCerebro('  Sincro ') === 'sincro');
+t('cerebro desconhecido cai no padrao', normalizarCerebro('fusao') === '');
+t('cerebro ausente e o padrao', normalizarCerebro(undefined) === '');
+t('o padrao e a primeira opcao da lista', CEREBROS[0].id === '');
+
+{
+  // A lista do front e a do motor são escritas em duas linguagens. Uma opção que
+  // só o front conhecesse seria gravada no .ydk, mandada no /start e descartada
+  // CALADA pelo `Cerebros.Normalizar` — o editor diria "sincro" e o NPC jogaria
+  // com o cérebro padrão. Por isso o fonte em C# é LIDO, não copiado.
+  const { readFileSync } = await import('node:fs');
+  const cs = readFileSync(new URL('../../duel-server/src/CerebroNpc.cs', import.meta.url), 'utf8');
+  const doMotor = new Set([...cs.matchAll(/public const string \w+ = "([^"]*)";/g)].map((m) => m[1]));
+  t('o motor declara cerebros (a leitura do C# achou alguma coisa)', doMotor.size >= 2);
+  for (const c of CEREBROS) {
+    t(`o motor conhece o cerebro "${c.id || 'padrao'}"`, doMotor.has(c.id));
+  }
+  // CONTROLE: um nome que o motor não tem tem de falhar a mesma pergunta,
+  // senão o laço acima passaria com qualquer lista.
+  t('controle: o motor NAO conhece "fusao"', !doMotor.has('fusao'));
+}
 
 console.log(`\n  ${ok} passaram, ${falhou} falharam`);
 process.exit(falhou ? 1 : 0);

@@ -18,6 +18,8 @@ import { inLista1 } from '/web/js/lista1.js';
 import { hydrateCardLists } from '/web/js/cardlists.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from '/web/js/interact.js';
 import { configureCardDetail, showCardDetail } from '/web/js/carddetail.js';
+// A barra de filtros: a mesma das cinco telas que montam coisa com carta.
+import { montarFiltro } from '/web/js/filtropainel.js';
 
 import { requireAdmin } from '/web/js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -357,38 +359,29 @@ function setupDropZone(el, zone) {
 
 // ---------------------------------------------------------------- filtros
 
-function activeTypeFilter() {
-  const mon = $('f-mon').value, sp = $('f-spell').value, tr = $('f-trap').value;
-  if (mon) return { cardType: 'Monster', sub: mon === '*' ? null : mon };
-  if (sp) return { cardType: 'Spell', sub: sp === '*' ? null : sp };
-  if (tr) return { cardType: 'Trap', sub: tr === '*' ? null : tr };
-  return { cardType: undefined, sub: null };
-}
+// Os filtros RÁPIDOS desta tela. Busca, famílias, tipo, atributo, raça,
+// magia/armadilha, efeito e arquétipo são do painel (`filtropainel.js`).
+const FILTER_IDS = ['f-tag', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
 
-function matchesSub(c, cardType, sub) {
-  const tl = c.tl || '';
-  if (cardType === 'Monster') {
-    if (sub === 'Normal') return /Normal/.test(tl);
-    if (sub === 'Effect') return /Effect/.test(tl) && !/Ritual|Fusion|Synchro|Xyz|Link/.test(tl);
-    return new RegExp(sub).test(tl);
-  }
-  return tl.startsWith(sub);
-}
+const filtro = montarFiltro({
+  barra: $('filtros'),
+  aoMudar: () => applyFilters(),
+  aoLimpar: () => {
+    for (const id of FILTER_IDS) $(id).value = '';
+    $('f-lista1').checked = false;
+  },
+  grade: $('pool-grid'),
+  base: 76,
+  chave: 'booster',
+  textoDe: (id) => customDesc.get(Number(id)),
+});
 
-/** Ordena por maior ATK/DEF/nível (desc.); nulos por último. */
 function applyFilters() {
   const num = (id) => ($(id).value === '' ? null : Number($(id).value));
-  const { cardType, sub } = activeTypeFilter();
-  poolResults = db.filter({
-    name: $('f-name').value || undefined,
-    cardType,
-    attribute: $('f-attr').value || undefined,
-    race: $('f-race').value || undefined,
-    archetype: $('f-arch').value || undefined,
+  poolResults = filtro.filtrar(db.filter({
     levelMin: num('f-lvmin'),
     levelMax: num('f-lvmax'),
-  });
-  if (sub) poolResults = poolResults.filter((c) => matchesSub(c, cardType, sub));
+  }));
   // ATK/DEF exatos (opcionais), combináveis entre si e com o nível.
   const atk = num('f-atk');
   if (atk != null) poolResults = poolResults.filter((c) => c.atk === atk);
@@ -398,6 +391,7 @@ function applyFilters() {
   if (tag) poolResults = poolResults.filter((c) => (c.tags ?? []).includes(tag));
   if ($('f-lista1').checked) poolResults = poolResults.filter(inLista1);
   poolResults = ordenarPool(poolResults, $('f-sort').value);
+  filtro.contagem(poolResults.length);
   renderPool();
 }
 
@@ -567,21 +561,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') cancelPickCover();
 });
 
-const TYPE_IDS = ['f-mon', 'f-spell', 'f-trap'];
-const FILTER_IDS = ['f-name', 'f-attr', 'f-race', 'f-arch', 'f-tag', 'f-sort',
-                    'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
 for (const id of [...FILTER_IDS, 'f-lista1']) $(id).addEventListener('input', applyFilters);
-for (const id of TYPE_IDS) {
-  $(id).addEventListener('change', () => {
-    if ($(id).value) for (const other of TYPE_IDS) if (other !== id) $(other).value = '';
-    applyFilters();
-  });
-}
-$('f-clear').onclick = () => {
-  for (const id of [...FILTER_IDS, ...TYPE_IDS]) $(id).value = '';
-  $('f-lista1').checked = false;
-  applyFilters();
-};
 
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
@@ -615,11 +595,7 @@ for (const c of listCustom()) injectCustom(c);
 annotateDb(db);
 briefCache.clear();
 
-const all = db.filter({});
-const uniq = (fn) => [...new Set(all.map(fn).filter(Boolean))].sort();
-$('f-attr').append(...uniq((c) => c.at).map((v) => new Option(v, v)));
-$('f-race').append(...uniq((c) => c.r).map((v) => new Option(v, v)));
-$('f-arch').append(...uniq((c) => c.a[0]).map((v) => new Option(v, v)));
+filtro.definirPool(db.filter({}));
 refreshTagSelect();
 
 $('status').textContent = 'Monte o booster: escolha uma raridade (clique no cabeçalho) e clique nas cartas.';

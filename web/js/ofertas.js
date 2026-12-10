@@ -15,8 +15,13 @@
  * (`node web/js/ofertas.test.mjs`) a usa de verdade, em vez de reimplementá-la.
  */
 
+// As localizações do motor moram num lugar só (`alvos.js`, módulo puro como
+// este). `LOCATION_MAO` continua exportado com o nome de sempre porque já tem
+// quem o importe.
+import { LOCAL } from './alvos.js';
+
 /** Localização "mão" no protocolo do motor (LOCATION_HAND). */
-export const LOCATION_MAO = 0x02;
+export const LOCATION_MAO = LOCAL.MAO;
 
 /**
  * O que o efeito oferecido vai fazer, na frase do próprio motor.
@@ -47,16 +52,41 @@ export function textoDoEfeito(o) {
  * @returns {Array<Array>}  uma lista de ofertas por posição da mão
  */
 export function ofertasPorMao(mao, lista) {
-  const out = Array.from({ length: mao.length }, () => []);
+  return ofertasPorLugar(mao, lista, LOCATION_MAO);
+}
+
+/**
+ * A mesma repartição da mão, para uma PILHA — o Cemitério e as banidas.
+ *
+ * O relato: *"o Stardust Synchron não ativa o efeito estando no GY, apenas na
+ * mão"*. O motor OFERECIA (`37799519@0x10` em `activatable`, medido em
+ * `--test-gatilhos`), mas a tela só procurava oferta na mão (`ofertasPorMao`) e
+ * nas zonas da mesa (`acoesDeCampo`); a pilha do Cemitério abria uma janela só
+ * de leitura. A oferta chegava e não tinha onde ser desenhada — sem erro, com a
+ * carta parecendo simplesmente não ter efeito ali. O mesmo buraco engolia o
+ * Quillbolt Hedgehog, que só faz alguma coisa DO Cemitério.
+ *
+ * Reparte por CÓDIGO, como na mão, e não pela `sequence`: a pilha da tela é
+ * montada pelos eventos `move` e duas cópias da mesma carta podem estar em
+ * ordem diferente da do motor. Ofertas do mesmo código são o mesmo efeito de
+ * cópias iguais, então qualquer uma das cópias ativar é legítimo.
+ *
+ * @param {number[]} codigos  códigos da pilha, na ordem em que a tela desenha
+ * @param {Array}    lista    `question.activatable` do motor
+ * @param {number}   local    `LOCAL.MAO`, `LOCAL.CEMITERIO`, `LOCAL.BANIDA`…
+ */
+export function ofertasPorLugar(codigos, lista, local) {
+  const cartas = codigos || [];
+  const out = Array.from({ length: cartas.length }, () => []);
   const porCodigo = new Map();
   for (const a of lista || []) {
-    if (a.location !== LOCATION_MAO) continue;
+    if (a.location !== local) continue;
     if (!porCodigo.has(a.code)) porCodigo.set(a.code, []);
     porCodigo.get(a.code).push(a);
   }
   for (const [code, acts] of porCodigo) {
     const posicoes = [];
-    for (let h = 0; h < mao.length; h++) if (mao[h] === code) posicoes.push(h);
+    for (let h = 0; h < cartas.length; h++) if (cartas[h] === code) posicoes.push(h);
     if (!posicoes.length) continue;
     // Divisível: cada cópia fica com a sua fatia, na ordem — 1 cópia com 2
     // efeitos recebe as duas ofertas; 2 cópias com 1 efeito cada recebem uma
@@ -69,6 +99,16 @@ export function ofertasPorMao(mao, lista) {
     });
   }
   return out;
+}
+
+/**
+ * Quantos efeitos de `dono` o motor oferece neste lugar — é o que acende a
+ * PILHA na mesa. Sem o aviso a oferta existiria só dentro da janela do
+ * Cemitério, e ninguém abre o Cemitério para conferir se, por acaso, alguma
+ * carta dali ficou ativável.
+ */
+export function quantasOfertasEm(lista, local, dono = 0) {
+  return (lista || []).filter((a) => a.location === local && (a.controller ?? dono) === dono).length;
 }
 
 /**

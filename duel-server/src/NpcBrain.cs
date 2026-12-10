@@ -20,7 +20,7 @@ namespace DuelServer
     /// (face para baixo). Por isso a regra 2 vira um Set, que é a única forma
     /// legal de colocar um monstro em defesa no próprio turno.
     /// </summary>
-    public sealed class NpcBrain
+    public sealed class NpcBrain : ICerebroNpc
     {
         public const uint POT_OF_GREED = 55144522;
 
@@ -1265,14 +1265,23 @@ namespace DuelServer
             { Action = action; Index = index; Why = why; }
         }
 
-        /// <summary>Decisão da Battle Phase: atacar (com qual monstro) ou encerrar.</summary>
+        /// <summary>
+        /// Decisão da Battle Phase: atacar (com qual monstro), ATIVAR uma carta
+        /// (índice em `activatable`) ou encerrar.
+        ///
+        /// `Ativar` entrou com o `CerebroSincro` (09/12/2026): a Urgent Tuning
+        /// só pode ser ativada NA Battle Phase, e o battlecmd tem a lista de
+        /// ativáveis desde sempre — o `NpcBrain` só nunca a usou. Ele continua
+        /// sem usar: o padrão `false` mantém todo `BattlePlay` antigo igual.
+        /// </summary>
         public readonly struct BattlePlay
         {
             public readonly bool Attack;
             public readonly int Index;
             public readonly string Why;
-            public BattlePlay(bool attack, int index, string why)
-            { Attack = attack; Index = index; Why = why; }
+            public readonly bool Ativar;
+            public BattlePlay(bool attack, int index, string why, bool ativar = false)
+            { Attack = attack; Index = index; Why = why; Ativar = ativar; }
         }
 
         /// <summary>Uma carta candidata, já com os stats resolvidos.</summary>
@@ -3715,6 +3724,26 @@ namespace DuelServer
         }
 
         /// <summary>
+        /// "Declare um atributo" (MSG_ANNOUNCE_ATTRIB). O Genex Ally Changer
+        /// pergunta qual atributo o alvo vai ter ate' a End Phase.
+        ///
+        /// Sem regra por carta, o NPC declara os PRIMEIROS oferecidos, na ordem
+        /// dos bits — a resposta de quem nao tem criterio, dita em voz alta no
+        /// log. O atributo certo depende do que vem DEPOIS (o Sincro Genex que pede
+        /// um nao-Regulador WATER, o reforco que conta atributo igual), e isso e'
+        /// regra da carta: quando o Changer entrar num deck de NPC, ele ganha a
+        /// dele, como o Mausoleu ganhou em `DecideOption`. Devolve a MASCARA, nao
+        /// um indice; quem confere se o core a aceita e' `InteractiveDuel`.
+        /// </summary>
+        public int DecideAttribute(InteractiveDuel.Question q, int me)
+        {
+            int m = InteractiveDuel.MascaraDosPrimeiros(q);
+            _log($"declara o atributo 0x{m:x} (o(s) primeiro(s) oferecido(s)" +
+                 (q.askCode != 0 ? $", pedido por {q.askCode})" : ")"));
+            return m;
+        }
+
+        /// <summary>
         /// Regra de batalha (SELECT_BATTLECMD). O motor pergunta uma vez por
         /// atacante disponível — quem já atacou sai da lista —, então basta
         /// decidir um ataque de cada vez:
@@ -4566,6 +4595,16 @@ namespace DuelServer
         /// corrente, então qualquer outra pergunta significa que ela já resolveu.
         /// </summary>
         public void ResetCadeia() => _jaEncadeou = false;
+
+        /// <summary>
+        /// SELECT_UNSELECT_CARD: a PRIMEIRA carta oferecida, ou encerra quando não
+        /// há nenhuma. É exatamente o que o host fazia por dentro antes de a
+        /// pergunta passar pelo cérebro (09/12/2026) — mudou de lugar, não de
+        /// comportamento. Quem escolhe material de Sincro de verdade é o
+        /// `CerebroSincro`.
+        /// </summary>
+        public int DecideUnselect(InteractiveDuel.Question q, int me) =>
+            q.choices.Count > 0 ? q.choices[0].index : -1;
 
         /// <summary>Marca que já se ativou uma carta nesta cadeia. Existe para o
         /// teste poder montar o estado que o duelo produz sozinho — a exceção do

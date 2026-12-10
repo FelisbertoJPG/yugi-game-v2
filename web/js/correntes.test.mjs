@@ -15,8 +15,9 @@
  */
 // Importa a decisão DE VERDADE — nada de reimplementar a regra aqui, senão o
 // teste passa enquanto o jogo incomoda.
-import { decidirCorrente, momentoDaJanela, normalizarModo, MODOS, MODO_PADRAO, FASE_END, FASE_STANDBY } from './correntes.js';
+import { decidirCorrente, momentoDaJanela, normalizarModo, MODOS, MODO_PADRAO, FASE_END, FASE_STANDBY, SPE_GATILHOS } from './correntes.js';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const t = (nome, fn) => {
@@ -182,6 +183,94 @@ t('o MOTIVO de cada um vai para o log, e sao diferentes', () => {
   assert.match(m1, /m[aã]o/i);
   assert.match(m2, /standby/i);
   assert.notEqual(m1, m2);
+});
+
+// ------------------------------------------- a ESCOLHA DE GATILHOS (0x7f)
+//
+// O relato (09/12/2026, o Majestic Road contra o Yusei): *"o Stardust Charge
+// Warrior nao compra carta; o Stardust Trail nao entra quando tributo
+// monstro"*. O log do duelo tinha as duas janelas, com os efeitos oferecidos:
+//
+//   [chain] 64880894#0 desc=… | 365213#1 desc=0            <- Charge Warrior + Arrive in Light
+//   [rpc] /respond chain arg=-1                            <- 1 segundo depois
+//   [chain] 37799519#0 "Search" | 63184227#1 "Special Summon" | 63184227#2 "Special Summon"
+//   [rpc] /respond chain arg=-1
+//
+// Quem respondeu foi o modo `auto`: a invocacao ja' tinha TERMINADO (o gatilho
+// vem limpo), nenhuma carta estava na mao (os Trail no Cemiterio), e a janela
+// caia em "rotina". O motor sempre disse que nao era: `speCount = 0x7f` no
+// cabecalho, a marca de "escolha de gatilhos" — medido em `--test-gatilhos`.
+// O mesmo gatilho SOZINHO chega como `yesno` e sempre perguntou; a carta
+// funcionava ou nao conforme o que mais tivesse disparado junto.
+
+const CAMPO_M = 0x04, CEMITERIO = 0x10;
+/** A janela do relato: o Charge Warrior em campo e o Arrive in Light na zona. */
+const janelaDoCharge = (spe) => janela({
+  chainSpeCount: spe,
+  choices: [
+    { code: 64880894, index: 0, controller: 0, location: CAMPO_M, sequence: 2 },
+    { code: 365213, index: 1, controller: 0, location: CAMPO_ST, sequence: 1 },
+  ],
+});
+/** A outra janela do relato: o Synchron em campo e os dois Trail no Cemiterio. */
+const janelaDosTrail = () => janela({
+  chainSpeCount: SPE_GATILHOS,
+  choices: [
+    { code: 37799519, index: 0, controller: 0, location: CAMPO_M, sequence: 0 },
+    { code: 63184227, index: 1, controller: 0, location: CEMITERIO, sequence: 3 },
+    { code: 63184227, index: 2, controller: 0, location: CEMITERIO, sequence: 5 },
+  ],
+});
+
+t('a marca e o 0x7f do protocolo (o `select_trigger` do YGOPro)', () => {
+  assert.equal(SPE_GATILHOS, 0x7f);
+});
+
+t('AUTO pergunta na ESCOLHA DE GATILHOS (o Charge Warrior do relato)', () => {
+  const d = decidirCorrente({ modo: 'auto', pergunta: janelaDoCharge(SPE_GATILHOS), turno: 0, fase: FASE_MAIN1 });
+  assert.equal(d.perguntar, true, 'a compra do Charge Warrior era passada sozinha');
+  assert.equal(d.resposta, null);
+});
+
+t('AUTO pergunta pelos Stardust Trail do CEMITERIO', () => {
+  const d = decidirCorrente({ modo: 'auto', pergunta: janelaDosTrail(), turno: 0, fase: FASE_MAIN1 });
+  assert.equal(d.perguntar, true);
+});
+
+t('CONTROLE: a MESMA janela sem a marca continua sendo rotina — era o defeito', () => {
+  // Sem este par, "perguntou" nao provaria que foi a marca: bastaria perguntar
+  // sempre. E' exatamente a decisao que estava no jogo.
+  const d = decidirCorrente({ modo: 'auto', pergunta: janelaDoCharge(0), turno: 0, fase: FASE_MAIN1 });
+  assert.equal(d.perguntar, false);
+  assert.equal(d.resposta, -1);
+});
+
+t('a escolha de gatilhos pergunta em TODOS os modos, inclusive o desligado', () => {
+  // Um gatilho sozinho vem como `yesno`, que nenhum modo responde. O modo nao
+  // pode fazer "dois gatilhos juntos" sumirem enquanto "um gatilho" pergunta.
+  for (const modo of ['off', 'auto', 'on']) {
+    const d = decidirCorrente({ modo, pergunta: janelaDosTrail(), turno: 1, fase: FASE_MAIN1 });
+    assert.equal(d.perguntar, true, `o modo ${modo} passou os gatilhos`);
+    assert.equal(d.resposta, null);
+  }
+});
+
+t('CONTROLE: spe=1 sozinho NAO e motivo (fica com os momentos de sempre)', () => {
+  // O motor tambem marca 1..n quando ha efeito "no momento dele" (gatilho da
+  // MAO, resposta a ativacao) — e esses dois ja' perguntam pelos momentos
+  // acima. Obedecer o 1 numa janela sem gatilho nomeado e sem carta da mao
+  // perguntaria pelo efeito RAPIDO com hora marcada (o Forgotten Temple tem
+  // `SetHintTiming`), que e' o sufoco que o `auto` existe para calar.
+  const d = decidirCorrente({ modo: 'auto', pergunta: janelaDoCharge(1), turno: 0, fase: FASE_MAIN1 });
+  assert.equal(d.perguntar, false);
+});
+
+t('o motor MANDA a marca: `chainSpeCount` sai do byte 2 do SELECT_CHAIN', () => {
+  // A marca viaja com o nome do campo C#. Um nome diferente dos dois lados nao
+  // da' erro nenhum: `undefined === 0x7f` e' falso e o defeito volta calado.
+  const cs = readFileSync(new URL('../../duel-server/src/InteractiveDuel.cs', import.meta.url), 'utf8');
+  assert.match(cs, /public int chainSpeCount;/, 'o campo sumiu da pergunta');
+  assert.match(cs, /chainSpeCount = d\[o \+ 2\]/, 'o campo nao e mais lido do cabecalho');
 });
 
 // ------------------------------------------------------------------- a travada

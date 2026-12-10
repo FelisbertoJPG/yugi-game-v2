@@ -71,7 +71,7 @@ node web/js/ponte.test.mjs   # 22 testes da ponte: a perspectiva (virar a mesa) 
                              # migration 0056) e o `desfechoDoFim` a traduz para trofeu
                              # ou caveira — errar essa conta mostra a tela do VENCEDOR
                              # para quem perdeu, sem erro nenhum aparecer
-node web/js/correntes.test.mjs # 24 testes do modo das correntes (desligado/auto/sempre).
+node web/js/correntes.test.mjs # 31 testes do modo das correntes (desligado/auto/sempre).
                              # O modo `auto` (o PADRAO) responde por voce nas
                              # janelas de rotina, e por isso ele ENGOLE CALADO o
                              # que nao souber reconhecer: o relato foi *"a Golden
@@ -91,7 +91,28 @@ node web/js/correntes.test.mjs # 24 testes do modo das correntes (desligado/auto
                              # hora marcada) e a MINHA Standby Phase, que acontece
                              # uma vez por turno. Cada um tem par CONTROLE — a
                              # mesma carta em campo fora da Standby, e a Standby
-                             # DELE —, senao "perguntou" nao provaria nada
+                             # DELE —, senao "perguntou" nao provaria nada.
+                             # A ESCOLHA DE GATILHOS (09/12/2026) nao e' proxy:
+                             # e' o motor dizendo. O relato: *"o Stardust Charge
+                             # Warrior nao compra carta; o Stardust Trail nao
+                             # entra quando tributo monstro"*. Dois gatilhos
+                             # opcionais disparando JUNTOS chegam numa janela de
+                             # corrente sem gatilho nomeado (a invocacao ja'
+                             # terminou) e, com o Trail no Cemiterio, sem carta
+                             # da mao — o `auto` a passava como rotina, em
+                             # silencio. O MESMO gatilho sozinho chega como
+                             # `yesno` e sempre perguntou: a carta funcionava ou
+                             # nao conforme o que mais tivesse disparado junto.
+                             # O motor marca essa janela no cabecalho
+                             # (`chainSpeCount = 0x7f`, o `select_trigger` do
+                             # YGOPro/EDOPro, medido em `--test-gatilhos`), e ela
+                             # pergunta em TODOS os modos, inclusive o desligado.
+                             # O par CONTROLE e' a mesma janela com 0, que
+                             # continua rotina; e o 1..n sozinho NAO e' motivo
+                             # (perguntaria pelo efeito rapido de hora marcada,
+                             # o sufoco que o `auto` existe para calar). O teste
+                             # LE o nome do campo no C#: um nome diferente dos
+                             # dois lados vira `undefined === 0x7f`, calado
 node web/js/batalha.test.mjs # 16 testes dos CINCO momentos do ataque. No
                              # Yu-Gi-Oh a batalha nao e' um instante: declara-se
                              # o ataque escolhendo quem ataca e em quem, o alvo
@@ -123,7 +144,7 @@ node web/js/filavisoes.test.mjs # 12 testes da fila de visões (concorrência do
                              # animada — sem esperar a fila assentar, o quadro de
                              # vitória entra por cima do último ataque e o perdedor lê
                              # "você perdeu" sem ver por quê
-node web/js/drops.test.mjs   # 59 testes do drop por DECK (pool por raridade, a % de cada
+node web/js/drops.test.mjs   # 77 testes do drop por DECK (pool por raridade, a % de cada
                              # uma, o descarte de quem tem carta mas quantidade zero, a
                              # reserva por NPC de quem ainda não tem pool próprio, e o
                              # [definir rápido] — que só leva carta COM raridade e nunca
@@ -135,7 +156,21 @@ node web/js/drops.test.mjs   # 59 testes do drop por DECK (pool por raridade, a 
                              # (o cabeçalho dele não abre nada), e a escolha de ícones
                              # era desenhada dentro de um container invisível. O
                              # `renderIcones` rodava certo, o DOM enchia, e a tela
-                             # mostrava só o cabeçalho — sem um erro no console
+                             # mostrava só o cabeçalho — sem um erro no console.
+                             # E o ARRASTO de um quadro para outro (o relato: *"quero
+                             # mover do R para o UR"*), que a tela dizia funcionar e
+                             # nunca funcionou: a origem saía com `effectAllowed =
+                             # 'move'` e o quadro pedia `dropEffect = 'copy'`, uma
+                             # combinação que a especificação HTML transforma em
+                             # operação NENHUMA — e aí o `drop` nem dispara, a carta
+                             # volta para o lugar e nada acusa. Só o pool da direita
+                             # (que saía `copy`) funcionava; deck → quadro, quadro →
+                             # bônus e o reordenar do deck morriam juntos. O teste LÊ
+                             # as duas pontas do `builder.js` e cruza pela tabela da
+                             # especificação, com o par CONTROLE da combinação morta.
+                             # E o SEGURAR para ampliar a carta de um quadro (e do
+                             # bônus), com a guarda de que o clique que vem depois não
+                             # a tira do pool
 node web/js/revelacao.test.mjs  # 9 testes da REVELAÇÃO carta a carta (o drop virado
                              # do fim de duelo, hoje também a abertura de pacote
                              # na Loja). O visual não se prova aqui — é
@@ -219,10 +254,16 @@ node web/js/serpentina.test.mjs # 13 testes da SERPENTINA da Trilha de Duelos: q
                              # nao tem adversario" na tela.
                              # O que ele NAO prova e' a aparencia: para isso e'
                              # `tools/bancada-trilha.mjs`
-node web/js/decksnpc.test.mjs # 27 testes da trilha de DECKS dentro de um adversário
+node web/js/decksnpc.test.mjs # 37 testes da trilha de DECKS dentro de um adversário
                              # (o `#libera` de cada deck, a dificuldade como rótulo
                              # livre, e a config torta que nunca pode deixar um
-                             # adversário injogável)
+                             # adversário injogável). E o `#cerebro` do deck
+                             # (09/12/2026): ao contrário da dificuldade ele MUDA
+                             # como o NPC joga, e a lista do editor (`CEREBROS`)
+                             # é conferida contra a do MOTOR, LIDA de
+                             # `duel-server/src/CerebroNpc.cs` — uma opção que só
+                             # o front conhecesse seria gravada, ia no `/start` e
+                             # o servidor a trocaria pelo padrão, calado
 node web/js/npcativo.test.mjs # 8 testes do deck ATIVO de cada NPC (conteúdo publicado,
                              # resolvido pelo nome — não pelo índice)
 node web/js/boards.test.mjs  # 20 testes do CONTRATO do schema de tabuleiros: toda
@@ -257,7 +298,19 @@ node web/js/ordenarcartas.test.mjs # 19 testes da ORDEM das cartas devolvidas
                              # `--test-card-advance`, que compra a carta no turno
                              # seguinte. Não confundir com `ordenar.js`, a tela
                              # "Ordenar Trilha"
-node web/js/ofertas.test.mjs  # 16 testes de QUAL EFEITO esta' sendo oferecido: o
+node web/js/atributos.test.mjs # 25 testes do DECLARAR ATRIBUTO (o Genex Ally
+                             # Changer: "declare 1 Atributo"). A resposta do motor
+                             # é a MÁSCARA dos atributos, e não o índice do botão
+                             # como no "declare um número" logo ao lado no mesmo
+                             # quadro: mandar o índice é aceito e declara OUTRO
+                             # atributo (WATER, 2º botão, viraria 0x1 = EARTH) ou
+                             # dois (o 4º viraria 0x3). O caso que separa as duas
+                             # leituras é esse, com o par CONTROLE. O nome sai de
+                             # `ygo-data/src/decode.js` (a tabela do dataset, nunca
+                             # copiada). Cobre declarar mais de um, e confere que o
+                             # `duel.html` importa ESTA regra. Que o atributo muda de
+                             # verdade quem MEDE é o `--test-genex-changer`
+node web/js/ofertas.test.mjs  # 24 testes de QUAL EFEITO esta' sendo oferecido: o
                              # motor nao oferece cartas, oferece EFEITOS — uma
                              # carta com dois aparece DUAS vezes, mesmo codigo e
                              # mesma arte. `mapList` guardava um indice por
@@ -268,7 +321,22 @@ node web/js/ofertas.test.mjs  # 16 testes de QUAL EFEITO esta' sendo oferecido: 
                              # mao. Cobre tambem o rotulo, que erra igualmente
                              # calado: duas linhas escritas igual nao separam
                              # nada — texto do motor quando ele veio, a ordem
-                             # quando nao veio, nunca uma frase inventada
+                             # quando nao veio, nunca uma frase inventada.
+                             # E as ofertas de uma PILHA (09/12/2026). O relato:
+                             # *"o Stardust Synchron nao ativa o efeito estando
+                             # no GY, apenas na mao"*. O motor oferecia
+                             # (`37799519@0x10` no `activatable`), mas a tela so'
+                             # procurava oferta na mao e nas zonas da mesa, e a
+                             # janela do Cemiterio era so' de leitura: a oferta
+                             # chegava e nao tinha onde ser desenhada — a carta
+                             # parecia nao ter efeito ali (o Quillbolt Hedgehog
+                             # caia no mesmo buraco). Hoje `ofertasPorLugar`
+                             # reparte por codigo tambem no Cemiterio e nas
+                             # banidas, a pilha ACENDE (`quantasOfertasEm`) e a
+                             # janela dela ganha o "✨ Ativar". A VARREDURA cobra
+                             # que mao, mesa, Cemiterio e banidas tenham caminho
+                             # de clique no `duel.html`, com o caso ruim (a
+                             # janela so' de leitura, como era) provado
 node web/js/setaataque.test.mjs # 16 testes da SETA do ataque (quem ataca quem,
                              # desenhado na mesa). O ataque tem DOIS momentos e
                              # a tela juntava os dois: a investida do atacante
@@ -667,6 +735,45 @@ node web/js/poolordem.test.mjs # 15 testes da ORDENAÇÃO do pool de cartas — 
                              # guardam o resto: toda tela com `#f-sort` oferece
                              # a raridade, e nenhuma voltou a ter cópia própria
                              # da regra
+node web/js/filtrocartas.test.mjs # 73 testes do FILTRO DETALHADO das telas
+                             # de montar (a barra única, 09/12/2026). O pedido:
+                             # *"checkbox que possam 'combar' (marcar mais de uma
+                             # pro filtro pegar quem compartilha das duas
+                             # características), manter os filtros rápidos,
+                             # remover o [+ carta], uma lupa que aumenta em
+                             # níveis (nunca menor que hoje) — e precisamos dos
+                             # filtros de 'compra', 'destruição'…"*; aprovada a
+                             # prévia, *"tem que vir por padrão desmarcado,
+                             # porque aí mostra todos; vale pra qualquer builder
+                             # que tenha cards"* e *"[Monstro] é apenas monstro
+                             # de main deck — por isso tem a opção de extra
+                             # deck"*.
+                             # Erra CALADO de três jeitos, e cada um tem a sua
+                             # parte. A REGRA: "Sincro + Efeito" virando "Sincro
+                             # OU Efeito" mostra milhares de cartas e parece que
+                             # funcionou — por isso cada combinação tem par
+                             # CONTROLE no modo oposto, e as famílias são
+                             # conferidas DISJUNTAS contra o índice inteiro
+                             # (Monstros + Deck Adicional = todos os monstros, e
+                             # nenhuma carta nas duas). Os BITS do "Efeito do
+                             # card": a coluna `category` do cards.cdb chega com
+                             # os NOMES trocados (o `build.py` usa as CATEGORY_*
+                             # do Lua, e o Monster Reborn sai como RECOVER), então
+                             # cada uma das 30 opções tem uma carta conhecida que
+                             # a PROVA, lida do índice de verdade — e o índice
+                             # tem de trazer o `c` em toda entrada, senão o
+                             # filtro devolve zero para tudo, sem erro. O
+                             # controle é a Mirror Force, que o banco deixou SEM
+                             # marca nenhuma: nenhum efeito a acha (é limite do
+                             # dado, e o painel diz isso). E as CINCO TELAS: a
+                             # regra estava copiada quatro vezes
+                             # (`activeTypeFilter`/`matchesSub`, e
+                             # `tipoAtivo`/`casaSub` no Estrutural); a varredura
+                             # cobra a barra única, os filtros rápidos de cada
+                             # uma, o fim do [+ carta] e que o piso da lupa
+                             # (`--carta-min` da grade) é o MESMO `base` que a
+                             # tela passa ao painel — com a prova de que ela
+                             # reconhece a regra antiga
 node web/js/organizardeck.test.mjs # 16 testes do [organizar deck] — a ordem
                              # DENTRO do deck (Ritual → Monstro de Efeito →
                              # Monstro Normal → Magia → Armadilha, e, dentro de
@@ -1188,6 +1295,69 @@ oficiais de construção, sem DOM, testável em Node — tudo depende dele),
 artes vêm do ygoprodeck.com sob demanda — sem internet as cartas ficam em
 branco, mas o resto funciona.
 
+**A barra de filtros** (09/12/2026) é UMA, nas cinco telas de montar — Deck
+Builder (do jogador e o `?npc=` do admin), Booster Builder, Deck Estrutural,
+Banlist e Listas. Três módulos e uma folha:
+
+- **`filtrocartas.js`** — a REGRA, sem DOM: o estado, o `casa(carta, estado)`,
+  a busca, as opções de cada grupo e a escala da lupa. É ele que o teste
+  exercita contra o índice inteiro.
+- **`filtropainel.js`** — o DESENHO: `montarFiltro({ barra, aoMudar, aoLimpar,
+  grade, base, chave, textoDe })` acrescenta à barra da tela os botões de
+  família, o [Filtro detalhado], o 🗑 e a lupa, e devolve `filtrar(lista)`,
+  `contagem(n)` e `definirPool(lista)`. A tela só precisa ter o `#f-name` na
+  primeira `.fb-linha`.
+- **`textoscartas.js`** — o texto dos efeitos, para a busca por texto.
+- **`web/css/filtro.css`**.
+
+**Os filtros RÁPIDOS continuam sendo de cada tela** (tag, raridade, banlist,
+ordem, nível, ATK/DEF, Lista 1, pertinência…): moram na segunda linha da barra,
+escritos no HTML dela, e a tela os aplica depois de `filtro.filtrar(...)`. O
+[🗑] chama o `aoLimpar` da tela, que zera os dela.
+
+As regras que o painel segue, todas pedidas e todas cobradas em
+`filtrocartas.test.mjs`:
+
+- **Nada marcado mostra TUDO**, e clicar de novo desmarca.
+- **As famílias são disjuntas.** [Monstros] é só o Deck PRINCIPAL
+  (`isExtraDeck`, de `deck.js` — a mesma regra do deck), [Deck Adicional] é só o
+  Extra, e marcar os dois dá todos os monstros.
+- **Entre grupos é E. Dentro do grupo, depende.** Tipo de card, Habilidade e
+  Efeito têm a chave *precisa de TODOS* (o padrão — "Sincro + Efeito" é o Sincro
+  de efeito) ou *serve QUALQUER um*. Atributo e Tipo (raça) são sempre OU,
+  porque a carta tem um só. Magia e Armadilha são UM grupo: "Campo +
+  Contra-Armadilha" traz as duas.
+- **Marcar um grupo de monstro esconde magia e armadilha.**
+- **A opção que não existe no pool da tela aparece APAGADA** (`presentes`), em
+  vez de sumir. Na Banlist o pool muda com a lista escolhida, e por isso ela
+  chama `definirPool` de novo.
+
+> **O "Efeito do card" é a coluna `category` do cards.cdb**, que agora viaja
+> no índice como `c`. Os nomes que o `build.py` dá a ela estão TROCADOS (ver
+> `ygo-data/README.md`); a tabela que vale é `EFEITOS` em `filtrocartas.js`, e
+> cada bit tem uma carta que o prova no teste. **É limite do dado, e o painel
+> diz isso:** uma parte das cartas veio sem marca nenhuma (a Mirror Force é
+> uma), e as do Card Builder não têm `category`. Elas aparecem com o filtro de
+> efeito vazio e somem com ele marcado.
+
+> **A busca acha o nome primeiro e o texto depois.** O texto mora no
+> `cards.json` (~14 MB), que nenhuma tela carregava. Ele só é baixado na
+> primeira busca com 3 letras ou mais (`LETRAS_PARA_TEXTO`), uma vez, e
+> compartilhado entre as telas. Até chegar, a busca é por nome, como era. A
+> carta do Card Builder passa o texto dela pelo `textoDe` da tela.
+
+> **A lupa nunca deixa a carta menor que hoje.** O nível 0 é o tamanho de
+> antes, e cada tela passa o SEU (`base`: 76 no Deck e no Booster, 84 no
+> Estrutural, 72 na Banlist e nas Listas). O painel escreve `--carta-min` na
+> grade, e a grade lê `minmax(var(--carta-min, <base>px), 1fr)`. O fallback
+> tem de ser o mesmo número, senão a grade abre num tamanho e pula para outro
+> no primeiro clique — a varredura cobra os dois. O nível fica em
+> `localStorage` (`filtro-zoom:<chave>`): é preferência, não dado.
+
+> **Clicar fora do painel aberto FECHA e engole o clique.** Sem isso, o clique
+> que fecha cairia numa carta do pool por baixo e a acrescentaria ao deck. Esc
+> também fecha.
+
 `web/js/lista1.js` define a **Lista 1**: o pool restrito da fase 1 (jogador e
 os 3 NPCs jogam só com isto) — todos os monstros Normais (vanilla) do banco
 mais uma seleção fixa de magia/armadilha por ID. São cartas reais e clássicas
@@ -1204,10 +1374,10 @@ por `hydrateCardLists()` no boot de quem filtra pelo pool (Deck Builder,
 Booster Builder, Deck Estrutural, Banlist).
 
 Editado em **`web/listas.html`** (Área de Teste), no mesmo molde de duas
-colunas da Banlist — pool à direita com o filtro completo do Deck Builder
-(nome, tipo, atributo, raça, arquétipo, tag, raridade, nível, ATK/DEF,
-banlist) mais um de **pertinência** (dentro/avulsa/fora da lista
-selecionada). Salvar grava as DUAS chaves de uma vez:
+colunas da Banlist — pool à direita com a barra de filtros de todas as telas
+de montar (ver "A barra de filtros", abaixo), com os filtros rápidos de tag,
+raridade, banlist, nível e ATK/DEF, mais um de **pertinência**
+(dentro/avulsa/fora da lista selecionada). Salvar grava as DUAS chaves de uma vez:
 `conteudo/cardlists` (a fonte, espelhada em `store/cardlists.json`) e
 `conteudo/<id da lista>` (o **resultado resolvido** contra o banco de
 cartas). São duas porque `salvar_deck` roda no Postgres, que não tem o banco
@@ -1278,8 +1448,8 @@ Burial os dois em "2" = só 2 cópias somando os dois, não 2 de cada; é o que
 a Banlist normal não consegue expressar). Editado em `web/banlist.html`
 (Área de Teste), no mesmo molde de duas colunas do Deck Builder: à esquerda
 os **campos de regra** (criados vazios e depois preenchidos), à direita o
-pool completo (mesmo filtro do Deck Builder — nome, tipo, atributo, raça,
-arquétipo, tag, raridade, nível, ATK/DEF); clique num campo pra selecioná-lo,
+pool completo (a mesma barra de filtros do Deck Builder, com tag, raridade,
+banlist, nível e ATK/DEF de filtros rápidos); clique num campo pra selecioná-lo,
 clique numa carta do pool pra atribuir. O Deck Builder mostra a violação no
 status quando a Lista 1 está marcada — pro jogador isso nunca pode ser
 ignorado, mas o modo NPC do builder tem um checkbox "ignorar banlist" (dá
@@ -1351,6 +1521,20 @@ de prêmio, nasciam **sem `draggable`** no pool da direita (`el.draggable =
 !full`, uma regra do DECK aplicada a um alvo que não é o deck). Não havia aviso
 nenhum: o gesto simplesmente não começava. Hoje, no modo NPC, a miniatura arrasta
 mesmo no limite de cópias, e o clique é um caminho que não depende do arrasto.
+
+> **"Arrastar de um quadro para o outro" só passou a funcionar em 09/12/2026**,
+> embora este parágrafo já o afirmasse. O código estava todo lá
+> (`setupQuadroZone` → `porNoQuadro`, que troca a raridade), mas o navegador
+> nunca entregava o `drop`: `wireDragSource` dava `effectAllowed = 'move'` a
+> toda origem que não fosse o pool da direita, e o quadro respondia
+> `dropEffect = 'copy'`. Pela tabela da especificação, origem `move` com alvo
+> `copy` é operação NENHUMA — e com operação nenhuma o `drop` não dispara: a
+> carta volta para o lugar, sem erro e sem console. Hoje toda origem sai
+> `copyMove` e quem diz o que o gesto faz é só o alvo. `drops.test.mjs` cruza as
+> duas pontas lidas do fonte, então um alvo novo que peça um efeito que as
+> origens não permitem cai lá. As cartas dos quadros (e do bônus) ganharam
+> também o **segurar para ampliar** — o clique nelas TIRA a carta, então ele
+> consulta o `segurou()` antes, senão ler a carta a apagaria do pool.
 
 O botão **[definir rápido]** enche os quadros de uma vez com as cartas **deste
 deck** que já têm raridade, cada uma na gaveta dela — é o caso comum (o prêmio
@@ -1554,12 +1738,18 @@ sem ninguém perceber.
 > No Deck Estrutural não há chance nenhuma: vem tudo, e vem repetido (o `×3`
 > no canto da miniatura). A lista sai do `.ydk` (`ydk.js`).
 
-`web/js/customcards.js` importa cartas de um "card maker" externo (nome, tipo,
-ATK/DEF, arte) para o Deck Builder. Isso só monta o **esqueleto** da carta —
-o `ocgcore` roda Lua e o card maker não gera Lua, então toda carta importada
-nasce com a tag `sem-efeito` e não pode ser usada num duelo de verdade. IDs
-começam em `900000000` (acima de qualquer carta real) para nunca colidir com
-o banco do `ygo-data`.
+`web/js/customcards.js` importava cartas de um "card maker" externo (nome,
+tipo, ATK/DEF, arte) para o Deck Builder, pelo botão **[＋ carta]**. Isso só
+montava o **esqueleto** da carta — o `ocgcore` roda Lua e o card maker não gera
+Lua, então toda carta importada nasce com a tag `sem-efeito` e não pode ser
+usada num duelo de verdade. IDs começam em `900000000` (acima de qualquer carta
+real) para nunca colidir com o banco do `ygo-data`.
+
+> **O [＋ carta] saiu do Deck Builder em 09/12/2026**, junto com o modal de
+> importar (pedido do usuário, na troca da barra de filtros). Carta nova nasce
+> no **Card Builder**, com efeito. As que já foram importadas CONTINUAM no pool
+> (`listCustom` ainda é lido no boot) — tirar o botão não apaga nada de
+> ninguém.
 
 **`web/cardbuilder.html`** (Área de Teste → "Card Builder", 13/09/2026) é o
 estágio seguinte: em vez de importar um esqueleto, **cria a carta com efeito**.

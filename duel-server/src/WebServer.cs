@@ -620,6 +620,13 @@ namespace DuelServer
                 : "";
             bool leitura = nivel.Equals("avancado", StringComparison.OrdinalIgnoreCase);
 
+            // CÉREBRO do adversário, pedido pelo DECK (`#cerebro` no .ydk). Campo
+            // ausente ou valor desconhecido é o `NpcBrain` de sempre — ver
+            // `Cerebros.Normalizar`.
+            string cerebro = Cerebros.Normalizar(
+                body.TryGetProperty("npcCerebro", out var cb) && cb.ValueKind == JsonValueKind.String
+                    ? cb.GetString() : null);
+
             // MULTIPLAYER: os dois lados sao gente. O `npcDeck` passa a ser o deck
             // do OUTRO JOGADOR (congelado pela sala no Supabase), e nenhum NPC
             // decide nada. Sem este campo, tudo continua como sempre foi.
@@ -636,7 +643,7 @@ namespace DuelServer
             Log.Info($"[rpc] /start deck={deck.Length} extra={(extra?.Length ?? 0)} npc={npc} " +
                      $"npcDeck={(npcDeck?.Length ?? 0)} seed={seed} fieldSpell={(fieldSpell?.ToString() ?? "-")} " +
                      $"campoDe={(fieldSpell.HasValue ? (fieldSpellController == 1 ? "npc" : "jogador") : "-")} " +
-                     $"nivel={(leitura ? "avancado" : "iniciante")} multiplayer={multi}" +
+                     $"nivel={(leitura ? "avancado" : "iniciante")} cerebro={(cerebro == "" ? "padrao" : cerebro)} multiplayer={multi}" +
                      (maoInicial != null || tamanhoMao != DuelSession.TAMANHO_MAO_PADRAO
                          ? $" mao={tamanhoMao} escolhidas=[{string.Join(",", maoInicial ?? Array.Empty<uint>())}]"
                          : ""));
@@ -654,7 +661,8 @@ namespace DuelServer
                                                 npcLeitura: leitura, doisHumanos: multi,
                                                 fieldSpellController: fieldSpellController,
                                                 cartasCustom: local ? CartaCustom.Ler(body) : null,
-                                                maoInicial: maoInicial, tamanhoMao: tamanhoMao);
+                                                maoInicial: maoInicial, tamanhoMao: tamanhoMao,
+                                                npcCerebro: cerebro);
                 sala.Multiplayer = multi;
                 sala.Ultimo = DateTime.UtcNow;
                 var r = sala.Duel.Advance();

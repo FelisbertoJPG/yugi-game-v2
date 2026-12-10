@@ -1,0 +1,147 @@
+/* A BARRA DE FILTROS das telas que montam coisa com carta (Deck Builder do
+   jogador e do NPC, Booster Builder, Deck Estrutural, Banlist, Listas).
+   O desenho é de `web/js/filtropainel.js`; a regra, de `web/js/filtrocartas.js`.
+
+   Um arquivo só: cinco cópias desta folha divergiriam como as cinco cópias do
+   filtro divergiram. A tela só diz o tamanho de HOJE da carta dela, pelo
+   `minmax(var(--carta-min, <hoje>), 1fr)` da grade — é o piso da lupa. */
+
+.fb-barra {
+  position: relative;            /* a caixa do filtro detalhado se ancora aqui */
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 12px 6px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.fb-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fb-linha input, .fb-linha select { padding: 4px 6px; font-size: 11px; }
+.fb-linha select { max-width: 150px; }
+.fb-linha input[type="number"] { width: 56px; }
+.fb-linha #f-name { flex: 1; min-width: 200px; }
+.fb-linha #f-name.lendo { background-image: linear-gradient(90deg, transparent, #e8c46a22, transparent); }
+.fb-linha .chk {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 11px; color: var(--dim); white-space: nowrap;
+}
+.fb-linha .chk input { width: auto; }
+.fb-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
+.fb-rot { font-size: 10px; color: var(--dim); letter-spacing: 1px; }
+.fb-esp { flex: 1; }
+
+/* ---------- as famílias e os botões ---------- */
+.fb-fams { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.fb-fam { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; padding: 4px 11px; }
+.fb-fam.on { background: #2e3753; color: var(--gold); border-color: var(--gold); }
+.fb-btn-det { font-size: 11px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px; }
+.fb-btn-det.aberto, .fb-btn-det.marcado { border-color: var(--gold); color: var(--gold); }
+.fb-btn-det.aberto { background: #2e3753; }
+.fb-limpar { padding: 4px 8px; }
+.fb-badge {
+  display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px;
+  background: var(--gold); color: #1a1408; font-weight: bold; font-size: 10px;
+  text-align: center; border-radius: 8px; line-height: 15px;
+}
+.fb-badge[hidden] { display: none; }
+
+/* ---------- a lupa ---------- */
+.fb-lupa { display: inline-flex; align-items: center; gap: 4px; }
+.fb-lupa button { padding: 2px 7px; font-size: 13px; line-height: 1.2; }
+.fb-lupa button:disabled { opacity: .35; cursor: default; }
+.fb-nivel { display: inline-flex; gap: 2px; }
+.fb-nivel i { width: 6px; height: 12px; background: var(--line); display: block; }
+.fb-nivel i.on { background: var(--gold); }
+
+/* ---------- ícones (desenhados aqui; nenhuma arte copiada) ---------- */
+.fb-ic-c {
+  width: 13px; height: 18px; border-radius: 2px; position: relative; flex: none;
+  display: inline-block; box-shadow: inset 0 0 0 1px #0007;
+}
+.fb-ic-c::after {
+  content: ""; position: absolute; left: 2px; right: 2px; top: 3px; height: 7px;
+  background: #0b1020cc; border-radius: 1px;
+}
+.fb-ic-c.normal { background: #d9b65a; }
+.fb-ic-c.efeito { background: #c8743a; }
+.fb-ic-c.ritual { background: #4a7bc8; }
+.fb-ic-c.fusao { background: #8a52c0; }
+.fb-ic-c.sincro { background: #e9e9ee; }
+.fb-ic-c.xyz { background: #2a2a30; box-shadow: inset 0 0 0 1px #9a9aa8; }
+.fb-ic-c.link { background: #1f4f94; }
+.fb-ic-c.pendulo { background: linear-gradient(180deg, #c8743a 55%, #1f9c8a 55%); }
+.fb-ic-c.magia { background: #1f9c8a; }
+.fb-ic-c.armadilha { background: #b0457f; }
+.fb-ic-c.extra { background: #7b4fb5; }
+.fb-ic-a {
+  width: 17px; height: 17px; border-radius: 50%; flex: none; display: inline-grid;
+  place-items: center; font: bold 10px "Yu Gothic", "MS Gothic", sans-serif; color: #fff;
+  box-shadow: inset 0 0 0 1px #0008;
+}
+.fb-ic-a.LIGHT { background: #c9a227; color: #2a1d00; }
+.fb-ic-a.DARK { background: #6b3592; }
+.fb-ic-a.WATER { background: #2f7fd0; }
+.fb-ic-a.FIRE { background: #d2412b; }
+.fb-ic-a.EARTH { background: #7d5a2e; }
+.fb-ic-a.WIND { background: #2f9e52; }
+.fb-ic-a.DIVINE { background: #b8892a; color: #2a1d00; }
+
+/* ---------- a caixa do filtro detalhado: por cima das cartas ---------- */
+.fb-det {
+  position: absolute; left: 12px; right: 12px; top: calc(100% - 3px); z-index: 30;
+  border: 1px solid var(--gold); background: var(--bg2); box-shadow: 0 14px 34px #000d;
+}
+.fb-det[hidden] { display: none; }
+.fb-abas { display: flex; align-items: stretch; border-bottom: 1px solid var(--line2); background: var(--panel2); }
+.fb-aba {
+  padding: 6px 16px; font-size: 12px; border: 0; border-right: 1px solid var(--line);
+  background: transparent; color: var(--blue);
+}
+.fb-aba.on { background: var(--gold); color: #1a1408; font-weight: bold; }
+.fb-aba.on .fb-badge { background: #1a1408; color: var(--gold); }
+.fb-arq { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 10px; color: var(--dim); }
+.fb-arq input { width: 200px; font-size: 11px; padding: 3px 6px; }
+.fb-corpo {
+  padding: 8px 12px 10px; max-height: min(560px, 62vh); overflow: auto;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.fb-secao + .fb-secao { border-top: 1px dashed var(--line); padding-top: 8px; }
+.fb-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+.fb-cab b { font-size: 12px; color: var(--ink); }
+.fb-cab .fb-ic { width: 16px; text-align: center; color: var(--gold); display: inline-flex; justify-content: center; }
+.fb-dica { font-size: 10px; color: var(--dim); }
+.fb-modo { display: inline-flex; border: 1px solid var(--line); margin-left: 4px; }
+.fb-modo button { font-size: 10px; padding: 1px 7px; border: 0; background: transparent; color: var(--dim); }
+.fb-modo button.on { background: var(--gold); color: #1a1408; font-weight: bold; }
+.fb-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 3px 10px; }
+.fb-opcoes.largo { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+.fb-op {
+  display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ink);
+  padding: 2px 0; background: transparent; border: 0; text-align: left; cursor: pointer;
+}
+.fb-op:hover:not(:disabled) { color: var(--gold); }
+.fb-op .fb-bola {
+  width: 16px; height: 16px; flex: none; border-radius: 50%; background: #05070c;
+  border: 2px solid var(--line2); display: grid; place-items: center;
+  font-size: 10px; line-height: 1; color: #1a1408; font-weight: bold;
+}
+.fb-op.on { color: var(--gold); }
+.fb-op.on .fb-bola { background: var(--gold); border-color: var(--gold); }
+.fb-op.vazio { opacity: .35; cursor: default; }
+.fb-aviso { font-size: 10px; color: var(--dim); font-style: italic; }
+.fb-pe {
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+  border-top: 1px solid var(--line2); background: var(--panel2); font-size: 11px; color: var(--dim);
+}
+.fb-pe .fb-n { color: var(--ink); }
+
+/* ---------- a linha de filtros ativos ---------- */
+.fb-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.fb-chips[hidden] { display: none; }
+.fb-chip {
+  font-size: 10px; padding: 1px 2px 1px 7px; border: 1px solid var(--line2);
+  background: var(--panel2); display: inline-flex; align-items: center; gap: 5px;
+}
+.fb-chip i { font-style: normal; color: var(--dim); }
+.fb-chip button { border: 0; background: transparent; color: var(--dim); padding: 0 4px; font-size: 11px; cursor: pointer; }
+.fb-chip button:hover { color: var(--red); }
+.fb-chip.e::before {
+  content: "E"; font-size: 8px; color: var(--gold); border: 1px solid var(--gold); padding: 0 2px;
+}

@@ -469,6 +469,12 @@ def main():
         # arte alternativa: mesmo nome, id diferente, sem script proprio.
         # A UI normalmente deve esconder essas para nao duplicar a listagem.
         "alt": 1 if c["isAlternateArt"] else 0,
+        # A coluna `category` CRUA: o filtro "Efeito do card" das telas de
+        # montar (web/js/filtrocartas.js) le os bits dela. Crua de proposito —
+        # os nomes que `decode_flags` da a ela (as CATEGORY_* do Lua) estao
+        # trocados para esta coluna; quem sabe o que cada bit quer dizer e' o
+        # `EFEITOS` daquele modulo, conferido carta a carta pelo teste.
+        "c": c["categoryRaw"] or 0,
     } for c in cards]
     size_index = write_json(os.path.join(out_dir, "cards.index.json"),
                             index, compact=True)

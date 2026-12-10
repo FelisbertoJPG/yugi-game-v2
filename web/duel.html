@@ -609,6 +609,15 @@
   .gv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
   .gv-grid .thumb { width: 100%; }
 
+  /* A pilha (Cemitério, banidas) com efeito ATIVÁVEL dali — o Stardust Synchron
+     no Cemitério. Vem DEPOIS de `.comarte` de propósito: as duas regras têm a
+     mesma especificidade e a borda marrom da pilha com arte venceria a dourada. */
+  .pilezone.ativavel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 10px #e8b84a99; }
+  .gv-cel { display: flex; flex-direction: column; gap: 3px; }
+  .gv-cel .thumb.ativavel { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .gv-ativar { font-size: 10px; padding: 2px 4px; }
+  .gv-cel small { font-size: 9px; color: var(--dim); line-height: 1.2; }
+
   /* Log virou popup (pedido: tirar do rodapé, botão simples no canto). O
      botão fica sempre visível; o painel só aparece com `.show`, no mesmo
      padrão do popup do cemitério (`.gv-back.show`). */
@@ -1193,11 +1202,12 @@ import { rotuloReposicao, estaVirada } from '/web/js/posicao.js';
 // A ORDEM das cartas devolvidas ao Deck (Card Advance): a fila de cliques vira o
 // lugar de cada carta — ver o módulo.
 import { alternarNaOrdem, lugarNaOrdem, respostaDaOrdem, ordemDoMotor } from '/web/js/ordenarcartas.js';
+import { atributosOferecidos, quantosDeclarar, alternarAtributo, respostaDoAtributo } from '/web/js/atributos.js';
 // A pilha de cartas BANIDAS. Também é regra (a carta virada que entra sem
 // código e volta com ele), então mora fora do HTML e se prova em Node:
 // `node web/js/banimento.test.mjs`.
 import { banir, desbanir, topoBanido, contarAbertas, LOCATION_BANIDO } from '/web/js/banimento.js';
-import { ofertasPorMao, linhasDeAtivacao, textoDoEfeito } from '/web/js/ofertas.js';
+import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito } from '/web/js/ofertas.js';
 // DE QUEM e' a carta que estou escolhendo. A lista do motor mistura os dois
 // lados e nao diz de quem e' nada — e a carta SETADA dele chega sem codigo,
 // desenhada com o mesmo verso das minhas. Ver `web/js/alvos.js`.
@@ -1251,6 +1261,7 @@ const testeCartas = modoTeste
   : [];
 let advNpc = advId ? getNpc(advId) : null;
 let advDeckNome = null;    // nome do deck do NPC neste duelo (registrado no banco)
+let advCerebro = '';       // `#cerebro` do deck: qual cérebro o motor usa ('' = padrão)
 let advDeck = null;        // deck do NPC (main ids), carregado no boot
 let advExtra = null;       // extra do NPC (fusões etc.), idem
 let advSignature = null;
@@ -1907,6 +1918,10 @@ async function start() {
     // baixadas (ver npcs.js). No Treino (sem adversario) nao vai nada, e o
     // servidor assume iniciante.
     if (advNpc) body.npcLevel = npcLevel(advNpc);
+    // O cérebro é do DECK, não do NPC (`#cerebro` no .ydk). Só vai quando o deck
+    // pede um: sem o campo o servidor usa o NpcBrain de sempre, e um nome que ele
+    // não conhece também cai nele (`Cerebros.Normalizar`).
+    if (advNpc && advCerebro) body.npcCerebro = advCerebro;
     // Bônus de Campo do tabuleiro ativo (editor de campo): a magia de campo
     // já nasce ativada, antes de qualquer jogada — ver `boards.js`.
     //
@@ -2506,8 +2521,12 @@ function renderChain() {
 }
 
 // ---------- sim/não e escolha de opção (efeitos como Time Wizard) ----------
+// Os atributos marcados quando a carta manda declarar MAIS de um. Zera a cada
+// pergunta nova, em `apply`, junto do `picked`.
+let atributosMarcados = [];
+
 function renderYesno() {
-  const q = (question && ['yesno', 'option', 'announcenumber'].includes(question.kind) && question.player === 0) ? question : null;
+  const q = (question && ['yesno', 'option', 'announcenumber', 'announceattrib'].includes(question.kind) && question.player === 0) ? question : null;
   const box = $('yn-overlay');
   if (!q) { box.hidden = true; return; }
   box.hidden = false;
@@ -2563,6 +2582,57 @@ function renderYesno() {
       b.textContent = String(value);
       b.onclick = () => { box.hidden = true; act('number', index, `declarar ${value}`); };
       frag.append(b);
+    }
+  } else if (q.kind === 'announceattrib') {
+    // "Declare um atributo" (MSG_ANNOUNCE_ATTRIB) — o Genex Ally Changer. A
+    // resposta é a MÁSCARA dos atributos, e não o índice do botão como no número
+    // logo acima: quem a monta é `/web/js/atributos.js`, sem DOM e com teste.
+    // Pedindo UM, o clique já declara; pedindo mais, os cliques marcam e o
+    // "declarar" confirma. A carta pergunta na ATIVAÇÃO, e quem pergunta vem do
+    // motor (`askCode`); sem ele, a frase não inventa um nome.
+    const oferecidos = atributosOferecidos(q);
+    const quantos = quantosDeclarar(q);
+    const pede = quantos > 1 ? `${quantos} atributos` : 'um atributo';
+    $('yn-title').textContent = `Declare ${pede}`;
+    $('yn-sub').textContent = q.askCode ? `${nameOf(q.askCode)} pede ${pede}.` : `O efeito pede ${pede}.`;
+    const impresso = q.askCode ? textoDaCarta(q.askCode) : '';
+    if (impresso) {
+      const tc = document.createElement('div');
+      tc.className = 'carta-frase';
+      tc.textContent = impresso;   // textContent: o texto da carta é dado, não marcação
+      $('yn-sub').append(tc);
+    }
+    for (const { bit, nome } of oferecidos) {
+      const b = document.createElement('button');
+      if (quantos === 1) {
+        b.textContent = nome;
+        b.onclick = () => {
+          const mascara = respostaDoAtributo([bit], q);
+          if (mascara == null) return;
+          box.hidden = true;
+          act('attrib', mascara, `declarar ${nome}`);
+        };
+      } else {
+        const marcado = atributosMarcados.includes(bit);
+        b.textContent = marcado ? `✓ ${nome}` : nome;
+        b.onclick = () => { atributosMarcados = alternarAtributo(atributosMarcados, bit, quantos); renderYesno(); };
+      }
+      frag.append(b);
+    }
+    if (quantos > 1) {
+      const mascara = respostaDoAtributo(atributosMarcados, q);
+      const ok = document.createElement('button');
+      ok.className = 'btn-primary';
+      ok.textContent = `declarar (${atributosMarcados.length}/${quantos})`;
+      ok.disabled = mascara == null;
+      ok.onclick = () => {
+        if (mascara == null) return;
+        const rotulo = `declarar ${oferecidos.filter((a) => atributosMarcados.includes(a.bit)).map((a) => a.nome).join(' + ')}`;
+        atributosMarcados = [];
+        box.hidden = true;
+        act('attrib', mascara, rotulo);
+      };
+      frag.append(ok);
     }
   } else {
     $('yn-title').textContent = 'Escolha uma opção';
@@ -3443,6 +3513,7 @@ async function apply(j) {
     if (raioXLigado) await lerMaoDoNpc();
     picked.clear();
     ordemMarcada = [];      // a fila de ordenar vale por PERGUNTA, como o picked
+    atributosMarcados = []; // idem os atributos marcados (declarar mais de um)
     listaForcada = false;   // o [ver a lista] vale por ESCOLHA, não é preferência
     fecharMenuCarta();      // a pergunta mudou: o menu aberto é de outro momento
     extraPicker = null;     // idem para a escolha pendente no Extra Deck
@@ -4722,6 +4793,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
       : suaSelecao ? 'Sua vez: escolha a(s) carta(s) destacada(s).'
       : question && question.player === 0 && question.kind === 'sortcard' ? 'Sua vez: ordene as cartas.'
       : question && question.player === 0 && question.kind === 'announcenumber' ? 'Sua vez: declare um número.'
+      : question && question.player === 0 && question.kind === 'announceattrib' ? 'Sua vez: declare um atributo.'
       : 'aguarde…'
   }));
 }
@@ -4832,10 +4904,11 @@ function botoesDeFase() {
  * cemitério nunca tem carta virada (ele é público pelas regras); a pilha de
  * banidas tem, e é a razão de este parâmetro existir.
  */
-function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir }) {
+function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis = 0 }) {
   const d = document.createElement('div');
   const temArte = !!topo;
-  d.className = 'pilezone' + (total ? ' has' : '') + (temArte ? ' comarte' : '');
+  d.className = 'pilezone' + (total ? ' has' : '') + (temArte ? ' comarte' : '')
+              + (ativaveis ? ' ativavel' : '');
   d.dataset.anchor = `${player}:${zona}`;
   if (temArte) {
     const face = topo.virada
@@ -4851,9 +4924,65 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir }) {
     d.innerHTML = `<span class="n">0</span>${rotulo}`;
     d.title = `${rotulo}: vazio`;
   }
+  // A pilha ACENDE quando o motor oferece efeito dali (o Stardust Synchron no
+  // Cemitério). A oferta só existe dentro da janela da pilha, e ninguém abre o
+  // Cemitério para conferir se, por acaso, alguma carta ficou ativável.
+  if (ativaveis) d.title += `\n✨ ${ativaveis} efeito(s) para ativar daqui — clique`;
   if (total) d.onclick = aoAbrir;
   applyZonePosition(d, `p${player}:${zona}`);
   return d;
+}
+
+/**
+ * As ofertas de ativação que o motor manda para uma PILHA (Cemitério, banidas)
+ * — só as minhas, e só no idle, que é a única pergunta em que `activatable`
+ * quer dizer "pode ativar agora".
+ */
+function ofertasDaPilha(player, local) {
+  if (player !== 0 || !question || question.kind !== 'idle' || question.player !== 0) return [];
+  return question.activatable || [];
+}
+
+/**
+ * As miniaturas de uma pilha, com o **Ativar** nas cartas que o motor oferece
+ * DALI. Antes a janela era só de leitura, e a oferta do Cemitério não tinha
+ * onde ser desenhada — ver `ofertasPorLugar`.
+ *
+ * O clique confere a pergunta de NOVO antes de mandar: a janela pode ter ficado
+ * aberta enquanto o duelo andava, e um índice velho ativaria a carta errada (ou
+ * seria recusado pelo motor, que é o melhor dos casos).
+ */
+function gradeDaPilha(codigos, player, local) {
+  const ofertas = ofertasPorLugar(codigos, ofertasDaPilha(player, local), local);
+  return codigos.map((code, i) => {
+    const t = thumbEl(code);
+    const linhas = code ? linhasDeAtivacao(ofertas[i]) : [];
+    if (!linhas.length) return t;
+    const cel = document.createElement('div');
+    cel.className = 'gv-cel';
+    t.classList.add('ativavel');
+    cel.append(t);
+    for (const l of linhas) {
+      const b = document.createElement('button');
+      b.className = 'gv-ativar';
+      b.textContent = '✨ ' + (l.texto || 'Ativar');
+      if (l.sub) b.title = l.sub;
+      b.onclick = () => {
+        $('gv-back').classList.remove('show');
+        const ainda = ofertasDaPilha(player, local)
+          .some((a) => a.index === l.index && a.code === code && a.location === local);
+        if (!ainda) { log(`${nameOf(code)}: esta ativação não está mais disponível`); return; }
+        act('activate', l.index, `ativar ${nameOf(code)} (${nomeDoLocal(local)})`);
+      };
+      cel.append(b);
+      if (l.sub) {
+        const s = document.createElement('small');
+        s.textContent = l.sub;
+        cel.append(s);
+      }
+    }
+    return cel;
+  });
 }
 
 /** Cemitério: a última carta enviada fica visível no topo, como na mesa. O
@@ -4864,6 +4993,7 @@ function pileEl(player, label, cards) {
     player, zona: 'gy', rotulo: label, total: cards.length,
     topo: cards.length ? { code: cards[cards.length - 1], virada: false } : null,
     aoAbrir: () => openGrave(player),
+    ativaveis: quantasOfertasEm(ofertasDaPilha(player, LOCAL.CEMITERIO), LOCAL.CEMITERIO, player),
   });
 }
 
@@ -4884,6 +5014,7 @@ function banidoEl(player, cards) {
     player, zona: 'banido', rotulo: 'BAN', total: cards.length,
     topo: topoBanido(cards),
     aoAbrir: () => openBanidos(player),
+    ativaveis: quantasOfertasEm(ofertasDaPilha(player, LOCAL.BANIDA), LOCAL.BANIDA, player),
   });
 }
 
@@ -4973,7 +5104,7 @@ function openGrave(player) {
   $('gv-title').textContent = `Cemitério — ${player === 0 ? 'você' : 'oponente'} (${cards.length} cartas)`;
   // Da mais NOVA para a mais velha: é a ordem em que a pilha está na mesa, a
   // mesma que a miniatura do topo já anuncia.
-  $('gv-grid').replaceChildren(...[...cards].reverse().map(thumbEl));
+  $('gv-grid').replaceChildren(...gradeDaPilha([...cards].reverse(), player, LOCAL.CEMITERIO));
   $('gv-back').classList.add('show');
 }
 
@@ -4991,7 +5122,8 @@ function openBanidos(player) {
     + `(${cards.length} carta${cards.length === 1 ? '' : 's'}`
     + (viradas ? `, ${viradas} virada${viradas === 1 ? '' : 's'}` : '') + ')';
   // Da mais nova para a mais velha, a mesma ordem do cemitério.
-  $('gv-grid').replaceChildren(...[...cards].reverse().map((c) => thumbEl(c.virada ? 0 : c.code)));
+  $('gv-grid').replaceChildren(...gradeDaPilha(
+    [...cards].reverse().map((c) => (c.virada ? 0 : c.code)), player, LOCAL.BANIDA));
   $('gv-back').classList.add('show');
 }
 
@@ -5355,6 +5487,7 @@ if (advNpc) {
       : null;
     const active = escolhido ?? getNpcActiveDeck(advId);
     advDeckNome = active?.name ?? null;
+    advCerebro = active?.cerebro ?? '';
     advDeck = active?.deck?.main?.length ? active.deck.main : null;
     advExtra = active?.deck?.extra?.length ? active.deck.extra : null;
     advSignature = active?.signatureId ?? advNpc.signatureId;

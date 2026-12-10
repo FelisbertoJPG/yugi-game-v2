@@ -275,6 +275,95 @@ deixar o campo. Controle: sem o 1º efeito registrado, com a carta baixada ainda
 em campo, o baixar nunca é oferecido),
 `--test-dust` (Dust Tornado/remoção de magia-armadilha), `--test-synchro`
 (Invocação-Sincro pelo Extra Deck + negação do Stardust Dragon via corrente),
+`--test-cerebro-sincro` (o **CÉREBRO DE SINCRO**, 09/12/2026 — o primeiro
+cérebro que não é o `NpcBrain`. O pedido: *"ensinar a máquina a jogar com esse
+deck [o Junk Warriors do Yusei]… um brain separado, sem coisas específicas como
+ritual, fusão, toon… só o núcleo genérico de decisões, mirando a Synchro
+Summon"*. O `NpcBrain` nunca PLANEJOU uma Sincro: ele a invocava quando o motor
+a oferecia, e o motor só oferece com os materiais já em campo — que ninguém
+punha lá de propósito. Medido no mesmo arnês, contra 40 Battle Ox: **10 Sincros
+em 4 duelos com o cérebro novo, 1 com o padrão**.
+> **Escolha por DECK, não por NPC** (`#cerebro sincro` no `.ydk`, `npcCerebro`
+> no `/start`). `ICerebroNpc` (`CerebroNpc.cs`) é o contrato; `Cerebros.Normalizar`
+> cai no padrão diante de um nome que não conhece, então um `.ydk` gravado por um
+> front novo não derruba um motor velho. `node web/js/decksnpc.test.mjs` LÊ as
+> constantes deste arquivo e cobra que toda opção do editor exista aqui — uma que
+> só o front conhecesse seria gravada, mandada e descartada calada.
+>
+> **`CerebroSincro` EMBRULHA o núcleo, não o copia**: corrente, posição, batalha,
+> opção, número e atributo continuam sendo do `NpcBrain`. Dele é só o planejamento:
+> lê a RECEITA de cada Sincro do Extra (`Synchro.AddProcedure` do Lua — nível,
+> quantos tuners e não-tuners, tuner por nome, "não-tuner Sincro"), o nível de
+> cada material (incluindo `EFFECT_SYNCHRO_LEVEL`: Tuningware conta 1 **ou** 2,
+> Road Synchron conta 2 — ou 4 só para o Road Warrior), quem volta sozinho do
+> Cemitério (Quillbolt Hedgehog, que exige tuner em campo) e quem revive ao ser
+> invocado (Junk Synchron, com o alcance lido de `ExigenciaDaReanimacao`). Com
+> isso ele mede *"este Normal Summon/esta reanimação me deixa a que Sincro de
+> distância?"* e escolhe a jogada que fecha a melhor — que tem de valer mais que
+> os materiais que consome. Busca (Tuning) e alvo de reanimação seguem a mesma
+> conta, e cópia que já está na mão vale zero para a busca.
+>
+> O material chega como **SELECT_UNSELECT_CARD (26)**, uma carta por vez, e até
+> esta data o host respondia sozinho com a primeira. Hoje passa pelo cérebro
+> (`NpcUnselect`), com a rede de segurança da `NpcSelect`: −1 sem `canFinish`
+> CANCELA a invocação inteira, então só passa quando o motor deixa.
+>
+> Parte A são leituras e decisões, cada uma com par CONTROLE (sem a Sincro no
+> Extra o Normal Summon volta a ser o de maior ATK; Cemitério vazio, nada a
+> reviver; a descrição de OUTRO efeito não conta como "invoca"). Parte B são
+> quatro seeds com o deck real do Yusei, e o controle é o MESMO duelo com o
+> cérebro padrão. **Não sabe**: Sincro de nível que só um efeito de mudar nível
+> fecha fora da forma lida, e qualquer coisa de Xyz/Link),
+`--test-cerebro-majestic` (o **CÉREBRO DO MAJESTIC**, 09/12/2026 — `#cerebro
+majestic` no `.ydk`, pedido para o deck **Majestic Road** do Yusei: *"trata o
+brain auxiliar de synchro pra essa jogada também — pode fazer um brain à parte
+pra essa summon do Majestic"*. O **Majestic Star Dragon** (Nv10) sai de TRÊS
+materiais com nome e lugar certos: Majestic Dragon (Tuner Nv1) + Stardust Dragon
+(Sincro Nv8) + 1 não-Tuner que feche o Nível.
+> **Metade do ganho foi ensinar o cérebro de Sincro, não o novo.** Ele não
+> conhecia a receita (`Synchro.AddMajesticProcedure` não é `AddProcedure` — hoje
+> `Receita.Exige` guarda as peças por nome), contava o Majestic Dragon como Tuner
+> de QUALQUER Sincro e o Quickdraw como Tuner do Stardust. Quem pode ser material
+> de quem sai do Lua do MATERIAL (`PodeSerMaterial`: o
+> `EFFECT_CANNOT_BE_SYNCHRO_MATERIAL` com `not IsSetCard(...)` ou
+> `not ListsArchetypeAsMaterial(...)`, este cruzado com o `material_setcode` da
+> Sincro); e o Tuner por nome passou a incluir quem o SUBSTITUI
+> (`IsHasEffect(20932152)` no filtro do Junk Warrior é o Quickdraw). Forma que o
+> leitor não conhece responde "não pode" — material errado cancela a Invocação.
+>
+> **`FiltroLua`** é o avaliador dos filtros de UM `return` do Lua, em TRÊS
+> valores (Kleene): `and`/`or`/`not`, parênteses, nível, tipo, raça, atributo,
+> código (`id` é a própria carta) e arquétipo (`DatabaseManager.Arquetipos` +
+> `CasaArquetipo`, a mesma regra de máscara do motor). Termo que ele não conhece
+> é `null`, nunca `false`: `"não sei" or verdadeiro` é verdadeiro e
+> `"não sei" and falso` é falso, e "não sei" sozinho nunca vira "não tem".
+> `DatabaseManager.FiltrosAceitam(carta, alvo, soInvocacao, onde)` acha os
+> filtros pela chamada que os usa (`IsExistingMatchingCard(s.f,tp,LOCATION_DECK…`)
+> — o `onde` é o que separa o filtro do deck da Illumination do filtro de campo
+> dela. O `return` pode seguir em linhas de `and`/`or` (a Synchro Rumble); o
+> leitor de uma linha só respondia "não sei" para ela.
+>
+> **Cada regra do cérebro novo ganhou o lugar MEDINDO**, e é isso que esta suíte
+> guarda. A parte B joga **100 duelos** (não 4: o placar é uma taxa de ~1 em 3,
+> e com quatro seeds uma regra que atrapalha passa por uma que ajuda) contra 40
+> Battle Ox, três vezes: cérebro de Sincro (**12 Majestic**, 33 Stardust), do
+> Majestic (**33**, 46) e do Majestic com TODAS as regras desligadas — que tem de
+> dar o mesmo que o primeiro, **duelo a duelo**. Esse controle já pegou um passo
+> sem chave. `--sem regra,regra` (`CerebroMajestic.Desligado`) desliga cada uma:
+> `invoca` 31, `completa` 25, `preparo` 23, `pecas` 25, `selecao` 24, `opcao` 27.
+> **Saíram, medidas** — e cada uma tinha um caso real no log que a justificava:
+> forçar ao cemitério o não-Tuner Nv1 da receita (o Majestic caía de 31 para 22:
+> tirava o caminho até o Stardust, que vem ANTES), pagar custo da mão com ele,
+> segurar o Arrive in Light para o fim do turno (para uma busca não embaralhar a
+> peça de volta), guardar a Illumination e as reanimações para a âncora, um bônus
+> para o Stardust na conta do planejador e não tributar o Wurm no meio de uma
+> conta de Nível. Todas zero ou negativas. Não ponha de volta sem medir.
+>
+> Rodar com `--cerebro sincro|majestic`, `--seed N`, `--n N`, `--sem …` ou
+> `--diag` é o **modo diagnóstico**: só joga e escreve (com `--diag`, cada
+> compra, decisão e movimento do NPC), sem asserção. A saída vai para o
+> `duel-server.log`, que roda em 5 MB para `.log.old` — numa bateria longa,
+> leia os dois),
 `--test-xyz` (Invocação-Xyz + desanexação de material do Number 39: Utopia),
 `--test-fieldbonus` (Bônus de Campo do editor de tabuleiro: Forest injetada
 ativa dá +200 de ATK de verdade a um Inseto, consultado no motor E o evento
@@ -961,13 +1050,69 @@ faixa de "ação não suportada" aparecia.
 >
 > A faixa do "não suportada" virou 10..29 e 140..143. O **30** (MSG_CONFIRM_DECKTOP,
 > que o Monster Gate manda) é só aviso e virava não suportada à toa; as
-> **declarações de raça, atributo e carta (140–142)** continuam sem tradução, mas
-> agora aparecem na faixa da tela em vez de morrer caladas no `[guard]`.
+> **declarações de raça e carta (140 e 142)** continuam sem tradução, mas
+> agora aparecem na faixa da tela em vez de morrer caladas no `[guard]`. A de
+> **atributo (141)** ganhou a dela — ver `--test-genex-changer`.
 >
 > **O NPC não usa a Card Advance** (`--cobertura`: *nenhuma regra escolheu*). As
 > respostas dele existem — declara o MAIOR número (`NpcBrain.DecideNumber`) e mantém
 > a ordem — e são os mesmos bytes que o teste prova pelo jogador, mas nenhum duelo
-> de NPC chega lá até a carta ganhar regra.)
+> de NPC chega lá até a carta ganhar regra.),
+`--test-genex-changer` (o **Genex Ally Changer**, e com ele toda carta que pede para
+**declarar um atributo**. A varredura de Lua do booster Tuner's Dawn (07/12/2026)
+achou UMA carta, entre 56, que travava o duelo: o Changer chama o
+`AnnounceAnotherAttribute` do utility.lua, que chama `Duel.AnnounceAttribute` →
+**MSG_ANNOUNCE_ATTRIB (141)**, sem `case`. A tela mostrava "⚠ ação não suportada".
+> Layout MEDIDO: `player(1) count(1) disponiveis(4)`, len **7**, `disponiveis=0x5f`
+> (todos menos o DARK do próprio Changer). A pergunta sobe com UM bit por opção em
+> `options` e a quantidade em `selMin`. **A resposta é a MÁSCARA dos declarados, não
+> um índice** — ao contrário da 143, a vizinha de cima. Mandar o índice do botão é
+> aceito e declara OUTRO atributo (o 2º botão, WATER, vira 0x1 = EARTH), então a
+> conversão mora em `web/js/atributos.js`, com teste. O core só aceita exatamente
+> `count` bits, todos oferecidos; fora disso é RETRY, e `AtributoValido` recusa antes
+> e devolve a MESMA pergunta — a mesma trava barra a tela e o NPC.
+>
+> **Quem pergunta** não vem do `_resolvendo`: a declaração mora na FUNÇÃO DE ALVO,
+> na ATIVAÇÃO, quando nenhum elo resolveu. Medido: o MSG_CHAINING chega ANTES dela,
+> então a carta é o último elo ativado (`QuemPergunta`).
+>
+> O teste prova, pelo caminho do jogador: os atributos oferecidos e quem pergunta;
+> DARK (não oferecido) e dois-quando-pede-um recusados com a mesma pergunta de
+> volta; a escolha do alvo vindo depois; o atributo lido do MOTOR
+> (`QueryAtributo`, QUERY_ATTRIBUTE 0x40) virando o declarado; e voltando a DARK no
+> turno seguinte. Os pares CONTROLE: o atributo lido ANTES de ativar tem de ser DARK
+> (senão uma consulta que devolvesse sempre o mesmo número passaria), e a MESMA seed
+> declarando WATER dá WATER (senão "virou LIGHT" podia ser o motor ignorando a
+> máscara).
+>
+> **O NPC não tem o Changer em deck nenhum.** A resposta dele existe
+> (`NpcBrain.DecideAttribute`: os primeiros oferecidos, sem critério — o atributo
+> certo depende do que vem depois, e isso é regra da carta) e o teste prova que ela
+> passa na trava; quando a carta entrar num deck de NPC, ganha regra própria.)
+`--test-gatilhos` (os **GATILHOS DO JOGADOR**, 09/12/2026 — 16 asserções. O
+relato, jogando o Majestic Road: *"várias cartas não tiveram a chance de ativar:
+o Stardust Charge Warrior não compra carta; o Stardust Trail não entra quando
+tributo monstro; o Stardust Synchron não ativa o efeito estando no GY, apenas na
+mão"*. O log tinha as janelas dos dois primeiros com o efeito OFERECIDO, cada uma
+respondida com `chain arg=-1` um segundo depois — quem respondeu foi o modo
+`auto` da tela. O terceiro nem aparecia no log.
+> **O `speCount` do SELECT_CHAIN** (byte 2 do cabeçalho, hoje
+> `Question.chainSpeCount`) é a marca que o PRÓPRIO motor põe na janela, e o
+> teste a mede pelo caminho do jogador: **0x7f** quando dois ou mais gatilhos
+> opcionais dispararam juntos (o Synchron em campo + o Trail no Cemitério) — a
+> escolha de gatilhos, o `select_trigger` do YGOPro/EDOPro —; **1..n** quando há
+> efeito no momento dele (o Trail da MÃO); **0** na rotina. Um gatilho SOZINHO
+> chega como `yesno` (o Charge Warrior), e aceitar compra mesmo. Sem gatilho
+> nomeado e sem carta da mão, a janela 0x7f era exatamente o que o `auto` lia
+> como rotina — `correntes.test.mjs` guarda a metade da tela.
+> **O Synchron do Cemitério** aparece no `activatable` do idle com `location =
+> 0x10`, e ativá-lo dali funciona; faltava a tela (`ofertas.test.mjs`). O log
+> ganhou o que faltou para responder isso sem reproduzir o duelo: `[chain] p0
+> spe=127 37799519#0@campo … | 63184227#1@cemiterio …` e `[idle] p0 ativavel fora
+> da mao/mesa: 37799519@cemiterio`.
+> O par CONTROLE é a Jar of Greed baixada: as janelas de troca de fase em que ela
+> é a única oferta vêm com spe 0 — sem ele, "0x7f pergunta" não provaria nada,
+> bastaria todo cabeçalho vir com o mesmo número.)
 As sondas do protocolo binário são `--probe-idle`, `--probe-pos`, `--probe-battle`,
 `--probe-chain`, `--probe-tribute`, `--brute-tribute`, e `--selfplay` despeja as
 mensagens cruas do motor. `npm run duel:test` só roda `--test-npc` +

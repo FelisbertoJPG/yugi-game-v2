@@ -37,6 +37,8 @@ export class YgoDB {
           atk: c.atk, def: c.def, lv: c.level, at: c.attribute, r: c.race,
           a: (c.archetypes ?? []).map((x) => x.name || x.hex),
           alt: c.isAlternateArt ? 1 : 0,
+          // a coluna `category` crua — o mesmo `c` do cards.index.json
+          c: c.categoryRaw ?? 0,
         }));
       }
     }

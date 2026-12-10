@@ -35,6 +35,38 @@ export function normalizarDificuldade(valor) {
 }
 
 /**
+ * Os CÉREBROS que um deck de NPC pode pedir ao motor (`#cerebro` no `.ydk`).
+ *
+ * `''` é o `NpcBrain` de sempre. `'sincro'` é o `CerebroSincro`
+ * (`duel-server/src/CerebroSincro.cs`): o núcleo genérico mais um planejador
+ * que lê as receitas de Sincro do Lua e monta o campo para chegar nelas — sem
+ * as regras de ritual, fusão e Toon, que um deck de Sincro não usa.
+ * `'majestic'` é o `CerebroMajestic` (`duel-server/src/CerebroMajestic.cs`),
+ * que embrulha o de Sincro e planeja a Sincro de receita Majestic (Majestic
+ * Dragon + Stardust Dragon + 1 não-Tuner → Majestic Star Dragon): medido em
+ * 100 duelos do Majestic Road do Yusei, 33 Majestic contra 12 do `'sincro'`.
+ *
+ * Diferente da dificuldade, ISTO muda como o adversário joga. Fica por DECK, e
+ * não por NPC, porque o mesmo adversário pode ter um deck de Sincro e outro
+ * que não tem Extra nenhum.
+ *
+ * A lista mora aqui e o servidor tem a dele (`Cerebros.Normalizar`): os dois
+ * caem no padrão diante de um nome que não conhecem, então um `.ydk` gravado
+ * por um front mais novo nunca derruba um motor mais velho.
+ */
+export const CEREBROS = Object.freeze([
+  { id: '', rotulo: 'padrão' },
+  { id: 'sincro', rotulo: 'sincro' },
+  { id: 'majestic', rotulo: 'majestic' },
+]);
+
+/** O cérebro em forma: um id de `CEREBROS`, ou `''` (o padrão). */
+export function normalizarCerebro(valor) {
+  const s = String(valor ?? '').trim().toLowerCase();
+  return CEREBROS.some((c) => c.id === s) ? s : '';
+}
+
+/**
  * O nome do deck que este libera, ou `null`.
  *
  * Um deck nunca libera a si mesmo: seria um nó que só abre depois de já estar

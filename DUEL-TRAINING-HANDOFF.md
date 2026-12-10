@@ -427,6 +427,28 @@ Teste: `duel-server.exe --test-paradox` — 36 checagens.
 > **mais recente** (antes preferia Release, e subia um binário de horas atrás) e
 > imprime a data do que subiu.
 
+### Um segundo cérebro: o de Sincro (09/12/2026)
+
+O `NpcBrain` não é mais o único. `ICerebroNpc` (`CerebroNpc.cs`) é o contrato
+que o `InteractiveDuel` chama, e o deck escolhe qual cérebro o joga
+(`#cerebro sincro` no `.ydk` → `npcCerebro` no `/start` → `Cerebros.Normalizar`,
+que cai no padrão para nome desconhecido).
+
+O `CerebroSincro` **embrulha** o `NpcBrain` em vez de copiá-lo: corrente,
+posição, batalha e as perguntas de número/atributo/opção são do núcleo. Dele é o
+plano — *"qual Normal Summon, qual reanimação, qual busca me deixa a uma Sincro
+que vale mais que os materiais?"* — e a escolha dos materiais. Tudo lido do Lua
+(receita, níveis, quem volta sozinho do Cemitério, quem revive ao ser invocado),
+nenhuma carta por id. Ritual, fusão e Toon ficam de fora de propósito: o pedido
+foi o núcleo genérico, e um deck de Sincro não tem essas cartas.
+
+> **O núcleo continua vivo por baixo.** Quando o plano não tem jogada, a
+> pergunta desce para o `NpcBrain.Decide` — então toda regra genérica dele
+> (compra, remoção, trava, campo) continua valendo para o deck do Yusei.
+
+Teste: `duel-server.exe --test-cerebro-sincro` — 35 checagens; detalhes no
+`duel-server/CLAUDE.md`.
+
 ## 2. Como rodar
 
 **Atalho (Windows):** duplo clique em `classic-duels.exe` na raiz — sobe os dois
@@ -682,6 +704,14 @@ escolhidas, para desmarcar).
 Resposta: **`[int32 1][int32 índice]`** — o primeiro campo tem que ser
 **exatamente 1**; `0` ou `>1` devolve RETRY. `[int32 -1]` encerra/cancela.
 
+> **Os MATERIAIS de uma Sincro chegam por aqui também** (`Synchro.Target`, em
+> `proc_synchro.lua`, usa `Group.SelectUnselect`). Medido com o deck do Yusei: a
+> lista só traz continuações VÁLIDAS (a carta já escolhida sai dela), a fase do
+> tuner vem primeiro e nunca deixa encerrar, e o `finishable` liga assim que a
+> soma fecha. **`-1` com nada escolhido CANCELA a invocação inteira** — por isso
+> o NPC só manda `-1` com `finishable` (`NpcUnselect`, em `InteractiveDuel`).
+> Até 09/12/2026 o host respondia a 26 do NPC sozinho, sempre a primeira carta.
+
 **SELECT_SUM (23):** ritual. As cartas escolhidas têm de **somar exatamente** o
 `acc` pedido (nível), descontando as obrigatórias. Precisa de subconjunto-soma,
 não de escolha gulosa. Entrada da mensagem = 18 bytes (`code(4) +
@@ -811,6 +841,14 @@ de "Cara" + "Coroa". Medido pelo `len` da mensagem: **11** bytes para uma opçã
 Resposta = `int32` com o ÍNDICE do valor (o core o troca pelo número). Medido com a
 Card Advance: len **43** para os valores 1..5. `AnnounceNumberRange` e `AnnounceLevel`
 passam por aqui.
+**MSG_ANNOUNCE_ATTRIB (141):** `player(1) count(1) disponiveis(4)` — a MÁSCARA dos
+atributos aceitos (EARTH 0x1 … DIVINE 0x40). Medido com o Genex Ally Changer: len **7**,
+`disponiveis=0x5f` (todos menos o DARK dele — o `AnnounceAnotherAttribute` do
+utility.lua tira o atributo do grupo de alvos). Resposta = `int32` com a **MÁSCARA** dos
+declarados — ⚠️ NÃO o índice, ao contrário da 143: com exatamente `count` bits, todos
+dentro da oferecida, senão RETRY. A pergunta chega na ATIVAÇÃO (função de alvo), e o
+MSG_CHAINING já chegou antes dela: quem pergunta é o último elo ativado
+(`QuemPergunta`), não o `_resolvendo`. Coberto por `--test-genex-changer`.
 **MSG_SORT_CARD (25):** `player(1) count(4)` + por carta **13 bytes**:
 `code(4) ctrl(1) loc(4) seq(4)` — ⚠️ NÃO é o `loc_info` de 10 das outras perguntas
 (loc em 4 bytes, sem posição). Medido: len **45** para 3 cartas. No topo do deck a
@@ -822,7 +860,8 @@ repetido → RETRY. Coberto por `--test-card-advance`.
 **MSG_CHAIN_SOLVING (72):** `ct(1)` — o elo que começou a resolver (1 = o primeiro
 ativado). Com os códigos guardados no MSG_CHAINING (70), diz QUAL carta faz a
 pergunta que chega no meio da resolução (o `askCode` de 143 e 25).
-**Declarações 140–142 (raça, atributo, carta):** ainda sem tradução. Até 13/09/2026
+**Declarações 140 e 142 (raça, carta):** ainda sem tradução (a 141, atributo, ganhou a
+dela em 07/12/2026 — acima). Até 13/09/2026
 caíam FORA da faixa do "não suportada" (10..30) e o duelo morria em RETRY no
 `[guard]`, sem aviso; hoje aparecem na faixa da tela. O 30 (CONFIRM_DECKTOP) é aviso
 e saiu da faixa.

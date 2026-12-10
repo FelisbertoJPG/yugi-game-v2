@@ -518,6 +518,103 @@ t('RARIDADES esta na ordem da mais alta para a mais baixa', () => {
   });
 }
 
+// ------------------------------- o ARRASTO entre quadros chega a SOLTAR
+//
+// O relato: "quero poder arrastar o drop entre categorias, mover do R->UR ou
+// vice-versa". O codigo para isso existia (`setupQuadroZone` + `porNoQuadro`),
+// a ajuda da tela dizia que funcionava — e nunca funcionou.
+//
+// Arrastar tem DUAS metades que o navegador cruza: a ORIGEM diz o que permite
+// (`effectAllowed`, no dragstart) e o ALVO diz o que quer (`dropEffect`, no
+// dragover). A combinacao que a tabela da especificacao HTML nao preve vira
+// operacao NENHUMA, e com operacao nenhuma o `drop` nem e' disparado: a carta
+// volta para o lugar, sem erro e sem console. A origem saia com
+// `from === 'pool' ? 'copy' : 'move'` e o quadro pedia `copy` — entao so' o pool
+// da direita funcionava; de um quadro para outro, do deck para um quadro, de um
+// quadro para o bonus e o reordenar do deck morriam calados.
+//
+// Le as duas pontas do FONTE, sem copiar valor nenhum: um alvo novo que peca um
+// efeito que as origens nao permitem cai aqui.
+{
+  const src = readFileSync(new URL('./builder.js', import.meta.url), 'utf8');
+
+  // A tabela do "drag-and-drop processing model" da especificacao HTML: a
+  // operacao que vale depois do dragover.
+  const PERMITE = {
+    copy: ['uninitialized', 'copy', 'copyLink', 'copyMove', 'all'],
+    link: ['uninitialized', 'link', 'copyLink', 'linkMove', 'all'],
+    move: ['uninitialized', 'move', 'copyMove', 'linkMove', 'all'],
+  };
+  const operacao = (effectAllowed, dropEffect) =>
+    (PERMITE[dropEffect] ?? []).includes(effectAllowed) ? dropEffect : 'none';
+
+  // Toda string literal da expressao atribuida que SEJA nome de efeito:
+  // `a ? 'copy' : 'move'` da' as duas, e o `'pool'` de `zone === 'pool' ? …`
+  // (uma comparacao na mesma expressao) fica de fora.
+  const EFEITOS = new Set(['none', 'copy', 'link', 'move', 'copyLink', 'copyMove', 'linkMove', 'all',
+                           'uninitialized']);
+  const literais = (expr) => [...expr.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1])
+    .filter((v) => EFEITOS.has(v));
+  const valores = (campo) => [...new Set([...src.matchAll(new RegExp(`${campo}\\s*=\\s*([^;]+);`, 'g'))]
+    .flatMap((m) => literais(m[1])))];
+  const origens = valores('effectAllowed');
+  const pedidos = valores('dropEffect').filter((d) => d !== 'none');   // 'none' e' recusa de proposito
+
+  t('o teste enxerga as origens e os alvos do builder (senao nao provaria nada)', () => {
+    assert.ok(origens.length >= 1, 'nenhum effectAllowed achado em builder.js');
+    assert.ok(pedidos.includes('copy') && pedidos.includes('move'),
+      `dropEffect achados: ${pedidos.join(', ') || '(nenhum)'}`);
+  });
+
+  t('toda ORIGEM de arrasto aceita o que todo ALVO pede (senao o drop nem dispara)', () => {
+    for (const a of origens) for (const d of pedidos) {
+      assert.notEqual(operacao(a, d), 'none',
+        `origem effectAllowed='${a}' x alvo dropEffect='${d}' = operacao nenhuma — o drop nao dispara`);
+    }
+  });
+
+  t('o caso que matava o R -> UR e reconhecido como ruim (par CONTROLE)', () => {
+    // A carta de um quadro saia com `move` e o quadro de destino pedia `copy`.
+    assert.equal(operacao('move', 'copy'), 'none');
+    // E o pool da direita, que sempre funcionou, saia com `copy`.
+    assert.equal(operacao('copy', 'copy'), 'copy');
+  });
+}
+
+// ----------------------------- SEGURAR amplia a carta que esta' num quadro
+//
+// No deck e no pool da direita, segurar a carta abre o detalhe. Nos quadros do
+// drop (e no bonus) nao abria — so' o botao direito, que ninguem descobre. E
+// la' o clique TIRA a carta: sem consultar o `segurou()`, soltar o botao depois
+// de ler a carta a apagaria do pool.
+{
+  const src = readFileSync(new URL('./builder.js', import.meta.url), 'utf8');
+  const corpoDe = (nome) => {
+    const i = src.indexOf(`function ${nome}(`);
+    if (i < 0) return '';
+    const fim = src.indexOf('\nfunction ', i + 1);
+    return src.slice(i, fim < 0 ? undefined : fim);
+  };
+  const SEGURA = /wireLongPress\(el,\s*HOLD_MS,\s*\(\)\s*=>\s*showDetail\(id\)\)/;
+  const GUARDA = /el\.onclick\s*=\s*\(\)\s*=>\s*\{\s*if\s*\(segurou\(\)\)\s*return;/;
+
+  for (const nome of ['renderDropPool', 'renderBonus']) {
+    t(`${nome}: segurar a carta abre o detalhe`, () => {
+      const f = corpoDe(nome);
+      assert.ok(f, `function ${nome} sumiu de builder.js`);
+      assert.match(f, SEGURA);
+    });
+    t(`${nome}: soltar depois de segurar NAO tira a carta`, () => {
+      assert.match(corpoDe(nome), GUARDA);
+    });
+  }
+
+  t('a guarda reconhece o clique SEM a consulta (par CONTROLE)', () => {
+    const semGuarda = corpoDe('renderDropPool').replace(/if\s*\(segurou\(\)\)\s*return;/, '');
+    assert.doesNotMatch(semGuarda, GUARDA);
+  });
+}
+
 // ---------------------------------------------- BONUS DE PRIMEIRA VITORIA
 //
 // O pool das gavetas e' a economia CONTINUA: sorteio, repeticao, e e' ela que

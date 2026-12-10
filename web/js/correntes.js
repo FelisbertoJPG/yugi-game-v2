@@ -11,7 +11,9 @@
  * copiar o vocabulário que o jogador já conhece vale mais que inventar o nosso:
  *
  *   off    (Master Duel "OFF", EDOPro "Chain: OFF")
- *          não incomoda com efeito opcional nenhum.
+ *          não incomoda com efeito opcional nenhum — menos a ESCOLHA DE
+ *          GATILHOS (`SPE_GATILHOS`), que não é "quer encadear?" e sim o
+ *          gatilho que acabou de disparar, e que pergunta como o `yesno`.
  *   auto   (Master Duel "Auto", o PADRÃO lá e aqui)
  *          pergunta nos momentos que importam: invocação, ativação, declaração
  *          de ataque e antes de o turno do oponente acabar.
@@ -47,6 +49,23 @@ export const FASE_END = 0x200;
 /** Bit da Standby Phase. A fase que existe, no jogo inteiro, para os gatilhos
  *  de tempo acontecerem — ver `momentoDaJanela`. */
 export const FASE_STANDBY = 0x2;
+
+/**
+ * A marca de **ESCOLHA DE GATILHOS** que o motor põe no cabeçalho da janela
+ * (`chainSpeCount`, o `speCount` do SELECT_CHAIN — medido em
+ * `--test-gatilhos`). É o `select_trigger = (specount == 0x7f)` dos clientes do
+ * YGOPro/EDOPro.
+ *
+ * Ela chega quando DOIS ou mais efeitos de gatilho opcionais dispararam juntos.
+ * O relato: *"o Stardust Charge Warrior não compra carta; o Stardust Trail não
+ * entra quando tributo monstro"*. O motor ofereceu os dois — o Charge Warrior
+ * junto do Arrive in Light, o Stardust Synchron junto dos dois Trail do
+ * Cemitério —, a janela não tinha gatilho nomeado (a invocação já tinha
+ * TERMINADO) nem carta da mão, e o modo `auto` a passava como rotina, em
+ * silêncio. O MESMO gatilho, sozinho, chega como `yesno` e sempre perguntou:
+ * a carta funcionava ou não conforme o que mais tivesse disparado junto.
+ */
+export const SPE_GATILHOS = 0x7f;
 
 /** Alguma das cartas oferecidas está na MINHA MÃO? */
 const temCartaDaMao = (p) =>
@@ -115,9 +134,11 @@ export function momentoDaJanela(pergunta, { turno = 0, fase = 0, ataqueDeclarado
   //     gatilhos de tempo, e ela acontece UMA vez por turno — o teto do
   //     incômodo é uma pergunta por turno, e só para quem tem o que ativar.
   //
-  // LIMITE CONHECIDO: um gatilho de tempo de uma carta que já está em CAMPO,
-  // fora da Standby, continua sendo passado no `auto`. Para esse caso o modo é
-  // o `sempre` — e alargar mais devolveria o sufoco que os modos resolvem.
+  // O gatilho de uma carta em CAMPO ou no CEMITÉRIO não depende destes
+  // proxies: ele chega como `yesno` (sozinho) ou como ESCOLHA DE GATILHOS
+  // (`SPE_GATILHOS`, junto de outros), e os dois perguntam sempre. O que sobra
+  // para cá é o efeito RÁPIDO com hora marcada; para esse o modo é o `sempre`
+  // — e alargar mais devolveria o sufoco que os modos resolvem.
   if (temCartaDaMao(p)) return 'uma carta da sua mão pode ser ativada agora';
   if (turno === 0 && fase === FASE_STANDBY) return 'é a sua Standby Phase';
   if (turno === 1 && fase === FASE_END) return 'o turno do oponente vai acabar';
@@ -135,7 +156,8 @@ export function momentoDaJanela(pergunta, { turno = 0, fase = 0, ataqueDeclarado
  *
  * A janela OBRIGATÓRIA (`chainForced`) ignora o modo e sempre pergunta: ali não
  * existe passar, o motor exige uma escolha, e responder por conta própria
- * escolheria a carta pelo jogador.
+ * escolheria a carta pelo jogador. A ESCOLHA DE GATILHOS (`SPE_GATILHOS`)
+ * também — ver a constante.
  */
 export function decidirCorrente({ modo, pergunta, turno = 0, fase = 0, ataqueDeclarado = false } = {}) {
   const p = pergunta;
@@ -144,6 +166,16 @@ export function decidirCorrente({ modo, pergunta, turno = 0, fase = 0, ataqueDec
 
   if (p.chainForced)
     return { perguntar: true, resposta: null, porque: 'janela obrigatória: o motor exige uma escolha' };
+
+  // A ESCOLHA DE GATILHOS pergunta em TODOS os modos, inclusive no desligado.
+  // Não é uma janela de "quer encadear?": é a lista dos efeitos que acabaram de
+  // disparar e que somem se ninguém os ativar AGORA. O mesmo gatilho sozinho
+  // chega como `yesno`, que nenhum modo responde — e o modo não pode fazer
+  // "dois gatilhos juntos" sumirem enquanto "um gatilho" pergunta. É também o
+  // que o EDOPro faz: `select_trigger` fura até o "Chain: OFF".
+  if (p.chainSpeCount === SPE_GATILHOS)
+    return { perguntar: true, resposta: null,
+             porque: 'escolha de gatilhos: efeitos que acabaram de disparar e somem se você passar' };
 
   const m = normalizarModo(modo);
 

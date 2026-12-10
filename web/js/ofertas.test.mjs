@@ -12,8 +12,10 @@
  *     efeitos impossível de ativar da mão;
  *   • o rótulo — duas linhas escritas igual não separam nada.
  */
-import { ofertasPorMao, linhasDeAtivacao, textoDoEfeito, LOCATION_MAO } from './ofertas.js';
+import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito, LOCATION_MAO } from './ofertas.js';
+import { LOCAL } from './alvos.js';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const t = (nome, fn) => {
@@ -81,6 +83,110 @@ t('carta oferecida que nao esta na mao nao inventa posicao', () => {
 
 t('sem pergunta nenhuma: uma lista vazia por posicao, nunca undefined', () => {
   assert.deepEqual(ofertasPorMao([UMI, TEMPLO], null), [[], []]);
+});
+
+// ----------------------------------------------- as ofertas de uma PILHA
+//
+// O relato (09/12/2026): *"o Stardust Synchron nao ativa o efeito estando no GY,
+// apenas na mao"*. O motor oferecia — `37799519@0x10` no `activatable` do idle,
+// medido em `--test-gatilhos` —, mas a tela so' procurava oferta na mao e nas
+// zonas da mesa, e a pilha do Cemiterio abria uma janela so' de leitura. A
+// oferta chegava e nao tinha onde ser desenhada: sem erro, com a carta parecendo
+// nao ter efeito nenhum ali.
+
+console.log('\nofertas de uma pilha (Cemiterio, banidas)');
+
+const SYNCHRON = 37799519, HEDGEHOG = 23571046, TRAIL = 63184227;
+const noCemiterio = (code, index, extra = {}) =>
+  oferta(code, index, { location: LOCAL.CEMITERIO, ...extra });
+
+t('o Stardust Synchron no CEMITERIO ganha a oferta na posicao dele', () => {
+  // A janela desenha da mais NOVA para a mais velha; o motor nao sabe disso,
+  // e por isso a reparticao e' por codigo, nunca pela `sequence`.
+  const pilha = [TRAIL, SYNCHRON, HEDGEHOG];
+  const m = ofertasPorLugar(pilha, [noCemiterio(SYNCHRON, 4, { sequence: 0 })], LOCAL.CEMITERIO);
+  assert.deepEqual(m.map((l) => l.map((a) => a.index)), [[], [4], []]);
+});
+
+t('CONTROLE: a mesma oferta lida como MAO nao acha nada — era o buraco', () => {
+  // `ofertasPorMao` era o unico leitor de oferta fora da mesa. Com a oferta do
+  // Cemiterio ele devolve vazio, e e' por isso que ela sumia.
+  const m = ofertasPorMao([SYNCHRON], [noCemiterio(SYNCHRON, 4)]);
+  assert.deepEqual(m, [[]]);
+});
+
+t('a copia da MAO e a do CEMITERIO nao roubam a oferta uma da outra', () => {
+  const lista = [oferta(SYNCHRON, 0), noCemiterio(SYNCHRON, 1)];
+  assert.deepEqual(ofertasPorMao([SYNCHRON], lista)[0].map((a) => a.index), [0]);
+  assert.deepEqual(ofertasPorLugar([SYNCHRON], lista, LOCAL.CEMITERIO)[0].map((a) => a.index), [1]);
+});
+
+t('as banidas usam a MESMA regra, e a carta virada (codigo 0) nunca casa', () => {
+  const lista = [oferta(TRAIL, 2, { location: LOCAL.BANIDA })];
+  const m = ofertasPorLugar([0, TRAIL], lista, LOCAL.BANIDA);
+  assert.deepEqual(m.map((l) => l.map((a) => a.index)), [[], [2]]);
+});
+
+t('a pilha ACENDE pelo numero de ofertas DALI, e so' + ' das minhas', () => {
+  const lista = [
+    oferta(SYNCHRON, 0),                                   // mao
+    noCemiterio(SYNCHRON, 1),                              // cemiterio, meu
+    noCemiterio(HEDGEHOG, 2),                              // cemiterio, meu
+    noCemiterio(TRAIL, 3, { controller: 1 }),              // cemiterio DELE
+    oferta(TRAIL, 4, { location: LOCAL.BANIDA }),          // banida
+  ];
+  assert.equal(quantasOfertasEm(lista, LOCAL.CEMITERIO, 0), 2);
+  assert.equal(quantasOfertasEm(lista, LOCAL.BANIDA, 0), 1);
+  assert.equal(quantasOfertasEm(lista, LOCAL.MAO, 0), 1);
+  assert.equal(quantasOfertasEm(null, LOCAL.CEMITERIO, 0), 0);
+});
+
+// ------------------------------------------- a VARREDURA do duel.html
+//
+// Toda localizacao de onde o motor oferece ativacao tem de ter um CAMINHO de
+// clique na tela. Foi uma localizacao legitima sem caminho que abriu o buraco,
+// e buraco nao acusa nada — a mesma licao do `movimento.test.mjs`.
+
+const DUEL = readFileSync(new URL('../duel.html', import.meta.url), 'utf8');
+
+/** Os lugares de onde a tela sabe ATIVAR, lidos do fonte. */
+function lugaresComCaminho(src) {
+  const ok = new Set();
+  if (/ofertasPorMao\(/.test(src)) ok.add(LOCAL.MAO);
+  if (/function acoesDeCampo\(/.test(src) && /acoesDeCampo\(player\)/.test(src)) {
+    ok.add(LOCAL.MZONE); ok.add(LOCAL.SZONE);
+  }
+  // A janela da pilha so' conta se a FUNCAO QUE A ABRE passa pela grade com o
+  // Ativar — a grade existir em algum lugar nao basta.
+  const corpo = (nome) => {
+    const i = src.indexOf(`function ${nome}(`);
+    return i < 0 ? '' : src.slice(i, src.indexOf('\n}', i));
+  };
+  if (/gradeDaPilha\([^;]*LOCAL\.CEMITERIO/.test(corpo('openGrave'))) ok.add(LOCAL.CEMITERIO);
+  if (/gradeDaPilha\([^;]*LOCAL\.BANIDA/s.test(corpo('openBanidos'))) ok.add(LOCAL.BANIDA);
+  return ok;
+}
+
+t('VARREDURA: mao, mesa, Cemiterio e banidas tem caminho de clique no duel.html', () => {
+  const ok = lugaresComCaminho(DUEL);
+  for (const [nome, loc] of [['mao', LOCAL.MAO], ['monstro', LOCAL.MZONE], ['magia', LOCAL.SZONE],
+                             ['Cemiterio', LOCAL.CEMITERIO], ['banidas', LOCAL.BANIDA]])
+    assert.ok(ok.has(loc), `oferta no ${nome} (0x${loc.toString(16)}) sem caminho na tela`);
+});
+
+t('VARREDURA reconhece o caso RUIM: a janela do Cemiterio so de leitura, como era', () => {
+  // O codigo que estava no jogo, linha por linha. Sem este par, uma varredura
+  // que aprovasse tudo passaria igual.
+  const antigo = DUEL.replace(
+    /\$\('gv-grid'\)\.replaceChildren\(\.\.\.gradeDaPilha\(\[\.\.\.cards\]\.reverse\(\), player, LOCAL\.CEMITERIO\)\);/,
+    "$('gv-grid').replaceChildren(...[...cards].reverse().map(thumbEl));");
+  assert.notEqual(antigo, DUEL, 'a troca nao achou a linha — o teste nao estaria testando nada');
+  assert.equal(lugaresComCaminho(antigo).has(LOCAL.CEMITERIO), false);
+});
+
+t('o duel.html importa ESTA regra (nada de copia propria da reparticao)', () => {
+  assert.match(DUEL, /import\s*\{[^}]*ofertasPorLugar[^}]*\}\s*from '\/web\/js\/ofertas\.js'/);
+  assert.match(DUEL, /import\s*\{[^}]*quantasOfertasEm[^}]*\}\s*from '\/web\/js\/ofertas\.js'/);
 });
 
 console.log('\nrotulo de cada linha');

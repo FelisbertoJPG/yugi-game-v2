@@ -6,6 +6,7 @@
 <title>Booster Builder — Classic Duels</title>
 <link rel="icon" href="/web/img/icone.png">
 <link rel="stylesheet" href="/web/css/ui.css">
+<link rel="stylesheet" href="/web/css/filtro.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
 
@@ -49,23 +50,11 @@
   }
 
   /* ---------- pool ---------- */
-  .filters {
-    display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px;
-    background: var(--panel); border-bottom: 1px solid var(--line);
-  }
-  .filters input, .filters select { padding: 4px 6px; font-size: 11px; }
-  .filters input[type="text"] { flex: 1; min-width: 130px; }
-  .filters input[type="number"] { width: 62px; }
-  .filters select { max-width: 140px; }
-  .filters .chk {
-    display: flex; align-items: center; gap: 4px;
-    font-size: 11px; color: var(--dim); white-space: nowrap;
-  }
-  .filters .chk input { width: auto; }
-
+  /* A barra de filtros é `web/css/filtro.css` (a mesma das cinco telas). Os
+     76px são o tamanho de HOJE e o piso da lupa — ela só aumenta. */
   .pool-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 20px; }
   .pool-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--carta-min, 76px), 1fr));
     gap: 6px;
   }
 
@@ -176,40 +165,14 @@
 
   <!-- DIREITA: o pool de cartas -->
   <div class="col">
-    <div class="filters">
-      <input type="text" id="f-name" placeholder="buscar por nome…" autocomplete="off">
-      <select id="f-mon" title="filtrar monstros por tipo">
-        <option value="">monstro…</option>
-        <option value="*">▸ todos os monstros</option>
-        <option value="Normal">Normal</option>
-        <option value="Effect">Efeito</option>
-        <option value="Ritual">Ritual</option>
-        <option value="Fusion">Fusão</option>
-        <option value="Synchro">Sincro</option>
-        <option value="Xyz">Xyz</option>
-        <option value="Link">Link</option>
-        <option value="Pendulum">Pêndulo</option>
-      </select>
-      <select id="f-spell" title="filtrar magias por tipo">
-        <option value="">magia…</option>
-        <option value="*">▸ todas as magias</option>
-        <option value="Normal">Normal</option>
-        <option value="Continuous">Contínua</option>
-        <option value="Equip">Equipamento</option>
-        <option value="Field">Campo</option>
-        <option value="Quick-Play">Rápida</option>
-        <option value="Ritual">Ritual</option>
-      </select>
-      <select id="f-trap" title="filtrar armadilhas por tipo">
-        <option value="">armadilha…</option>
-        <option value="*">▸ todas as armadilhas</option>
-        <option value="Normal">Normal</option>
-        <option value="Continuous">Contínua</option>
-        <option value="Counter">Counter</option>
-      </select>
-      <select id="f-attr"><option value="">atributo: todos</option></select>
-      <select id="f-race"><option value="">raça: todas</option></select>
-      <select id="f-arch"><option value="">arquétipo: todos</option></select>
+    <!-- A barra é montada por web/js/filtropainel.js (famílias, filtro
+         detalhado, 🗑 e lupa na 1ª linha); a 2ª linha são os filtros RÁPIDOS
+         desta tela. -->
+    <div class="fb-barra" id="filtros">
+      <div class="fb-linha">
+        <input type="text" id="f-name" placeholder="buscar por nome ou texto do efeito…" autocomplete="off">
+      </div>
+      <div class="fb-linha">
       <select id="f-tag" title="filtrar por tag"><option value="">tag: todas</option></select>
       <select id="f-sort" title="ordenar as cartas">
         <option value="">ordem: padrão</option>
@@ -222,14 +185,18 @@
         <option value="lv">maior nível</option>
         <option value="lv-asc">menor nível</option>
       </select>
-      <input type="number" id="f-lvmin" placeholder="nv⩾" min="0" max="12">
-      <input type="number" id="f-lvmax" placeholder="nv⩽" min="0" max="12">
+      <span class="fb-sep"></span>
+      <span class="fb-rot">NV</span>
+      <input type="number" id="f-lvmin" placeholder="⩾" min="0" max="12" title="nível mínimo">
+      <input type="number" id="f-lvmax" placeholder="⩽" min="0" max="12" title="nível máximo">
+      <span class="fb-sep"></span>
       <input type="number" id="f-atk" placeholder="ATK =" min="0" step="50" title="ATK exato (vazio = qualquer)">
       <input type="number" id="f-def" placeholder="DEF =" min="0" step="50" title="DEF exato (vazio = qualquer)">
+      <span class="fb-sep"></span>
       <label class="chk" title="só as cartas jogáveis nesta fase: Normais + 7 magia/armadilha">
         <input type="checkbox" id="f-lista1"> Lista 1
       </label>
-      <button id="f-clear">limpar</button>
+      </div>
     </div>
     <div class="sec-head">
       <span id="pool-count">—</span>

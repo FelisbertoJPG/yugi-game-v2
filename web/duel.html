@@ -106,6 +106,14 @@
   .handrow.opp .card.espiada img { outline: 1px dashed var(--gold); outline-offset: -1px; }
 
   .rows { display: flex; flex-direction: column; gap: 4px; }
+  /* A mesa dos dois lados, embrulhada para o modo EM PÉ poder incliná-la de uma
+     vez (ver o bloco `body.retrato`, no fim da folha). No PC ela não existe
+     para o layout: `contents` devolve os três filhos ao flexbox da arena, como
+     sempre foram. */
+  .mesa3d { display: contents; }
+  /* O que só existe no celular em pé (o ≡, os botões de fase ao pé dos LP, os
+     itens do menu). */
+  .so-retrato { display: none; }
   .zonerow { display: flex; gap: 6px; justify-content: center; align-items: center; }
   .pile { display: flex; flex-direction: column; gap: 4px; }
 
@@ -967,6 +975,163 @@
   .coin-symbol { font-size: 42px; line-height: 1; }
   .coin-text { font-size: 12px; letter-spacing: 1px; margin-top: 3px; font-weight: 800; }
   .coin-res-label { font-size: 22px; font-weight: bold; color: var(--gold); min-height: 32px; text-shadow: 0 2px 8px #000; }
+
+  /* ================================================ [retrato] --- inicio ---
+     O DUELO EM PÉ — celular segurado na vertical (ver `web/js/retrato.js`).
+
+     Quem decide é UMA consulta, no JS (`CONSULTA_RETRATO`), que liga
+     `body.retrato`; aqui só se olha a classe. TODA regra deste bloco começa por
+     `body.retrato` (o PC nunca a vê) e o bloco fica no FIM da folha, depois das
+     regras que ele sobrepõe — escrito antes, perderia a cascata calado.
+     `retrato.test.mjs` cobra as duas coisas.
+
+     As medidas saem do espaço que a ARENA tem (unidades `cq`, ela é o
+     contêiner): a zona é a menor entre "cinco cabem na largura" e "a mesa
+     inteira cabe na altura". O 10,2 é a altura de tudo em larguras de zona —
+     quatro fileiras de zona, três de pilha (as duas de fora e a do meio) e as
+     duas mãos; os 44px são os vãos. Menor que isso, numa tela baixa a mão
+     cobre a minha fileira de pilhas (`retrato.test.mjs` refaz a conta). */
+  body.retrato { height: 100dvh; }
+  body.retrato .arena {
+    --zw: min(calc((100cqw - 44px) / 5), calc((100cqh - 44px) / 10.2));
+    --pw: calc(var(--zw) * .62);
+    --mao: min(84px, calc(var(--zw) * 1.12));
+    display: block; position: relative; overflow: hidden; zoom: 1;
+    padding: 0; gap: 0; container-type: size;
+    perspective: 1100px; perspective-origin: 50% 0%;
+    background: radial-gradient(ellipse at 50% 46%, #1d2a48 0%, #0d1220 58%, #070a12 100%);
+  }
+
+  /* A mesa inclinada: o lado dele recua, o meu fica perto. O eixo é a BORDA DE
+     BAIXO, então a minha fileira de pilhas não sai do lugar e nunca invade a
+     mão. Nada `fixed` mora aqui dentro: um pai com `transform` vira o
+     referencial dele, e o botão sairia voando junto com a mesa. */
+  body.retrato .mesa3d {
+    display: flex; flex-direction: column; justify-content: center; gap: 6px;
+    position: absolute; left: 0; right: 0;
+    top: calc(var(--pw) * .55); bottom: calc(var(--mao) * 1.15);
+    transform: rotateX(18deg); transform-origin: 50% 100%;
+  }
+  body.retrato .rows { gap: 6px; }
+  body.retrato .zonerow { gap: 7px; }
+  body.retrato .zone { width: var(--zw); border-radius: 4px; }
+  body.retrato .pilezone { width: var(--pw); border-radius: 4px; }
+  /* As pilhas encostam no MEU canto esquerdo e no canto direito DELE: deixa o
+     canto de baixo à direita livre para os botões de fase e os meus LP. */
+  body.retrato .zonerow.pilhas { gap: 10px; padding: 0 6px; justify-content: flex-start; }
+  body.retrato .zonerow.pilhas.dele { justify-content: flex-end; }
+
+  /* A faixa do meio: o MEU Campo, as fases e o turno, o Campo DELE. */
+  body.retrato .midbar {
+    background: none; border: 0; padding: 2px 6px;
+    justify-content: space-between; gap: 8px;
+  }
+  body.retrato .midbar .zone { width: var(--pw); }
+  body.retrato .midbar .zone.campo-meu { border-color: #2f6fa8; }
+  body.retrato .midbar .zone.campo-dele { border-color: #a83a46; }
+  body.retrato .fases-retrato {
+    flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+    align-items: center; gap: 6px;
+  }
+  body.retrato .pilulas { display: flex; gap: 3px; }
+  body.retrato .pilulas span {
+    font: 700 10px/1 ui-monospace, monospace; padding: 4px 5px; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 4px; background: #0b1020;
+  }
+  body.retrato .pilulas span.ag { background: var(--gold); color: #1a1408; border-color: var(--gold); }
+  body.retrato .pilulas.dele span.ag { background: #3a1f26; color: #f0a0a8; border-color: #a83a46; }
+  body.retrato .turno-linha { font-size: 9px; letter-spacing: 2px; color: var(--dim); white-space: nowrap; }
+  body.retrato .turno-linha b { color: var(--gold); font-weight: normal; }
+
+  /* As MÃOS em leque. O ângulo de cada carta vem do JS (`--a`, de
+     `anguloDoLeque`); o resto é o pivô bem abaixo (a minha) ou bem acima (a
+     dele) da carta. A caixa não pega toque — só as cartas. */
+  body.retrato .handrow {
+    display: block; position: absolute; left: 0; right: 0; min-height: 0;
+    overflow: visible; pointer-events: none; z-index: 20;
+  }
+  body.retrato .handrow .card {
+    position: absolute; pointer-events: auto; border-radius: 4px;
+    transform: rotate(var(--a, 0deg)); z-index: var(--z, 0);
+  }
+  body.retrato #hand-you { bottom: 0; height: calc(var(--mao) * 1.1); }
+  body.retrato #hand-you .card {
+    width: var(--mao); left: calc(50% - var(--mao) / 2 - 56px); bottom: calc(var(--mao) * -.32);
+    transform-origin: 50% 330%; box-shadow: 0 3px 10px #000c; transition: transform .14s ease-out;
+  }
+  /* A carta escolhida SOBE ampliada; o menu do que fazer com ela abre por cima
+     (`abrirMenuCarta`, ancorado nela). */
+  body.retrato #hand-you .card.selected {
+    transform: rotate(var(--a, 0deg)) translateY(calc(var(--mao) * -.55)) scale(1.18); z-index: 40;
+  }
+  body.retrato #hand-opp { top: 0; height: calc(var(--pw) * .6); z-index: 5; }
+  body.retrato #hand-opp .card {
+    width: calc(var(--pw) * .95); left: calc(50% - var(--pw) * .475 + 30px); top: calc(var(--pw) * -.75);
+    transform-origin: 50% -300%;
+  }
+
+  /* Os LP, cada um no SEU canto: os dele em cima à esquerda, os meus embaixo à
+     direita. `display: contents` desmonta o placar do topo e o `.hud-lp`, para
+     nome, número e barra virarem uma coluna só. */
+  body.retrato .hud { display: contents; }
+  body.retrato .hud-turn { display: none; }
+  body.retrato .hud-side {
+    position: fixed; z-index: 30; flex: none; min-width: 92px; padding: 5px 10px;
+    flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    border: 1px solid var(--line2); border-radius: 9px; background: #0b1020e6;
+  }
+  body.retrato .hud-side.on { border-color: var(--gold); }
+  body.retrato .hud-lp { display: contents; }
+  body.retrato .hud-nome { order: 1; margin: 0; font-size: 9px; max-width: 120px; }
+  body.retrato .hud-num { order: 2; font-size: 19px; }
+  body.retrato .hud-bar { order: 3; width: 76px; height: 5px; }
+  body.retrato #hud-p1 { top: 6px; left: 6px; }
+  body.retrato #hud-p0 { bottom: 8px; right: 8px; align-items: flex-end; text-align: right; }
+
+  /* A linha do que fazer agora ("escolha uma zona…") fica no alto, entre os LP
+     dele e o ≡. */
+  body.retrato #prompt-bar {
+    min-height: 48px; padding: 4px 52px 4px 120px; display: flex; align-items: center;
+  }
+  body.retrato .prompt { font-size: 10px; line-height: 1.25; }
+
+  /* [▶ próxima fase] logo acima dos meus LP, onde o polegar já está. Quando o
+     motor não deixa avançar (o turno dele), o botão SOME em vez de apagar. */
+  body.retrato .acoes-retrato {
+    position: fixed; z-index: 30; right: 8px; bottom: 66px;
+    flex-direction: column; align-items: flex-end; gap: 4px;
+  }
+  body.retrato .acoes-retrato button {
+    border-radius: 18px; padding: 5px 12px; font-weight: bold; letter-spacing: 1px;
+    border: 1px solid var(--gold); color: var(--gold);
+    background: linear-gradient(180deg, #3a2d58, #241c3f);
+  }
+  body.retrato .acoes-retrato button + button { font-size: 10px; padding: 3px 10px; }
+  body.retrato .acoes-retrato button:disabled { display: none; }
+
+  /* O ≡ e o menu dele: a barra do topo inteira (o título, a conexão e o
+     [desistir], que é a ÚNICA saída do duelo) mais o modo das correntes e o
+     registro. Fechado, nada disso ocupa a tela. */
+  body.retrato .so-retrato { display: flex; }
+  body.retrato .menu-retrato {
+    position: fixed; z-index: 67; top: 8px; right: 8px; width: 38px; height: 38px;
+    padding: 0; border-radius: 50%; font-size: 18px;
+    align-items: center; justify-content: center; background: #0b1020e6;
+  }
+  body.retrato .topbar {
+    display: none; position: fixed; z-index: 66; top: 52px; right: 8px;
+    width: min(260px, calc(100vw - 16px)); flex-direction: column; align-items: stretch;
+    gap: 8px; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 8px;
+    box-shadow: 0 10px 26px #000c;
+  }
+  body.retrato.menu-aberto .topbar { display: flex; }
+  body.retrato .topbar h1 { font-size: 11px; }
+  body.retrato .topbar .spacer { display: none; }
+  body.retrato .correntes-retrato { justify-content: center; }
+  body.retrato .log-fab { display: none; }
+  body.retrato .log { top: 52px; bottom: auto; right: 8px; }
+  body.retrato .raiox { position: absolute; top: 4px; right: 6px; z-index: 6; margin: 0; }
+  /* ================================================ [retrato] --- fim --- */
 </style>
 </head>
 <body>
@@ -988,9 +1153,16 @@
   <h1>▚ TREINO</h1>
   <span class="status-line"><span class="dot" id="dot"></span><span id="conn">—</span></span>
   <span class="spacer"></span>
+  <!-- Em pé esta barra vira o menu do ≡, e ganha o que no PC mora na mesa. -->
+  <div class="correntes-retrato so-retrato" id="correntes-retrato"></div>
+  <button class="so-retrato" id="btn-log-retrato">📜 registro do duelo</button>
   <button id="btn-desistir" class="btn-danger"
           title="encerra o duelo — no multiplayer, seu adversário vence">desistir</button>
 </div>
+<button class="menu-retrato so-retrato" id="btn-menu" title="menu: correntes, registro, desistir">≡</button>
+<!-- Os botões de fase no celular em pé, ao pé dos meus LP. FORA da arena: a
+     mesa é inclinada com `transform`, e um `fixed` lá dentro andaria com ela. -->
+<div class="acoes-retrato so-retrato" id="acoes-retrato"></div>
 
 <!--
   O placar: LP de quem joga · o número do turno · LP do adversário. É a leitura
@@ -1155,9 +1327,11 @@
   </label>
   <div class="handrow opp" id="hand-opp"></div>
 
-  <div class="rows" id="opp-field"></div>
-  <div class="midbar" id="mid"></div>
-  <div class="rows" id="you-field"></div>
+  <div class="mesa3d" id="mesa3d">
+    <div class="rows" id="opp-field"></div>
+    <div class="midbar" id="mid"></div>
+    <div class="rows" id="you-field"></div>
+  </div>
 
   <div class="handrow" id="hand-you"></div>
 </div>
@@ -1187,6 +1361,8 @@ import { montarRevelacao } from './js/revelacao.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 import { carregarCartasDoBuilder, cartasCustomDoDuelo } from './js/cartasdobuilder.js';
 import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from './js/boards.js';
+// O duelo EM PÉ no celular: a pergunta "estou em pé?", o leque da mão e as pilhas.
+import { CONSULTA_RETRATO, anguloDoLeque, LEQUE_DELE, ordemDasPilhas, FASES_RETRATO, pilulaDaFase } from './js/retrato.js';
 import { listProjectBoards } from './js/projectboards.js';
 import { requireLogin, contaAtual } from './js/auth.js';
 // Direto do `supabase.js`, como `builder.js` e `listas.html`: o `auth.js` não
@@ -1240,6 +1416,12 @@ import { baterPonto } from './js/presenca.js';
 // O ícone ganho na vitória: a arte vem na resposta como data URL, e é esta
 // função que recusa o que não é imagem em vez de pôr um src quebrado na tela.
 import { caminhoDoIcone } from './js/icones.js';
+
+// EM PÉ ou deitado: decidido ANTES do primeiro `await`, senão a tela aparece no
+// layout do PC enquanto o login e o banco de cartas carregam, e só então pula.
+const RETRATO = matchMedia(CONSULTA_RETRATO);
+let retrato = RETRATO.matches;
+document.body.classList.toggle('retrato', retrato);
 
 // Com ou sem `?npc=`, o duelo sempre usa SEU deck/wallet — as duas coisas
 // agora são dado de conta. Gate incondicional, diferente do deck.html (lá
@@ -1426,6 +1608,32 @@ const MAX_STRETCH = 1.35;
 
 const ZONE_KIND = new Map(allZoneIds().map((z) => [z.id, z.kind]));
 
+// ---------- o duelo EM PÉ (celular na vertical — ver web/js/retrato.js) ----------
+// Em pé a mesa tem OUTRA disposição, fixa no CSS (`body.retrato`). As posições
+// em pixel do tabuleiro são de um quadro deitado e não valem ali: quem as aplica
+// (`applyZonePosition`, `scaleCard`, `updateBoardScale`, `positionHandRows`)
+// sai sem fazer nada. O tabuleiro continua dando o FUNDO da mesa. A pergunta
+// (`RETRATO`, `retrato`) é feita no começo do script, antes do primeiro `await`.
+
+/** Girar o celular troca de layout sem recarregar a página. */
+function aoMudarRetrato() {
+  retrato = RETRATO.matches;
+  document.body.classList.toggle('retrato', retrato);
+  document.body.classList.remove('menu-aberto');
+  if (retrato) {
+    // As três caixas FIXAS da arena guardam a posição em pixel do tabuleiro
+    // deitado no estilo inline, que venceria o CSS do modo em pé.
+    for (const id of ['hand-you', 'hand-opp', 'mid']) {
+      const s = $(id).style;
+      for (const p of ['position', 'left', 'top', 'width', 'height', 'minHeight']) s[p] = '';
+    }
+  } else if (activeBoard) {
+    updateBoardScale();
+    positionHandRows();
+  }
+  render();
+}
+
 /** `${player}:${loc}:${seq}` (já usado em dataset.anchor) -> id do board.js. */
 function zoneIdFromAnchor(anchor) {
   if (!anchor) return null;
@@ -1438,7 +1646,7 @@ function zoneIdFromAnchor(anchor) {
 /** Se houver tabuleiro ativo E ele tiver essa zona, posiciona `el` de forma
  *  absoluta dentro de `.arena`; senão não mexe em nada (fica no flexbox). */
 function applyZonePosition(el, zoneid) {
-  if (!el || !activeBoard || !zoneid) return;
+  if (!el || !activeBoard || !zoneid || retrato) return;
   const zv = activeBoard.zones[zoneid];
   if (!zv) return;
   el.style.position = 'absolute';
@@ -1470,7 +1678,7 @@ function applyZonePosition(el, zoneid) {
  * abrir mais vão vazio ao redor delas do mesmo tamanho de sempre.
  */
 function scaleCard(el, player) {
-  if (!activeBoard) return;
+  if (!activeBoard || retrato) return;
   const zv = activeBoard.zones[`p${player}:hand`];
   if (!zv) { el.style.width = `${54 * boardScale}px`; return; }
 
@@ -1489,7 +1697,7 @@ function scaleCard(el, player) {
 }
 
 function updateBoardScale() {
-  if (!activeBoard) return;
+  if (!activeBoard || retrato) return;
   const arena = document.querySelector('.arena');
   // `.arena` já tem `zoom: 1.25` na CSS (pensado pro layout flexbox de
   // sempre, cartas em px "cruas") — desliga, pra sobrar só a NOSSA escala.
@@ -1528,6 +1736,7 @@ function updateBoardScale() {
  *  (fases/LP) é uma zona de UI, não do motor (ver `boards.js`), mas segue o
  *  mesmo mecanismo — editável no editor de campo como qualquer outra. */
 function positionHandRows() {
+  if (retrato) return;
   applyZonePosition($('hand-you'), 'p0:hand');
   applyZonePosition($('hand-opp'), 'p1:hand');
   // `mid` não precisa mais de fallback próprio: o backfill de `loadActiveBoard`
@@ -4322,23 +4531,45 @@ function fieldRows(player, isYou) {
     : { alvo: true, loc: 4, seq: i };
 
   const sk = (loc, seq) => `${player}:${loc}:${seq}`;
+  // As zonas são as MESMAS nos dois layouts (deitado e em pé); só muda onde
+  // cada uma é posta.
+  const zonaM = (i) => zoneEl(f.m[i], 'mz', 'M'+i,
+    freeM.has(i) ? () => act('place', i, `colocar na zona M${i}`) : null,
+    isYou ? { type: 'm', index: i } : null, co(4, i), ai(i), sk(4, i));
+  const zonaS = (i) => zoneEl(f.s[i], 'sz', 'S'+i,
+    freeS.has(i) ? () => act('place', i, `colocar na zona S${i}`) : null,
+    isYou ? { type: 's', index: i } : null, co(8, i), null, sk(8, i));
 
-  mrow.append(zoneEl(f.f, 'fz', 'F', null,
-    isYou ? { type: 'f', index: 5 } : null, co(8, 5), null, sk(8, 5)));
-  for (let i = 0; i < 5; i++)
-    mrow.append(zoneEl(f.m[i], 'mz', 'M'+i,
-      freeM.has(i) ? () => act('place', i, `colocar na zona M${i}`) : null,
-      isYou ? { type: 'm', index: i } : null, co(4, i), ai(i), sk(4, i)));
+  if (retrato) {
+    // EM PÉ (ver retrato.js): as 5 + 5 na largura inteira e as pilhas numa
+    // fileira à parte, por FORA. O Campo não está aqui — mora na faixa do meio,
+    // e quem o desenha é o `render()`. Os botões de fase e o modo das correntes
+    // também saem: ficam fora da mesa (`#acoes-retrato`, o menu do ≡).
+    for (let i = 0; i < 5; i++) mrow.append(zonaM(i));
+    for (let i = 0; i < 5; i++) srow.append(zonaS(i));
+    const prow = document.createElement('div');
+    prow.className = 'zonerow pilhas ' + (isYou ? 'meu' : 'dele');
+    const pilha = {
+      extra: () => extraEl(player, isYou),
+      banido: () => banidoEl(player, f.b),
+      gy: () => pileEl(player, 'GY', f.g),
+      deck: () => deckEl(player),
+    };
+    for (const z of ordemDasPilhas(isYou)) prow.append(pilha[z]());
+    // A minha mesa: monstros perto do meio, pilhas na borda. A dele, espelhada.
+    if (isYou) wrap.append(mrow, srow, prow); else wrap.append(prow, srow, mrow);
+    return wrap;
+  }
+
+  mrow.append(zonaDeCampo(player, isYou));
+  for (let i = 0; i < 5; i++) mrow.append(zonaM(i));
   // Banidas à esquerda, cemitério à direita — as duas pilhas que não são zona
   // do motor ladeando a fileira de monstro. (Com tabuleiro ativo quem manda é
   // a posição salva; esta ordem vale para o flexbox de bootstrap.)
   mrow.prepend(banidoEl(player, f.b));
   mrow.append(pileEl(player, 'GY', f.g));   // cemitério à direita dos monstros
   const spacer = document.createElement('div'); spacer.style.width = '58px'; srow.append(spacer);
-  for (let i = 0; i < 5; i++)
-    srow.append(zoneEl(f.s[i], 'sz', 'S'+i,
-      freeS.has(i) ? () => act('place', i, `colocar na zona S${i}`) : null,
-      isYou ? { type: 's', index: i } : null, co(8, i), null, sk(8, i)));
+  for (let i = 0; i < 5; i++) srow.append(zonaS(i));
   // Deck logo abaixo do cemitério, que é onde ele fica de verdade na mesa.
   srow.append(deckEl(player));
   srow.append(extraEl(player, isYou));
@@ -4360,6 +4591,41 @@ function fieldRows(player, isYou) {
   // oponente (em cima): espelhado.
   if (isYou) { wrap.append(mrow, srow); } else { wrap.append(srow, mrow); }
   return wrap;
+}
+
+/**
+ * A zona de CAMPO (magia de campo) de um jogador. No PC ela abre a fileira de
+ * monstro; em pé ela mora na faixa do meio, entre as fases (pedido do dono:
+ * "aquele espaço entre os campos, com os turnos — põe as cartas de campo ali").
+ */
+function zonaDeCampo(player, isYou) {
+  return zoneEl(field[player].f, 'fz', 'F', null,
+    isYou ? { type: 'f', index: 5 } : null,
+    isYou ? { loc: 8, seq: 5, acoes: acoesDeCampo(player) } : null,
+    null, `${player}:8:5`);
+}
+
+/** As seis fases e o turno, na faixa do meio do duelo EM PÉ. */
+function fasesEmPe() {
+  const d = document.createElement('div');
+  d.className = 'fases-retrato';
+  const pilulas = document.createElement('div');
+  pilulas.className = 'pilulas' + (turn === 0 ? '' : ' dele');
+  pilulas.title = PHASE_NOME[phase] ?? '';
+  const acesa = pilulaDaFase(phase);
+  FASES_RETRATO.forEach((f, i) => {
+    const s = document.createElement('span');
+    s.textContent = f.rotulo;
+    if (i === acesa) s.className = 'ag';
+    pilulas.append(s);
+  });
+  const linha = document.createElement('div');
+  linha.className = 'turno-linha';
+  const quem = document.createElement('b');
+  quem.textContent = turn === 0 ? 'SEU TURNO' : 'ADVERSÁRIO';
+  linha.append(`TURNO ${turnNo || '—'} · `, quem);
+  d.append(pilulas, linha);
+  return d;
 }
 
 // Mapeia cada carta da mão (por posição) ao índice dentro de uma lista do motor,
@@ -4779,17 +5045,33 @@ function render() {
   // A barra central ficou só com a FASE: os LP subiram para o placar do topo,
   // que é onde o Tag Force os põe e onde eles não dependem de para onde o
   // editor de campo arrastou esta caixa.
-  const midPhases = document.createElement('div');
-  midPhases.className = 'mid-phases';
-  const agora = document.createElement('span');
-  agora.className = 'phase-now' + (turn === 0 ? '' : ' opp');
-  agora.textContent = PHASE_NOME[phase] ?? `Fase ${phase}`;
-  midPhases.append(agora);
-  $('mid').replaceChildren(midPhases);
+  if (retrato) {
+    // EM PÉ: o MEU Campo à esquerda, as seis fases e o turno, o Campo DELE à
+    // direita — cada um do lado em que fica o resto da mesa daquele jogador.
+    const meu = zonaDeCampo(0, true);
+    meu.classList.add('campo-meu');
+    const dele = zonaDeCampo(1, false);
+    dele.classList.add('campo-dele');
+    $('mid').replaceChildren(meu, fasesEmPe(), dele);
+  } else {
+    const midPhases = document.createElement('div');
+    midPhases.className = 'mid-phases';
+    const agora = document.createElement('span');
+    agora.className = 'phase-now' + (turn === 0 ? '' : ' opp');
+    agora.textContent = PHASE_NOME[phase] ?? `Fase ${phase}`;
+    midPhases.append(agora);
+    $('mid').replaceChildren(midPhases);
+  }
+  // Os botões de fase e o modo das correntes, que em pé moram FORA da mesa.
+  $('acoes-retrato').replaceChildren(...(retrato ? botoesDeFase() : []));
+  $('correntes-retrato').replaceChildren(...(retrato ? [chainModeEl()] : []));
 
   // mão do oponente (verso — ou a arte, com o raio-x de admin ligado)
   $('hand-opp').replaceChildren(...Array.from({length: hand[1]}, (_, i) => {
     const c = document.createElement('div'); c.className = 'card'; c.dataset.anchor = '1:hand:' + i;
+    // O leque (só o CSS do modo em pé o lê). Pendurada do topo, a carta gira
+    // ao contrário: o pivô fica ACIMA dela.
+    c.style.setProperty('--a', -anguloDoLeque(i, hand[1], LEQUE_DELE) + 'deg');
     // `maoNpc` pode estar mais curta que a mão: ela é buscada depois da jogada,
     // e entre uma coisa e outra o motor pode ter comprado. A carta sem código
     // continua de costas em vez de a fileira inteira sumir.
@@ -4815,6 +5097,10 @@ segurar: ver detalhes" alt="" draggable="false">`;
     const c = document.createElement('div'); c.className = 'card'; c.dataset.anchor = '0:hand:' + h;
     c.innerHTML = `<img src="${ART(code)}" title="${nameOf(code)}\nsegurar: ver detalhes" alt="" draggable="false">`;
     scaleCard(c, 0);
+    // O leque da mão (só o CSS do modo em pé o lê): o ângulo e a ordem de
+    // empilhar — a da direita por cima, como numa mão de verdade.
+    c.style.setProperty('--a', anguloDoLeque(h, hand[0].length) + 'deg');
+    c.style.setProperty('--z', String(h));
 
     // Segurar abre os detalhes — vale para toda carta da mão, jogável ou não.
     const segurou = wireLongPress(c, HOLD_MS, () => showCardDetail(code));
@@ -4854,7 +5140,8 @@ segurar: ver detalhes" alt="" draggable="false">`;
       : unsupported ? `⚠ ação não suportada ainda (msg ${question.rawType}) — comece um novo duelo.`
       : yourPlace ? `Escolha uma zona ${question.zoneType === 's' ? 'de magia/armadilha' : 'de monstro'} livre (destacada).`
       : dragging ? 'Solte a carta numa zona verde.'
-      : yourIdle ? 'Sua vez: clique numa carta pra escolher o que fazer, ou arraste até a zona.'
+      : yourIdle ? (retrato ? 'Sua vez: toque numa carta para escolher o que fazer.'
+        : 'Sua vez: clique numa carta pra escolher o que fazer, ou arraste até a zona.')
       // Enquanto a escolha era um quadro modal, a barra podia dizer "aguarde…"
       // — o quadro explicava tudo e não havia mais nada para fazer. Com a
       // escolha NA MESA, o tabuleiro é a interface, e a barra dizendo "aguarde"
@@ -4940,19 +5227,21 @@ function botoesDeFase() {
   const idle = meu && question.kind === 'idle';
   const batalha = meu && question.kind === 'battle';
 
+  // `curto`: o rótulo do celular em pé, onde o botão mora ao pé dos LP e o
+  // nome inteiro da fase empurraria a caixa por cima da mesa.
   let proxima = null;
-  if (idle && question.canBattle) proxima = { rotulo: '▶ Battle Phase', acao: 'battle' };
-  else if (idle && question.canEnd) proxima = { rotulo: '▶ End Phase', acao: 'endturn' };
-  else if (batalha && question.canMain2) proxima = { rotulo: '▶ Main Phase 2', acao: 'tomain2' };
+  if (idle && question.canBattle) proxima = { rotulo: '▶ Battle Phase', curto: '▶ BATALHA', acao: 'battle' };
+  else if (idle && question.canEnd) proxima = { rotulo: '▶ End Phase', curto: '▶ END', acao: 'endturn' };
+  else if (batalha && question.canMain2) proxima = { rotulo: '▶ Main Phase 2', curto: '▶ MAIN 2', acao: 'tomain2' };
 
   const b1 = document.createElement('button');
-  b1.textContent = proxima ? proxima.rotulo : '▶ próxima fase';
+  b1.textContent = proxima ? (retrato ? proxima.curto : proxima.rotulo) : '▶ próxima fase';
   b1.disabled = !proxima;
   b1.title = 'avança para a próxima fase';
   if (proxima) b1.onclick = () => act(proxima.acao, 0, proxima.rotulo);
 
   const b2 = document.createElement('button');
-  b2.textContent = '⏭ End Phase';
+  b2.textContent = retrato ? '⏭ END' : '⏭ End Phase';
   b2.title = 'pula direto para a End Phase';
   b2.disabled = !(idle ? question.canEnd : batalha);
   b2.onclick = () => act(batalha ? 'endbattle' : 'endturn', 0, 'End Phase');
@@ -5539,6 +5828,12 @@ $('end-again').onclick = () => {
 $('gv-close').onclick = () => $('gv-back').classList.remove('show');
 $('gv-back').addEventListener('click', (e) => { if (e.target === $('gv-back')) $('gv-back').classList.remove('show'); });
 $('log-fab').onclick = () => $('log').classList.toggle('show');
+// EM PÉ: o ≡ abre a barra do topo como menu, e o registro mora dentro dele.
+$('btn-menu').onclick = () => document.body.classList.toggle('menu-aberto');
+$('btn-log-retrato').onclick = () => {
+  $('log').classList.toggle('show');
+  document.body.classList.remove('menu-aberto');
+};
 
 // RAIO-X: quem pergunta se este perfil é admin é o SERVIDOR, a cada abertura —
 // e não um `admin` guardado no `localStorage`, que seria uma linha de texto que
@@ -5596,6 +5891,10 @@ if (advNpc) {
 }
 
 await loadActiveBoard();   // antes do 1º render, senão pisca do padrão pro customizado
+// Girar o celular troca de layout na hora. Registrado só AQUI, com o arquivo
+// inteiro já executado: o `render()` lê variáveis declaradas lá embaixo, e um
+// giro durante um `await` do boot cairia nelas antes de existirem.
+RETRATO.addEventListener('change', aoMudarRetrato);
 
 // MULTIPLAYER NA URL: ainda não existe. Na ponte quem hospeda roda o motor na
 // PRÓPRIA máquina e manda a visão ao outro — e na URL não há motor nenhum na

@@ -933,6 +933,19 @@ node web/js/trilhapopup.test.mjs # 9 testes da TRILHA SEM O PAINEL AO LADO
                              # serpentina no celular — `--no`/`--gap` menores
                              # no media query dão TRÊS por fileira até em 360px,
                              # com o par CONTROLE das medidas do PC (dois)
+node web/js/retrato.test.mjs # 13 testes do DUELO EM PÉ (11/12/2026): o campo no
+                             # celular na vertical (`body.retrato`, em
+                             # duel.html). Erra CALADO: a ALTURA (na primeira
+                             # foto a 390×700 a mão cobria a minha fileira de
+                             # pilhas — a conta é refeita com os números do CSS,
+                             # em sete tamanhos, com a medida antiga de
+                             # CONTROLE); o leque saindo da tela ou entrando
+                             # embaixo dos LP; regra sem `body.retrato` mudando
+                             # o PC, ou escrita antes da que sobrepõe; o
+                             # tabuleiro do editor (deitado, em pixel) mexendo
+                             # nas zonas; fase do motor sem pílula; e um
+                             # `fixed` dentro da mesa inclinada, que anda junto
+                             # com ela. Aparência: `tools/bancada-retrato.mjs`
 node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
                              # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
                              # a lateral vira o perfil e UMA fileira [Amigos]
@@ -1520,6 +1533,14 @@ node tools/bancada-trilha.mjs # gera bancada-trilha.html na raiz: a SERPENTINA d
                              # Uma regua no canto diz a largura medida, quantos
                              # cabem e quantas linhas sairam
 
+node tools/bancada-retrato.mjs # gera bancada-retrato.html na raiz: o DUELO EM
+                             # PÉ em quatro celulares (412×915, a mão de 9 com
+                             # uma carta erguida e o menu dela, 390×700 e
+                             # 360×640, que é o que sobra com a barra do
+                             # navegador), sem servidor, login nem motor. CSS e
+                             # marcação FATIADOS do duel.html. O celular baixo é
+                             # o que paga a bancada: no alto tudo cabe
+
 node tools/bancada-home.mjs  # gera bancada-home.html na raiz: a HOME com a
                              # lateral social desenhada com dados de mentira,
                              # sem servidor e sem login — dois cliques no
@@ -1576,6 +1597,16 @@ um módulo por assunto em `web/js/`.
 > o [fechar]; fecha também no Esc e fora dele. O passar do mouse não faz mais
 > nada. A camada dele (40) fica abaixo do toast (50) e da lista de drops (60).
 > No celular, `--no`/`--gap` menores dão três quadros por fileira.
+>
+> **O DUELO EM PÉ** (`duel.html` + `retrato.js`, 11/12/2026). Com o celular na
+> vertical a mesa tem OUTRA disposição, fixa no CSS: os LP dele no canto superior
+> esquerdo e os meus no inferior direito, com o [▶ próxima fase] acima deles; as
+> mãos em leque; 5 + 5 zonas na largura toda, com a mesa inclinada; Deck, GY, BAN
+> e Extra numa fileira por fora de cada lado; e, na faixa do meio, as fases, o
+> turno e as duas zonas de CAMPO. O ≡ abre a barra do topo como menu (correntes,
+> registro, [desistir]). O tabuleiro do editor é um quadro DEITADO de 1600×900:
+> em pé ele só dá o FUNDO, e quem o aplica sai sem fazer nada. Quem decide é UMA
+> consulta (`CONSULTA_RETRATO`), que liga `body.retrato`; o CSS só olha a classe.
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

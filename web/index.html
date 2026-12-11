@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classic Duels — Home</title>
 <link rel="icon" href="img/icone.png">
+<!-- SEM AS BARRAS DO NAVEGADOR no celular, na URL (ver web/js/telacheia.js): no
+     Android esta página se troca pela casca (jogar.html); no iPhone são estas
+     metas que fazem o ícone da Tela de Início abrir sem barra. -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Classic Duels">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0b1020">
 <link rel="stylesheet" href="css/ui.css">
 <style>
   /* A lateral social (perfil, amigos, notificações) é FIXA na borda esquerda da
@@ -550,6 +560,8 @@
 <div class="toast" id="toast"></div>
 
 <script type="module" src="js/bootguard.js"></script>
+<!-- No celular, na URL, esta página se troca pela casca (ver o topo). -->
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module">
 import { getActiveDeck, listDecks, hydrateDecks } from './js/storage.js';
 import { RULES } from './js/deck.js';

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- A CASCA do jogo no celular (ver web/js/telacheia.js): esta página nunca
+     troca, e o jogo navega dentro do quadro. É o que mantém a tela cheia ao
+     passar da Trilha para o duelo. `viewport-fit=cover` pinta até a borda da
+     tela; o `env(safe-area-…)` do quadro tira o jogo de baixo da câmera. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>Classic Duels</title>
+<link rel="icon" href="img/icone.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  /* `overscroll-behavior`: puxar a tela para baixo no meio do duelo recarregaria
+     a página. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; overscroll-behavior: none; }
+  #jogo {
+    position: fixed; border: 0; display: block;
+    top: env(safe-area-inset-top, 0px); left: env(safe-area-inset-left, 0px);
+    width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+</style>
+</head>
+<body>
+<iframe id="jogo" title="Classic Duels" allow="fullscreen; autoplay; clipboard-write"></iframe>
+<noscript>O Classic Duels precisa de JavaScript.</noscript>
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">
+import { ligarCasca } from './js/telacheia.js';
+ligarCasca(document.getElementById('jogo'));
+</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

@@ -8,7 +8,8 @@
  *   • `assets/icone.ico`     — o executável (launcher, stop e duel-server, pelo
  *                              `ApplicationIcon` de cada .csproj);
  *   • `web/img/icone.png`    — a aba do navegador, em todas as páginas;
- *   • `web/img/icone-256.png`— a versão grande.
+ *   • `web/img/icone-256.png`— a versão grande;
+ *   • `web/img/icone-192.png` e `-512.png` — o ícone na tela inicial do celular.
  *
  * Sem dependência nenhuma: o PNG é lido e escrito à mão, com o `zlib` que vem
  * no Node. É a mesma regra do resto do projeto — o front tem zero dependências,
@@ -246,4 +247,7 @@ const versoes = TAMANHOS.map((n) => reduzir(arte, n));
 gravar('assets/icone.ico', ico(versoes));
 gravar('web/img/icone.png', png(reduzir(arte, 64)));
 gravar('web/img/icone-256.png', png(reduzir(arte, 256)));
+// Os dois que o celular pede para pôr o jogo na tela inicial (web/manifest.json).
+gravar('web/img/icone-192.png', png(reduzir(arte, 192)));
+gravar('web/img/icone-512.png', png(reduzir(arte, 512)));
 console.log(`\n  a arte e' ${FONTE} — troque o arquivo e rode de novo.\n`);

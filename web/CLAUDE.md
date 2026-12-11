@@ -946,6 +946,18 @@ node web/js/retrato.test.mjs # 13 testes do DUELO EM PÉ (11/12/2026): o campo n
                              # nas zonas; fase do motor sem pílula; e um
                              # `fixed` dentro da mesa inclinada, que anda junto
                              # com ela. Aparência: `tools/bancada-retrato.mjs`
+node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
+                             # no celular (11/12/2026). Erra CALADO: a casca
+                             # (`jogar.html`) entrando no PC, no `.exe`, no
+                             # aplicativo instalado ou dentro dela mesma; o link
+                             # de RECUPERAR SENHA engolido (ele chega na home
+                             # com a chave no `#`, e trocar de página o mata); o
+                             # `#` da casca aceitando `javascript:` — é texto de
+                             # fora e vira o endereço do quadro; e a recusa do
+                             # navegador virando erro solto, que cobre o jogo com
+                             # a faixa do bootguard. Que a tela cheia sobrevive à
+                             # troca de tela foi provado num Chrome de verdade
+                             # com toque emulado; sem a casca ela cai
 node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
                              # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
                              # a lateral vira o perfil e UMA fileira [Amigos]
@@ -1597,6 +1609,16 @@ um módulo por assunto em `web/js/`.
 > o [fechar]; fecha também no Esc e fora dele. O passar do mouse não faz mais
 > nada. A camada dele (40) fica abaixo do toast (50) e da lista de drops (60).
 > No celular, `--no`/`--gap` menores dão três quadros por fileira.
+>
+> **SEM AS BORDAS DO NAVEGADOR** (`jogar.html` + `telacheia.js`, 11/12/2026). No
+> celular, na URL, a home e o login se trocam pela CASCA: uma página que nunca
+> troca, com o jogo num `<iframe>`. Trocar de página derruba a tela cheia do
+> navegador, e o jogo é uma página por tela; com a casca quem fica em tela cheia
+> é ela. Qualquer toque pede a tela cheia de novo se ela cair, como no MMO, e a
+> tela atual fica no endereço (`jogar.html#loja.html`), para recarregar voltar a
+> ela. **O iPhone não tem tela cheia para páginas**: lá é o ícone da Tela de
+> Início que abre sem barra, e a home dá a dica. O `.exe` não muda. Página nova
+> não precisa de nada; só não pode supor que é a janela de cima (`window.top`).
 >
 > **O DUELO EM PÉ** (`duel.html` + `retrato.js`, 11/12/2026). Com o celular na
 > vertical a mesa tem OUTRA disposição, fixa no CSS: os LP dele no canto superior

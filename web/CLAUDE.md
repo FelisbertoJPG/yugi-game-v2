@@ -2553,7 +2553,8 @@ o botão da Área de Teste).
 > **No celular (abaixo de 880px, 11/12/2026)** a lateral vira o perfil e uma
 > fileira de três botões — **[Amigos] [Chat global] [Notificações]** —, e a
 > lista de amigos só abre quando pedida, como um dropdown logo abaixo
-> (`.lateral.amigos-aberto`). O título e o [sair] somem. Ali não há outro
+> (`.lateral.amigos-aberto`). O título, o [sair] e o nome solto acima do menu
+> (`#user-tag`, que repetia o do cartão do perfil) somem. Ali não há outro
 > lugar para sair da conta. No PC nada disso muda. Guardado por
 > `homecelular.test.mjs`; olhado pela bancada-home a 412px.
 

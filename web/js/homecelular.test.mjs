@@ -57,8 +57,11 @@ function celularVenceBase(css, base, seletor, decl) {
 t('no celular o título e o [sair] somem — e a regra vence a base na cascata', () => {
   assert.equal(celularVenceBase(CSS, '.title', '.title', 'display: none'), true,
     'a regra do celular para .title vem antes da base — o título continuaria lá');
-  // o [sair] é por id: especificidade maior, mas a regra tem de existir
+  // o [sair] e o nome solto acima do menu (que repetia o do cartão do perfil)
+  // são por id: especificidade maior, mas a regra tem de existir
   assert.ok(blocosDoCelular(CSS).some((b) => /#btn-logout \{ display: none; \}/.test(b.texto)));
+  assert.ok(blocosDoCelular(CSS).some((b) => /#user-tag \{ display: none; \}/.test(b.texto)),
+    'o nome aparece duas vezes no celular');
   // CONTROLE: a mesma conferência com a regra posta ANTES da base diz que perde
   const torto = '@media (max-width: 880px) { .title { display: none; } }\n  .title { text-align: center; }';
   assert.equal(celularVenceBase(torto, '.title', '.title', 'display: none'), false);

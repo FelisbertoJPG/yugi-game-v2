@@ -13,6 +13,10 @@ import {
   allBoosterTags, hydrateBoosters, salvarNoProjeto, reprintsOf,
 } from './boosters.js';
 import { listCustom } from './customcards.js';
+// As cartas do CARD BUILDER entram no pool: a carta criada ali pode ir para um
+// booster (11/12/2026, pedido do dono). `ehIdDoBuilder` é a regra do [custom cards].
+import { carregarCartasDoBuilder } from './cartasdobuilder.js';
+import { ehIdDoBuilder } from './cardbuilder.js';
 import { ordenarPool } from './poolordem.js';
 import { inLista1 } from './lista1.js';
 import { hydrateCardLists } from './cardlists.js';
@@ -369,6 +373,7 @@ const filtro = montarFiltro({
   aoLimpar: () => {
     for (const id of FILTER_IDS) $(id).value = '';
     $('f-lista1').checked = false;
+    $('f-custom').checked = false;
   },
   grade: $('pool-grid'),
   base: 76,
@@ -390,6 +395,8 @@ function applyFilters() {
   const tag = $('f-tag').value;
   if (tag) poolResults = poolResults.filter((c) => (c.tags ?? []).includes(tag));
   if ($('f-lista1').checked) poolResults = poolResults.filter(inLista1);
+  // [custom cards]: só as do Card Builder — entram no índice vindas do banco.
+  if ($('f-custom').checked) poolResults = poolResults.filter((c) => ehIdDoBuilder(c.id));
   poolResults = ordenarPool(poolResults, $('f-sort').value);
   filtro.contagem(poolResults.length);
   renderPool();
@@ -561,7 +568,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') cancelPickCover();
 });
 
-for (const id of [...FILTER_IDS, 'f-lista1']) $(id).addEventListener('input', applyFilters);
+for (const id of [...FILTER_IDS, 'f-lista1', 'f-custom']) $(id).addEventListener('input', applyFilters);
 
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
@@ -592,6 +599,9 @@ await hydrateBoosters();
 await hydrateCardLists();   // o pool permitido publicado, antes de filtrar por ele
 
 for (const c of listCustom()) injectCustom(c);
+// As do Card Builder, do banco (ids 950000000+, nenhuma cobre as importadas). Sem
+// rede a lista vem vazia e o builder segue igual.
+for (const { entrada } of await carregarCartasDoBuilder()) injectCustom(entrada);
 annotateDb(db);
 briefCache.clear();
 

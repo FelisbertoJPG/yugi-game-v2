@@ -16,6 +16,8 @@
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import { rarityIndex, RARITIES, hydrateBoosters } from './boosters.js';
 import { listCustom } from './customcards.js';
+import { registrarCartasDoBuilder } from './cartasdobuilder.js';
+import { ehIdDoBuilder } from './cardbuilder.js';
 import {
   getDP, getCollection, totalCards, distinctCards,
   sellCards, sellPriceOf, SELL_PRICE, hydrateWallet, removeCards,
@@ -250,13 +252,16 @@ function abrirVenda() {
  * poluem o inventário.
  *
  * Cartas CUSTOMIZADAS ficam de fora da varredura de propósito — elas não vêm de
- * booster nenhum por natureza, e apagá-las junto seria destruir trabalho.
+ * booster nenhum por natureza, e apagá-las junto seria destruir trabalho. Vale
+ * para as do CARD BUILDER também (pela faixa de id, e não pela lista carregada:
+ * sem rede a lista vem vazia, e a carta ganha como drop viraria "órfã" e seria
+ * oferecida para apagar).
  */
 function cartasOrfas() {
   const custom = new Set(listCustom().map((c) => Number(c.id)));
   return Object.keys(getCollection())
     .map(Number)
-    .filter((id) => !rarOf(id) && !custom.has(id));
+    .filter((id) => !rarOf(id) && !custom.has(id) && !ehIdDoBuilder(id));
 }
 
 function abrirLimpezaOrfas() {
@@ -561,9 +566,17 @@ try {
 } catch { /* segue sem nomes; a arte ainda vem por id */ }
 
 for (const c of listCustom()) if (c.art) customArt.set(c.id, c.art);
+// As do CARD BUILDER (ganhas em booster, Deck Estrutural ou drop): nome, arte e
+// texto vêm do banco — sem isto a Coleção as mostra em branco, com o id cru.
+const customDesc = new Map();
+await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
 rarIdx = rarityIndex();
 
-configureCardDetail({ db, artOf: (id) => customArt.get(Number(id)) ?? null });
+configureCardDetail({
+  db,
+  artOf: (id) => customArt.get(Number(id)) ?? null,
+  descOf: (id) => customDesc.get(Number(id)) ?? null,
+});
 injectHoldStyles(HOLD_MS);
 
 $('f-rar').title = Object.entries(SELL_PRICE).map(([r, v]) => `${r} ${v} DP`).join(' · ');

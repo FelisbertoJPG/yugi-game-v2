@@ -149,6 +149,10 @@
       <span class="fb-sep"></span>
       <input type="number" id="f-atk" placeholder="ATK =" min="0" step="50" title="ATK exato (vazio = qualquer)">
       <input type="number" id="f-def" placeholder="DEF =" min="0" step="50" title="DEF exato (vazio = qualquer)">
+      <span class="fb-sep"></span>
+      <label class="chk" title="só as cartas criadas no Card Builder (as salvas no banco)">
+        <input type="checkbox" id="f-custom"> custom cards
+      </label>
       <!-- Não existe o checkbox "Lista 1" do Booster Builder: aqui o pool é
            SEMPRE a Lista 1. Um estrutural fora dela seria vendido e depois
            recusado por `salvar_deck` na primeira reedição. -->
@@ -203,6 +207,10 @@ import {
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 import { temDisco } from './js/hospedagem.js';
+// As cartas do CARD BUILDER podem ir num Deck Estrutural (11/12/2026, pedido do
+// dono). `ehIdDoBuilder` é a regra do filtro rápido [custom cards].
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { ehIdDoBuilder } from './js/cardbuilder.js';
 
 import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -211,7 +219,12 @@ import { requireAdmin } from './js/auth.js';
 if (!(await requireAdmin())) throw new Error('Área de Teste: só admin');
 
 const $ = (id) => document.getElementById(id);
-const ART = (id) => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+// A carta do Card Builder não existe no ygoprodeck: a arte dela é a carta
+// desenhada, e o texto vem do banco (`registrarCartasDoBuilder`).
+const customArt = new Map();
+const customDesc = new Map();
+const ART = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
 const MAX_POOL = 240;   // mesma trava do Deck Builder: 13.728 miniaturas matam a página
 const MIN_DECK = 40;    // o deck é VENDIDO: menos que isto não dá para jogar
 
@@ -431,10 +444,11 @@ const FILTRO_IDS = ['f-tag', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
 const filtro = montarFiltro({
   barra: $('filtros'),
   aoMudar: () => pintarPool(),
-  aoLimpar: () => { for (const id of FILTRO_IDS) $(id).value = ''; },
+  aoLimpar: () => { for (const id of FILTRO_IDS) $(id).value = ''; $('f-custom').checked = false; },
   grade: $('grade-pool'),
   base: 84,
   chave: 'estrutural',
+  textoDe: (id) => customDesc.get(Number(id)),
 });
 
 /** O pool depois dos filtros, ANTES do corte de MAX_POOL. */
@@ -448,6 +462,8 @@ function filtrado() {
   const lvmax = num('f-lvmax'); if (lvmax != null) r = r.filter((c) => (c.lv ?? 99) <= lvmax);
   const atk = num('f-atk');     if (atk != null) r = r.filter((c) => c.atk === atk);
   const def = num('f-def');     if (def != null) r = r.filter((c) => c.def === def);
+  // [custom cards]: só as do Card Builder — entram no índice vindas do banco.
+  if ($('f-custom').checked) r = r.filter((c) => ehIdDoBuilder(c.id));
 
   return ordenarPool(r, $('f-sort').value);
 }
@@ -712,7 +728,7 @@ $('btn-voltar').onclick = () => {
 // perder o nome ainda seria perder trabalho.
 for (const id of ['nome', 'preco', 'na-loja']) $(id).addEventListener('input', salvarRascunho);
 
-for (const id of FILTRO_IDS) $(id).addEventListener('input', pintarPool);
+for (const id of [...FILTRO_IDS, 'f-custom']) $(id).addEventListener('input', pintarPool);
 
 // ---------------------------------------------------------------- boot
 injectHoldStyles();   // o anel de progresso do "segurar"
@@ -722,8 +738,15 @@ try {
   db = await YgoDB.load('../ygo-data/data', { full: false });
   // A janela de detalhes usa o índice já carregado; o `cards.json` completo
   // (~14 MB, onde mora o texto do efeito) só é buscado no primeiro detalhe.
-  configureCardDetail({ db });
+  configureCardDetail({
+    db,
+    artOf: (id) => customArt.get(Number(id)),
+    descOf: (id) => customDesc.get(Number(id)),
+  });
   await hydrateCardLists();   // o pool publicado, ANTES de filtrar por ele
+  // As do Card Builder ANTES do pool: elas entram na Lista 1 sozinhas (0060,
+  // `cartas_do_builder`), e o `inLista1` abaixo só as vê se já estiverem no índice.
+  await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
 
   // Boosters ANTES de montar o pool: `annotateDb` escreve `tags` nas entradas
   // do índice, e é dessas tags que vive o filtro de tag.

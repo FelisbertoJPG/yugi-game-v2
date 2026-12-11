@@ -480,21 +480,21 @@ t('[custom cards] em toda tela de montar que carrega o Card Builder, e só nelas
   for (const [tela, arquivos] of Object.entries(TELAS_DE_MONTAR)) {
     const html = ler(tela);
     const codigo = arquivos.map((a) => ler(a)).join('\n');
-    const carrega = /carregarCartasDoBuilder\(\)/.test(codigo);
+    const carrega = /carregarCartasDoBuilder\(\)|registrarCartasDoBuilder\(/.test(codigo);
     const tem = html.includes('id="f-custom"');
     assert.equal(tem, carrega, carrega
       ? `${tela} carrega as cartas do Card Builder e não tem o [custom cards]`
       : `${tela} tem o [custom cards] e não carrega carta nenhuma do Card Builder — ele sempre daria zero`);
     if (!carrega) continue;
     comCartas.push(tela);
-    assert.match(codigo, /\$\('f-custom'\)\.checked\)\s*poolResults = poolResults\.filter\(\(c\) => ehIdDoBuilder\(c\.id\)\)/,
+    assert.match(codigo, /\$\('f-custom'\)\.checked\)\s*(\w+) = \1\.filter\(\(c\) => ehIdDoBuilder\(c\.id\)\)/,
       `${tela}: o filtro não usa ehIdDoBuilder`);
-    assert.match(codigo, /'f-custom'\]\)\s*\$\(id\)\.addEventListener\('input', applyFilters\)/,
+    assert.match(codigo, /'f-custom'\]\)\s*\$\(id\)\.addEventListener\('input', \w+\)/,
       `${tela}: marcar o [custom cards] não refiltra`);
     assert.match(codigo, /\$\('f-custom'\)\.checked = false/, `${tela}: o 🗑 não desmarca o [custom cards]`);
   }
-  // hoje são duas; zero seria a varredura cega
-  assert.deepEqual(comCartas.sort(), ['banlist.html', 'deck.html']);
+  // hoje são quatro (as Listas não trazem o Card Builder); zero seria a varredura cega
+  assert.deepEqual(comCartas.sort(), ['banlist.html', 'booster.html', 'deck.html', 'estrutural.html']);
 });
 
 console.log(`\n  ${pass} passaram, ${fail} falharam`);

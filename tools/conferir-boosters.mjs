@@ -119,19 +119,29 @@ for (const d of estruturais ?? []) {
 const doServidor = new Set((await pegar('rpc/cartas_obteniveis', { metodo: 'POST', corpo: {} }))
   .map(Number));
 
+// As cartas do CARD BUILDER não estão no `cards.cdb` — existem em `cartas_custom`,
+// e desde 11/12/2026 podem ir num booster, num Deck Estrutural ou num drop. Sem
+// isto o relatório as acusaria como "carta que não existe" e deixaria de ser lido.
+// Id da faixa do builder que o banco NÃO tem continua acusado: é a carta apagada.
+const doBuilder = new Map((await pegar('cartas_custom?select=id,dados') ?? [])
+  .map((c) => [Number(c.id), c.dados?.nome ?? null]));
+
 const invisiveis = [...entregues.keys()].filter((id) => !doServidor.has(id));
-const semCarta = [...entregues.keys()].filter((id) => !porId.has(id));
+const semCarta = [...entregues.keys()].filter((id) => !porId.has(id) && !doBuilder.has(id));
+const daBuilder = [...entregues.keys()].filter((id) => !porId.has(id) && doBuilder.has(id));
 
 console.log(`\n  ${boosters.length} booster(s) · ${estruturais.length} estrutural(is) · `
           + `${Object.keys(drops ?? {}).length} NPC(s) com drop`);
 console.log(`  ${entregues.size} carta(s) entregues pelo jogo · `
-          + `${doServidor.size} vista(s) por cartas_obteniveis()\n`);
+          + `${doServidor.size} vista(s) por cartas_obteniveis()`
+          + `${daBuilder.length ? ` · ${daBuilder.length} do Card Builder` : ''}\n`);
 
 const relatar = (titulo, ids, conserto) => {
   console.log(`  ${ids.length} ${titulo}:\n`);
   for (const id of ids.sort((a, b) => a - b)) {
     const c = porId.get(id);
-    console.log(`    ${String(id).padStart(9)}  ${c?.name ?? '(id fora do índice de cartas)'}`
+    const doCb = doBuilder.get(id);
+    console.log(`    ${String(id).padStart(9)}  ${c?.name ?? (doCb ? `${doCb} (Card Builder)` : '(id fora do índice de cartas)')}`
               + `${c ? `  [${c.tl ?? c.t}]` : ''}`);
     console.log(`               em: ${[...entregues.get(id)].join(', ')}`);
   }

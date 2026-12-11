@@ -30,6 +30,7 @@ import {
   carregarDrops, dropsDoDeck, chancesDe, totalDoPool,
 } from './drops.js';
 import { renderGavetas, fraseDaColecao } from './gavetas.js';
+import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { pullFile } from './projectstore.js';
 import { ordenarCampanha, liberados } from './trilhaordem.js';
 import { quantosCabem } from './serpentina.js';
@@ -37,8 +38,12 @@ import { decksLiberados } from './decksnpc.js';
 import { requireLogin } from './auth.js';
 
 const $ = (id) => document.getElementById(id);
-const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
-const ART_P = (id) => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+// A carta do CARD BUILDER não existe no ygoprodeck: a arte dela é a carta
+// desenhada (`registrarCartasDoBuilder`). Ela aparece aqui como prêmio de drop e
+// como capa de deck de adversário.
+const customArt = new Map();
+const ART = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
+const ART_P = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
 
 let db = null;
 const nameOf = (id) => db?.brief(id)?.name ?? String(id);
@@ -399,6 +404,7 @@ function agendarRedesenho() {
 }
 
 try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* sem arte/nome */ }
+await registrarCartasDoBuilder(db, { arte: customArt });
 
 /**
  * O carregamento morria CALADO. Este bloco é `await`-atrás-de-`await` num

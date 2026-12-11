@@ -45,7 +45,11 @@ npm run boosters:check       # **`cartas_obteniveis()` enxerga tudo mesmo?** As
                              # injogáveis. É a ÚNICA duplicação legítima do
                              # projeto: a de um conferidor, cujo trabalho é
                              # discordar. Acusa também id que o jogo entrega e
-                             # não existe no banco de cartas
+                             # não existe no banco de cartas — o "banco" aqui é
+                             # o `cards.cdb` MAIS `cartas_custom`: desde
+                             # 11/12/2026 a carta do Card Builder pode ir para
+                             # booster, estrutural e drop, e a faixa dela que o
+                             # banco não tem (a carta apagada) continua acusada
 npm run data:build           # regenera ygo-data/data a partir do cards.cdb (precisa de Python 3)
 
 npm run duel:build           # para o servidor e compila o duel-server

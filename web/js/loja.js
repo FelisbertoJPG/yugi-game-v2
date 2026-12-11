@@ -15,6 +15,7 @@ import { hydrateBanlist, getBanlist } from './banlist.js';
 import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
 import { montarRevelacao } from './revelacao.js';
 import { listCustom } from './customcards.js';
+import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import {
   getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds,
 } from './wallet.js';
@@ -542,6 +543,10 @@ for (const c of listCustom()) {
   customDesc.set(Number(c.id), c.desc || '');
   db?.addCustom(c);
 }
+// E as do CARD BUILDER, que vêm do banco e podem estar num booster ou num Deck
+// Estrutural da vitrine: sem isto o pacote revela a carta em branco, com o id
+// cru no lugar do nome.
+await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
 
 // A janela de detalhes e o anel do "segurar". `configureCardDetail` vem DEPOIS
 // do `YgoDB.load` de propósito: ela guarda o índice que a tela já carregou, e

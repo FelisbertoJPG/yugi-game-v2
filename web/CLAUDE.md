@@ -862,6 +862,21 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
+node web/js/cartascustom.test.mjs # 7 testes da CARTA DO CARD BUILDER EM
+                             # TODA TELA QUE A MOSTRA (11/12/2026). A carta
+                             # pode ir para booster, Deck Estrutural e drop, e
+                             # não existe no `cards.json` nem no ygoprodeck:
+                             # a tela que não a registra pelo banco
+                             # (`registrarCartasDoBuilder`) a mostra em branco,
+                             # com o id no lugar do nome, calada. A varredura
+                             # pega TODA tela que monta URL do ygoprodeck, e cada
+                             # exceção tem o motivo escrito (com o caso ruim
+                             # provado). Cobra também que quem abre as gavetas e
+                             # a revelação passe a arte da tela (o padrão é o
+                             # ygoprodeck), a home buscando sob demanda e uma vez
+                             # só, e a limpeza de órfãs do Inventário pulando a
+                             # faixa do builder: a custom ganha como drop não tem
+                             # raridade de booster, e era oferecida para apagar
 node web/js/pages.test.mjs   # 13 testes do SITE DA URL (10/12/2026, F2 do
                              # SAIR-DO-EXE.md): o GitHub Pages serve uma CÓPIA
                              # de parte do repositório, montada por
@@ -1469,10 +1484,26 @@ escritos no HTML dela, e a tela os aplica depois de `filtro.filtrar(...)`. O
 > entram no índice vindas do banco (`carregarCartasDoBuilder`), então estar na
 > faixa É estar registrada. As do import antigo (900000000+, só daquele
 > navegador) ficam de fora. Ele existe nas telas que CARREGAM o Card Builder no
-> pool, hoje o Deck Builder e a Banlist. Numa tela que não as carrega ele
-> sempre daria zero, e zero parece "não tenho nenhuma". `filtrocartas.test.mjs`
-> varre as cinco telas e cobra as duas direções. No modo Coleção
-> (`?owned=1`) valem só as que o jogador possui, como qualquer carta.
+> pool: o Deck Builder, a Banlist, o Booster Builder e o Deck Estrutural. Nas
+> Listas não. Numa tela que não as carrega ele sempre daria zero, e zero parece
+> "não tenho nenhuma". `filtrocartas.test.mjs` varre as cinco telas e cobra as
+> duas direções. No modo Coleção (`?owned=1`) valem só as que o jogador possui,
+> como qualquer carta.
+
+> **A carta do Card Builder vai para booster, Deck Estrutural e drop** (11/12/2026,
+> pedido do dono). Pôr é só estar no pool. O que erra calado é o DEPOIS: ela não
+> existe no `cards.json` nem no ygoprodeck, então toda tela que a mostra ao
+> jogador a registra pelo banco com **`registrarCartasDoBuilder(db, { arte,
+> texto })`** (`cartasdobuilder.js`): a Loja (o pacote revelado e o "ver as
+> cartas"), o Inventário, a Trilha (o drop de cada deck) e a prévia do deck na
+> home. Sem isso, a carta aparece em branco, com o id cru no lugar do nome.
+> **A home só a busca quando o deck ativo tem uma**, por `import()` e uma vez
+> por página: é a tela mais aberta do jogo, e o módulo tem 166 KB.
+> **A limpeza de órfãs do Inventário pula a faixa do builder**: ela oferece
+> apagar da Coleção a carta sem raridade de booster, e a custom ganha só como
+> drop caía ali. `cartascustom.test.mjs` varre TODA tela que monta URL do
+> ygoprodeck: ou ela sabe do Card Builder, ou está numa lista de exceções com
+> o motivo.
 
 As regras que o painel segue, todas pedidas e todas cobradas em
 `filtrocartas.test.mjs`:

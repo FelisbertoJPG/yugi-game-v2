@@ -531,7 +531,18 @@ await tolerar('a carteira', hydrateWallet);   // DP + coleção
 await tolerar('os decks', hydrateDecks);      // decks/users/<u>/player/*.ydk
 
 const $ = (id) => document.getElementById(id);
-const ART = (id) => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+// A carta do CARD BUILDER não está no ygoprodeck: a arte dela é a carta
+// desenhada, que vem do banco (`registrarCartasDoBuilder`). A home é a tela mais
+// aberta do jogo, então o módulo — e o desenho de cada carta — só é buscado
+// quando o deck ativo TEM uma, e uma vez por página (`buscouCustom`): sem a
+// trava, uma carta apagada do banco faria a home redesenhar para sempre.
+// O número é o `ID_MIN` de `cardbuilder.js`, copiado para não carregar 166 KB
+// aqui à toa; `cartascustom.test.mjs` cobra que os dois batam.
+const ID_MIN_DO_BUILDER = 950000000;
+const customArt = new Map();
+let buscouCustom = false;
+const ART = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
 
 const toast = (t) => {
   const el = $('toast');
@@ -574,13 +585,22 @@ function render() {
   $('deck-info').querySelector('.deck-name').textContent = deck.name;
 
   const frag = document.createDocumentFragment();
-  for (const id of deck.main.slice(0, 20)) {
+  const mostradas = deck.main.slice(0, 20);
+  for (const id of mostradas) {
     const d = document.createElement('div');
     d.className = 'thumb';
     d.innerHTML = `<img loading="lazy" src="${ART(id)}" alt="">`;
     frag.append(d);
   }
   $('preview').replaceChildren(frag);
+
+  if (!buscouCustom && mostradas.some((id) => Number(id) >= ID_MIN_DO_BUILDER)) {
+    buscouCustom = true;
+    import('./js/cartasdobuilder.js')
+      .then((m) => m.registrarCartasDoBuilder(null, { arte: customArt }))
+      .then((n) => { if (n) render(); })
+      .catch(() => { /* sem a arte, a miniatura fica como estava */ });
+  }
 }
 
 $('btn-deck-fab').onclick = (e) => {

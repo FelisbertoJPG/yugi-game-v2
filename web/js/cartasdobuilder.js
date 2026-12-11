@@ -81,6 +81,30 @@ export function carregarCartasDoBuilder() {
 }
 
 /**
+ * **Toda tela que MOSTRA carta ao jogador passa por aqui.** Uma carta do Card
+ * Builder pode chegar à Coleção por booster, Deck Estrutural ou drop de NPC, e
+ * ela não existe no `cards.json` nem no ygoprodeck: sem isto a Loja revela o
+ * pacote com a carta em branco e o id cru no lugar do nome, e o Inventário a
+ * mostra do mesmo jeito — sem erro nenhum.
+ *
+ * Põe as cartas no índice da tela (`db.addCustom`: nome, tipo, ATK…) e enche os
+ * mapas que a tela já usa para as customizadas — `arte` (o `ART` dela e o
+ * `artOf` do detalhe) e `texto` (o `descOf`). Sem rede, não acrescenta nada e a
+ * tela segue igual.
+ *
+ * @returns {Promise<number>} quantas cartas entraram
+ */
+export async function registrarCartasDoBuilder(db, { arte = null, texto = null } = {}) {
+  const lidas = await carregarCartasDoBuilder();
+  for (const { entrada } of lidas) {
+    db?.addCustom(entrada);
+    if (entrada.art) arte?.set(entrada.id, entrada.art);
+    if (entrada.desc) texto?.set(entrada.id, entrada.desc);
+  }
+  return lidas.length;
+}
+
+/**
  * O `customCards` do `/start` para os ids de um duelo (deck, Extra e o deck do
  * adversário). `faltam` são ids da faixa do builder que o banco não devolveu —
  * a carta foi apagada, ou não houve rede —, e a tela deve recusar o duelo com

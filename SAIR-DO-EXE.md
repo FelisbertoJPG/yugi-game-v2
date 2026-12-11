@@ -314,10 +314,13 @@ web de verdade.
 
 ### F1 — A arena
 
-> **Estado em 10/12/2026: o motor está feito e testado; falta aplicar a
-> migration 0063 e o `Dockerfile`.** A arena roda no Windows, pelo mesmo
-> `Atender` que a porta HTTP chama, e `--test-arena` (77 asserções) a prova sem
-> rede. Nada do front fala com ela ainda — isso é a F3.
+> **Estado em 10/12/2026: o motor está feito e testado, e a migration 0063 está
+> aplicada (à mão, no SQL Editor); falta o `Dockerfile`.** A arena roda no
+> Windows, pelo mesmo `Atender` que a porta HTTP chama, e `--test-arena` (77
+> asserções) a prova sem rede. Nada do front fala com ela ainda — isso é a F3.
+> Conferido no banco depois de aplicar: as duas RPCs só executáveis pelo
+> serviço, as 11 cartas com `motor`, os duelos antigos em `local`, e as travas
+> de `encerrar_duelo`/`premiar_vitoria` DEPOIS do "já estava"/"já premiado".
 
 - ✅ **`duel-server --arena`** (`src/arena/WebServer.Arena.cs`): escuta em
   `http://+:$PORT/` (padrão 8770), sem `StaticServer`, sem updater, sem

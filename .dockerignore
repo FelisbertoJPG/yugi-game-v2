@@ -1,0 +1,23 @@
+# O contexto do `duel-server/Dockerfile` e' a RAIZ do repositorio (os dados do
+# motor moram em duel_academy/). Tudo o que a imagem NAO usa fica de fora: menos
+# bytes subindo para o build e, mais importante, nenhum segredo dentro dela.
+#
+# A regra e' de LISTA BRANCA: ignora tudo e reabre so' o que o Dockerfile copia.
+# Uma lista negra deixaria entrar o proximo arquivo sensivel que alguem criasse.
+*
+!assets/icone.ico
+!tools/arena/
+!duel-server/
+!duel_academy/Assets/StreamingAssets/YGODemo/cards.cdb
+!duel_academy/Assets/StreamingAssets/YGODemo/script/
+
+# Dentro do que foi reaberto: os segredos e os artefatos do Windows.
+duel-server/token.txt
+duel-server/payload.zip
+duel-server/bin/
+duel-server/obj/
+duel-server/engine/bin/
+duel-server/engine/obj/
+duel-server/native/libocgcore.so
+duel-server/native/*.dll
+**/*.meta

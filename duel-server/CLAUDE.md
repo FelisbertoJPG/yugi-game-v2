@@ -1147,9 +1147,9 @@ conta cada `arena_encerrar_duelo`; os duelos são DE VERDADE, pelo mesmo
 > Card Builder chegando ao `CartaCustom.Ler`.
 >
 > No fim, **sem asserção**, a memória por duelo aberto (8 de 40 cartas): ~6,7 MB
-> no Windows. A conta que vale é a do contêiner Linux, que o Dockerfile vai rodar
-> com a mesma suíte. Os `[ERRO] [arena] … TRAVOU` e `… a jogada quebrou` da
-> saída são ESPERADOS: são os dois casos provocados.)
+> no Windows e ~7,0 MB no Linux (medido no WSL com a receita do Dockerfile, que
+> roda esta suíte dentro da imagem). Os `[ERRO] [arena] … TRAVOU` e `… a jogada
+> quebrou` da saída são ESPERADOS: são os dois casos provocados.)
 As sondas do protocolo binário são `--probe-idle`, `--probe-pos`, `--probe-battle`,
 `--probe-chain`, `--probe-tribute`, `--brute-tribute`, e `--selfplay` despeja as
 mensagens cruas do motor. `npm run duel:test` só roda `--test-npc` +
@@ -1370,8 +1370,17 @@ e `POST /respond {action,arg,args?}` → `{events:[…], question:{…}|null, en
 > e log só na saída padrão. O Game Local continua exatamente como é: o
 > `StartDuel` dele **recusa** `duelo`, e as funções do motor que a arena reusa
 > (`StartDuel`/`RespondDuel`) recebem a sala dela em vez de procurá-la pelo
-> corpo. O porquê de cada peça, e o que falta (Dockerfile, hospedar, a tela),
-> está no `SAIR-DO-EXE.md` (F1/F2); a prova, em `--test-arena`.
+> corpo. O porquê de cada peça, e o que falta (hospedar), está no
+> `SAIR-DO-EXE.md` (F1/F2); a prova, em `--test-arena`.
+>
+> **A imagem é `duel-server/Dockerfile`** (contexto na RAIZ do repositório) e o
+> serviço do Render é o `render.yaml`. A `libocgcore.so` sai de UMA receita,
+> `tools/arena/compilar-ocgcore.sh`, que fixa o Lua 5.4.7 (compilado **como
+> C++**) e o `ygopro-core` no commit **`a7992f4`** — o mesmo da `ocgcore.dll`.
+> Trocar esse commit é trocar o motor: um tamanho de mensagem diferente
+> desalinha o parse sem erro nenhum, e por isso as suítes rodam DENTRO da imagem
+> antes de ela existir. O `.dockerignore` é lista branca (o `token.txt` e o
+> `payload.zip` nunca entram), e o `.gitattributes` fixa LF no `.sh`.
 `InteractiveDuel.cs` é o coração: avança o motor até a *sua* decisão, resolve
 sozinho o que não é decisão (correntes, posição, oponente) e traduz o buffer
 binário em eventos + a pergunta pendente. `NpcBrain.cs` é a IA do adversário —

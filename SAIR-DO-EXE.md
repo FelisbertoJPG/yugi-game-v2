@@ -314,10 +314,11 @@ web de verdade.
 
 ### F1 — A arena
 
-> **Estado em 10/12/2026: o motor está feito e testado, e a migration 0063 está
-> aplicada (à mão, no SQL Editor); falta o `Dockerfile`.** A arena roda no
-> Windows, pelo mesmo `Atender` que a porta HTTP chama, e `--test-arena` (77
-> asserções) a prova sem rede. Nada do front fala com ela ainda — isso é a F3.
+> **Estado em 10/12/2026: a F1 está FECHADA.** O motor está feito e testado, a
+> migration 0063 está aplicada (à mão, no SQL Editor) e o `Dockerfile` existe —
+> com a receita dele provada em Linux (abaixo). A arena roda pelo mesmo
+> `Atender` que a porta HTTP chama, e `--test-arena` (77 asserções) a prova sem
+> rede. O front fala com ela desde a F2 (`duel.html`, abaixo).
 > Conferido no banco depois de aplicar: as duas RPCs só executáveis pelo
 > serviço, as 11 cartas com `motor`, os duelos antigos em `local`, e as travas
 > de `encerrar_duelo`/`premiar_vitoria` DEPOIS do "já estava"/"já premiado".
@@ -399,17 +400,47 @@ web de verdade.
   passa a responder 503 e, sem nenhum duelo vivo, o processo sai (código 3)
   para o host subir um limpo. Thread presa dentro do `ocgcore` não tem como ser
   parada — o que dá para fazer é contá-la e reiniciar quando ninguém perde nada.
-- **Memória por duelo, medida no Windows**: ~6,7 MB de working set por duelo
-  aberto (8 duelos de 40 cartas, processo em ~150 MB). Em 512 MB isso dá folga
-  para bem mais que as 6 salas do padrão; a conta que vale é a do contêiner
-  Linux, e o `--test-arena` imprime a mesma medida lá.
-- **`Dockerfile`** (falta) em vários estágios: compila o Lua 5.4 **como C++** e o
-  `ygopro-core` **no commit fixo `a7992f4`** (o de `Desktop\local\ygopro-core`,
-  versão 11.0, a mesma da `ocgcore.dll`), faz o `dotnet publish -r linux-x64`,
-  **roda as suítes `--test-*` dentro da imagem** e só então monta a imagem
-  final com `libsqlite3` e o `YGODemo` (o `cards.cdb` e os `.lua`, sem os
-  `.meta` do Unity), apontado pelo `YGODEMO_PATH`. O contexto do build é a raiz
-  do repositório, porque os dados moram em `duel_academy/`.
+- **Memória por duelo, MEDIDA NOS DOIS**: ~6,7 MB de working set por duelo
+  aberto no Windows (8 duelos de 40 cartas, processo em ~150 MB) e **~7,0 MB no
+  Linux** (+7,3 MB privados por duelo; processo em 174 MB de working set com os
+  8). Em 512 MB isso dá folga para bem mais que as 6 salas do padrão.
+- ✅ **`duel-server/Dockerfile`**, em três estágios, com o contexto na raiz do
+  repositório (os dados moram em `duel_academy/`):
+  1. **as nativas**, pela receita ÚNICA `tools/arena/compilar-ocgcore.sh` — a
+     mesma que se roda fora do Docker, para a imagem não compilar diferente do
+     que foi testado. Ela fixa as duas versões: o Lua **5.4.7** (com o SHA-256
+     do tarball conferido) compilado **como C++**, e o `ygopro-core` **no commit
+     `a7992f4`** (o de `Desktop\local\ygopro-core`, versão 11.0, a mesma da
+     `ocgcore.dll`), buscado por hash com `--depth 1` e conferido depois. Os
+     `.cpp` que existem são compilados direto, porque o `meson.build` daquele
+     commit lista um `group.cpp` que não existe;
+  2. **o motor e a casca** (`dotnet publish -r linux-x64`) e **as suítes rodando
+     ali dentro**, contra a `.so` recém-saída: `--test-arena`, `--test-salas`,
+     `--test-card-builder`, `--test-npc`, `--test-summons`, `--test-battle`,
+     `--test-fusion`, `--test-synchro`, `--test-xyz` e `--test-chain`. Qualquer
+     uma vermelha e a imagem não existe;
+  3. **a imagem final**: só o runtime, a `libsqlite3-0`, o app e o `YGODemo` (o
+     `cards.cdb` e os `.lua`, sem os `.meta` do Unity) em `YGODEMO_PATH=/dados`,
+     rodando como o usuário sem privilégio `app`.
+
+  O **`.dockerignore` é LISTA BRANCA** (ignora tudo e reabre só o que o
+  Dockerfile copia): uma lista negra deixaria entrar o próximo arquivo sensível
+  que alguém criasse. O `duel-server/token.txt` e o `payload.zip` ficam de fora
+  pelas duas pontas. O **`.gitattributes`** fixa LF no `.sh` e no `Dockerfile`:
+  com `core.autocrlf=true`, um checkout no Windows os entregaria com CRLF, e um
+  `docker build` feito do Docker Desktop morreria na primeira linha do script.
+  - **Provado em Linux, sem Docker** (não há Docker nesta máquina): o estágio de
+    build reproduzido no WSL (Ubuntu, .NET 8) com o MESMO script e o que o
+    `.dockerignore` deixa entrar — nativas em 64 s, publish em 69 s, as 10
+    suítes verdes (`--test-arena` 77/0), e a arena de verdade no ar: sem a chave
+    sai com código 2; com ela carrega o JWKS do projeto, `/health` 200, `/start`
+    sem token 401, `/espiar` 404, preflight do CORS com `Authorization`. **O
+    primeiro `docker build` de verdade será o do Render.**
+- ✅ **`render.yaml`** na raiz (Blueprint): serviço `classicduels-arena` (o nome
+  que `ARENA_PADRAO` espera), runtime Docker, plano grátis, Virginia,
+  `healthCheckPath: /health` (o 503 da jogada presa é o sinal para o Render
+  subir um contêiner limpo) e a `SUPABASE_SERVICE_KEY` com `sync: false` — o
+  Render a pede no painel e nunca a lê do repositório.
 
 ### F2 — Hospedar
 
@@ -431,8 +462,41 @@ web de verdade.
   "recuperar senha" do e-mail cai na Site URL.
 - **CORS da arena** só para `https://felisbertojpg.github.io` (o origin não
   leva o caminho do projeto; hoje é `*`, porque era localhost).
-- **Tela de "acordando o servidor…"** antes do primeiro `/start`, se a arena
-  dormir (o mesmo aviso do MMO).
+- ✅ **O `duel.html` fala com a arena** quando a página veio da URL
+  (`NA_ARENA = ehWeb()`); no `.exe` a constante é `false` e nada muda. As
+  peças, cada uma em `web/js/arena.js` (sem DOM) e provada em
+  `arena.test.mjs`:
+  - **o registro manda o NOME do deck salvo** (`iniciarDuelo(…, deckJogador)` →
+    `p_deck`). `iniciar_duelo` sempre aceitou o campo, mas **a tela nunca o
+    mandou** — `duelos.deck` estava vazio em todo duelo, e sem ele
+    `arena_montar_duelo` recusa ("o duelo não diz qual deck seu"). O nome é o
+    do `decks_jogador` (`nomeDeDeck`, de `projectdecks.js`);
+  - **o corpo sai filtrado** (`corpoDaArena`): `/start` leva só `{duelo}`, a
+    jogada leva `{duelo, action, arg, args}`, e as chaves aceitas são LIDAS do
+    `SoEstasChaves` do C# pelo teste — uma chave a mais viraria toda jogada
+    voltando 400. O token vai em `Authorization` (`tokenValido`, que renova);
+  - **o prêmio sai da arena**: a resposta da jogada que acaba traz `arena`, e a
+    tela lê por `lerDesfecho` (`web/js/desfecho.js`) — a MESMA leitura do
+    `encerrarDuelo` do `.exe`, porque o formato é o mesmo. Na arena a tela não
+    chama `encerrar_duelo` (o banco recusaria). Banco fora na hora
+    (`pendente`) vira uma linha no log: o prêmio chega à Coleção depois;
+  - **o adeus** (`pagehide`, desistir, voltar) é `sendBeacon` com `{duelo,
+    token}` em **`text/plain`** — o beacon não manda cabeçalho, e
+    `application/json` para outra origem exige um preflight que ele não faz: ele
+    simplesmente não sairia;
+  - ✅ **"acordando o servidor…"**: antes do `/start` a tela pergunta ao
+    `/health` (`acordarArena`) e, se ele não responde em 2,5 s, acende a linha
+    `#acordando`. Tenta por até 2 min; não acordando, o `/start` dá o erro;
+  - **a recusa da arena chega escrita** ("a arena está cheia agora…", "sua
+    sessão expirou…") em vez de "sem conexão com o duel-server";
+  - **ficam fora da URL, com a frase dizendo onde estão**: o Treino e o Testar
+    Duelo (não registram duelo, e a arena só abre duelo registrado), o
+    multiplayer (F4) e o raio-x (`/espiar` não existe na arena).
+
+  De brinde, um defeito do `.exe`: `encerrarDuelo` remontava a resposta campo
+  a campo e deixava o **`icone`** para trás — a tela de fim o procura, e o
+  ícone ganho na vitória nunca aparecia (a posse era gravada; só a notícia não
+  chegava). Com a leitura única, ele chega nos dois modos.
 
 ### F3 — O celular, e a refatoração do front
 
@@ -572,6 +636,10 @@ duelo. O que pesa no Render grátis é a espera de ~1 min para acordar.
   a thread que a atende. É o motivo do teto de tempo por jogada em F1 — e a
   jogada roda numa thread PRÓPRIA, não do pool, porque presa no pool ela tiraria
   do servidor justamente a thread que atenderia o próximo pedido.
+- **Na arena o deck que duela é o SALVO na conta, não a cópia da tela.** A
+  arena o lê do banco pelo nome; uma edição que o Deck Builder ainda não subiu
+  (ou que o banco recusou) não chega a ela. Deck sem `path` — o que só existe
+  neste navegador — é recusado na porta, com a frase dizendo para salvá-lo.
 - **A chave de serviço nunca vai para o repositório**, que é público. Ela mora
   só no painel do host. As chaves novas (`sb_secret_…`) vão só no `apikey`; a
   antiga (um JWT `service_role`) vai também no `Authorization` — a
@@ -607,6 +675,10 @@ duel-server.exe --test-arena
 # onde o jogo acha que está, e o que muda na URL pública
 node web/js/hospedagem.test.mjs
 
+# a tela falando com a arena: o corpo (chaves lidas do C#), o token, o adeus,
+# o acordar e o prêmio lido do que a arena gravou
+node web/js/arena.test.mjs
+
 # todo caminho do front é relativo e aponta para um arquivo que existe
 node web/js/caminhos.test.mjs
 
@@ -615,4 +687,7 @@ rg -n "/__(versao|vivo|update|store|decks|boards)|localhost:8770" web --glob '!p
 
 # o motor em Linux, com as mesmas suítes do Windows
 docker build -f duel-server/Dockerfile -t classicduels-arena .
+
+# sem Docker (o WSL): a MESMA receita das nativas que a imagem usa
+bash tools/arena/compilar-ocgcore.sh /tmp/ocg-out /tmp/ocg-trabalho
 ```

@@ -1,0 +1,25 @@
+# A ARENA no Render (SAIR-DO-EXE.md, F2) — o `duel-server --arena` num
+# contêiner. No painel: New → Blueprint → este repositório.
+#
+# O NOME é o que o front procura (`ARENA_PADRAO` em web/js/hospedagem.js:
+# https://classicduels-arena.onrender.com). Trocar um sem o outro deixa a URL
+# procurando uma arena que não existe.
+#
+# A chave de serviço do Supabase é SEGREDO e fica só no painel (`sync: false`
+# faz o Render pedi-la na criação, sem nunca a ler daqui). Este repositório é
+# PÚBLICO: ela nunca entra nele.
+services:
+  - type: web
+    name: classicduels-arena
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    dockerfilePath: ./duel-server/Dockerfile
+    dockerContext: .
+    # O /health responde 503 quando uma jogada ficou presa no ocgcore
+    # (ARENA_TETO_TRAVADAS): é o sinal para o Render subir um contêiner limpo.
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_SERVICE_KEY
+        sync: false

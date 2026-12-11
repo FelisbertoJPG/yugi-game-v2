@@ -43,8 +43,13 @@ const API = '/__decks';
  */
 const ehDoJogador = (path) => /^player[/\\]/.test(String(path ?? ''));
 
-/** `player/<slug>.ydk` <-> o `nome` da linha em `decks_jogador`. */
-const nomeDeDeck = (path) => String(path).replace(/^player[/\\]/, '').replace(/\.ydk$/i, '');
+/**
+ * `player/<slug>.ydk` <-> o `nome` da linha em `decks_jogador`.
+ *
+ * Exportado porque o duelo na URL o manda a `iniciar_duelo`: lá a ARENA lê o
+ * deck do banco por este nome (`duel.html`, migration 0063).
+ */
+export const nomeDeDeck = (path) => String(path).replace(/^player[/\\]/, '').replace(/\.ydk$/i, '');
 const caminhoDeDeck = (nome) => `player/${nome}.ydk`;
 
 /** Nome de arquivo seguro e previsível: "Yugi Chaos!" -> "yugi_chaos" */

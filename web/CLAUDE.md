@@ -841,6 +841,27 @@ node web/js/sessao.test.mjs   # 16 testes de ONDE a sessão do jogador é guarda
                              # "funcionou". Cobre também o `sair()`, que precisa
                              # limpar os DOIS (limpar um só é um sair que não
                              # sai, num PC compartilhado)
+node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
+                             # SAIR-DO-EXE.md): na URL a tela não manda mais o
+                             # duelo, manda o ID dele (`arena.js`), e a arena
+                             # monta o resto lendo do banco. Tudo erra CALADO:
+                             # a arena RECUSA chave a mais com 400, então o
+                             # filtro do corpo é conferido contra as chaves do
+                             # `SoEstasChaves` LIDAS do C# — o conjunto inteiro,
+                             # e com `arg` 0 e −1 viajando (são falsos em JS);
+                             # o adeus do `sendBeacon` leva o token no CORPO (o
+                             # beacon não manda cabeçalho) e é `text/plain` —
+                             # `application/json` para outra origem exige um
+                             # preflight que o beacon não faz, e ele não sai;
+                             # o "acordando o servidor…" avisa UMA vez e não
+                             # toma o 502 do proxy por acordado; e o prêmio sai
+                             # do que a ARENA gravou, pela MESMA leitura do
+                             # `.exe` (`desfecho.js`) — a de antes deixava o
+                             # `icone` para trás, e o ícone ganho nunca
+                             # aparecia na tela de fim. Guarda também o
+                             # `p_deck`: `iniciar_duelo` sempre o aceitou e a
+                             # tela nunca o mandou, e sem ele a arena recusa
+                             # todo duelo
 node web/js/hospedagem.test.mjs # 13 testes de ONDE o jogo está rodando
                              # (`hospedagem.js`, 10/12/2026 — ver
                              # SAIR-DO-EXE.md). O mesmo HTML abre do `.exe`/

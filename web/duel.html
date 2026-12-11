@@ -1019,6 +1019,10 @@
 
 <div class="hint" id="prompt-bar"><span class="prompt" id="prompt">—</span></div>
 <div class="hint" id="warn" style="color:var(--red)" hidden></div>
+<!-- JOGAR NO SERVIDOR: a arena do plano gratis dorme sem uso e leva ~1 min para
+     voltar. Sem esta linha o primeiro duelo do dia e' uma mesa vazia e muda.
+     So' aparece quando o /health demora (`acordarArena`, web/js/arena.js). -->
+<div class="hint" id="acordando" style="color:var(--gold)" hidden>⏳ acordando o servidor de duelo… o primeiro duelo depois de um tempo parado leva até um minuto para começar.</div>
 
 <div id="sel-overlay" hidden>
   <div class="sel-box">
@@ -1188,7 +1192,13 @@ import { requireLogin, contaAtual } from './js/auth.js';
 // Direto do `supabase.js`, como `builder.js` e `listas.html`: o `auth.js` não
 // reexporta o `perfilAtual`, e o caminho curto é o mesmo que as outras telas de
 // admin já usam.
-import { perfilAtual } from './js/supabase.js';
+import { perfilAtual, tokenValido, sessao } from './js/supabase.js';
+// JOGAR NO SERVIDOR (a URL): o motor é a ARENA, e ela só aceita o id do duelo —
+// o resto ela lê do banco. Ver `web/js/arena.js` e o SAIR-DO-EXE.md (F2).
+import { ehWeb } from './js/hospedagem.js';
+import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, motivoDaRecusa, acordarArena } from './js/arena.js';
+import { lerDesfecho } from './js/desfecho.js';
+import { nomeDeDeck } from './js/projectdecks.js';
 import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from './js/ponte.js';
 import { encerrar as encerrarPartida } from './js/multiplayer.js';
 import { decidirCorrente, normalizarModo, MODOS, MODO_PADRAO } from './js/correntes.js';
@@ -1280,6 +1290,12 @@ const ehMultiplayer = () => !!ponte;
 // Onde o motor esta' — procurado, nao assumido (ver web/js/servidor.js): a
 // porta pode ter andado se a 8770 estivesse ocupada por outro programa.
 const SRV = await acharServidor();
+// A página veio da URL pública: o motor é a ARENA. Tudo o que muda por causa
+// disso pergunta a ESTA constante, e o `.exe` (`false`) segue exatamente como era.
+const NA_ARENA = ehWeb();
+// A resposta da jogada que ENCERROU o duelo traz o desfecho gravado pela arena
+// (`arena: {ok, resultado, premio}`); é dela que sai o prêmio na tela de fim.
+let desfechoDaArena = null;
 const $ = (id) => document.getElementById(id);
 // As cartas do CARD BUILDER não têm arte no ygoprodeck: a carta desenhada e o
 // texto vêm de `cartas_custom`, carregados logo depois do índice.
@@ -1793,9 +1809,28 @@ async function atualizarRaioX() {
 
 // ---------- comunicação com o servidor ----------
 async function rpc(path, body) {
-  const r = await fetch(`${SRV}${path}`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error('http '+r.status);
-  return r.json();
+  const headers = { 'Content-Type': 'application/json' };
+  if (NA_ARENA) {
+    // Na arena o corpo é SÓ o id do duelo (mais a jogada): ela recusa qualquer
+    // chave a mais, e o deck, o adversário e o campo ela lê do banco. Quem prova
+    // que o filtro bate com o servidor é `arena.test.mjs`, lendo o C#.
+    body = corpoDaArena(path, body, dueloId);
+    if (!body) throw Object.assign(new Error('isto não existe no servidor de duelo'), { daArena: true });
+    const token = await tokenValido();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const r = await fetch(`${SRV}${path}`, { method:'POST', headers, body: JSON.stringify(body) });
+  if (!r.ok) {
+    if (!NA_ARENA) throw new Error('http '+r.status);
+    // A recusa da arena vem ESCRITA para quem joga ("a arena está cheia",
+    // "sua sessão expirou") — vale mais na tela que um "http 503".
+    let corpo = null;
+    try { corpo = await r.json(); } catch { /* corpo que não é JSON */ }
+    throw Object.assign(new Error(motivoDaRecusa(r.status, corpo)), { daArena: true });
+  }
+  const j = await r.json();
+  if (NA_ARENA && j?.arena) desfechoDaArena = j.arena;
+  return j;
 }
 
 /**
@@ -1847,6 +1882,23 @@ async function start() {
   const ids = deck ? deck.main : [];
   const extraIds = deck?.extra ?? [];
   if (!ids.length) { warn('Nenhum deck com cartas. Monte/selecione um deck no Deck Builder.'); return; }
+  // NA URL o duelo é contra um adversário da Trilha, e só. A arena só abre duelo
+  // REGISTRADO (é o id dele que ela recebe), e o Treino e o Testar Duelo não
+  // registram nada — de propósito: duelo registrado é duelo que paga, e a mão
+  // escolhida a dedo não pode valer prêmio. Os dois continuam no Game Local.
+  if (NA_ARENA && (!advNpc || modoTeste)) {
+    warn('No Jogar no Servidor o duelo é contra um adversário da Trilha de Duelos. '
+       + 'O Treino e o Testar Duelo são do Game Local (o jogo instalado).');
+    return;
+  }
+  // E com o deck SALVO na conta: a arena o lê do banco pelo nome. Um deck que
+  // só existe neste navegador (o banco o recusou ao salvar) não tem como chegar
+  // a ela — melhor dizer aqui do que deixar o servidor recusar sem contexto.
+  if (NA_ARENA && !deck.path) {
+    warn(`O deck "${deck.name}" ainda não está salvo na sua conta — salve-o no Deck Builder `
+       + '(se o servidor recusou, ele diz o motivo lá) e duele de novo.');
+    return;
+  }
   // A PORTA. Antes de acender o motor: um duelo que começa e só é recusado no
   // fim (na hora do prêmio) é pior que um que não começa.
   const barrado = podeDuelar(deck);
@@ -1884,10 +1936,14 @@ async function start() {
   let registro = null;
   // O Testar Duelo também não: a mão escolhida a dedo não pode valer prêmio.
   if (advNpc && !modoTeste) {
-    registro = await iniciarDuelo(advNpc.id, advDeckNome, [...ids, ...extraIds]);
+    // Na URL vai também o NOME do deck salvo: é por ele que a arena o lê do
+    // banco. As cartas continuam indo, para a banlist ser cobrada na porta.
+    registro = await iniciarDuelo(advNpc.id, advDeckNome, [...ids, ...extraIds],
+                                  NA_ARENA ? nomeDeDeck(deck.path) : null);
     if (!registro.id) { warn(registro.erro); return; }
   }
   dueloId = registro?.id ?? null;
+  desfechoDaArena = null;
 
   deckName = deck.name;
   hand = { 0: [], 1: 0 }; field = { 0: fresh(), 1: fresh() };
@@ -1943,6 +1999,12 @@ async function start() {
       if (testeCartas.length) body.maoInicial = testeCartas;
       if (Number.isInteger(testeTamanhoMao)) body.tamanhoMao = testeTamanhoMao;
     }
+    // A arena do plano grátis DORME sem uso e leva ~1 min para voltar: sem o
+    // aviso, o primeiro duelo do dia é uma mesa vazia e muda por um minuto.
+    if (NA_ARENA) {
+      await acordarArena(SRV, { aoDemorar: () => { $('acordando').hidden = false; } });
+      $('acordando').hidden = true;
+    }
     const j = await rpc('/start', body);            // seed aleatória no servidor
     conn(true);
 
@@ -1954,7 +2016,13 @@ async function start() {
         + ' · sem registro e sem prêmio', true);
     }
     aplicarEmOrdem(j);
-  } catch (e) { conn(false); warn('Sem conexão com o duel-server. Rode:  duel-server.exe --serve  (porta 8770).'); }
+  } catch (e) {
+    conn(false);
+    if (NA_ARENA) $('acordando').hidden = true;
+    warn(!NA_ARENA ? 'Sem conexão com o duel-server. Rode:  duel-server.exe --serve  (porta 8770).'
+       : e?.daArena ? `Não deu para começar o duelo: ${e.message}`
+       : 'Não consegui falar com o servidor de duelo — confira a conexão e tente de novo.');
+  }
 }
 
 /**
@@ -2050,7 +2118,9 @@ async function act(action, arg, label, args) {
     question = perguntaRespondida;
     busy = false;
     render(); renderSelection(); renderChain(); renderYesno(); renderSort();
-    conn(false); warn('perdi a conexão com o servidor.');
+    // A recusa da ARENA diz o que houve ("este duelo não está aberto nesta
+    // arena — o servidor pode ter reiniciado"); a falta de rede, não.
+    conn(false); warn(e?.daArena ? e.message : 'perdi a conexão com o servidor.');
   }
 }
 
@@ -5166,7 +5236,19 @@ async function concederRecompensa(venci, empate = false) {
   // objeto carregado no navegador: o jogador escolhia o próprio prêmio.
   //
   // O `dueloId` é o que autoriza: cada duelo registrado paga uma vez só.
-  const r = await encerrarDuelo(dueloId, empate ? 'empate' : venci ? 'vitoria' : 'derrota');
+  //
+  // NA ARENA a tela NÃO grava nada: quem viu o LP zerar foi o servidor, e ele
+  // já gravou (`arena_encerrar_duelo`) e mandou o resultado junto da última
+  // jogada. Chamar `encerrar_duelo` daqui seria o navegador dizendo "venci" num
+  // duelo que ele não roda — o banco recusa (migration 0063), e é para isso.
+  const r = NA_ARENA
+    ? lerDesfecho(desfechoDaArena)
+    : await encerrarDuelo(dueloId, empate ? 'empate' : venci ? 'vitoria' : 'derrota');
+  if (NA_ARENA && !r.ok) {
+    log(r.pendente
+      ? '● o resultado ainda está a caminho do banco — o prêmio chega à Coleção em instantes'
+      : `● o servidor não gravou o resultado: ${r.error}`, true);
+  }
   if (!r.ok || !venci) return null;
   if (r.recusado) { log(`prêmio recusado pelo servidor: ${r.recusado}`); return null; }
   // `cartas` é a lista sorteada (pool do NPC); `carta` é o campo antigo, de uma
@@ -5419,6 +5501,19 @@ async function fimPelaSala(info) {
  */
 function encerrarDueloNoServidor() {
   try {
+    if (NA_ARENA) {
+      // O token vai no CORPO (o beacon não manda cabeçalho) e o tipo é
+      // `text/plain`: `application/json` para outra origem exigiria licença do
+      // CORS antes, que um beacon não pede — ele simplesmente não seria enviado.
+      // Duelo que já acabou só solta o motor; vivo, vira `abandonado`.
+      const adeus = corpoDoAdeus(dueloId, sessao()?.access_token);
+      if (!adeus) return;
+      const texto = JSON.stringify(adeus);
+      if (!navigator.sendBeacon(`${SRV}/encerrar`, new Blob([texto], { type: TIPO_DO_ADEUS }))) {
+        fetch(`${SRV}/encerrar`, { method: 'POST', keepalive: true, body: texto }).catch(() => {});
+      }
+      return;
+    }
     const corpo = new Blob([JSON.stringify({})], { type: 'application/json' });
     if (!navigator.sendBeacon(`${SRV}/encerrar`, corpo)) {
       fetch(`${SRV}/encerrar`, { method: 'POST', keepalive: true }).catch(() => {});
@@ -5455,7 +5550,10 @@ $('log-fab').onclick = () => $('log').classList.toggle('show');
 // recusa a mão de um humano (ver `MaoDoNpc()`), então a caixa ali seria um botão
 // que promete o que não entrega.
 $('raiox').onchange = () => { raioXLigado = $('raiox').checked; atualizarRaioX(); };
-if (!partidaId) {
+// Nem na ARENA: o raio-x lê o motor LOCAL (`/espiar`, só de localhost), e a
+// arena não tem essa rota — numa máquina que qualquer um alcança, ela seria a
+// mão do adversário servida a quem pedisse.
+if (!partidaId && !NA_ARENA) {
   perfilAtual()
     .then((p) => { if (p?.admin) $('raiox-campo').hidden = false; })
     .catch(() => { /* sem resposta = não é admin: a caixa fica escondida */ });
@@ -5499,9 +5597,18 @@ if (advNpc) {
 
 await loadActiveBoard();   // antes do 1º render, senão pisca do padrão pro customizado
 
+// MULTIPLAYER NA URL: ainda não existe. Na ponte quem hospeda roda o motor na
+// PRÓPRIA máquina e manda a visão ao outro — e na URL não há motor nenhum na
+// máquina de ninguém. O duelo entre pessoas no servidor é a F4 do SAIR-DO-EXE.md.
+const multiplayerSemMotor = !!partidaId && NA_ARENA;
+if (multiplayerSemMotor) {
+  warn('O duelo entre jogadores ainda não chegou ao Jogar no Servidor — '
+     + 'por enquanto ele é do Game Local (o jogo instalado).');
+}
+
 // MULTIPLAYER: abre a ponte ANTES do primeiro start(). Sem isto o convidado
 // tentaria falar com um duel-server que ele nem tem.
-if (partidaId) {
+if (partidaId && !multiplayerSemMotor) {
   const eu = await contaAtual();
   sala = eu ? await carregarPartida(partidaId, eu.id) : null;
 
@@ -5530,7 +5637,7 @@ if (partidaId) {
   }
 }
 
-start();
+if (!multiplayerSemMotor) start();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou

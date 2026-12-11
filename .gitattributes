@@ -1,0 +1,6 @@
+# O que roda dentro do Linux (a imagem da arena) tem de chegar com LF, venha o
+# checkout de onde vier. Com `core.autocrlf=true` no Windows, um `.sh` sairia
+# com CRLF e o bash da imagem morreria na primeira linha (`$'\r': command not
+# found`) — num `docker build` feito do Docker Desktop, nunca no Render.
+*.sh        text eol=lf
+Dockerfile  text eol=lf

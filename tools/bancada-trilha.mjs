@@ -85,10 +85,9 @@ const html = `<!doctype html>
   continuam ligando — foi isso que quebrou no relato.
 </div>
 <div class="palco" id="palco">
-  <div class="painel">
-    <div class="instrucao">Bancada: sem servidor, sem login e sem rede.<br>
-      Os adversários e a arte são de mentira; o LAYOUT é o do jogo.</div>
-  </div>
+  <!-- Sem painel ao lado desde 11/12/2026: o adversário abre num popup, e a
+       trilha tem a largura inteira. Os adversários e a arte são de mentira; o
+       LAYOUT é o do jogo. -->
   <div class="trilha" id="trilha"></div>
 </div>
 <div class="regua" id="regua"></div>

@@ -895,6 +895,24 @@ node web/js/vitrineloja.test.mjs # 17 testes da LOJA COMO VITRINE (11/12/2026):
                              # (`css/vitrine.css`, cujo `url()` resolve contra a
                              # FOLHA — o `assets/…` que valia dentro da página
                              # vira `../assets/…`)
+node web/js/trilhapopup.test.mjs # 9 testes da TRILHA SEM O PAINEL AO LADO
+                             # (11/12/2026). O painel fixo de 320px, aberto pelo
+                             # mouse, comia a tela do celular, espremia a trilha
+                             # numa coluna cortada e deixava o [duelar] abaixo do
+                             # fim da janela (fotografado a 412px). Hoje a trilha
+                             # tem a tela toda e tocar num quadro LIBERADO abre o
+                             # MESMO painel como popup, com a carta menor (150px,
+                             # `contain`, inteira) e [fechar]. Erra CALADO: a
+                             # CAMADA (acima do toast, o "vença o deck anterior"
+                             # some atrás do vidro; acima da lista de drops, ela
+                             # abre escondida — os z-index são LIDOS das três
+                             # folhas), a carta que ENCOLHE numa coluna flex de
+                             # altura limitada (`.painel > * { flex: none }`), o
+                             # Esc que fecharia as duas camadas juntas, o
+                             # redesenho fechando o popup, e a conta da
+                             # serpentina no celular — `--no`/`--gap` menores
+                             # no media query dão TRÊS por fileira até em 360px,
+                             # com o par CONTROLE das medidas do PC (dois)
 node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
                              # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
                              # a lateral vira o perfil e UMA fileira [Amigos]
@@ -1530,6 +1548,14 @@ um módulo por assunto em `web/js/`.
 > porta volta à home, e qualquer `?secao=` desconhecido é a porta. A porta não
 > carrega o banco de cartas — só as capas. Antes era uma página só, com os cards
 > grandes dos boosters e os estruturais lá no fim da rolagem.
+
+> **A TRILHA DE DUELOS (`trilha.html`, 11/12/2026)** não tem mais o painel ao
+> lado: a serpentina ocupa a tela, e tocar (ou Enter) num quadro LIBERADO abre o
+> painel do adversário como POPUP — o mesmo conteúdo (seletor de deck, carta,
+> tema, recompensa, drop, retrospecto, [duelar], [visualizar lista de drops]) mais
+> o [fechar]; fecha também no Esc e fora dele. O passar do mouse não faz mais
+> nada. A camada dele (40) fica abaixo do toast (50) e da lista de drops (60).
+> No celular, `--no`/`--gap` menores dão três quadros por fileira.
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

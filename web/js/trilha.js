@@ -11,9 +11,12 @@
  * 1. **O progresso mora no BANCO**, não no navegador (`npcsVencidos`, que lê
  *    `duelos`). Progresso em `localStorage` some ao trocar de máquina ou limpar
  *    o site — e liberaria a trilha inteira para quem abrisse o console.
- * 2. **O painel do adversário só abre em quadro LIBERADO.** Mostrar o deck e a
+ * 2. **O popup do adversário só abre em quadro LIBERADO.** Mostrar o deck e a
  *    lista de drops de quem ainda está trancado entregaria a campanha inteira
- *    de graça; o quadro trancado mostra só o cadeado.
+ *    de graça; o quadro trancado mostra só o cadeado. (Até 11/12/2026 era um
+ *    painel fixo à esquerda, aberto pelo MOUSE: no celular ele comia a tela e
+ *    espremia a trilha. Hoje a trilha tem a tela toda e o painel abre por
+ *    toque, como popup — ver `abrirAdversario`.)
  * 3. **A ordem da trilha é a ordem em que os adversários aparecem** na lista
  *    (`NPCS`), respeitando um campo `ordem` quando ele existir. Não há tela para
  *    editar essa ordem ainda — quem manda é a ordem de criação.
@@ -67,9 +70,8 @@ let drops = {};            // conteudo/npc-drops normalizado
 let ordemPublicada = {};   // conteudo/npc-trilha: { campanha: [id, …] }
 let deckVencido = {};      // { npcId: Set<nome de deck já derrotado> }
 const escolhaDeDeck = {};  // { npcId: nome } — qual deck o jogador selecionou
-let listaAberta = false;   // o seletor "▾" do painel está aberto?
-let noPainel = null;       // de qual adversário é o painel desenhado agora
-let fixado = null;         // o adversário "preso" no painel por clique
+let listaAberta = false;   // o seletor "▾" do popup está aberto?
+let noPainel = null;       // de qual adversário é o popup aberto agora (ou null)
 
 /** Os adversários de uma campanha, na ordem da trilha. */
 function daCampanha(nome) {
@@ -77,13 +79,25 @@ function daCampanha(nome) {
   return ordenarCampanha(dela, ordemPublicada[nome]);
 }
 
-// ------------------------------------------------------------------ painel
-function limparPainel() {
-  const p = $('painel');
+// ------------------------------------------------------------------ popup
+/**
+ * Abre o popup de um adversário. O seletor de deck ("▾") começa FECHADO a cada
+ * adversário novo — aberto, ele empurraria a carta para baixo antes de a pessoa
+ * ver de quem é o popup —, mas continua como estava quando é o mesmo.
+ */
+function abrirAdversario(npc) {
+  if (noPainel !== npc) listaAberta = false;
+  mostrarPainel(npc);
+  $('adv-back').classList.add('show');
+  // O foco vai para o popup: é o que deixa o Esc e o Tab trabalharem nele, e
+  // não no quadro que ficou atrás do vidro.
+  $('pn-duelar')?.focus({ preventScroll: true });
+}
+
+function fecharAdversario() {
+  $('adv-back').classList.remove('show');
   listaAberta = false;
-  p.classList.add('vazio');
-  p.innerHTML = '<div class="instrucao">Passe o mouse por um quadro <b>liberado</b> da trilha'
-    + '<br>para ver o adversário.</div>';
+  noPainel = null;
 }
 
 /** Escapa texto de quem edita — a dificuldade é campo livre e vai para innerHTML. */
@@ -129,7 +143,6 @@ function mostrarPainel(npc) {
   // de um item e prometeria uma escolha que não existe.
   const temEscolha = lista.length > 1;
 
-  p.classList.remove('vazio');
   p.innerHTML =
     `<div class="titulo${temEscolha ? ' com-seletor' : ''}" ${temEscolha ? 'id="pn-titulo" tabindex="0" role="button"' : ''}>`
       + `<span class="nm">${esc(deck?.name ?? '(sem deck)')}</span>`
@@ -157,6 +170,7 @@ function mostrarPainel(npc) {
         + (temDeck ? 'duelar' : 'sem deck (monte na Área de Teste)')
       + '</button>'
       + `<button id="pn-drops" ${cfg ? '' : 'disabled'}>visualizar lista de drops</button>`
+      + '<button id="pn-fechar">fechar</button>'
     + '</div>';
 
   if (temEscolha) {
@@ -183,6 +197,7 @@ function mostrarPainel(npc) {
       + `&deck=${encodeURIComponent(deck.name)}`;
   };
   $('pn-drops').onclick = () => abrirDrops(npc, cfg, deck?.name);
+  $('pn-fechar').onclick = fecharAdversario;
 }
 
 /**
@@ -294,8 +309,6 @@ function render() {
   const abertos = liberados(lista, vencidos);
   const trilha = $('trilha');
   trilha.replaceChildren();
-  fixado = null;
-  limparPainel();
 
   if (!lista.length) {
     trilha.innerHTML = '<div style="color:var(--dim);font-size:12px">'
@@ -334,18 +347,15 @@ function render() {
         + `<span class="rotulo">${aberto ? npc.name : '???'}</span>`;
 
       if (aberto) {
-        no.onmouseenter = () => {
-          if (fixado) return;
-          if (noPainel !== npc) listaAberta = false;
-          mostrarPainel(npc);
-        };
-        no.onmouseleave = () => { if (!fixado) limparPainel(); };
-        // Clique FIXA o painel: sem isso, andar com o mouse até o botão
-        // "duelar" passa por fora do quadro e o painel se fecha no caminho.
-        no.onclick = () => {
-          if (noPainel !== npc) listaAberta = false;
-          fixado = npc;
-          mostrarPainel(npc);
+        // Tocar (ou clicar) ABRE o popup. Não há mais nada no passar do mouse:
+        // no celular ele não existe, e no PC um painel que abria e fechava
+        // conforme o mouse cruzava a trilha precisava de um clique para
+        // "fixar" antes de alcançar o [duelar].
+        no.tabIndex = 0;
+        no.setAttribute('role', 'button');
+        no.onclick = () => abrirAdversario(npc);
+        no.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirAdversario(npc); }
         };
       } else {
         no.onclick = () => toast('vença o adversário anterior para liberar este');
@@ -364,8 +374,15 @@ $('drops-fechar').onclick = () => $('drops-back').classList.remove('show');
 $('drops-back').onclick = (e) => { if (e.target === $('drops-back')) $('drops-back').classList.remove('show'); };
 $('camp-ant').onclick = () => { iCampanha = (iCampanha - 1 + campanhas.length) % campanhas.length; render(); };
 $('camp-prox').onclick = () => { iCampanha = (iCampanha + 1) % campanhas.length; render(); };
-// Clicar fora da trilha solta o painel fixado.
-$('palco').onclick = (e) => { if (e.target === $('palco')) { fixado = null; limparPainel(); } };
+// Tocar FORA do popup o fecha (o vidro escuro em volta dele).
+$('adv-back').onclick = (e) => { if (e.target === $('adv-back')) fecharAdversario(); };
+// Esc fecha a camada de CIMA, uma por vez: a lista de drops abre por cima do
+// popup, e fechá-la tem de devolver o popup — não levar os dois juntos.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('drops-back').classList.contains('show')) $('drops-back').classList.remove('show');
+  else if ($('adv-back').classList.contains('show')) fecharAdversario();
+});
 
 /**
  * **A serpentina se refaz sozinha quando o espaço muda.**
@@ -387,9 +404,9 @@ $('palco').onclick = (e) => { if (e.target === $('palco')) { fixado = null; limp
  * dispara dezenas de eventos por segundo, e refazer a trilha em todos custaria
  * caro para nada.
  *
- * O painel PRESO sobrevive ao redesenho. Sem isto, quem estivesse lendo o deck
- * de um adversário perderia o painel ao encostar na borda da janela — e ele não
- * volta sozinho, porque quem o abre é o mouse entrando no quadro.
+ * O popup aberto sobrevive ao redesenho sem ajuda: ele mora FORA da trilha
+ * (`#adv-back`), e `render()` só refaz os quadros. Girar o celular com o popup
+ * aberto não o fecha.
  */
 let redesenhoAgendado = 0;
 function agendarRedesenho() {
@@ -397,9 +414,7 @@ function agendarRedesenho() {
   redesenhoAgendado = requestAnimationFrame(() => {
     redesenhoAgendado = 0;
     if (porLinha() === colsDesenhadas) return;
-    const preso = fixado;
     render();
-    if (preso) { fixado = preso; mostrarPainel(preso); }
   });
 }
 

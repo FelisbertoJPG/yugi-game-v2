@@ -32,15 +32,31 @@
      do que esta' dentro. */
   .palco { flex: 1; display: flex; gap: 18px; padding: 18px; overflow: auto; scrollbar-gutter: stable; }
 
-  /* ---------- o painel do adversário (esquerda) ----------
-     Aparece ao passar o mouse por um quadro LIBERADO da trilha. Fora isso,
-     mostra a instrução — um painel vazio pareceria tela quebrada. */
-  .painel {
-    width: 320px; flex: none; background: var(--panel); border: 2px solid var(--line);
-    border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 12px;
-    align-self: flex-start; position: sticky; top: 0;
+  /* ---------- o popup do adversário ----------
+     Abre ao TOCAR (ou clicar) num quadro LIBERADO da trilha, e fecha no
+     [fechar], no Esc ou fora dele (11/12/2026). Antes era um painel fixo à
+     esquerda, aberto pelo mouse, com a instrução "passe o mouse…" quando vazio:
+     no celular ele comia a tela, espremia a trilha numa coluna cortada e deixava
+     o [duelar] abaixo do fim da janela — e no celular não existe mouse.
+
+     A camada fica ENTRE as outras: acima da trilha, abaixo do toast (50) — o
+     "vença o deck anterior" do seletor tem de aparecer por cima dela — e abaixo
+     da lista de drops (`.gav-back`, 60), que abre por cima e devolve o popup ao
+     fechar. */
+  .adv-back {
+    position: fixed; inset: 0; z-index: 40; display: none; padding: 16px;
+    background: #060810cc; align-items: center; justify-content: center;
   }
-  .painel.vazio { align-items: center; justify-content: center; min-height: 320px; }
+  .adv-back.show { display: flex; }
+  .painel {
+    width: min(340px, 100%); max-height: 100%; overflow-y: auto;
+    background: var(--panel); border: 2px solid var(--gold);
+    border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  /* Numa coluna flex de altura limitada os filhos ENCOLHEM para caber — a carta
+     perderia altura e o texto de baixo seria cortado. Nada aqui encolhe: se não
+     couber, o popup rola. */
+  .painel > * { flex: none; }
   .painel .titulo {
     border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px;
     color: var(--gold); font-size: 14px; overflow-wrap: anywhere;
@@ -77,9 +93,12 @@
   /* Trancado continua clicável de propósito: o clique explica por que não abre,
      e um botão `disabled` não entrega evento nenhum para dizer isso. */
   .deck-op.trancado { opacity: .5; cursor: not-allowed; }
+  /* A carta que representa o deck: menor que a largura do popup e com a
+     proporção da carta (59 × 86), com `contain` — ela aparece INTEIRA, do nome ao
+     ATK/DEF, e sobra altura para o resto do popup caber numa tela de celular. */
   .painel .arte {
+    width: 150px; align-self: center; aspect-ratio: 59 / 86;
     border: 1px solid var(--line); border-radius: 4px; background: var(--panel2) center/contain no-repeat;
-    aspect-ratio: 59 / 86; min-height: 150px;
   }
   .painel .info {
     border: 1px solid var(--line); border-radius: 4px; padding: 10px;
@@ -93,7 +112,6 @@
   .painel .info .placar { color: var(--green, #3fd68a); }
   .painel .info .placar i { font-style: italic; color: var(--dim); }
   .painel .acoes { display: flex; flex-direction: column; gap: 6px; }
-  .painel .instrucao { font-size: 12px; color: var(--dim); text-align: center; line-height: 1.6; }
 
   /* ---------- a trilha (direita) ----------
      Serpentina: as linhas alternam o sentido, e os conectores saem do próprio
@@ -165,6 +183,18 @@
   /* A lista de drops usa as GAVETAS de `web/css/gavetas.css`, as mesmas da
      Loja — o jogador vê a mesma caixa nos dois lugares porque é a mesma. */
   .hint { font-size: 11px; color: var(--dim); padding: 8px 14px; background: var(--bg2); }
+
+  /* ---------- celular ----------
+     Sem o painel ao lado a trilha tem a tela inteira, e quadro e vão menores
+     fazem caber TRÊS por fileira até num celular de 360px (3 × 84 + 2 × 30 =
+     312), onde as medidas do PC davam dois. Mudar `--no`/`--gap` aqui é seguro: o JS os LÊ do CSS
+     (`medidas()`), então a conta da serpentina acompanha sozinha. Precisa vir
+     DEPOIS das regras de base, senão perde a cascata. */
+  @media (max-width: 880px) {
+    .palco { padding: 14px 12px; }
+    .trilha { --no: 84px; --gap: 30px; }
+    .campanha-bar .nome { min-width: 0; flex: 1; }
+  }
 </style>
 </head>
 <body>
@@ -184,19 +214,19 @@
 </div>
 
 <div class="hint">
-  Cada adversário <b>libera o próximo</b> ao ser vencido. Passe o mouse por um
-  quadro liberado para ver o deck, a recompensa e a lista de drops. Exige o
-  <b>duel-server</b> no ar (suba pelo <b>classic-duels.exe</b>); você duela com
-  o seu deck ativo.
+  Cada adversário <b>libera o próximo</b> ao ser vencido. Toque num quadro
+  liberado para ver o deck, a recompensa e a lista de drops; você duela com o
+  seu deck em uso.
 </div>
 
 <div class="palco" id="palco">
-  <div class="painel vazio" id="painel">
-    <div class="instrucao">
-      Passe o mouse por um quadro <b>liberado</b> da trilha<br>para ver o adversário.
-    </div>
-  </div>
   <div class="trilha" id="trilha"></div>
+</div>
+
+<!-- O popup do adversário: abre ao tocar num quadro liberado. Aparece pela
+     classe `show`, não pelo `hidden` (o `display:flex` dele ganharia). -->
+<div class="adv-back" id="adv-back" role="dialog" aria-modal="true">
+  <div class="painel" id="painel"></div>
 </div>
 
 <div id="drops-back" class="gav-back">

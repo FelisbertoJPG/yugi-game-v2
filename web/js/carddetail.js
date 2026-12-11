@@ -6,6 +6,12 @@
  * telas não precisarem repetir o HTML. O `cards.json` completo (~14 MB) só é
  * carregado quando alguém abre um detalhe pela primeira vez — o índice enxuto
  * basta para tudo o mais.
+ *
+ * **Com AÇÕES (11/12/2026)** ela vira o popup da carta do Deck Builder no
+ * celular: `showCardDetail(id, { enxuto, linha, acoes })` mostra menos dado (o
+ * texto e os números, sem id, script nem formato), uma linha de quantidade e os
+ * botões — [+ Adicionar][− Remover] —, relendo a linha e o estado dos botões a
+ * cada toque. Sem `opcoes` ela é exatamente a de sempre, em toda tela.
  */
 
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
@@ -38,7 +44,7 @@ function build() {
     #card-dlg {
       background: var(--panel, #1a2032); color: var(--ink, #dde3f0);
       border: 2px solid var(--gold, #e8c46a); padding: 0;
-      max-width: 620px; width: 92%;
+      max-width: 620px; width: 92%; max-height: 94vh; overflow: auto;
     }
     #card-dlg::backdrop { background: #000b; }
     #card-dlg .body { display: flex; gap: 16px; padding: 16px; }
@@ -58,9 +64,25 @@ function build() {
       font-size: 11px; white-space: pre-wrap; margin-top: 10px; padding-top: 8px;
       border-top: 1px solid var(--line, #38425f); max-height: 34vh; overflow: auto;
     }
+    /* As ações (o popup do Deck Builder no celular): a quantidade, o aviso de
+       uma recusa e os botões. O [hidden] precisa do guarda — ver esconder.test. */
+    #card-dlg .acoes { padding: 10px 16px; border-top: 1px solid var(--line, #38425f); }
+    #card-dlg .acoes[hidden] { display: none; }
+    #card-dlg .acoes .qtd { font-size: 12px; color: var(--gold, #e8c46a); margin-bottom: 4px; }
+    #card-dlg .acoes .aviso { font-size: 11px; color: var(--dim, #8b95ae); min-height: 15px; margin-bottom: 6px; }
+    #card-dlg .acoes .botoes { display: flex; gap: 8px; }
+    #card-dlg .acoes .botoes button { flex: 1; padding: 10px 6px; font-size: 13px; }
     #card-dlg .foot {
       padding: 8px 16px; background: var(--panel2, #232b41);
       border-top: 1px solid var(--line, #38425f); text-align: right;
+    }
+    /* No celular a carta vai EM CIMA do texto, como no detalhe do Duel Links:
+       lado a lado, numa tela de 400px, sobravam 150px para o texto. */
+    @media (max-width: 600px) {
+      #card-dlg .body { flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+      #card-dlg img { width: min(220px, 60vw); align-self: center; }
+      #card-dlg .body > div { width: 100%; }
+      #card-dlg .desc { max-height: 30vh; }
     }`;
   document.head.append(style);
 
@@ -76,6 +98,11 @@ function build() {
         <div class="desc"></div>
       </div>
     </div>
+    <div class="acoes" hidden>
+      <div class="qtd"></div>
+      <div class="aviso"></div>
+      <div class="botoes"></div>
+    </div>
     <div class="foot"><button>fechar</button></div>`;
   dlg.querySelector('.foot button').onclick = () => dlg.close();
   // clicar fora fecha
@@ -84,9 +111,54 @@ function build() {
   return dlg;
 }
 
-/** Abre a janela de detalhes da carta. */
-export async function showCardDetail(id) {
+/**
+ * As ações da janela: a linha de quantidade e um botão por ação. Cada toque
+ * roda a ação e RELÊ tudo — a linha e quais botões ainda podem —, então a
+ * janela nunca fica dizendo "2 no deck" depois do terceiro toque.
+ *
+ * Uma ação pode devolver um texto (a recusa, ou o que aconteceu): ele aparece
+ * AQUI, e não num toast — o `<dialog>` modal fica na camada de cima da página,
+ * e o toast da tela ficaria escondido atrás dele.
+ */
+function pintarAcoes(d, { linha = null, acoes = [] } = {}) {
+  const caixa = d.querySelector('.acoes');
+  caixa.hidden = !acoes.length;
+  if (!acoes.length) return;
+  const aviso = caixa.querySelector('.aviso');
+  aviso.textContent = '';
+  const botoes = acoes.map((a) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = a.rotulo;
+    if (a.classe) b.className = a.classe;
+    return b;
+  });
+  const reler = () => {
+    caixa.querySelector('.qtd').textContent = linha ? linha() : '';
+    acoes.forEach((a, i) => { botoes[i].disabled = a.pode ? !a.pode() : false; });
+  };
+  acoes.forEach((a, i) => {
+    botoes[i].onclick = () => {
+      const msg = a.faz();
+      aviso.textContent = typeof msg === 'string' ? msg : '';
+      reler();
+    };
+  });
+  caixa.querySelector('.botoes').replaceChildren(...botoes);
+  reler();
+}
+
+/**
+ * Abre a janela de detalhes da carta.
+ *
+ * @param {number} id
+ * @param {{enxuto?: boolean, linha?: () => string,
+ *          acoes?: Array<{rotulo: string, classe?: string, faz: () => (string|void), pode?: () => boolean}>}} [opcoes]
+ *   Sem `opcoes`, a janela de sempre. `enxuto` deixa só os números e o texto.
+ */
+export async function showCardDetail(id, opcoes = {}) {
   id = Number(id);
+  const { enxuto = false } = opcoes;
   const d = build();
   const q = (s) => d.querySelector(s);
 
@@ -98,18 +170,20 @@ export async function showCardDetail(id) {
   q('.sub').textContent = brief?.tl ?? '';
   q('dl').replaceChildren();
   q('.desc').textContent = '';
+  pintarAcoes(d, opcoes);
   if (!d.open) d.showModal();
 
   // Carta customizada não existe no cards.json: usa o que a tela souber dela.
   const descCustom = cfg.descOf?.(id);
   if (brief?.custom) {
-    linhas(q('dl'), [
+    const numeros = brief.t === 'M' ? [
+      ['atributo', brief.at], ['tipo/raça', brief.r],
+      ['nível', brief.lv], ['ATK / DEF', `${brief.atk ?? '?'} / ${brief.def ?? '?'}`],
+    ] : [];
+    linhas(q('dl'), enxuto ? numeros : [
       ['id', id],
       ['tipo', brief.tl],
-      ...(brief.t === 'M' ? [
-        ['atributo', brief.at], ['tipo/raça', brief.r],
-        ['nível', brief.lv], ['ATK / DEF', `${brief.atk ?? '?'} / ${brief.def ?? '?'}`],
-      ] : []),
+      ...numeros,
       ['origem', 'carta customizada (sem efeito em duelo)'],
     ]);
     q('.desc').textContent = descCustom || '(sem texto)';
@@ -134,7 +208,7 @@ export async function showCardDetail(id) {
   q('h2').textContent = c.name;
   q('.sub').textContent = c.typeLabel;
 
-  const rows = [['id', c.id]];
+  const rows = enxuto ? [] : [['id', c.id]];
   if (c.cardType === 'Monster') {
     rows.push(
       ['atributo', c.attribute], ['tipo', c.race],
@@ -143,11 +217,13 @@ export async function showCardDetail(id) {
     if (c.scales) rows.push(['escalas', `${c.scales.left} / ${c.scales.right}`]);
     if (c.linkArrows) rows.push(['markers', c.linkArrows.join(' ')]);
   }
-  if (c.archetypes?.length) {
-    rows.push(['arquétipos', c.archetypes.map((a) => a.name || a.hex).join(', ')]);
+  if (!enxuto) {
+    if (c.archetypes?.length) {
+      rows.push(['arquétipos', c.archetypes.map((a) => a.name || a.hex).join(', ')]);
+    }
+    rows.push(['legal em', c.legal.join(' / ') || '—']);
+    rows.push(['script lua', c.hasScript ? c.script : '(vanilla, sem script)']);
   }
-  rows.push(['legal em', c.legal.join(' / ') || '—']);
-  rows.push(['script lua', c.hasScript ? c.script : '(vanilla, sem script)']);
 
   linhas(q('dl'), rows);
   q('.desc').textContent = c.desc;

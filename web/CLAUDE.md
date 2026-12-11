@@ -862,7 +862,7 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
-node web/js/meusdecks.test.mjs # 15 testes de MEUS DECKS e do DECK BUILDER NO
+node web/js/meusdecks.test.mjs # 19 testes de MEUS DECKS e do DECK BUILDER NO
                              # CELULAR (11/12/2026). A tela nova (`decks.html`)
                              # fica entre a home e o builder, com o popup
                              # [Usar][Editar][Excluir]; o builder no celular
@@ -1501,9 +1501,17 @@ um módulo por assunto em `web/js/`.
 > o deck em cima (seis por fileira), a barra de busca e filtros INTEIRA num
 > dropdown (`#btn-filtros`) e o pool embaixo. Em cima só ficam [←][nome do
 > deck] e [novo][excluir deck][salvar deck]; escolher o deck é Meus Decks, e
-> importar, exportar e a auto montagem ficam no PC. **Arrastar não funciona com
-> o dedo**, e é o arrastar que TIRA carta do deck: a tela já cabe no celular,
-> mas os gestos ainda são os do mouse (F3). Os módulos-base são `deck.js` (regras
+> importar, exportar e a auto montagem ficam no PC.
+>
+> **No celular, tocar numa carta abre o POPUP dela** (do deck ou do pool): a
+> janela de detalhe de sempre (`carddetail.js`) no modo `enxuto` — a carta em
+> cima, os números e o texto —, com "No deck: N · você pode usar até M" e
+> **[+ Adicionar][− Remover]**, uma cópia por toque. É o único jeito de TIRAR
+> carta no celular: no PC tira-se arrastando, e arrastar não funciona com o
+> dedo. No PC o clique continua somando. A recusa ("limite: 3 cópias") aparece
+> NA janela, e não num toast: o `<dialog>` modal fica na camada de cima e o
+> toast da tela ficaria atrás dele. A largura do "celular" no JS
+> (`NO_CELULAR`) é a mesma da media query, e o teste cobra. Os módulos-base são `deck.js` (regras
 oficiais de construção, sem DOM, testável em Node — tudo depende dele),
 `boosters.js` (raridade UR/SR/R/N), `wallet.js` (DP + coleção) e `npcs.js`. As
 artes vêm do ygoprodeck.com sob demanda — sem internet as cartas ficam em

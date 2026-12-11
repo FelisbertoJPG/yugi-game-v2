@@ -334,6 +334,7 @@ function renderDeck() {
       el.onclick = () => {
         if (segurou()) return;          // acabou de abrir o detalhe: não adiciona
         if (tryPickCover(id)) return;   // escolhendo moldura: não mexe no deck
+        if (popupNoToque()) return void abrirCartaNoDeck(id);   // celular: o popup
         const cc = brief(id);
         if (cc) addCard(cc);
       };
@@ -420,6 +421,7 @@ function renderPool() {
       // Com a aba DROPS aberta, o clique alimenta o quadro aberto. É o caminho
       // que não depende de arrastar — e o arrasto continua valendo do mesmo jeito.
       if (paraDrop) return void porNoQuadro(c.id, dropAberto);
+      if (popupNoToque()) return void abrirCartaNoDeck(c.id);   // celular: o popup
       addCard(c);
     };
     el.oncontextmenu = (e) => { e.preventDefault(); showDetail(c.id); };
@@ -432,19 +434,71 @@ function renderPool() {
     : `${poolResults.length} carta${poolResults.length === 1 ? '' : 's'}`;
 }
 
+/** Põe UMA cópia no deck. Devolve a frase que mostrou (o popup do celular a repete). */
 function addCard(c) {
   // Na Coleção, o teto por carta vem da raridade × cópias possuídas.
   const lim = availableCopies(c.id);
+  let msg;
   if (deck.copies(c.id) >= lim) {
-    return void toast(ownedMode && lim === 0
+    msg = ownedMode && lim === 0
       ? `você não possui "${c.name}"`
-      : `limite: ${lim} cópia${lim === 1 ? '' : 's'} de "${c.name}"`);
+      : `limite: ${lim} cópia${lim === 1 ? '' : 's'} de "${c.name}"`;
+    toast(msg);
+    return msg;
   }
   const r = deck.add(c);
-  if (!r.ok) return void toast(r.reason);
+  if (!r.ok) { toast(r.reason); return r.reason; }
   markDirty();
   refresh();
-  toast(`+ ${c.name} → ${r.zone === 'extra' ? 'Extra' : 'Main'}`);
+  msg = `+ ${c.name} → ${r.zone === 'extra' ? 'Extra' : 'Main'}`;
+  toast(msg);
+  return msg;
+}
+
+/** Tira UMA cópia do deck, de onde ela estiver. Devolve a frase que mostrou. */
+function removerUma(id) {
+  id = Number(id);
+  const zona = deck.main.includes(id) ? 'main' : 'extra';
+  if (!deck.remove(id, zona)) return '';
+  markDirty();
+  refresh();
+  const msg = `− ${brief(id)?.name ?? id}`;
+  toast(msg);
+  return msg;
+}
+
+/**
+ * **No CELULAR, tocar numa carta abre o popup dela** (11/12/2026) — do deck ou
+ * do pool: a carta grande, o texto, quantas há no deck, e [+ Adicionar]
+ * [− Remover], uma cópia por toque. É o pedido, e é o que o dedo consegue:
+ * no PC tirar carta é ARRASTAR para o pool, e arrastar não funciona no toque.
+ * No PC nada muda — clique soma, arrastar tira.
+ *
+ * A largura é a MESMA da media query do celular em `deck.html` (880px), e
+ * `meusdecks.test.mjs` cobra que as duas batam: com números diferentes haveria
+ * uma faixa de tela com o layout do celular e o clique do PC, ou o contrário.
+ */
+const NO_CELULAR = window.matchMedia('(max-width: 880px)');
+const popupNoToque = () => NO_CELULAR.matches && !npcMode;
+
+function abrirCartaNoDeck(id) {
+  id = Number(id);
+  const c = brief(id);
+  if (!c) return;
+  showCardDetail(id, {
+    enxuto: true,
+    linha: () => {
+      const n = deck.copies(id);
+      const lim = availableCopies(id);
+      return `No deck: ${n} · você pode usar até ${lim}`;
+    },
+    acoes: [
+      { rotulo: '+ Adicionar', classe: 'btn-primary',
+        pode: () => deck.copies(id) < availableCopies(id), faz: () => addCard(c) },
+      { rotulo: '− Remover', classe: 'btn-danger',
+        pode: () => deck.copies(id) > 0, faz: () => removerUma(id) },
+    ],
+  });
 }
 
 function refresh() {

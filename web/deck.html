@@ -286,6 +286,9 @@
     font-size: 11px; letter-spacing: 1px; color: var(--ink); text-align: left;
   }
   .filtros-toggle .seta { display: inline-block; color: var(--gold); transition: transform .15s; }
+  /* Os rótulos que dizem o GESTO: no celular é tocar (o popup da carta), no PC
+     é clicar e arrastar. */
+  .rot-cel { display: none; }
 
   /* --------------------------------- o Deck Builder no CELULAR (11/12/2026)
      Baseado no builder do Duel Links: UMA coluna que rola inteira — o deck em
@@ -308,6 +311,7 @@
     body:not(.modo-npc) #btn-import,
     body:not(.modo-npc) #btn-export,
     body:not(.modo-npc) .rot-pc { display: none; }
+    body:not(.modo-npc) .rot-cel { display: inline; }
     /* Duas linhas: [←][nome] e, embaixo, os três botões dividindo a largura. */
     body:not(.modo-npc) #btn-home { order: -1; }
     /* `calc(100% - 60px)`: o nome toma a linha toda com o [←]. Com uma base
@@ -427,9 +431,10 @@
       <div class="dropzone" id="main-zone">
         <div class="deck-grid" id="main-grid"></div>
         <div class="zone-empty" id="main-empty">
-          Clique ou arraste as cartas da direita para o Main Deck.
+          <span class="rot-cel">Toque numa carta lá embaixo e use [+ Adicionar].</span>
+          <span class="rot-pc">Clique ou arraste as cartas da direita para o Main Deck.
           Aqui: clique adiciona outra cópia, segurar mostra os detalhes,
-          e arrastar de volta para a direita remove.
+          e arrastar de volta para a direita remove.</span>
         </div>
       </div>
 
@@ -630,7 +635,8 @@
     <div class="sec-head">
       <span id="pool-count">—</span>
       <span class="spacer"></span>
-      <span>clique = adicionar · segurar = detalhes · para remover, arraste do deck para cá</span>
+      <span class="rot-pc">clique = adicionar · segurar = detalhes · para remover, arraste do deck para cá</span>
+      <span class="rot-cel">toque numa carta: ver, adicionar ou remover</span>
     </div>
     <div class="pool-scroll dropzone" id="pool-zone">
       <div class="pool-grid" id="pool-grid"></div>

@@ -184,5 +184,51 @@ t('o layout do celular é só do JOGADOR: o modo NPC se marca', () => {
   assert.match(BUILDER, /document\.body\.classList\.add\('modo-npc'\)/);
 });
 
+// ------------------------------------------------------------- o popup da carta
+//
+// O pedido: *"o player clica no card, abre um popup informativo do card com duas
+// opções [+Adicionar][-Remover], e cada clique aumenta 1 ou diminui 1"*. No
+// celular é o único jeito de TIRAR carta: no PC tira-se arrastando, e arrastar
+// não funciona com o dedo. Olhado com o `carddetail.js` de verdade a 412px.
+
+t('no celular, tocar numa carta do deck OU do pool abre o popup', () => {
+  const deckClick = BUILDER.slice(BUILDER.indexOf('function renderDeck('), BUILDER.indexOf('function renderPool('));
+  const poolClick = BUILDER.slice(BUILDER.indexOf('function renderPool('), BUILDER.indexOf('function addCard('));
+  for (const [onde, trecho] of [['deck', deckClick], ['pool', poolClick]]) {
+    assert.match(trecho, /if \(popupNoToque\(\)\) return void abrirCartaNoDeck\(/, `o toque no ${onde} não abre o popup`);
+  }
+  // só no deck do JOGADOR: o modo NPC (admin) continua com o clique do PC
+  assert.match(BUILDER, /const popupNoToque = \(\) => NO_CELULAR\.matches && !npcMode;/);
+});
+
+t('a largura do "celular" é a MESMA no JS e no CSS', () => {
+  const js = Number(/matchMedia\('\(max-width: (\d+)px\)'\)/.exec(BUILDER)?.[1]);
+  const css = Number(/@media \(max-width: (\d+)px\)/.exec(CSS)?.[1]);
+  assert.ok(js && css, `js=${js} css=${css}`);
+  assert.equal(js, css, 'uma faixa de tela teria o layout do celular com o clique do PC');
+});
+
+t('[+ Adicionar] e [− Remover] põem e tiram UMA cópia, e apagam no limite', () => {
+  const ini = BUILDER.indexOf('function abrirCartaNoDeck(');
+  const popup = BUILDER.slice(ini, BUILDER.indexOf('\n}', ini));
+  assert.match(popup, /rotulo: '\+ Adicionar'[\s\S]*?pode: \(\) => deck\.copies\(id\) < availableCopies\(id\), faz: \(\) => addCard\(c\)/);
+  assert.match(popup, /rotulo: '− Remover'[\s\S]*?pode: \(\) => deck\.copies\(id\) > 0, faz: \(\) => removerUma\(id\)/);
+  // tira de onde a carta ESTÁ — uma Fusão mora no Extra
+  const r = BUILDER.slice(BUILDER.indexOf('function removerUma('));
+  assert.match(r, /const zona = deck\.main\.includes\(id\) \? 'main' : 'extra';/);
+  assert.match(r, /deck\.remove\(id, zona\)/);
+});
+
+t('a janela de detalhe de sempre não muda: sem ações, sem botões', () => {
+  const cd = ler('js/carddetail.js');
+  assert.match(cd, /caixa\.hidden = !acoes\.length;/);
+  assert.match(cd, /export async function showCardDetail\(id, opcoes = \{\}\)/);
+  // o `[hidden]` da caixa de ações precisa do guarda (display das regras)
+  assert.match(cd, /#card-dlg \.acoes\[hidden\] \{ display: none; \}/);
+  // e a recusa aparece NA janela: o toast da tela fica atrás do <dialog> modal
+  assert.match(cd, /aviso\.textContent = typeof msg === 'string' \? msg : '';/);
+  assert.match(BUILDER, /function addCard\(c\)[\s\S]*?return msg;/);
+});
+
 console.log(`\n  ${pass} passaram, ${fail} falharam`);
 process.exit(fail === 0 ? 0 : 1);

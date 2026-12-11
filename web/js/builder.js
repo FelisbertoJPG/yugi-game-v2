@@ -1536,6 +1536,21 @@ function refreshDeckSelect() {
   $('btn-delete').disabled = deckIndex === null;
 }
 
+/**
+ * Põe cada carta na zona dela num deck que chegou PRONTO (aberto, importado, de
+ * NPC) e avisa. O arrasto só reordena DENTRO da zona (`accepts`), então a fusão
+ * que chegasse no Main não tinha como sair de lá — foi o Deck Estrutural do
+ * Gaia (11/12/2026). Fica como alteração por salvar: quem grava é o jogador.
+ */
+function consertarZonas() {
+  const movidas = deck.arrumarZonas(brief);
+  if (!movidas.length) return;
+  markDirty();
+  const nomes = [...new Set(movidas)].map((id) => brief(id)?.name ?? id);
+  toast(`${nomes.slice(0, 2).join(', ')}${nomes.length > 2 ? ` e mais ${nomes.length - 2}` : ''}`
+      + ' estava na zona errada — corrigido. Salve o deck para guardar.');
+}
+
 function loadDeck(i) {
   const decks = listDecks();
   if (!decks[i]) return;
@@ -1546,6 +1561,7 @@ function loadDeck(i) {
   // [Usar] de Meus Decks (`decks.html`) e do Inventário.
   $('deck-name').value = deck.name;
   markDirty(false);
+  consertarZonas();
   refreshDeckSelect();
   refresh();
 }
@@ -1687,6 +1703,7 @@ $('btn-import').onclick = async () => {
   deckIndex = null;
   $('deck-name').value = deck.name;
   markDirty();
+  consertarZonas();
   refresh();
   toast(`importado: Main ${deck.main.length}, Extra ${deck.extra.length}`);
 };
@@ -1934,6 +1951,7 @@ if (npc) {
 
   enterNpcModeUI();
   markDirty(false);
+  consertarZonas();
 } else {
   // carrega o deck pedido em `?deck=<i>` (o Inventário abre por aqui) ou o ativo
   const active = getActiveIndex();

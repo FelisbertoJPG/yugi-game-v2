@@ -13,6 +13,8 @@
  *     aparecer UR na Loja e ser vendida como N no Inventário, cada tela
  *     "certa" pela sua conta.
  */
+import { readFileSync } from 'node:fs';
+import { Deck, isExtraDeck } from './deck.js';
 import { paraYdk, deYdk, gavetasDoDeck, totalDoDeck, gavetasVazias, RARIDADES,
          raridadesDosEstruturais } from './ydk.js';
 
@@ -32,8 +34,8 @@ eq(deYdk('#created by x\n#main\n100\n100\n200\n#extra\n!side\n'),
    { 100: 2, 200: 1 },
    'conta as copias do main');
 eq(deYdk('#created by x\n#main\n100\n#extra\n999\n!side\n888\n'),
-   { 100: 1 },
-   'o EXTRA e o SIDE ficam de fora — misturar inflaria a lista da Loja');
+   { 100: 1, 999: 1 },
+   'o EXTRA entra (o servidor o credita na compra); o SIDE fica de fora');
 eq(deYdk('100\n100\n'), { 100: 2 },
    'sem cabecalho nenhum, assume main (e o que um .ydk cru tem)');
 eq(deYdk('#main\r\n100\r\n100\r\n'), { 100: 2 },
@@ -47,9 +49,47 @@ eq(deYdk(null), {}, 'sem texto nenhum, deck vazio (nao estoura)');
 
 console.log('\n=== ida e volta ===');
 const q = { 100: 3, 200: 2, 300: 1 };
-eq(deYdk(paraYdk(q)), q, 'paraYdk -> deYdk devolve as mesmas quantidades');
-t(paraYdk(q).includes('#main') && paraYdk(q).includes('!side'),
+const soMain = () => false;
+eq(deYdk(paraYdk(q, soMain)), q, 'paraYdk -> deYdk devolve as mesmas quantidades');
+t(paraYdk(q, soMain).includes('#main') && paraYdk(q, soMain).includes('!side'),
   'o texto gerado tem os marcadores que qualquer parser de ydk espera');
+
+// O relato (11/12/2026): *"o deck que eu comprei do gaia botou uma copia da
+// fusão no main deck"*. O paraYdk punha TUDO em #main, e o estrutural foi
+// vendido assim. Lido pelo mesmo Deck.fromYdk que o jogador usa.
+console.log('\n=== Main x Extra: a fusao do Gaia ===');
+{
+  const FUSAO = 66889139, CAVALEIRO = 6368038;
+  const cartas = { [FUSAO]: { tl: 'Fusion Monster' }, [CAVALEIRO]: { tl: 'Normal Monster' } };
+  const ehExtra = (id) => isExtraDeck(cartas[id]);
+  const gaia = { [CAVALEIRO]: 3, [FUSAO]: 1 };
+  const lido = Deck.fromYdk(paraYdk(gaia, ehExtra));
+  eq([lido.main, lido.extra], [[CAVALEIRO, CAVALEIRO, CAVALEIRO], [FUSAO]],
+     'a fusao sai em #extra, e o resto em #main');
+  eq(deYdk(paraYdk(gaia, ehExtra)), gaia,
+     'abrir e publicar de novo no editor nao apaga a fusao');
+  eq(totalDoDeck(deYdk(paraYdk(gaia, ehExtra))), 4,
+     'a Loja lista as 4 cartas, as mesmas que a compra credita');
+
+  // CONTROLE: o que o paraYdk antigo escrevia, e que o teste tem de acusar.
+  const antigo = `#created by x\n#main\n${CAVALEIRO}\n${FUSAO}\n#extra\n!side\n`;
+  t(Deck.fromYdk(antigo).main.includes(FUSAO), 'CONTROLE: o texto antigo punha a fusao no Main');
+
+  let recusou = false;
+  try { paraYdk(gaia); } catch { recusou = true; }
+  t(recusou, 'sem dizer quem e de Extra ele RECUSA, em vez de jogar tudo no Main');
+
+  // A tela liga a regra de verdade, e nao uma copia.
+  const tela = readFileSync(new URL('../estrutural.html', import.meta.url), 'utf8');
+  t(/const ehExtra = \(id\) => isExtraDeck\(db\?\.brief\(id\)\)/.test(tela)
+    && /paraYdk\(quantidades, ehExtra\)/.test(tela),
+    'o editor de Deck Estrutural publica com a regra do deck.js');
+  t(tela.indexOf('!db?.brief(id)') > 0 && tela.indexOf('!db?.brief(id)') < tela.indexOf('paraYdk(quantidades, ehExtra)'),
+    'carta que o indice nao conhece barra a publicacao ANTES de gerar o .ydk');
+  const builder = readFileSync(new URL('./builder.js', import.meta.url), 'utf8');
+  t((builder.match(/consertarZonas\(\);/g) ?? []).length === 3,
+    'o Deck Builder arruma as zonas nos tres jeitos de um deck chegar pronto (abrir, importar, NPC)');
+}
 
 console.log('\n=== total ===');
 t(totalDoDeck(q) === 6, 'totalDoDeck soma as copias, nao as cartas distintas');
@@ -77,7 +117,7 @@ eq(gavetasDoDeck(null), gavetasVazias(),
    'sem deck nenhum, gavetas vazias (nao estoura)');
 
 console.log('\n=== nenhuma carta se perde entre o .ydk e as gavetas ===');
-const grande = deYdk(paraYdk({ 100: 3, 200: 3, 300: 2, 400: 1 }));
+const grande = deYdk(paraYdk({ 100: 3, 200: 3, 300: 2, 400: 1 }, soMain));
 const pool = gavetasDoDeck(grande, { 300: 'R' }, (id) => (String(id) === '100' ? 'UR' : null));
 t(RARIDADES.reduce((n, r) => n + pool[r].length, 0) === Object.keys(grande).length,
   'toda carta distinta do deck aparece em exatamente uma gaveta');

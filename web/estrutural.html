@@ -111,7 +111,8 @@
 <div class="workspace">
   <div class="col deck">
     <div class="sec-head">
-      DECK · <span class="n" id="conta">0</span> / 40–60
+      MAIN · <span class="n" id="conta">0</span> / 40–60
+      · EXTRA · <span class="n" id="conta-extra">0</span> / 15
       <span class="spacer"></span>
       <span style="font-size:10px">clique = tirar uma cópia · segurar = ver o efeito</span>
     </div>
@@ -199,8 +200,10 @@ import { ordenarPool } from './js/poolordem.js';
 import { montarFiltro } from './js/filtropainel.js';
 import {
   listarEstruturais, salvarEstrutural, apagarEstrutural,
-  validarYdk, paraYdk, deYdk, travadaPorBooster,
+  validarYdk, paraYdk, deYdk, porZona, travadaPorBooster,
 } from './js/estruturais.js';
+// Main ou Extra: a MESMA regra do Deck Builder.
+import { isExtraDeck, RULES } from './js/deck.js';
 // Segurar a carta abre o efeito dela — o mesmo gesto e a mesma janela do
 // Booster Builder e do Deck Builder. Sem isto, montar um estrutural obrigava a
 // decorar o que cada carta faz.
@@ -238,6 +241,8 @@ let idAtual = null;     // id do estrutural em edição (null = novo)
 
 const nomeDe = (id) => db?.brief(id)?.name ?? String(id);
 const total = () => Object.values(quantidades).reduce((a, b) => a + b, 0);
+/** Fusão, Sincro, Xyz e Link vão para o Extra Deck — no `.ydk` e na contagem. */
+const ehExtra = (id) => isExtraDeck(db?.brief(id));
 
 function msg(texto, tipo = '') {
   $('msg').textContent = texto;
@@ -259,12 +264,19 @@ const daRaridade = (r) => Object.keys(quantidades).filter((id) => raridadeDe(id)
  * está balanceando.
  */
 function pintarDeck() {
-  const n = total();
+  // As duas zonas contam SEPARADAS, como no servidor (`validar_deck_estrutural`):
+  // uma fusão não ajuda a fechar as 40 do Main.
+  const zonas = porZona(quantidades, ehExtra);
+  const n = zonas.main.length, nExtra = zonas.extra.length;
+  const mainOk = n >= MIN_DECK && n <= RULES.MAIN_MAX;
+  const extraOk = nExtra <= RULES.EXTRA_MAX;
   $('conta').textContent = n;
-  $('conta').className = 'n ' + (n >= MIN_DECK && n <= 60 ? 'ok' : 'ruim');
+  $('conta').className = 'n ' + (mainOk ? 'ok' : 'ruim');
+  $('conta-extra').textContent = nExtra;
+  $('conta-extra').className = 'n ' + (extraOk ? 'ok' : 'ruim');
 
   // O deck é VENDIDO: publicar com menos de 40 entregaria algo injogável.
-  $('btn-salvar').disabled = n < MIN_DECK || n > 60;
+  $('btn-salvar').disabled = !mainOk || !extraOk;
 
   const wrap = document.createDocumentFragment();
   for (const r of RARITIES) {
@@ -671,7 +683,14 @@ $('btn-salvar').onclick = async () => {
   const nome = $('nome').value.trim();
   if (!nome) return void msg('dê um nome ao deck', 'erro');
 
-  const ydk = paraYdk(quantidades);
+  // Sem conhecer a carta não dá para saber a zona dela, e ela cairia no Main
+  // calada. Acontece quando as do Card Builder não carregaram (rede).
+  const mudas = Object.keys(quantidades).filter((id) => !db?.brief(id));
+  if (mudas.length) {
+    return void msg(`não publicou — não reconheço ${mudas.length} carta(s) (${mudas.slice(0, 3).join(', ')}). `
+                  + 'Recarregue a página e abra o deck de novo.', 'erro');
+  }
+  const ydk = paraYdk(quantidades, ehExtra);
 
   // Valida NO SERVIDOR, com a mesma função que a compra usa — validar só aqui
   // deixaria a tela e o banco discordando justo na publicação.

@@ -96,6 +96,34 @@ export class Deck {
     return before !== this[zone].length;
   }
 
+  /**
+   * Põe cada carta na zona DELA — a fusão que veio no Main vai para o Extra, o
+   * monstro comum que veio no Extra volta para o Main. Devolve os ids movidos.
+   *
+   * `add()` já roteia certo; isto é para o deck que chega PRONTO (um Deck
+   * Estrutural comprado, um `.ydk` de fora). No editor a carta na zona errada
+   * não tinha conserto: o arrasto só reordena dentro da mesma zona.
+   *
+   * `cartaDe(id)` devolve a carta do índice. A que o índice não conhece FICA
+   * onde está: sem saber o tipo, "não é de Extra" seria um palpite, e tiraria do
+   * Extra justamente a carta nova que a rede não trouxe.
+   */
+  arrumarZonas(cartaDe) {
+    const movidas = [];
+    for (const [de, para] of [['main', 'extra'], ['extra', 'main']]) {
+      const fora = (id) => {
+        const c = cartaDe(id);
+        return !!c && isExtraDeck(c) === (para === 'extra');
+      };
+      const vao = this[de].filter(fora);
+      if (!vao.length) continue;
+      this[de] = this[de].filter((id) => !fora(id));
+      this[para].push(...vao);
+      movidas.push(...vao);
+    }
+    return movidas;
+  }
+
   /** Agrupa uma zona em [{id, count}], preservando a ordem de inserção. */
   grouped(zone) {
     const seen = new Map();

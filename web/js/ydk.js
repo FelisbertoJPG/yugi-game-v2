@@ -16,16 +16,40 @@ export const RARIDADES = ['UR', 'SR', 'R', 'N'];
 /** `{ UR: [], SR: [], R: [], N: [] }`. */
 export const gavetasVazias = () => ({ UR: [], SR: [], R: [], N: [] });
 
-/** `{ [id]: quantidade }` → texto .ydk (só main; estrutural não usa extra/side hoje). */
-export function paraYdk(quantidades, { criadoPor = 'classic duels' } = {}) {
-  const linhas = [`#created by ${criadoPor}`, '#main'];
-  for (const [id, n] of Object.entries(quantidades))
-    for (let i = 0; i < n; i++) linhas.push(String(id));
-  linhas.push('#extra', '!side', '');
-  return linhas.join('\n');
+/**
+ * Reparte `{ [id]: quantidade }` entre o Main e o Extra: `{ main: [], extra: [] }`,
+ * com uma entrada por cópia.
+ *
+ * `ehExtra(id)` é OBRIGATÓRIO (a regra é `isExtraDeck`, de `deck.js`; quem chama
+ * a liga ao índice de cartas). Um padrão "nenhuma é" seria o defeito de
+ * 11/12/2026 de volta, e calado: o `paraYdk` punha tudo em `#main`, o Deck
+ * Estrutural do Gaia foi vendido com a Gaia the Dragon Champion no Main, e o
+ * Deck Builder não deixa arrastar entre as duas zonas.
+ */
+export function porZona(quantidades, ehExtra) {
+  if (typeof ehExtra !== 'function') throw new TypeError('porZona: falta dizer quais cartas são de Extra Deck');
+  const z = { main: [], extra: [] };
+  for (const [id, n] of Object.entries(quantidades ?? {})) {
+    const zona = ehExtra(Number(id)) ? z.extra : z.main;
+    for (let i = 0; i < n; i++) zona.push(String(id));
+  }
+  return z;
 }
 
-/** O inverso: texto .ydk → `{ [id]: quantidade }` do main. */
+/** `{ [id]: quantidade }` → texto .ydk, com cada carta na zona dela. Sem side. */
+export function paraYdk(quantidades, ehExtra, { criadoPor = 'classic duels' } = {}) {
+  const { main, extra } = porZona(quantidades, ehExtra);
+  return [`#created by ${criadoPor}`, '#main', ...main, '#extra', ...extra, '!side', ''].join('\n');
+}
+
+/**
+ * O inverso: texto .ydk → `{ [id]: quantidade }` do deck INTEIRO, Main + Extra.
+ *
+ * O Extra entra porque ele faz parte do que se compra (o servidor credita as
+ * duas zonas) e do que se edita: deixá-lo de fora sumiria com a fusão na lista
+ * da Loja e a APAGARIA no salvamento seguinte do editor. O side fica de fora —
+ * o jogo não tem side deck.
+ */
 export function deYdk(ydk) {
   const out = {};
   let secao = 'main';
@@ -36,7 +60,7 @@ export function deYdk(ydk) {
     if (/^!side/i.test(l))  { secao = 'side';  continue; }
     if (/^#main/i.test(l))  { secao = 'main';  continue; }
     if (l.startsWith('#') || l.startsWith('!')) continue;
-    if (secao !== 'main' || !/^\d{1,10}$/.test(l)) continue;
+    if (secao === 'side' || !/^\d{1,10}$/.test(l)) continue;
     out[l] = (out[l] ?? 0) + 1;
   }
   return out;

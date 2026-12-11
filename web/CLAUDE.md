@@ -22,7 +22,13 @@ de duelo, o Supabase e o Release estão em **`duel-server/CLAUDE.md`**.
 ## Comandos
 
 ```bash
-node web/js/deck.test.mjs    # 33 testes das regras de construção de deck
+node web/js/deck.test.mjs    # 38 testes das regras de construção de deck — e do
+                             # `arrumarZonas` (11/12/2026): o deck que chega
+                             # PRONTO (estrutural comprado, .ydk importado, NPC)
+                             # com carta na zona errada é arrumado ao abrir no
+                             # Deck Builder, porque o arrasto só reordena DENTRO
+                             # da zona e a fusão no Main não tinha como sair.
+                             # Carta que o índice não conhece fica onde está
 node web/js/banlist.test.mjs # 29 testes da banlist (Ponto/Banlist/Lista compartilhada)
                              # e da FRASE do problema (`textoDoProblema`), que
                              # agora tem DOIS leitores: o Deck Builder, que
@@ -528,7 +534,7 @@ node web/js/pacote.test.mjs  # 19 testes da CHANCE que a Loja promete em cada
                              # daria 3,8% onde o sorteio da' 4,2%: a tela
                              # prometeria o que o servidor nao cumpre, e nada
                              # acusaria
-node web/js/ydk.test.mjs     # 35 testes do formato .ydk e das gavetas de um
+node web/js/ydk.test.mjs     # 43 testes do formato .ydk e das gavetas de um
                              # DECK (o "ver as cartas" de um Deck Estrutural na
                              # Loja). Ler o .ydk errado nao da' erro nenhum:
                              # devolve um deck com cartas a menos, ou com o
@@ -539,7 +545,21 @@ node web/js/ydk.test.mjs     # 35 testes do formato .ydk e das gavetas de um
                              # o BOOSTER vence, o mapa do proprio estrutural
                              # entra depois, o resto e' N — inverte-la faria a
                              # carta aparecer UR na Loja e ser vendida como N
-                             # no Inventario, cada tela certa pela sua conta
+                             # no Inventario, cada tela certa pela sua conta.
+                             # E o MAIN x EXTRA do Deck Estrutural (11/12/2026).
+                             # O relato: *"o deck que eu comprei do gaia botou
+                             # uma copia da fusao no main deck… nao consigo
+                             # arrastar ele pro extra"*. O `paraYdk` punha TUDO
+                             # em `#main` e a compra copia o .ydk como esta'.
+                             # Erra CALADO nas duas pontas: o servidor nao tem
+                             # o banco de cartas e aceita a fusao no Main; e o
+                             # `deYdk` ignorava o `#extra`, entao consertar so'
+                             # a escrita APAGARIA a fusao no salvamento
+                             # seguinte. Hoje `paraYdk` EXIGE o `ehExtra` (a
+                             # regra e' `isExtraDeck`, de deck.js) e recusa sem
+                             # ele. Corrigir um estrutural ja' vendido e' so'
+                             # republicar: o gatilho da 0025 troca a copia de
+                             # quem nao customizou
 node web/js/pendencias.test.mjs # 23 testes da fila do que ainda não subiu para a
                              # nuvem (uma pendência por chave, sempre a mais nova;
                              # sai quando o BANCO aceita — o disco não conta)

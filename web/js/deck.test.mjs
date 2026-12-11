@@ -156,6 +156,45 @@ t('ignora lixo e linhas vazias', () => {
   assert.deepEqual(d.main, [123]);
 });
 
+// O relato (11/12/2026): *"o deck que eu comprei do gaia botou uma copia da
+// fusão no main deck, quando vou editar… não consigo arrastar ele pro extra"*.
+console.log('\n=== carta na zona errada (arrumarZonas) ===');
+{
+  const CARTAS = new Map([
+    [66889139, { tl: 'Fusion Monster' }],          // Gaia the Dragon Champion
+    [6368038, { tl: 'Normal Monster' }],           // Gaia The Fierce Knight
+    [44508094, { tl: 'Synchro/Effect Monster' }],  // Stardust Dragon
+  ]);
+  const cartaDe = (id) => CARTAS.get(id) ?? null;
+  t('a fusão que veio no Main vai para o Extra, e o resto não se mexe', () => {
+    const d = new Deck({ main: [6368038, 66889139, 6368038], extra: [44508094] });
+    assert.deepEqual(d.arrumarZonas(cartaDe), [66889139]);
+    assert.deepEqual(d.main, [6368038, 6368038]);
+    assert.deepEqual(d.extra, [44508094, 66889139]);
+  });
+  t('o contrário também: monstro comum no Extra volta para o Main', () => {
+    const d = new Deck({ main: [], extra: [6368038, 44508094] });
+    assert.deepEqual(d.arrumarZonas(cartaDe), [6368038]);
+    assert.deepEqual([d.main, d.extra], [[6368038], [44508094]]);
+  });
+  t('nenhuma cópia se perde nem se multiplica', () => {
+    const d = new Deck({ main: [66889139, 6368038, 66889139, 66889139], extra: [] });
+    const antes = [...d.main, ...d.extra].sort();
+    d.arrumarZonas(cartaDe);
+    assert.deepEqual([...d.main, ...d.extra].sort(), antes);
+  });
+  t('deck certo não muda e não diz que mudou (não suja o deck à toa)', () => {
+    const d = new Deck({ main: [6368038], extra: [66889139] });
+    assert.deepEqual(d.arrumarZonas(cartaDe), []);
+    assert.deepEqual([d.main, d.extra], [[6368038], [66889139]]);
+  });
+  t('carta que o índice não conhece FICA onde está, nas duas zonas', () => {
+    const d = new Deck({ main: [950000001], extra: [950000011] });
+    assert.deepEqual(d.arrumarZonas(cartaDe), []);
+    assert.deepEqual([d.main, d.extra], [[950000001], [950000011]]);
+  });
+}
+
 console.log('\n=== metadados no .ydk (decks de NPC no projeto) ===');
 t('grava e recupera os metadados', () => {
   const d = new Deck({ name: 'Yugi Chaos', main: [1], extra: [] });

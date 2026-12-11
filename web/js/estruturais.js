@@ -18,7 +18,7 @@ import { req, sessao } from './supabase.js';
 // O formato `.ydk` mora em `ydk.js`: sem `supabase.js` por perto ele é
 // importável no Node e tem teste (`ydk.test.mjs`). Reexportado aqui para
 // quem já pedia `paraYdk`/`deYdk` a este módulo continuar funcionando.
-export { paraYdk, deYdk, gavetasDoDeck, totalDoDeck } from './ydk.js';
+export { paraYdk, deYdk, porZona, gavetasDoDeck, totalDoDeck } from './ydk.js';
 
 /**
  * O mesmo que {@link listarEstruturais}, mas dizendo se a leitura

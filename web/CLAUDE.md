@@ -862,6 +862,31 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
+node web/js/pages.test.mjs   # 13 testes do SITE DA URL (10/12/2026, F2 do
+                             # SAIR-DO-EXE.md): o GitHub Pages serve uma CÓPIA
+                             # de parte do repositório, montada por
+                             # `tools/pages/montar-site.mjs` (lista BRANCA) e
+                             # publicada pela Action `.github/workflows/pages.yml`.
+                             # Erra CALADO e só na URL — no `.exe` o repositório
+                             # inteiro está atrás da página: arquivo que o
+                             # front usa e o montador não copia é 404 (e um
+                             # import 404 mata a tela inteira); caminho copiado
+                             # que o `paths:` da Action não observa não
+                             # republica, e o site fica velho. A conferência que
+                             # vale é a do PRÓPRIO montador (`conferir`, que a
+                             # Action roda antes de publicar): todo caminho que
+                             # SAI de `web/`, resolvido com a base que o
+                             # navegador usa, cai num arquivo do site, e a pasta
+                             # do `YgoDB.load` tem o que ele busca, LIDO do
+                             # `ygodb.js`. Cada recusa tem o caso ruim provado
+                             # (sem `ygo-data/src`, sem um JSON do `YgoDB`, Lua,
+                             # segredo ou teste no site, a raiz sem
+                             # redirecionamento). Cruza ainda as pontas que se
+                             # encontram: a origem do site está no CORS da ARENA
+                             # (lido do C#) e o `ARENA_PADRAO` é o serviço do
+                             # `render.yaml`. Página nova em `web/` não precisa
+                             # de nada — a pasta vai inteira; arquivo novo FORA
+                             # dela entra no `PUBLICADO` do montador
 node web/js/hospedagem.test.mjs # 13 testes de ONDE o jogo está rodando
                              # (`hospedagem.js`, 10/12/2026 — ver
                              # SAIR-DO-EXE.md). O mesmo HTML abre do `.exe`/

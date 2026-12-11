@@ -1,0 +1,69 @@
+# O FRONT NA URL (SAIR-DO-EXE.md, F2). A cada push na main que mexa no que o
+# navegador usa, monta o site (tools/pages/montar-site.mjs), CONFERE, e o publica
+# no GitHub Pages:
+#
+#   https://felisbertojpg.github.io/yugi-game-v2/web/index.html
+#
+# Uma vez só, no painel: Settings → Pages → Source = "GitHub Actions". Sem isso
+# o passo de publicar falha (montar e conferir passam), e depois de ligar basta
+# rodar este workflow de novo (Actions → pages → Run workflow).
+#
+# Publica-se um ARTEFATO, não a branch: sem os 27 MB de Lua do motor, sem o
+# protótipo Unity, e sem o Jekyll — que, no "deploy from branch", some com toda
+# pasta começando com `_`.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    # Tem de cobrir TUDO que o montador copia (`PUBLICADO`), senão uma mudança
+    # ali não republica e o site fica velho, calado. `pages.test.mjs` confere.
+    paths:
+      - 'web/**'
+      - 'ygo-data/src/**'
+      - 'ygo-data/data/*.json'
+      - 'ygo-data/examples/**'
+      - 'tools/pages/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Um deploy por vez, e o que começou termina: cancelar no meio pode deixar o
+# Pages pela metade.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}web/index.html
+    steps:
+      # Só as pastas que o site usa: o resto do repositório (o Unity, os scripts
+      # do motor no duel_academy/) não entra no site e não precisa ser baixado.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            web
+            ygo-data/src
+            ygo-data/data
+            ygo-data/examples
+            tools/pages
+
+      # Monta e CONFERE: um caminho do front que não caia num arquivo do site
+      # derruba o passo, e nada é publicado.
+      - name: montar e conferir o site
+        run: node tools/pages/montar-site.mjs _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -88,6 +88,52 @@ namespace DuelServer
         static TetosDaArena _tetos = TetosDaArena.Padrao;
 
         /// <summary>
+        /// De quais PÁGINAS o navegador pode falar com a arena (`ARENA_ORIGENS`,
+        /// separadas por vírgula). O padrão é o GitHub Pages do jogo — e é só o
+        /// host: o origin não leva o caminho `/yugi-game-v2/`.
+        ///
+        /// **Não é fechadura, e não tenta ser.** Quem decide quem joga o quê é o
+        /// token e o banco, e um `curl` ignora CORS. O que isto barra é OUTRA
+        /// PÁGINA usando a arena pelo navegador de quem a visita — um clone do
+        /// jogo pendurado no nosso servidor grátis, gastando as horas dele (que
+        /// são da CONTA do Render, divididas com o MMO). `*` libera geral, para
+        /// testar de outro endereço.
+        /// </summary>
+        internal static readonly string[] ORIGENS_PADRAO = { "https://felisbertojpg.github.io" };
+        static string[] _origens = ORIGENS_PADRAO;
+
+        /// <summary>
+        /// `ARENA_ORIGENS` lida. Vazia cai no padrão; a barra do fim sai, porque o
+        /// navegador nunca a manda e `https://x.github.io/` não casaria com nada.
+        /// A lista SUBSTITUI o padrão — somar faria o padrão impossível de tirar.
+        /// </summary>
+        internal static string[] LerOrigens(string valor)
+        {
+            if (string.IsNullOrWhiteSpace(valor)) return ORIGENS_PADRAO;
+            var lidas = valor.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                             .Select(o => o.TrimEnd('/'))
+                             .Where(o => o.Length > 0)
+                             .ToArray();
+            return lidas.Length > 0 ? lidas : ORIGENS_PADRAO;
+        }
+
+        /// <summary>
+        /// O `Access-Control-Allow-Origin` desta requisição, ou null — e null é
+        /// SEM cabeçalho, que é o navegador barrando a página. Devolve a origem
+        /// que pediu, nunca a lista: o cabeçalho aceita um valor só. A comparação
+        /// é da origem INTEIRA — por prefixo, `https://felisbertojpg.github.io.outro.com`
+        /// passaria.
+        /// </summary>
+        internal static string OrigemPermitida(string origem, IReadOnlyList<string> permitidas)
+        {
+            if (permitidas.Contains("*")) return "*";
+            if (string.IsNullOrEmpty(origem)) return null;
+            foreach (var p in permitidas)
+                if (string.Equals(p, origem, StringComparison.OrdinalIgnoreCase)) return origem;
+            return null;
+        }
+
+        /// <summary>
         /// Jogadas que passaram do prazo e AINDA estão rodando (uma carta em laço
         /// infinito no Lua). Não há como parar uma thread presa dentro do ocgcore;
         /// o que dá para fazer é contá-las e, no teto, avisar o host (`/health`).
@@ -100,12 +146,14 @@ namespace DuelServer
         const int TENTATIVAS_DO_PENDENTE = 30;
 
         internal static void ConfigurarArena(string streamingAssets, IFonteDaArena fonte,
-                                             Func<string, Guid?> conferir, TetosDaArena tetos = null)
+                                             Func<string, Guid?> conferir, TetosDaArena tetos = null,
+                                             string[] origens = null)
         {
             _sa = streamingAssets;
             _fonte = fonte;
             _conferir = conferir;
             _tetos = tetos ?? TetosDaArena.Padrao;
+            _origens = origens ?? ORIGENS_PADRAO;
         }
 
         // ================================================================ o processo
@@ -117,9 +165,9 @@ namespace DuelServer
         /// diferentes não esperam um pelo outro.
         /// </summary>
         internal static int RunArena(string streamingAssets, int porta, IFonteDaArena fonte,
-                                   Func<string, Guid?> conferir, TetosDaArena tetos)
+                                   Func<string, Guid?> conferir, TetosDaArena tetos, string[] origens)
         {
-            ConfigurarArena(streamingAssets, fonte, conferir, tetos);
+            ConfigurarArena(streamingAssets, fonte, conferir, tetos, origens);
             var listener = new HttpListener();
             listener.Prefixes.Add($"http://+:{porta}/");
             try { listener.Start(); }
@@ -170,12 +218,21 @@ namespace DuelServer
             var res = ctx.Response;
             try
             {
-                // O token vai no cabeçalho, não em cookie: `*` aqui não abre porta
-                // nenhuma, e o front no GitHub Pages é outra origem.
-                res.Headers["Access-Control-Allow-Origin"] = "*";
-                res.Headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization";
-                res.Headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS";
-                res.Headers["Access-Control-Max-Age"] = "600";
+                // CORS só para as páginas do jogo (`_origens`). O token vai no
+                // cabeçalho, não em cookie, então nenhuma resposta depende de
+                // credencial do navegador. Página de fora fica SEM cabeçalho — o
+                // pedido é atendido do mesmo jeito (quem barra é o token), só que
+                // o navegador dela não lê a resposta. O `sendBeacon` do adeus é
+                // `text/plain`, sai em `no-cors` e não depende de nada disto.
+                res.Headers["Vary"] = "Origin";
+                string permitida = OrigemPermitida(req.Headers["Origin"], _origens);
+                if (permitida != null)
+                {
+                    res.Headers["Access-Control-Allow-Origin"] = permitida;
+                    res.Headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization";
+                    res.Headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS";
+                    res.Headers["Access-Control-Max-Age"] = "600";
+                }
                 if (req.HttpMethod == "OPTIONS") { res.StatusCode = 204; res.Close(); return; }
 
                 JsonElement corpo = default;
@@ -525,6 +582,8 @@ namespace DuelServer
     ///   SUPABASE_SERVICE_KEY  — a chave de SERVIÇO. Obrigatória, e só no painel do host:
     ///                           este repositório é público
     ///   ARENA_*               — os tetos (`TetosDaArena.DoAmbiente`)
+    ///   ARENA_ORIGENS         — de quais páginas o navegador fala com ela (`LerOrigens`;
+    ///                           padrão: o GitHub Pages do jogo)
     /// </summary>
     internal static class Arena
     {
@@ -555,8 +614,10 @@ namespace DuelServer
             };
 
             Log.Info($"[arena] projeto {url} — {jwks.Quantas} chave(s) publica(s) carregada(s)");
+            string[] origens = WebServer.LerOrigens(Environment.GetEnvironmentVariable("ARENA_ORIGENS"));
+            Log.Info($"[arena] paginas que falam com ela (CORS): {string.Join(", ", origens)}");
             return WebServer.RunArena(streamingAssets, porta, new FonteSupabase(url, chave), conferir,
-                                      WebServer.TetosDaArena.DoAmbiente());
+                                      WebServer.TetosDaArena.DoAmbiente(), origens);
         }
     }
 }

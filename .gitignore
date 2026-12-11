@@ -203,3 +203,7 @@ bancada-cena.html
 # 110 MB de codigo e fonte de OUTRA PESSOA, e este repositorio E' PUBLICO. O que
 # sobe fica no historico para sempre.
 ygocarder-main/
+
+# O SITE do GitHub Pages montado na mao (`node tools/pages/montar-site.mjs`).
+# Quem publica e' a Action, que monta o dela; esta copia e' so' para conferir.
+/_site/

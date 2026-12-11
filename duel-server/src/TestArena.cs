@@ -194,6 +194,33 @@ namespace DuelServer
                 Checa(WebServer.Atender(m, c, T1, Corpo(new { })).Status == 404, $"{m} {c} nao existe na arena");
             Checa(WebServer.Atender("GET", "/health", null, default).Status == 200, "CONTROLE: GET /health responde 200");
 
+            // O CORS não é fechadura (quem barra é o token): ele decide de qual
+            // PÁGINA o navegador lê a resposta. Errar para fora deixa o jogo na URL
+            // sem falar com a arena — e o sintoma é "sem conexão", não um erro.
+            Log.Info("\n-- de quais paginas o navegador fala com a arena (CORS)");
+            const string PAGES = "https://felisbertojpg.github.io";
+            var padrao = WebServer.LerOrigens(null);
+            Checa(WebServer.OrigemPermitida(PAGES, padrao) == PAGES,
+                  "o GitHub Pages do jogo: liberado, e a origem volta no cabecalho");
+            Checa(WebServer.OrigemPermitida("https://clone-do-jogo.example", padrao) == null,
+                  "outra pagina: sem cabecalho (o navegador dela nao le a resposta)");
+            Checa(WebServer.OrigemPermitida("http://localhost:8080", padrao) == null,
+                  "nem o localhost, por padrao (o Game Local tem o motor dele)");
+            Checa(WebServer.OrigemPermitida(PAGES + ".outro.example", padrao) == null,
+                  "host que so' COMECA igual: barrado (origem inteira, nunca prefixo)");
+            Checa(WebServer.OrigemPermitida(null, padrao) == null,
+                  "sem Origin (curl, o health check do host): sem cabecalho, e o pedido segue");
+            var lidas = WebServer.LerOrigens(" https://a.example/ , http://localhost:8080,, ");
+            Checa(lidas.Length == 2 && lidas[0] == "https://a.example" && lidas[1] == "http://localhost:8080",
+                  "ARENA_ORIGENS: virgulas, espacos e a barra do fim", string.Join("|", lidas));
+            Checa(WebServer.OrigemPermitida("https://a.example", lidas) == "https://a.example"
+                  && WebServer.OrigemPermitida(PAGES, lidas) == null,
+                  "a lista do ambiente SUBSTITUI o padrao (somar o tornaria impossivel de tirar)");
+            Checa(WebServer.OrigemPermitida("https://qualquer.example", WebServer.LerOrigens("*")) == "*",
+                  "`*` libera geral");
+            Checa(WebServer.LerOrigens("  ").SequenceEqual(WebServer.ORIGENS_PADRAO),
+                  "CONTROLE: vazia cai no padrao");
+
             // ------------------------------------------------- um duelo inteiro
             Log.Info("\n-- um duelo de verdade, do id ao desfecho gravado");
             var d1 = Guid.NewGuid();

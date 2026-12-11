@@ -1114,7 +1114,7 @@ respondida com `chain arg=-1` um segundo depois — quem respondeu foi o modo
 > é a única oferta vêm com spe 0 — sem ele, "0x7f pergunta" não provaria nada,
 > bastaria todo cabeçalho vir com o mesmo número.)
 `--test-arena` (a **ARENA**, 10/12/2026 — o motor num servidor público, F1 do
-`SAIR-DO-EXE.md`. 77 asserções, sem rede e sem a chave de serviço: o banco é
+`SAIR-DO-EXE.md`. 86 asserções, sem rede e sem a chave de serviço: o banco é
 uma fonte de mentira que responde o que `arena_montar_duelo` responderia e
 conta cada `arena_encerrar_duelo`; os duelos são DE VERDADE, pelo mesmo
 `WebServer.Atender` que a porta HTTP chama.
@@ -1133,6 +1133,11 @@ conta cada `arena_encerrar_duelo`; os duelos são DE VERDADE, pelo mesmo
 > com 400 `deck`, `npcDeck`, `customCards`, `fieldSpell` e `sala` — sem ler o
 > banco. Sem token ou com token ruim é 401; `/espiar`, `/shutdown`, `/__versao`,
 > `/__vivo` e arquivo do front são 404.
+> **De quais páginas** (CORS, `ARENA_ORIGENS`): o GitHub Pages do jogo volta no
+> cabeçalho; outra página, o localhost e um host que só COMEÇA igual ficam sem
+> ele; a lista do ambiente SUBSTITUI o padrão; `*` libera geral. CORS não é
+> fechadura (quem barra é o token) — o que ele impede é outra página usar a
+> arena pelo navegador de quem a visita.
 > **O duelo**: quem fica sem cartas no deck perde, sem jogada nenhuma (o NPC
 > com 5 cartas → `vitoria`; o CONTROLE é o jogador com 5 → `derrota`), gravado
 > UMA vez, a sala sai da arena e jogar depois é 404. Outra conta é 403, no
@@ -1366,8 +1371,9 @@ e `POST /respond {action,arg,args?}` → `{events:[…], question:{…}|null, en
 > `SUPABASE_SERVICE_KEY`); o fim é gravado por ela (`arena_encerrar_duelo`), e a
 > resposta da jogada que acaba traz `arena: {resultado, premio}`. Várias
 > requisições ao mesmo tempo, cada jogada com prazo (`ARENA_PRAZO_JOGADA_S`),
-> teto de salas (`ARENA_MAX_SALAS`), sala parada recolhida (`ARENA_OCIOSA_MIN`)
-> e log só na saída padrão. O Game Local continua exatamente como é: o
+> teto de salas (`ARENA_MAX_SALAS`), sala parada recolhida (`ARENA_OCIOSA_MIN`),
+> CORS só para as páginas do jogo (`ARENA_ORIGENS`, padrão o GitHub Pages) e
+> log só na saída padrão. O Game Local continua exatamente como é: o
 > `StartDuel` dele **recusa** `duelo`, e as funções do motor que a arena reusa
 > (`StartDuel`/`RespondDuel`) recebem a sala dela em vez de procurá-la pelo
 > corpo. O porquê de cada peça, e o que falta (hospedar), está no

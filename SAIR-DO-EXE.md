@@ -317,7 +317,7 @@ web de verdade.
 > **Estado em 10/12/2026: a F1 está FECHADA.** O motor está feito e testado, a
 > migration 0063 está aplicada (à mão, no SQL Editor) e o `Dockerfile` existe —
 > com a receita dele provada em Linux (abaixo). A arena roda pelo mesmo
-> `Atender` que a porta HTTP chama, e `--test-arena` (77 asserções) a prova sem
+> `Atender` que a porta HTTP chama, e `--test-arena` (86 asserções) a prova sem
 > rede. O front fala com ela desde a F2 (`duel.html`, abaixo).
 > Conferido no banco depois de aplicar: as duas RPCs só executáveis pelo
 > serviço, as 11 cartas com `motor`, os duelos antigos em `local`, e as travas
@@ -444,24 +444,60 @@ web de verdade.
 
 ### F2 — Hospedar
 
+> **Estado em 10/12/2026: o código da F2 está todo no repositório** — a imagem,
+> o `render.yaml`, a Action do Pages, o CORS e a tela. **O que falta é de
+> painel, e é do dono**: criar o serviço no Render (com a chave de serviço),
+> pôr o Pages em "GitHub Actions" e pôr a URL no Auth do Supabase. Cada item
+> abaixo diz o que é dele.
+
 - **A arena no Render grátis**, serviço `classicduels-arena` (o nome que
-  `ARENA_PADRAO` já espera), runtime Docker, num `render.yaml` como o do MMO. A
-  chave de serviço do Supabase vai como **segredo do painel** (`sync: false`),
-  nunca no repositório — **o repositório é PÚBLICO** (conferido em 10/12).
-- **O front no GitHub Pages**, publicado por uma GitHub Action
-  (`actions/deploy-pages`) a cada push na `main`, com SÓ o que o navegador usa:
-  `web/`, `ygo-data/data` sem os `scripts/`, e o punhado de `store/`, `decks/`
-  e `boards/` que o front ainda lê por HTTP. Publicar pela Action, e não "a
-  branch inteira", deixa de fora os 51 MB de Lua do motor e o resto do repo, e
-  dispensa o Jekyll (que ignora pastas começando com `_`). Endereço:
-  `https://felisbertojpg.github.io/yugi-game-v2/web/index.html`, com um
-  `index.html` na raiz do artefato redirecionando para lá.
+  `ARENA_PADRAO` já espera — `pages.test.mjs` cobra que os dois batam), runtime
+  Docker, pelo `render.yaml` da raiz. A chave de serviço do Supabase vai como
+  **segredo do painel** (`sync: false`), nunca no repositório — **o
+  repositório é PÚBLICO** (conferido em 10/12). *Painel*: New → Blueprint →
+  este repositório, e colar a `SUPABASE_SERVICE_KEY` quando ele pedir.
+- ✅ **O front no GitHub Pages**, publicado pela Action
+  `.github/workflows/pages.yml` a cada push na `main` que mexa no que o
+  navegador usa. Quem decide o que vai é **`tools/pages/montar-site.mjs`**, uma
+  LISTA BRANCA: `web/` (sem os `.test.mjs`), `ygo-data/src`, os cinco JSON que
+  o `YgoDB.load` e a busca por texto usam, e a página de demonstração da Área
+  de Teste — **382 arquivos, 34 MB**. Ficam de fora os `scripts/` e o
+  `cards.cdb` (são do motor, que na URL é a arena), e `store/`, `decks/` e
+  `boards/`: na URL o conteúdo vem do banco (`temDisco()` é falso), então eles
+  não são lidos — o plano antigo dizia o contrário, e a varredura mostrou que
+  nenhum caminho do front aponta para lá.
+  - **A montagem se CONFERE antes de publicar** (`conferir`): todo caminho que
+    o front escreve SAINDO de `web/` tem de cair num arquivo do site (resolvido
+    com a base que o navegador usa: o import contra o módulo, o `url()` contra
+    a folha, o resto contra a página), a pasta do `YgoDB.load` tem os arquivos
+    que ele busca (LIDOS do `ygodb.js`), e nada de Lua, `.cdb`, `.ydk`, teste ou
+    segredo vai junto. A Action roda a mesma conferência e **não publica** um
+    site que falhe nela — um import que dá 404 na URL mata a tela inteira,
+    calado, e no `.exe` ninguém veria.
+  - O checkout da Action é **esparso** (só as pastas que o site usa) e o
+    `paths:` dela cobre tudo que o montador copia — senão uma mudança ali não
+    republicaria e o site ficaria velho, sem erro. `pages.test.mjs` cobra as
+    duas listas contra a do montador.
+  - Endereço: `https://felisbertojpg.github.io/yugi-game-v2/web/index.html`,
+    com um `index.html` na raiz do artefato redirecionando para lá. *Painel*:
+    Settings → Pages → Source = **GitHub Actions**, e depois Actions → pages →
+    Run workflow (o primeiro push falha no passo de publicar sem isso).
 - **Supabase Auth**: a URL nova entra em *Site URL* e *Redirect URLs* — a de
   recuperar senha é `https://felisbertojpg.github.io/yugi-game-v2/web/recuperar.html`
   (o `login.html` a monta relativa à página desde a F0). Sem isso, o link de
-  "recuperar senha" do e-mail cai na Site URL.
-- **CORS da arena** só para `https://felisbertojpg.github.io` (o origin não
-  leva o caminho do projeto; hoje é `*`, porque era localhost).
+  "recuperar senha" do e-mail cai na Site URL. *Painel*: Authentication → URL
+  Configuration.
+- ✅ **CORS da arena** só para as páginas do jogo: **`ARENA_ORIGENS`**
+  (separadas por vírgula; padrão `https://felisbertojpg.github.io` — o origin
+  não leva o caminho do projeto). A origem que pediu volta no cabeçalho, com
+  `Vary: Origin`; página de fora fica SEM cabeçalho, e é o navegador dela que
+  não lê a resposta. **Não é fechadura**: quem barra é o token, e um `curl`
+  ignora CORS. O que isto impede é outra PÁGINA usar a arena pelo navegador de
+  quem a visita — um clone do jogo gastando as horas grátis, que são da conta
+  do Render e divididas com o MMO. O `sendBeacon` do adeus é `text/plain` e sai
+  em `no-cors`, então não depende disto. `--test-arena` prova a comparação (a
+  origem inteira — por prefixo, `…github.io.outro.com` passaria), a lista do
+  ambiente substituindo o padrão, e o `*`.
 - ✅ **O `duel.html` fala com a arena** quando a página veio da URL
   (`NA_ARENA = ehWeb()`); no `.exe` a constante é `false` e nada muda. As
   peças, cada uma em `web/js/arena.js` (sem DOM) e provada em
@@ -678,6 +714,11 @@ node web/js/hospedagem.test.mjs
 # a tela falando com a arena: o corpo (chaves lidas do C#), o token, o adeus,
 # o acordar e o prêmio lido do que a arena gravou
 node web/js/arena.test.mjs
+
+# o site da URL: monta, confere (a mesma conferência da Action), e cruza o
+# `paths:`/checkout da Action, a origem que a arena libera e o render.yaml
+node web/js/pages.test.mjs
+node tools/pages/montar-site.mjs _site     # monta e confere à mão
 
 # todo caminho do front é relativo e aponta para um arquivo que existe
 node web/js/caminhos.test.mjs

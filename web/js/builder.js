@@ -181,7 +181,7 @@ function toast(msg) {
 
 function markDirty(v = true) {
   dirty = v;
-  const base = npcMode ? 'salvar NPC' : 'salvar';
+  const base = npcMode ? 'salvar NPC' : 'salvar deck';
   $('btn-save').textContent = v ? `${base} *` : base;
 }
 
@@ -486,6 +486,10 @@ function enterNpcModeUI() {
   // desde o começo é o que faz o clique no pool da direita ter para onde ir.
   dropAberto = RARIDADES.find((r) => dropPool[r].length) ?? RARIDADES[0];
   $('npc-name').textContent = npcMode.name;
+  // O layout de CELULAR é só do deck do jogador (o painel do admin fica de fora
+  // por ora): o CSS dele é `body:not(.modo-npc)`.
+  document.body.classList.add('modo-npc');
+  $('btn-home').textContent = '← home';
   // o campo de nome passa a ser o nome DESTE deck do NPC (editável).
   for (const id of ['deck-select', 'btn-new', 'btn-delete']) $(id).hidden = true;
   const cover = $('npc-cover');
@@ -1483,7 +1487,9 @@ function loadDeck(i) {
   if (!decks[i]) return;
   deck = decks[i];
   deckIndex = i;
-  setActiveIndex(i);
+  // ABRIR não torna o deck ativo (11/12/2026). Antes, abrir um deck só para
+  // olhar já o mandava para o próximo duelo, calado. O deck em uso muda pelo
+  // [Usar] de Meus Decks (`decks.html`) e do Inventário.
   $('deck-name').value = deck.name;
   markDirty(false);
   refreshDeckSelect();
@@ -1510,7 +1516,9 @@ $('btn-save').onclick = () => {
         + 'Ajuste o deck e salve de novo — assim ele vale em qualquer máquina '
         + 'e nos duelos online.');
   }, { livre: gravarLivre });
-  setActiveIndex(deckIndex);
+  // Salvar também não troca o deck em uso — a não ser que não haja NENHUM: o
+  // primeiro deck de quem começa vira o deck do duelo sem precisar de um [Usar].
+  if (getActiveIndex() === null) setActiveIndex(deckIndex);
   markDirty(false);
   refreshDeckSelect();
   // O texto diferente não é enfeite: é como se sabe, olhando a tela, se o
@@ -1629,9 +1637,20 @@ $('btn-import').onclick = async () => {
   toast(`importado: Main ${deck.main.length}, Extra ${deck.extra.length}`);
 };
 
+// O jogador volta para MEUS DECKS, que é de onde ele veio (home → decks →
+// builder). O admin, no modo NPC, volta para a home como sempre.
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = 'index.html';
+  location.href = npcMode ? 'index.html' : 'decks.html';
+};
+
+// No CELULAR a barra de filtros INTEIRA (busca, famílias, filtro detalhado,
+// filtros rápidos) é um dropdown, a pedido: este botão a abre e fecha. Quem a
+// esconde é o CSS (`.col-pool:not(.filtros-abertos)`); no PC o botão nem
+// aparece e a barra fica sempre à vista.
+$('btn-filtros').onclick = () => {
+  const aberta = $('col-pool').classList.toggle('filtros-abertos');
+  $('btn-filtros').setAttribute('aria-expanded', String(aberta));
 };
 
 // Limpar deck: tira todas as cartas (Main + Extra), mas mantém o deck aberto.
@@ -1869,8 +1888,10 @@ if (npc) {
   const escolhido = pedido !== null && pedido !== '' && saved[Number(pedido)]
     ? Number(pedido)
     : (active !== null && saved[active] ? active : 0);
-  if (saved.length) loadDeck(escolhido);
-  else { $('deck-name').value = deck.name; refreshDeckSelect(); }
+  // `?novo=1` é o [+ novo deck] de Meus Decks: abre o builder com um deck vazio,
+  // em vez do ativo.
+  if (params.get('novo') === '1' || !saved.length) { $('deck-name').value = deck.name; refreshDeckSelect(); }
+  else loadDeck(escolhido);
 }
 
 // No Deck Builder "real" (Coleção), deixa claro o modo.

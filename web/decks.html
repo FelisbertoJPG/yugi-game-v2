@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meus Decks — Classic Duels</title>
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  /* MEUS DECKS (11/12/2026): a tela entre a home e o Deck Builder. Uma grade de
+     caixas de deck, como a do Master Duel, com uns três por fileira no celular
+     (`minmax(96px, 1fr)` numa tela de ~400px) e mais no PC. Clicar abre o popup
+     com [Usar][Editar][Excluir]. A regra do que ele diz mora em
+     `web/js/meusdecks.js`. */
+  body { display: block; margin: 0;
+         background: radial-gradient(ellipse at 50% 0%, #1b2438 0%, var(--bg) 60%); }
+  .pagina { width: min(920px, 100%); margin: 0 auto; padding: 14px; }
+
+  .topo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .topo h1 { margin: 0; font-size: 14px; letter-spacing: 3px; color: var(--gold); }
+  .topo .n { font-size: 10px; color: var(--dim); }
+  .topo .spacer { flex: 1; }
+
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+
+  /* A caixa: a capa do deck com duas "cartas" atrás (o box-shadow), que é o que
+     faz ler como um MAÇO e não como uma carta solta. */
+  .caixa {
+    position: relative; display: flex; flex-direction: column; gap: 7px;
+    padding: 9px 9px 8px; background: var(--panel); border: 2px solid var(--line);
+    color: var(--ink); font: inherit; text-align: center; cursor: pointer; min-width: 0;
+  }
+  .caixa:hover:not(:disabled) { border-color: var(--gold); }
+  .caixa.ativo { border-color: var(--gold); }
+  .caixa .capa {
+    aspect-ratio: 59 / 86; width: 86%; margin: 0 auto 4px;
+    background: var(--panel2) center / cover no-repeat;
+    border: 1px solid var(--line2);
+    box-shadow: 3px 3px 0 var(--line2), 6px 6px 0 var(--line);
+  }
+  .caixa .capa.vazia { background-image: url('assets/back_card.png'); }
+  .caixa .nome { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .caixa .uso {
+    position: absolute; top: 5px; left: 5px; z-index: 2;
+    font-size: 8px; letter-spacing: 1px; font-weight: bold; padding: 2px 4px;
+    background: var(--gold); color: #1a1408;
+  }
+  /* A marca de elegível: cor E símbolo — cor sozinha nunca carrega a informação. */
+  .caixa .marca {
+    position: absolute; top: 5px; right: 5px; z-index: 2;
+    width: 16px; height: 16px; border-radius: 50%; font-size: 10px; line-height: 16px;
+    font-weight: bold; color: #fff; background: var(--red);
+  }
+  .caixa .marca.ok { background: var(--green); color: var(--bg); }
+
+  .caixa.novo { border-style: dashed; justify-content: center; color: var(--dim); }
+  .caixa.novo .mais { aspect-ratio: 59 / 86; width: 86%; margin: 0 auto 4px;
+                      display: flex; align-items: center; justify-content: center;
+                      font-size: 34px; border: 1px dashed var(--line2); }
+  .caixa.novo:hover .mais { color: var(--gold); border-color: var(--gold); }
+
+  .vazio { grid-column: 1 / -1; font-size: 11px; color: var(--dim); padding: 6px 2px; }
+
+  /* ------------------------------------------------------------- o popup */
+  .fundo { display: none; position: fixed; inset: 0; z-index: 30; padding: 18px;
+           background: #060810cc; align-items: center; justify-content: center; }
+  .fundo.show { display: flex; }
+  .cartaz { width: min(420px, 96vw); background: var(--panel); border: 2px solid var(--gold); padding: 16px; }
+  .pp-topo { display: flex; gap: 14px; margin-bottom: 14px; }
+  .pp-capa { width: 74px; flex: none; aspect-ratio: 59 / 86;
+             background: var(--panel2) center / cover no-repeat; border: 1px solid var(--line2); }
+  .pp-capa.vazia { background-image: url('assets/back_card.png'); }
+  .pp-info { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pp-info h2 { margin: 0; font-size: 15px; color: var(--gold); overflow-wrap: anywhere; }
+  .pp-qtd { font-size: 11px; color: var(--ink); }
+  .pp-uso { font-size: 10px; letter-spacing: 1px; color: var(--gold); }
+  .pp-elegivel { font-size: 11px; line-height: 1.5; }
+  .pp-elegivel.ok { color: var(--green); }
+  .pp-elegivel.bad { color: var(--red); }
+  .pp-aviso { font-size: 10px; color: var(--dim); line-height: 1.5; }
+
+  .botoes { display: flex; gap: 8px; }
+  .botoes button { flex: 1; padding: 10px 6px; }
+  .confirmar { margin-top: 12px; padding: 10px; border: 1px solid var(--red);
+               font-size: 11px; line-height: 1.5; }
+  .confirmar b { color: var(--gold); }
+  .confirmar .botoes { margin-top: 10px; }
+  .confirmar .sim { border-color: var(--red); color: var(--red); }
+  .fechar { width: 100%; margin-top: 12px; padding: 8px; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="topo">
+    <button id="btn-voltar">← home</button>
+    <h1>MEUS DECKS</h1>
+    <span class="n" id="n-decks"></span>
+    <span class="spacer"></span>
+  </div>
+
+  <div class="grade" id="grade">
+    <div class="vazio">carregando seus decks…</div>
+  </div>
+</div>
+
+<!-- O popup de um deck. `.fundo` aparece pela classe `show`, e não pelo
+     `hidden` — o `display:flex` dele ganharia do atributo. -->
+<div class="fundo" id="fundo" role="dialog" aria-modal="true" aria-labelledby="pp-nome">
+  <div class="cartaz">
+    <div class="pp-topo">
+      <div class="pp-capa" id="pp-capa"></div>
+      <div class="pp-info">
+        <h2 id="pp-nome"></h2>
+        <div class="pp-qtd" id="pp-qtd"></div>
+        <div class="pp-uso" id="pp-uso" hidden>★ EM USO — é com ele que você duela</div>
+        <div class="pp-elegivel" id="pp-elegivel"></div>
+        <div class="pp-aviso" id="pp-aviso" hidden>
+          Este deck está só neste navegador. Abra-o em Editar e salve de novo
+          para ele valer na sua conta.
+        </div>
+      </div>
+    </div>
+    <div class="botoes">
+      <button id="pp-usar">usar</button>
+      <button id="pp-editar" class="btn-primary">editar</button>
+      <button id="pp-excluir" class="btn-danger">excluir</button>
+    </div>
+    <!-- Excluir pede confirmação AQUI dentro, e não num `confirm()` do navegador:
+         no celular a caixa nativa é a do sistema, sem o nome do deck à vista. -->
+    <div class="confirmar" id="pp-confirmar" hidden>
+      Excluir <b id="pp-confirmar-nome"></b>? Isso não pode ser desfeito.
+      <div class="botoes">
+        <button id="pp-sim" class="sim">sim, excluir</button>
+        <button id="pp-nao">cancelar</button>
+      </div>
+    </div>
+    <button class="fechar" id="pp-fechar">fechar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { requireLogin } from './js/auth.js';
+import { listDecks, deleteDeck, getActiveIndex, setActiveIndex, hydrateDecks } from './js/storage.js';
+import { hydrateBanlist, getBanlist } from './js/banlist.js';
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { resumoDoDeck, linhaDaQuantidade } from './js/meusdecks.js';
+
+const $ = (id) => document.getElementById(id);
+
+let toastTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// A carta do Card Builder não existe no ygoprodeck: a arte dela é a carta
+// desenhada, que vem do banco (`registrarCartasDoBuilder`).
+const customArt = new Map();
+const ART = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+
+let db = null;
+const nomeDe = (id) => db?.brief(id)?.name ?? String(id);
+
+/** O índice do deck ATIVO, como `getActiveDeck` o resolve (inválido = o primeiro). */
+function indiceAtivo(decks) {
+  const i = getActiveIndex();
+  return decks[i] ? i : 0;
+}
+
+function resumoDe(deck, i, decks) {
+  return resumoDoDeck(deck, { banlist: getBanlist(), nomeDe, ativo: i === indiceAtivo(decks) });
+}
+
+function pintarCapa(el, capa) {
+  el.classList.toggle('vazia', !capa);
+  el.style.backgroundImage = capa ? `url('${ART(capa)}')` : '';
+}
+
+function render() {
+  const decks = listDecks();
+  $('n-decks').textContent = `${decks.length} deck${decks.length === 1 ? '' : 's'}`;
+
+  const frag = document.createDocumentFragment();
+
+  // O "+": um deck novo abre o Deck Builder vazio (`?novo=1`).
+  const novo = document.createElement('button');
+  novo.className = 'caixa novo';
+  novo.title = 'montar um deck novo';
+  novo.innerHTML = '<span class="mais">+</span><span class="nome">novo deck</span>';
+  novo.onclick = () => (location.href = 'deck.html?owned=1&novo=1');
+  frag.append(novo);
+
+  decks.forEach((deck, i) => {
+    const r = resumoDe(deck, i, decks);
+    const el = document.createElement('button');
+    el.className = 'caixa' + (r.ativo ? ' ativo' : '');
+    el.innerHTML = '<span class="capa"></span><span class="nome"></span>'
+      + (r.ativo ? '<span class="uso">EM USO</span>' : '')
+      + `<span class="marca ${r.elegivel ? 'ok' : ''}">${r.elegivel ? '✓' : '!'}</span>`;
+    // textContent, nunca innerHTML: nome de deck é texto do jogador.
+    el.querySelector('.nome').textContent = r.nome;
+    el.title = r.elegivel ? `${r.nome} — elegível` : `${r.nome} — ${r.motivo}`;
+    pintarCapa(el.querySelector('.capa'), r.capa);
+    el.onclick = () => abrir(i);
+    frag.append(el);
+  });
+
+  if (!decks.length) {
+    frag.append(Object.assign(document.createElement('div'), {
+      className: 'vazio',
+      textContent: 'Você ainda não tem deck. Toque no + para montar o primeiro.',
+    }));
+  }
+  $('grade').replaceChildren(frag);
+}
+
+// ---------------------------------------------------------------- o popup
+
+let aberto = null;   // o índice do deck no popup
+
+function abrir(i) {
+  const decks = listDecks();
+  const deck = decks[i];
+  if (!deck) return;
+  aberto = i;
+  const r = resumoDe(deck, i, decks);
+
+  $('pp-nome').textContent = r.nome;
+  $('pp-qtd').textContent = linhaDaQuantidade(r);
+  $('pp-uso').hidden = !r.ativo;
+  const el = $('pp-elegivel');
+  el.className = 'pp-elegivel ' + (r.elegivel ? 'ok' : 'bad');
+  el.textContent = r.elegivel ? '✓ elegível para duelar' : `✗ não elegível — ${r.motivo}`;
+  $('pp-aviso').hidden = !r.soNoNavegador;
+  pintarCapa($('pp-capa'), r.capa);
+
+  $('pp-usar').disabled = r.ativo;
+  $('pp-usar').textContent = r.ativo ? 'em uso' : 'usar';
+  $('pp-confirmar').hidden = true;
+  $('fundo').classList.add('show');
+}
+
+function fechar() {
+  aberto = null;
+  $('fundo').classList.remove('show');
+}
+
+// USAR troca o deck ATIVO — o que vai para o duelo. É a única porta para isso
+// aqui: Editar só abre o deck, e o Deck Builder não o torna ativo ao abrir.
+$('pp-usar').onclick = () => {
+  if (aberto === null) return;
+  setActiveIndex(aberto);
+  const nome = listDecks()[aberto]?.name ?? '';
+  render();
+  abrir(aberto);
+  toast(`"${nome}" agora é o deck em uso`);
+};
+
+$('pp-editar').onclick = () => {
+  if (aberto === null) return;
+  location.href = `deck.html?owned=1&deck=${aberto}`;
+};
+
+$('pp-excluir').onclick = () => {
+  if (aberto === null) return;
+  $('pp-confirmar-nome').textContent = `"${listDecks()[aberto]?.name ?? ''}"`;
+  $('pp-confirmar').hidden = false;
+};
+$('pp-nao').onclick = () => { $('pp-confirmar').hidden = true; };
+$('pp-sim').onclick = () => {
+  if (aberto === null) return;
+  const nome = listDecks()[aberto]?.name ?? '';
+  // `deleteDeck` apaga no navegador E no banco, e reajusta o deck ativo.
+  deleteDeck(aberto);
+  fechar();
+  render();
+  toast(`"${nome}" excluído`);
+};
+
+$('pp-fechar').onclick = fechar;
+$('fundo').addEventListener('click', (e) => { if (e.target === $('fundo')) fechar(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('fundo').classList.contains('show')) fechar();
+});
+
+$('btn-voltar').onclick = () => (location.href = 'index.html');
+
+// ---------------------------------------------------------------- boot
+const username = await requireLogin();
+if (!username) throw new Error('redirecionando para login');
+
+// Os decks moram no BANCO: hidratar antes de desenhar, senão a tela mostraria
+// a cópia velha deste navegador (e outra máquina teria outra lista).
+await hydrateDecks();
+try { await hydrateBanlist(); } catch { /* sem banlist, "elegível" é só o tamanho */ }
+try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
+await registrarCartasDoBuilder(db, { arte: customArt });
+
+render();
+</script>
+<!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
+     Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
+     reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

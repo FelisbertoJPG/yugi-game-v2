@@ -862,6 +862,20 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
+node web/js/meusdecks.test.mjs # 15 testes de MEUS DECKS e do DECK BUILDER NO
+                             # CELULAR (11/12/2026). A tela nova (`decks.html`)
+                             # fica entre a home e o builder, com o popup
+                             # [Usar][Editar][Excluir]; o builder no celular
+                             # segue o do Duel Links. Erra CALADO de quatro
+                             # jeitos: "elegível" com regra DIFERENTE da porta do
+                             # duelo (o teste lê o `podeDuelar` e cobra as mesmas
+                             # duas funções); [Editar] trocando o deck em uso (o
+                             # builder fazia isso ao ABRIR e ao SALVAR); [Excluir]
+                             # apagando do banco sem a confirmação de dentro do
+                             # popup; e o CSS do celular perdendo a cascata ou
+                             # vazando para o modo NPC — toda regra do bloco
+                             # passa por `body:not(.modo-npc)`, conferida regra a
+                             # regra
 node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
                              # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
                              # a lateral vira o perfil e UMA fileira [Amigos]
@@ -1468,9 +1482,28 @@ node tools/gerar-icone.mjs   # redesenha assets/icone.ico + web/img/icone.png
 ## Arquitetura do front
 
 **`web/`** — o jogo. HTML/CSS/JS puro, ESM, sem framework nem build step. Uma
-página por tela (`index`, `deck`, `booster`, `loja`, `inventario`, `npcs`,
-`adversario`, `duel`, `teste` — Área de Teste, separada da home real) e um
-módulo por assunto em `web/js/`. Os módulos-base são `deck.js` (regras
+página por tela (`index`, `decks`, `deck`, `booster`, `loja`, `inventario`,
+`npcs`, `adversario`, `duel`, `teste` — Área de Teste, separada da home real) e
+um módulo por assunto em `web/js/`.
+
+> **MEUS DECKS (`decks.html`, 11/12/2026)** fica entre a home e o Deck Builder:
+> a grade de caixas de deck (três por fileira no celular), o [+ novo deck]
+> (`deck.html?owned=1&novo=1`) e, no toque, o popup com nome, quantidade,
+> elegível e **[Usar][Editar][Excluir]**. "Elegível" é a MESMA pergunta da porta
+> do duelo (`podeDuelar`): o tamanho e a banlist (`resumoDoDeck`, em
+> `meusdecks.js`). **O deck em uso só muda por escolha**: o [Usar] daqui e o do
+> Inventário. O Deck Builder deixou de torná-lo ativo ao ABRIR um deck e ao
+> SALVAR; antes, abrir um deck só para olhar já o mandava para o próximo duelo.
+> A exceção é não haver nenhum em uso: o primeiro deck salvo vira o do duelo.
+>
+> **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
+> `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com
+> o deck em cima (seis por fileira), a barra de busca e filtros INTEIRA num
+> dropdown (`#btn-filtros`) e o pool embaixo. Em cima só ficam [←][nome do
+> deck] e [novo][excluir deck][salvar deck]; escolher o deck é Meus Decks, e
+> importar, exportar e a auto montagem ficam no PC. **Arrastar não funciona com
+> o dedo**, e é o arrastar que TIRA carta do deck: a tela já cabe no celular,
+> mas os gestos ainda são os do mouse (F3). Os módulos-base são `deck.js` (regras
 oficiais de construção, sem DOM, testável em Node — tudo depende dele),
 `boosters.js` (raridade UR/SR/R/N), `wallet.js` (DP + coleção) e `npcs.js`. As
 artes vêm do ygoprodeck.com sob demanda — sem internet as cartas ficam em

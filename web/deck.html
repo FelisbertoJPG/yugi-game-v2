@@ -278,6 +278,56 @@
   .thumb.full .avail { color: var(--dim); }
 
   .mono-only[hidden], [hidden] { display: none !important; }
+
+  /* O botão do dropdown de filtros só existe no celular (ver abaixo). */
+  .filtros-toggle {
+    display: none; width: 100%; align-items: center; gap: 8px;
+    padding: 10px 12px; background: var(--panel); border: 0; border-bottom: 1px solid var(--line);
+    font-size: 11px; letter-spacing: 1px; color: var(--ink); text-align: left;
+  }
+  .filtros-toggle .seta { display: inline-block; color: var(--gold); transition: transform .15s; }
+
+  /* --------------------------------- o Deck Builder no CELULAR (11/12/2026)
+     Baseado no builder do Duel Links: UMA coluna que rola inteira — o deck em
+     cima, a busca e os filtros recolhidos num dropdown, e o pool embaixo. Em
+     cima só [←][nome do deck][novo][excluir deck][salvar deck]: escolher o deck
+     é a tela Meus Decks (`decks.html`), e importar, exportar e a auto montagem
+     ficam no PC.
+     Só o deck do JOGADOR (`body:not(.modo-npc)` — o modo NPC põe a classe): o
+     painel do admin fica de fora por ora.
+     Fica no FIM da folha de propósito: mesma especificidade, quem vem depois
+     ganha — escrita antes da regra do PC, ela perderia calada. */
+  @media (max-width: 880px) {
+    body:not(.modo-npc) { display: block; overflow: auto; }
+
+    body:not(.modo-npc) .topbar { gap: 8px; padding: 8px 10px; }
+    body:not(.modo-npc) .topbar h1,
+    body:not(.modo-npc) .topbar .spacer,
+    body:not(.modo-npc) #deck-select,
+    body:not(.modo-npc) #btn-auto,
+    body:not(.modo-npc) #btn-import,
+    body:not(.modo-npc) #btn-export,
+    body:not(.modo-npc) .rot-pc { display: none; }
+    /* Duas linhas: [←][nome] e, embaixo, os três botões dividindo a largura. */
+    body:not(.modo-npc) #btn-home { order: -1; }
+    /* `calc(100% - 60px)`: o nome toma a linha toda com o [←]. Com uma base
+       menor o [novo] cabia ao lado dele, e a fileira de baixo ficava com dois. */
+    body:not(.modo-npc) .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 60px); width: auto; min-width: 0; }
+    body:not(.modo-npc) #btn-new { order: 1; flex: 1 1 26%; }
+    body:not(.modo-npc) #btn-delete { order: 2; flex: 1 1 26%; }
+    body:not(.modo-npc) #btn-save { order: 3; flex: 1 1 26%; }
+
+    body:not(.modo-npc) .workspace { display: block; }
+    body:not(.modo-npc) .col.deck { border-right: 0; border-bottom: 2px solid var(--line); }
+    body:not(.modo-npc) .deck-scroll,
+    body:not(.modo-npc) .pool-scroll { overflow: visible; flex: none; }
+    /* Seis por fileira, como no Duel Links: o deck inteiro cabe em poucas telas. */
+    body:not(.modo-npc) .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+    body:not(.modo-npc) .filtros-toggle { display: flex; }
+    body:not(.modo-npc) .col-pool:not(.filtros-abertos) > .fb-barra { display: none; }
+    body:not(.modo-npc) .col-pool.filtros-abertos .filtros-toggle .seta { transform: rotate(180deg); }
+  }
 </style>
 </head>
 <body>
@@ -291,9 +341,9 @@
   <button id="btn-auto" title="monta um deck de 40 com as cartas que você tem — prioriza ATK sem tributo, leva a magia junto do Ritual e só põe Fusão que dá para invocar">⚡ auto montagem</button>
   <button id="btn-import">importar .ydk</button>
   <button id="btn-export">exportar .ydk</button>
-  <button id="btn-delete" class="btn-danger">excluir</button>
-  <button id="btn-save" class="btn-primary" title="grava no navegador E em decks/player/ — vai junto no git para outra máquina">salvar</button>
-  <button id="btn-home">← home</button>
+  <button id="btn-delete" class="btn-danger">excluir deck</button>
+  <button id="btn-save" class="btn-primary" title="grava o deck na sua conta">salvar deck</button>
+  <button id="btn-home" title="voltar para Meus Decks">← <span class="rot-pc">meus decks</span></button>
 </div>
 
 <div class="hint" id="status">carregando banco de cartas…</div>
@@ -520,7 +570,13 @@
   </div>
 
   <!-- DIREITA: o pool de cartas -->
-  <div class="col">
+  <div class="col col-pool" id="col-pool">
+    <!-- No CELULAR a barra inteira é um dropdown, e este botão a abre e fecha
+         (`builder.js`). No PC ele não aparece e a barra fica sempre à vista. -->
+    <button type="button" class="filtros-toggle" id="btn-filtros"
+            aria-expanded="false" aria-controls="filtros">
+      <span class="seta" aria-hidden="true">▾</span> BUSCA E FILTROS
+    </button>
     <!-- A barra é montada por web/js/filtropainel.js: ele acrescenta à 1ª linha
          as famílias, o [Filtro detalhado] (caixa suspensa, fechada até ser
          pedida), o 🗑 e a lupa. A 2ª linha são os filtros RÁPIDOS desta tela. -->

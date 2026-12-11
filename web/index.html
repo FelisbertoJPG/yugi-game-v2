@@ -688,7 +688,9 @@ $('eu-nome').textContent = username;
 $('btn-logout').onclick = async () => { await logout(); location.href = 'login.html'; };
 
 $('btn-shop').onclick = () => (location.href = 'loja.html');
-$('btn-deck').onclick = () => (location.href = 'deck.html?owned=1');
+// O Deck Builder passa por MEUS DECKS (11/12/2026): escolher o deck, usar,
+// editar ou excluir — e só então o builder, já com o deck certo aberto.
+$('btn-deck').onclick = () => (location.href = 'decks.html');
 $('btn-inv').onclick = () => (location.href = 'inventario.html');
 $('btn-adv').onclick = () => (location.href = 'trilha.html');
 $('btn-test').onclick = () => (location.href = 'teste.html');

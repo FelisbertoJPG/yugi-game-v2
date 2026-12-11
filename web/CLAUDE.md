@@ -876,6 +876,25 @@ node web/js/meusdecks.test.mjs # 20 testes de MEUS DECKS e do DECK BUILDER NO
                              # vazando para o modo NPC — toda regra do bloco
                              # passa por `body:not(.modo-npc)`, conferida regra a
                              # regra
+node web/js/vitrineloja.test.mjs # 17 testes da LOJA COMO VITRINE (11/12/2026):
+                             # a porta [Booster Packs][Decks Estruturais], uma
+                             # tela para cada um (`loja.html?secao=…`) com a grade
+                             # de caixas de Meus Decks, e o popup — [ver lista de
+                             # cards][abrir][abrir 10] no booster, [ver lista de
+                             # cards][comprar] no estrutural. Erra CALADO de
+                             # quatro jeitos: a CONTA das garantidas (a volta é o
+                             # RESTO do contador, o da UR passa do teto, e
+                             # `width: NaN%` não desenha nada), agora com duas
+                             # pontas — o selo da caixa e as barras do popup —
+                             # que leem a mesma função (`vitrineloja.js`); o link
+                             # da porta que a tela não reconhece, que leva de
+                             # volta à porta sem erro (o href é lido pela MESMA
+                             # `secaoDaUrl`); o popup que desliga os botões antes
+                             # de comprar e não os devolve na recusa; e a grade
+                             # COPIADA de Meus Decks em vez de dividida
+                             # (`css/vitrine.css`, cujo `url()` resolve contra a
+                             # FOLHA — o `assets/…` que valia dentro da página
+                             # vira `../assets/…`)
 node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
                              # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
                              # a lateral vira o perfil e UMA fileira [Amigos]
@@ -1496,6 +1515,22 @@ um módulo por assunto em `web/js/`.
 > SALVAR; antes, abrir um deck só para olhar já o mandava para o próximo duelo.
 > A exceção é não haver nenhum em uso: o primeiro deck salvo vira o do duelo.
 >
+> **A grade de caixas e o popup moram em `css/vitrine.css`**, dividida com a
+> LOJA: é a mesma tela pensada duas vezes. O que é de cada uma (o "elegível" de
+> um deck, as garantidas de um booster) fica no `<style>` dela.
+
+> **A LOJA (`loja.html`, 11/12/2026)** são TRÊS telas no mesmo arquivo,
+> escolhidas por `?secao=` (`secaoDaUrl`, em `vitrineloja.js`): a **porta**, com
+> os dois botões [Booster Packs] e [Decks Estruturais] (links de verdade, para o
+> voltar do celular funcionar), e uma tela para cada um, na grade de Meus Decks.
+> Tocar numa caixa abre o popup: **[ver lista de cards][abrir][abrir 10]** no
+> booster, com as duas barras das garantidas, e **[ver lista de cards][comprar]**
+> no estrutural. A lista abre POR CIMA do popup, e fechá-la volta a ele; abrir um
+> pacote fecha o popup e entrega a tela à revelação. As telas voltam à porta, a
+> porta volta à home, e qualquer `?secao=` desconhecido é a porta. A porta não
+> carrega o banco de cartas — só as capas. Antes era uma página só, com os cards
+> grandes dos boosters e os estruturais lá no fim da rolagem.
+>
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com
 > o deck em cima (seis por fileira), a barra de busca e filtros INTEIRA num
@@ -1908,7 +1943,7 @@ prêmio recém-ganho — a carta ficava quase invisível.
 
 **"Ver as cartas" de um conteúdo da Loja** (`web/js/gavetas.js` +
 `web/css/gavetas.css`). Todo booster e todo Deck Estrutural da vitrine tem um
-botão que abre a MESMA caixa da lista de drops da Trilha de Duelos: as cartas
+botão (o [ver lista de cards] do popup) que abre a MESMA caixa da lista de drops da Trilha de Duelos: as cartas
 separadas por raridade, com a chance de cada gaveta e o ✔ nas que já estão na
 Coleção, mais o "faltam N". A pergunta do jogador é a mesma nos dois lugares —
 *o que vem aqui dentro, e o que disso ainda me falta?* —, então é literalmente

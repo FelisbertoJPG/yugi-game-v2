@@ -1,7 +1,17 @@
 /**
- * Loja — compra de boosters com DP. Cada pacote custa 100 DP e revela 5 cartas
- * aleatórias (raridade pesa), que entram na Coleção do jogador. Os boosters aqui
- * são os que foram marcados com "inserir na Loja" no Booster Builder.
+ * Loja — boosters e Decks Estruturais comprados com DP. Os boosters aqui são os
+ * que foram marcados com "inserir na Loja" no Booster Builder; os estruturais,
+ * os com "na loja" no editor do Deck Estrutural.
+ *
+ * **Três telas, um arquivo** (11/12/2026). A Loja era uma página só, com os
+ * cards grandes dos boosters e, lá embaixo, os dos estruturais. Hoje ela abre
+ * na PORTA — dois botões, [Booster Packs] e [Decks Estruturais] — e cada um leva
+ * à sua tela (`loja.html?secao=…`, lido por `secaoDaUrl`). As duas telas usam a
+ * grade de caixas de Meus Decks (`css/vitrine.css`): tocar numa caixa abre o
+ * popup, com **[ver lista de cards][abrir][abrir 10]** no booster e **[ver lista
+ * de cards][comprar]** no estrutural. O que a caixa e o popup dizem (as
+ * garantidas, o selo, o "faltam N DP") sai de `vitrineloja.js`, sem DOM e com
+ * teste — as duas pontas leem a mesma conta.
  */
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
@@ -16,6 +26,7 @@ import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
 import { montarRevelacao } from './revelacao.js';
 import { listCustom } from './customcards.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
+import { ehIdDoBuilder } from './cardbuilder.js';
 import {
   getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds,
 } from './wallet.js';
@@ -24,11 +35,18 @@ import {
   listarEstruturais, jaComprados, comprarEstrutural,
 } from './estruturais.js';
 import { deYdk, gavetasDoDeck, totalDoDeck } from './ydk.js';
+import {
+  secaoDaUrl, estadoDoBooster, seloDoBooster, garantiasHtml,
+  estadoDoEstrutural, faltaDeDp,
+} from './vitrineloja.js';
 
 const priceOf = (b) => (Number.isFinite(b.price) ? b.price : DEFAULT_PRICE);
 // O tamanho do pacote vem do modulo, nao de um "5" escrito na frase.
 const PACK_SIZE_TXT = String(PACK_SIZE);
 const pityKey = (b) => b.name;   // identidade do booster para o contador "a cada 10"
+
+/** Qual das três telas: `'boosters'`, `'estruturais'` ou `null` (a porta). */
+const SECAO = secaoDaUrl(location.search);
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,7 +64,7 @@ const nameOf = (id) => db?.brief(id)?.name ?? String(id);
  * **Segurar para ler a carta** — o mesmo gesto do Deck Builder, com o mesmo
  * anel de progresso (`wireLongPress`) e a MESMA janela (`showCardDetail`).
  *
- * Vale nos DOIS lugares onde a Loja mostra carta: o "ver as cartas" de um
+ * Vale nos DOIS lugares onde a Loja mostra carta: o "ver lista de cards" de um
  * conteúdo e o pacote recém-aberto. É onde a informação decide a compra e a
  * miniatura não cabe: 68px de arte e o nome em 9px não dizem o que a carta
  * FAZ, e quem não a reconhece pelo desenho estava comprando às cegas.
@@ -71,6 +89,8 @@ function renderDP() {
   $('dp').textContent = `${getDP()} DP`;
 }
 
+const contagem = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
 let lastBought = null;   // último booster aberto (para "abrir outro")
 
 /**
@@ -87,87 +107,197 @@ let lastBought = null;   // último booster aberto (para "abrir outro")
  */
 let banlist = null;
 
+// ------------------------------------------------------------ as caixas
+function pintarCapa(el, capa) {
+  el.classList.toggle('vazia', !capa);
+  el.style.backgroundImage = capa ? `url('${ART(capa, true)}')` : '';
+}
+
+/** Uma caixa da grade. Nome e preço por `textContent`: nome é texto de quem publicou. */
+function caixa({ capa, nome, linha, linhaClasse = '', selo = null, classe = '' }) {
+  const el = document.createElement('button');
+  el.className = `caixa${classe ? ` ${classe}` : ''}`;
+  el.innerHTML = '<span class="capa"></span><span class="nome"></span><span class="preco"></span>'
+    + (selo ? `<span class="selo ${selo.classe}"></span>` : '');
+  el.querySelector('.nome').textContent = nome;
+  const preco = el.querySelector('.preco');
+  preco.textContent = linha;
+  if (linhaClasse) preco.classList.add(linhaClasse);
+  if (selo) el.querySelector('.selo').textContent = selo.texto;
+  el.title = nome;
+  pintarCapa(el.querySelector('.capa'), capa);
+  return el;
+}
+
+function vazio(texto) {
+  return Object.assign(document.createElement('div'), { className: 'vazio', innerHTML: texto });
+}
+
+/** O estado de um booster AGORA — saldo e contadores lidos na hora. */
+function estadoDe(b) {
+  return estadoDoBooster(b, {
+    dp: getDP(),
+    preco: priceOf(b),
+    abertos: getPity(pityKey(b)),
+    semUr: getUrPity(pityKey(b)),
+    cada: PITY_EVERY,
+    tetoUr: UR_PITY_PACKS,
+  });
+}
+
 function renderShop() {
   const list = listShopBoosters();
-  $('empty').hidden = list.length > 0;
-  const dp = getDP();
+  $('n-itens').textContent = contagem(list.length, 'booster', 'boosters');
   const frag = document.createDocumentFragment();
-
   for (const b of list) {
-    const el = document.createElement('div');
-    el.className = 'pack';
-    const price = priceOf(b);
-    const canBuy = dp >= price;
-    const temSR = (b.cards?.SR?.length ?? 0) > 0;
-    const opens = getPity(pityKey(b));
-    // Quantos pacotes deste booster já contam para a próxima garantia. É o
-    // RESTO, e não o total: o contador nunca zera na carteira (ele só cresce),
-    // e o que interessa na tela é a volta atual.
-    const passos = opens % PITY_EVERY;
-    const faltam = PITY_EVERY - passos;
-    const proxSR = temSR && faltam === 1;
-
-    // A BARRA existe porque o texto sozinho parecia um bug. Com 0, 20 ou 40
-    // pacotes abertos a frase era a MESMA ("faltam 20"), numa linha `.meta`
-    // igual à do preço — então abrir pacote não mudava nada visível e a
-    // sensação era a de um contador que esquece. O relato foi exatamente
-    // esse: "não lembra quantos pacotes pro pool das garantidas".
-    //
-    // O dado sempre esteve certo no banco (`carteira.pity`, por booster); o
-    // que faltava era ele APARECER progredindo.
-    const pityLinha = temSR
-      ? `<div class="pity ${proxSR ? 'pronta' : ''}">`
-        +   `<div class="pity-topo">`
-        +     `<span class="pity-rot">${proxSR ? '★ SR GARANTIDA NO PRÓXIMO!' : 'SR garantida'}</span>`
-        +     `<span class="pity-n">${passos}<i>/${PITY_EVERY}</i></span>`
-        +   `</div>`
-        +   `<div class="pity-trilho"><div class="pity-fill" style="width:${(passos / PITY_EVERY) * 100}%"></div></div>`
-        + `</div>`
-      : '';
-
-    // Progresso da UR garantida: é global (vale para todos os boosters), então
-    // a linha mostra o mesmo número em todos os cards — de propósito.
-    const temUR = (b.cards?.UR?.length ?? 0) > 0;
-    // Pacotes deste booster desde a última UR. O teto é o piso da garantia: o
-    // contador do banco pode passar de 20 (ele só zera quando uma UR sai), e
-    // sem o `min` a barra passaria de 100% de largura.
-    const semUr = Math.min(UR_PITY_PACKS, getUrPity(pityKey(b)));
-    const urPronta = temUR && semUr >= UR_PITY_PACKS - 1;
-    const urLinha = temUR
-      ? `<div class="pity ur ${urPronta ? 'pronta' : ''}">`
-        +   `<div class="pity-topo">`
-        +     `<span class="pity-rot">${urPronta ? '★★ UR GARANTIDA NO PRÓXIMO!' : 'UR garantida'}</span>`
-        +     `<span class="pity-n">${semUr}<i>/${UR_PITY_PACKS}</i></span>`
-        +   `</div>`
-        +   `<div class="pity-trilho"><div class="pity-fill" style="width:${(semUr / UR_PITY_PACKS) * 100}%"></div></div>`
-        + `</div>`
-      : '';
-    el.innerHTML =
-      `<div class="art" style="background-image:${b.coverId ? `url('${ART(b.coverId)}')` : 'none'}"></div>` +
-      `<div class="body">` +
-        `<span class="name">${escapeHtml(b.name)}</span>` +
-        `<span class="meta">${boosterSize(b)} cartas · ${price} DP</span>` +
-        pityLinha +
-        urLinha +
-        `<div class="compra">` +
-          `<button class="buy btn-primary" ${canBuy ? '' : 'disabled'}>abrir (${price} DP)</button>` +
-          `<button class="buy10" ${dp >= price * 10 ? '' : 'disabled'}>abrir 10 <b>(${price * 10} DP)</b></button>` +
-        `</div>` +
-        `<button class="ver">ver as cartas</button>` +
-      `</div>`;
-    el.querySelector('.buy').onclick = (e) => { e.currentTarget.disabled = true; buy(b, 1); };
-    // O [abrir 10] desliga os DOIS botões: são 10 pacotes numa transação só, e
-    // um segundo clique enquanto ela roda cobraria outro lote.
-    el.querySelector('.buy10').onclick = (e) => {
-      e.currentTarget.disabled = true;
-      el.querySelector('.buy').disabled = true;
-      buy(b, 10);
-    };
-    el.querySelector('.ver').onclick = () => verBooster(b);
+    const e = estadoDe(b);
+    const el = caixa({ capa: b.coverId, nome: b.name, linha: `${e.preco} DP`, selo: seloDoBooster(e) });
+    el.onclick = () => abrirPopup({ tipo: 'booster', b });
     frag.append(el);
   }
-  $('packs').replaceChildren(frag);
+  if (!list.length) {
+    frag.append(vazio('Nenhum booster na Loja ainda. Abra o <b>Booster Builder</b> '
+      + '(Área de Teste), monte um booster e clique em <b>“inserir na Loja”</b>.'));
+  }
+  $('grade-boosters').replaceChildren(frag);
 }
+
+/**
+ * Vitrine dos Decks Estruturais.
+ *
+ * Ao contrário do booster, aqui não há revelação: o servidor cobra, credita as
+ * cartas na coleção, monta o deck e devolve o nome dele. O jogador sai da Loja
+ * com o deck escolhível no PvP e no PvE, sem passar pelo Deck Builder.
+ */
+let estruturais = [];
+let comprados = new Set();
+
+async function carregarEstruturais() {
+  [estruturais, comprados] = await Promise.all([
+    listarEstruturais({ soLoja: true }),
+    jaComprados(),
+  ]);
+}
+
+function renderEstruturais() {
+  $('n-itens').textContent = contagem(estruturais.length, 'deck', 'decks');
+  const frag = document.createDocumentFragment();
+  for (const d of estruturais) {
+    const e = estadoDoEstrutural(d, { dp: getDP(), comprados });
+    const el = caixa({
+      capa: d.capa,
+      nome: d.nome,
+      linha: e.tem ? 'adquirido' : `${d.preco} DP`,
+      linhaClasse: e.tem ? 'tem' : '',
+      selo: e.tem ? { texto: '✓ SEU', classe: 'tem' } : null,
+      classe: e.tem ? 'tem' : '',
+    });
+    el.onclick = () => abrirPopup({ tipo: 'estrutural', d });
+    frag.append(el);
+  }
+  if (!estruturais.length) frag.append(vazio('Nenhum Deck Estrutural à venda ainda.'));
+  $('grade-estruturais').replaceChildren(frag);
+}
+
+// ------------------------------------------------------------- o popup
+/** O que está no popup: `{ tipo: 'booster', b }`, `{ tipo: 'estrutural', d }` ou `null`. */
+let noPopup = null;
+
+function abrirPopup(alvo) {
+  noPopup = alvo;
+  pintarPopup();
+  $('fundo').classList.add('show');
+}
+
+function fecharPopup() {
+  noPopup = null;
+  $('fundo').classList.remove('show');
+}
+
+/**
+ * Pinta o popup com o estado de AGORA. É chamado de novo depois de toda compra
+ * — a que deu certo (o saldo e as barras mudaram) e a recusada (os botões
+ * foram desligados antes de pedir, e quem os religa é esta repintura; sem ela
+ * o jogador ficaria olhando botões mortos com o saldo intacto).
+ */
+function pintarPopup() {
+  if (!noPopup) return;
+  const booster = noPopup.tipo === 'booster';
+  $('pp-booster').hidden = !booster;
+  $('pp-estrutural').hidden = booster;
+
+  if (booster) {
+    const b = noPopup.b;
+    const e = estadoDe(b);
+    $('pp-nome').textContent = b.name;
+    pintarCapa($('pp-capa'), b.coverId);
+    $('pp-meta').textContent = `${boosterSize(b)} cartas · pacote de ${PACK_SIZE_TXT} · ${e.preco} DP`;
+    $('pp-situacao').textContent = '';
+    $('pp-falta').textContent = faltaDeDp(getDP(), e.preco);
+    $('pp-garantias').innerHTML = garantiasHtml(e);
+    $('pp-abrir').textContent = `abrir · ${e.preco} DP`;
+    $('pp-abrir').disabled = !e.podeUm;
+    $('pp-abrir10').textContent = `abrir 10 · ${e.preco * 10} DP`;
+    $('pp-abrir10').disabled = !e.podeDez;
+    return;
+  }
+
+  const d = noPopup.d;
+  const e = estadoDoEstrutural(d, { dp: getDP(), comprados });
+  $('pp-nome').textContent = d.nome;
+  pintarCapa($('pp-capa'), d.capa);
+  $('pp-meta').textContent = `deck pronto · ${totalDoDeck(deYdk(d.ydk))} cartas · ${d.preco} DP`;
+  const sit = $('pp-situacao');
+  sit.textContent = e.tem ? '✓ você já tem este deck — ele está em Meus Decks' : 'entra montado nos seus decks';
+  sit.className = `pp-meta${e.tem ? ' tem' : ' dim'}`;
+  $('pp-falta').textContent = e.tem ? '' : faltaDeDp(getDP(), d.preco);
+  $('pp-garantias').innerHTML = '';
+  $('pp-comprar').textContent = e.tem ? 'adquirido' : `comprar · ${d.preco} DP`;
+  $('pp-comprar').disabled = !e.podeComprar;
+}
+
+$('pp-ver').onclick = () => {
+  if (noPopup?.tipo === 'booster') verBooster(noPopup.b);
+  else if (noPopup?.tipo === 'estrutural') verEstrutural(noPopup.d);
+};
+
+/**
+ * [abrir] e [abrir 10] desligam **o par** antes de pedir: são transações de
+ * verdade, e um segundo clique enquanto a primeira está no ar cobraria outro
+ * lote. Deu certo? O popup fecha e a revelação toma a tela (`buy`). Deu
+ * errado? O popup fica, e a repintura devolve os botões pelo saldo.
+ */
+async function comprarDoPopup(quantos) {
+  if (noPopup?.tipo !== 'booster') return;
+  const b = noPopup.b;
+  $('pp-abrir').disabled = true;
+  $('pp-abrir10').disabled = true;
+  const comprou = await buy(b, quantos).catch(() => false);
+  if (!comprou) pintarPopup();
+}
+$('pp-abrir').onclick = () => comprarDoPopup(1);
+$('pp-abrir10').onclick = () => comprarDoPopup(10);
+
+$('pp-comprar').onclick = async () => {
+  if (noPopup?.tipo !== 'estrutural') return;
+  const d = noPopup.d;
+  $('pp-comprar').disabled = true;
+  const r = await comprarEstrutural(d.id).catch((err) => ({ ok: false, error: String(err?.message ?? err) }));
+  if (!r.ok) { toast(r.error); pintarPopup(); return; }
+  toast(`"${r.deck}" foi para os seus decks — já dá para jogar com ele`);
+  renderDP();
+  await carregarEstruturais();
+  renderEstruturais();
+  // O popup FICA, agora dizendo "adquirido": é a confirmação, no lugar em que
+  // a pessoa está olhando, de que a compra valeu.
+  if (noPopup?.tipo === 'estrutural') {
+    noPopup.d = estruturais.find((x) => x.id === d.id) ?? d;
+    pintarPopup();
+  }
+};
+
+$('pp-fechar').onclick = fecharPopup;
+$('fundo').addEventListener('click', (e) => { if (e.target === $('fundo')) fecharPopup(); });
 
 /**
  * Compra um pacote.
@@ -229,62 +359,11 @@ async function buy(booster, quantos = 1) {
   });
 
   lastBought = booster;
+  fecharPopup();         // a revelação toma a tela; o popup não fica atrás dela
   renderDP();
-  renderShop();          // atualiza os botões (DP e o progresso do pity)
+  renderShop();          // o selo das caixas acompanha o saldo e as garantidas
   showReveal(booster, pulls);
   return true;
-}
-
-/**
- * Vitrine dos Decks Estruturais.
- *
- * Ao contrário do booster, aqui não há revelação: o servidor cobra, credita as
- * cartas na coleção, monta o deck e devolve o nome dele. O jogador sai da Loja
- * com o deck escolhível no PvP e no PvE, sem passar pelo Deck Builder.
- */
-async function renderEstruturais() {
-  const [lista, comprados] = await Promise.all([
-    listarEstruturais({ soLoja: true }),
-    jaComprados(),
-  ]);
-
-  $('titulo-estruturais').hidden = lista.length === 0;
-  const dp = getDP();
-  const frag = document.createDocumentFragment();
-
-  for (const d of lista) {
-    const tem = comprados.has(d.id);
-    const podeComprar = !tem && dp >= d.preco;
-
-    const el = document.createElement('div');
-    el.className = 'pack';
-    el.innerHTML =
-      `<div class="art" style="background-image:${d.capa ? `url('${ART(d.capa)}')` : 'none'}"></div>` +
-      `<div class="body">` +
-        `<span class="name">${escapeHtml(d.nome)}</span>` +
-        `<span class="meta">deck pronto · ${d.preco} DP</span>` +
-        `<span class="meta">${tem ? 'você já tem este deck' : 'entra montado nos seus decks'}</span>` +
-        `<button class="comprar btn-primary" ${podeComprar ? '' : 'disabled'}>` +
-          (tem ? 'adquirido' : `comprar (${d.preco} DP)`) +
-        `</button>` +
-        `<button class="ver">ver as cartas</button>` +
-      `</div>`;
-    el.querySelector('.ver').onclick = () => verEstrutural(d);
-
-    if (podeComprar) {
-      el.querySelector('.comprar').onclick = async (e) => {
-        e.currentTarget.disabled = true;
-        const r = await comprarEstrutural(d.id);
-        if (!r.ok) { toast(r.error); e.target.disabled = false; return; }
-        toast(`"${r.deck}" foi para os seus decks — já dá para jogar com ele`);
-        renderDP();
-        renderShop();            // o DP mudou: os botões de booster acompanham
-        await renderEstruturais();
-      };
-    }
-    frag.append(el);
-  }
-  $('estruturais').replaceChildren(frag);
 }
 
 // --------------------------------------------------- o que vem no conteúdo
@@ -298,7 +377,8 @@ async function renderEstruturais() {
  * só dá para descobrir depois de gastar.
  *
  * A caixa não desliga por falta de DP: quem está sem saldo é justamente quem
- * mais precisa escolher onde gastar o próximo.
+ * mais precisa escolher onde gastar o próximo. Ela abre POR CIMA do popup, e
+ * fechá-la volta a ele.
  */
 function abrirConteudo(titulo, sub, pool, { chances = null, copias = null } = {}) {
   $('conteudo-titulo').textContent = titulo;
@@ -475,11 +555,6 @@ function showReveal(booster, pulls) {
   $('reveal-back').classList.add('show');
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
-$('btn-home').onclick = () => (location.href = 'index.html');
 $('conteudo-fechar').onclick = () => $('conteudo-back').classList.remove('show');
 $('conteudo-back').addEventListener('click', (e) => {
   if (e.target === $('conteudo-back')) $('conteudo-back').classList.remove('show');
@@ -511,6 +586,52 @@ async function abrirDeNovo(quantos) {
 $('reveal-again').onclick = () => abrirDeNovo(1);
 $('reveal-again10').onclick = () => abrirDeNovo(10);
 
+// Esc fecha a camada de CIMA, uma por vez: a revelação, a lista, o popup.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  for (const id of ['reveal-back', 'conteudo-back']) {
+    if ($(id).classList.contains('show')) { $(id).classList.remove('show'); return; }
+  }
+  if ($('fundo').classList.contains('show')) fecharPopup();
+});
+
+// A porta volta para a home; as duas telas voltam para a porta.
+$('btn-voltar').textContent = SECAO ? '← loja' : '← home';
+$('btn-voltar').onclick = () => (location.href = SECAO ? 'loja.html' : 'index.html');
+
+// ------------------------------------------------------------- a porta
+/** As três cartas do leque/pilha: as capas dos primeiros da vitrine, em ciclo. */
+function pintarLeque(el, capas) {
+  const ids = capas.filter(Boolean);
+  [...el.children].forEach((span, i) => {
+    const id = ids.length ? ids[i % ids.length] : null;
+    span.style.backgroundImage = id ? `url('${ART(id, true)}')` : '';
+  });
+}
+
+async function mostrarPorta() {
+  $('vista-porta').hidden = false;
+  const boosters = listShopBoosters();
+  $('sub-boosters').textContent = boosters.length
+    ? contagem(boosters.length, 'booster à venda', 'boosters à venda')
+    : 'nenhum à venda ainda';
+  const decks = await listarEstruturais({ soLoja: true });
+  $('sub-estruturais').textContent = decks.length
+    ? contagem(decks.length, 'deck à venda', 'decks à venda')
+    : 'nenhum à venda ainda';
+
+  const capasB = boosters.slice(0, 3).map((b) => b.coverId);
+  const capasE = decks.slice(0, 3).map((d) => d.capa);
+  // A porta não carrega o banco de cartas — só a capa. A do Card Builder não
+  // existe no ygoprodeck, então ela só busca as do banco quando alguma capa é
+  // uma delas.
+  if ([...capasB, ...capasE].some((id) => ehIdDoBuilder(Number(id)))) {
+    await registrarCartasDoBuilder(null, { arte: customArt });
+  }
+  pintarLeque($('leque-boosters'), capasB);
+  pintarLeque($('leque-estruturais'), capasE);
+}
+
 // ---------------------------------------------------------------- boot
 const username = await requireLogin();
 if (!username) throw new Error('redirecionando para login');
@@ -519,48 +640,62 @@ if (!username) throw new Error('redirecionando para login');
 await hydrateBoosters();
 await hydrateWallet();
 
-// A banlist publicada, para o selo das cartas. `hydrateBanlist` é cache com
-// fallback (cópia local nunca vence a nuvem), então sem rede ela devolve o
-// último estado conhecido — e, na primeira visita de uma máquina, o padrão
-// vazio, que `selobanlist.js` desenha como nenhum selo.
-try {
-  await hydrateBanlist();
-  banlist = getBanlist();
-} catch { /* sem banlist a Loja fica como era antes: sem selo nenhum */ }
-
-try {
-  db = await YgoDB.load('../ygo-data/data', { full: false });
-} catch { /* segue sem nomes; a arte ainda vem por id */ }
-
-// As cartas customizadas não existem no `cards.json`: quem sabe delas é o
-// `localStorage` (`customcards.js`). A arte já vinha daqui; o NOME e o TEXTO
-// passaram a vir também, porque agora dá para abrir a carta na Loja — sem o
-// `addCustom` a miniatura seguia com o id cru no lugar do nome e o detalhe
-// abriria em "(carta não encontrada no banco)".
+// As cartas customizadas do import antigo não existem no `cards.json`: quem
+// sabe delas é o `localStorage` (`customcards.js`). A arte vale até na porta
+// (uma capa pode ser uma delas); o NOME e o TEXTO entram no índice mais abaixo.
 const customDesc = new Map();
 for (const c of listCustom()) {
   if (c.art) customArt.set(c.id, c.art);
   customDesc.set(Number(c.id), c.desc || '');
-  db?.addCustom(c);
 }
-// E as do CARD BUILDER, que vêm do banco e podem estar num booster ou num Deck
-// Estrutural da vitrine: sem isto o pacote revela a carta em branco, com o id
-// cru no lugar do nome.
-await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
-
-// A janela de detalhes e o anel do "segurar". `configureCardDetail` vem DEPOIS
-// do `YgoDB.load` de propósito: ela guarda o índice que a tela já carregou, e
-// entregar `null` aqui faria a janela abrir só com o id no lugar do nome.
-// O texto completo da carta (o `cards.json` de 14 MB) ela busca sozinha, na
-// primeira vez que alguém abrir um detalhe — o índice enxuto basta para o
-// resto da Loja.
-configureCardDetail({
-  db,
-  artOf: (id) => customArt.get(Number(id)) ?? null,
-  descOf: (id) => customDesc.get(Number(id)) ?? null,
-});
-injectHoldStyles(HOLD_MS);
 
 renderDP();
-renderShop();
-await renderEstruturais();
+$('titulo').textContent = { boosters: 'BOOSTER PACKS', estruturais: 'DECKS ESTRUTURAIS' }[SECAO] ?? 'LOJA';
+
+if (!SECAO) {
+  await mostrarPorta();
+} else {
+  // A banlist publicada, para o selo das cartas. `hydrateBanlist` é cache com
+  // fallback (cópia local nunca vence a nuvem), então sem rede ela devolve o
+  // último estado conhecido — e, na primeira visita de uma máquina, o padrão
+  // vazio, que `selobanlist.js` desenha como nenhum selo.
+  try {
+    await hydrateBanlist();
+    banlist = getBanlist();
+  } catch { /* sem banlist a Loja fica como era antes: sem selo nenhum */ }
+
+  try {
+    db = await YgoDB.load('../ygo-data/data', { full: false });
+  } catch { /* segue sem nomes; a arte ainda vem por id */ }
+
+  // Sem o `addCustom` a miniatura seguia com o id cru no lugar do nome e o
+  // detalhe abriria em "(carta não encontrada no banco)".
+  for (const c of listCustom()) db?.addCustom(c);
+  // E as do CARD BUILDER, que vêm do banco e podem estar num booster ou num Deck
+  // Estrutural da vitrine: sem isto o pacote revela a carta em branco, com o id
+  // cru no lugar do nome.
+  await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
+
+  // A janela de detalhes e o anel do "segurar". `configureCardDetail` vem DEPOIS
+  // do `YgoDB.load` de propósito: ela guarda o índice que a tela já carregou, e
+  // entregar `null` aqui faria a janela abrir só com o id no lugar do nome.
+  // O texto completo da carta (o `cards.json` de 14 MB) ela busca sozinha, na
+  // primeira vez que alguém abrir um detalhe — o índice enxuto basta para o
+  // resto da Loja.
+  configureCardDetail({
+    db,
+    artOf: (id) => customArt.get(Number(id)) ?? null,
+    descOf: (id) => customDesc.get(Number(id)) ?? null,
+  });
+  injectHoldStyles(HOLD_MS);
+
+  if (SECAO === 'boosters') {
+    $('dica-tamanho').textContent = PACK_SIZE_TXT;
+    $('vista-boosters').hidden = false;
+    renderShop();
+  } else {
+    $('vista-estruturais').hidden = false;
+    await carregarEstruturais();
+    renderEstruturais();
+  }
+}

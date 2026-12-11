@@ -6,57 +6,90 @@
 <title>Loja — Classic Duels</title>
 <link rel="icon" href="img/icone.png">
 <link rel="stylesheet" href="css/ui.css">
+<!-- A grade de caixas e o popup — os MESMOS de Meus Decks. -->
+<link rel="stylesheet" href="css/vitrine.css">
 <!-- As gavetas por raridade — as MESMAS da lista de drops da Trilha. -->
 <link rel="stylesheet" href="css/gavetas.css">
 <!-- A revelação carta a carta — a MESMA do drop de NPC no fim de duelo. -->
 <link rel="stylesheet" href="css/revelacao.css">
 <style>
-  body { display: flex; flex-direction: column; overflow: hidden; }
+  /* A LOJA (11/12/2026) são TRÊS telas neste arquivo, escolhidas por `?secao=`
+     (`secaoDaUrl`, em `web/js/vitrineloja.js`): a PORTA, com [Booster Packs] e
+     [Decks Estruturais], e uma tela para cada um, na grade de caixas de Meus
+     Decks (`css/vitrine.css`). Tocar numa caixa abre o popup. Antes era uma
+     página só, com os cards grandes dos dois empilhados — no celular, uma
+     rolagem comprida com os estruturais lá no fim, depois de todo booster. */
   .dp {
-    font-size: 14px; color: var(--gold); font-weight: bold;
-    border: 1px solid var(--gold); padding: 3px 10px; letter-spacing: 1px;
+    font-size: 12px; color: var(--gold); font-weight: bold; white-space: nowrap;
+    border: 1px solid var(--gold); padding: 3px 9px; letter-spacing: 1px;
   }
-  .hint { font-size: 11px; color: var(--dim); padding: 8px 14px; background: var(--bg2); }
+  .topo h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dica { font-size: 11px; color: var(--dim); line-height: 1.5; margin: -4px 0 14px; }
 
-  .shop { flex: 1; overflow-y: auto; padding: 18px; }
-  .packs {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 16px;
+  /* ------------------------------------------------ a porta: os dois botões */
+  .portas {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+    max-width: 560px; margin: 10px auto 0;
   }
-  .pack {
-    background: var(--panel); border: 2px solid var(--line);
-    display: flex; flex-direction: column; overflow: hidden;
+  .porta {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 18px 10px 16px; background: var(--panel); border: 2px solid var(--line);
+    color: var(--ink); text-decoration: none; text-align: center;
   }
-  .pack .art {
-    height: 220px; background: var(--panel2) center/cover no-repeat;
-    border-bottom: 1px solid var(--line);
+  .porta:hover, .porta:focus-visible { border-color: var(--gold); outline: none; }
+  /* A capa da porta são três cartas: em LEQUE nos boosters (pacotes abertos na
+     mão) e em PILHA nos estruturais (um deck é um maço). As capas são as dos
+     três primeiros da vitrine; sem nenhum, o verso da carta. */
+  .leque { position: relative; width: 100%; height: 150px; margin-bottom: 8px; }
+  .leque span {
+    position: absolute; left: 50%; bottom: 4px; width: 76px; aspect-ratio: 59 / 86;
+    margin-left: -38px; transform-origin: 50% 100%;
+    background: var(--panel2) center / cover no-repeat;
+    background-image: url('assets/back_card.png');
+    border: 1px solid var(--line2); box-shadow: 0 4px 10px #0009;
   }
-  .pack .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .pack .name { color: var(--gold); font-size: 15px; }
-  .pack .meta { font-size: 10px; color: var(--dim); }
-  .pack .buy { margin-top: 4px; }
-  .pack .buy:disabled { opacity: .5; }
-  /* "ver as cartas" nunca desliga: saber o que vem dentro não custa DP, e é
-     justamente quem NÃO tem saldo que precisa decidir onde gastar o próximo. */
-  .pack .ver { font-size: 11px; padding: 4px 8px; }
+  .leque span:nth-child(1) { transform: rotate(-14deg) translateX(-12px); }
+  .leque span:nth-child(2) { transform: rotate(14deg) translateX(12px); }
+  .leque span:nth-child(3) { transform: translateY(-8px); }
+  .leque.pilha span:nth-child(1) { transform: translate(14px, -16px); }
+  .leque.pilha span:nth-child(2) { transform: translate(7px, -8px); }
+  .leque.pilha span:nth-child(3) { transform: none; }
+  .porta-nome { font-size: 12px; letter-spacing: 1px; color: var(--gold); font-weight: bold; }
+  .porta-sub { font-size: 10px; color: var(--dim); }
+
+  /* ------------------------------------------------ as caixas e o popup */
+  .caixa .preco { font-size: 10px; color: var(--gold); margin-top: -4px; }
+  .caixa .preco.tem { color: var(--green); }
+  .caixa.tem { border-color: var(--green); }
+  .caixa .selo.sr { background: #a98bff; color: #140f24; }
+  .caixa .selo.tem { background: var(--green); color: var(--bg); }
+
+  .pp-meta { font-size: 11px; color: var(--ink); }
+  .pp-meta.dim { font-size: 10px; color: var(--dim); line-height: 1.5; }
+  .pp-meta.tem { color: var(--green); }
+  .pp-meta:empty { display: none; }
+  .garantias { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .garantias:empty { display: none; }
+
+  /* [abrir 10] no roxo de sempre, ao lado do dourado do [abrir]. */
+  .buy10 {
+    background: linear-gradient(180deg, #2a2140, #1b1630);
+    color: var(--gold); border: 1px solid var(--gold);
+  }
+  .buy10:hover:not(:disabled) { background: linear-gradient(180deg, #3a2d58, #241c3f); }
+
+  @media (max-width: 880px) {
+    /* No celular o título e o saldo disputam a fileira com o [←]: a contagem
+       sai, o resto fica. */
+    .topo .n { display: none; }
+  }
 
   /* ---------------------------------------------- o medidor das garantidas
      Era uma linha de texto igual à do preço, e por isso PARECIA um bug: com 0,
      20 ou 40 pacotes abertos ela dizia a mesma coisa ("faltam 20"), então abrir
      pacote não mudava nada na tela e a leitura era "o contador esqueceu". O
-     dado sempre esteve certo no banco — faltava ele aparecer ANDANDO. */
-  .pack .compra { display: flex; gap: 6px; margin-top: 4px; }
-  .pack .compra .buy { flex: 1; margin-top: 0; }
-  .pack .buy10 {
-    flex: 0 0 auto; padding: 0 10px; cursor: pointer;
-    background: linear-gradient(180deg, #2a2140, #1b1630);
-    color: var(--gold); border: 1px solid var(--gold);
-    font-family: inherit; font-size: 11px; letter-spacing: .5px;
-  }
-  .pack .buy10 b { font-weight: normal; opacity: .7; }
-  .pack .buy10:hover:not(:disabled) { background: linear-gradient(180deg, #3a2d58, #241c3f); }
-  .pack .buy10:disabled { opacity: .35; cursor: default; }
-
+     dado sempre esteve certo no banco — faltava ele aparecer ANDANDO. Mora no
+     popup do booster; o markup sai de `garantiasHtml` (`vitrineloja.js`). */
   .pity { display: flex; flex-direction: column; gap: 3px; }
   .pity-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .pity-rot { font-size: 9px; letter-spacing: 1px; color: var(--dim); text-transform: uppercase; }
@@ -67,14 +100,14 @@
   .pity-fill {
     height: 100%; min-width: 2px;
     background: linear-gradient(90deg, #6b5bd6, #a98bff);
-    /* A barra ANDA à vista quando o card é redesenhado depois da compra: é o
+    /* A barra ANDA à vista quando o popup é repintado depois da compra: é o
        movimento que diz "seu progresso foi contado". Sem ele o número novo
        simplesmente aparece, e aparecer não é o mesmo que progredir. */
     transition: width .45s cubic-bezier(.2, .8, .2, 1);
   }
   .pity.ur .pity-fill { background: linear-gradient(90deg, #b8860b, #ffd76a); }
 
-  /* PRONTA: o próximo pacote traz a garantida. Aqui o card para de informar e
+  /* PRONTA: o próximo pacote traz a garantida. Aqui a barra para de informar e
      passa a chamar — é o único estado que vale interromper quem está lendo. */
   .pity.pronta .pity-rot { color: var(--gold); font-weight: bold; }
   .pity.pronta .pity-fill {
@@ -91,7 +124,7 @@
     .pity-fill { transition: none; }
     .pity.pronta .pity-fill { animation: none; }
   }
-  .empty { color: var(--dim); font-style: italic; padding: 30px 4px; }
+  /* ---------------------------------------------- fim do medidor */
 
   /* ---------------------------------------------- revelação do pacote aberto
      As cartas viram uma a uma, como no drop do NPC — o desenho e a mecânica
@@ -128,41 +161,84 @@
 </style>
 </head>
 <body>
+<div class="pagina">
+  <div class="topo">
+    <button id="btn-voltar">← home</button>
+    <h1 id="titulo">LOJA</h1>
+    <span class="n" id="n-itens"></span>
+    <span class="spacer"></span>
+    <span class="dp" id="dp">— DP</span>
+  </div>
 
-<div class="topbar">
-  <h1>▚ LOJA</h1>
-  <span class="spacer"></span>
-  <span class="dp" id="dp">— DP</span>
-  <button id="btn-home">← home</button>
+  <!-- A PORTA (sem `?secao=`): dois botões, cada um para a sua tela. São
+       links de verdade, para o [voltar] do navegador e do celular funcionar. -->
+  <section id="vista-porta" hidden>
+    <div class="portas">
+      <a class="porta" id="porta-boosters" href="loja.html?secao=boosters">
+        <span class="leque" id="leque-boosters"><span></span><span></span><span></span></span>
+        <span class="porta-nome">BOOSTER PACKS</span>
+        <span class="porta-sub" id="sub-boosters">carregando…</span>
+      </a>
+      <a class="porta" id="porta-estruturais" href="loja.html?secao=estruturais">
+        <span class="leque pilha" id="leque-estruturais"><span></span><span></span><span></span></span>
+        <span class="porta-nome">DECKS ESTRUTURAIS</span>
+        <span class="porta-sub" id="sub-estruturais">carregando…</span>
+      </a>
+    </div>
+  </section>
+
+  <section id="vista-boosters" hidden>
+    <p class="dica">
+      Cada pacote revela <b id="dica-tamanho">5</b> cartas sorteadas pela
+      raridade (N mais comum, UR rara), que vão para a sua Coleção. Toque num
+      booster para ver a lista de cards e abrir.
+    </p>
+    <div class="grade" id="grade-boosters"></div>
+  </section>
+
+  <!-- Deck Estrutural: deck pronto, comprado uma vez por conta, que já entra
+       montado nos decks do jogador. -->
+  <section id="vista-estruturais" hidden>
+    <p class="dica">
+      Deck pronto, comprado uma vez por conta: as cartas vão para a sua Coleção
+      e o deck entra montado em Meus Decks.
+    </p>
+    <div class="grade" id="grade-estruturais"></div>
+  </section>
 </div>
 
-<div class="hint">
-  Cada pacote custa <b>100 DP</b> e revela <b>5 cartas</b> aleatórias
-  (raridade pesa: N mais comum, UR rara). As cartas vão para a sua Coleção e
-  ficam disponíveis no Deck Builder. Ganhe DP vencendo Adversários.
-  Use <b>ver as cartas</b> em qualquer conteúdo para conferir, por raridade, o
-  que vem dentro e o que você já tem.
-</div>
-
-<div class="shop">
-  <div class="packs" id="packs"></div>
-
-  <!-- Decks Estruturais: deck pronto, comprado uma vez por conta, que já entra
-       montado nos decks do jogador. Fica DEPOIS dos boosters porque é compra
-       ocasional; booster é o consumo do dia a dia. -->
-  <h2 id="titulo-estruturais" hidden
-      style="font-size:13px; letter-spacing:2px; color:var(--dim); margin:22px 0 10px">
-    DECKS ESTRUTURAIS <span style="font-size:10px">· prontos para jogar · 1 por conta</span>
-  </h2>
-  <div class="packs" id="estruturais"></div>
-  <div class="empty" id="empty" hidden>
-    Nenhum booster na Loja ainda. Abra o <b>Booster Builder</b> (Área de Teste),
-    monte um booster e clique em <b>“inserir na Loja”</b>.
+<!-- O popup de um booster ou de um Deck Estrutural. Aparece pela classe `show`
+     (o `display:flex` do `.fundo` ganharia do `hidden`). -->
+<div class="fundo" id="fundo" role="dialog" aria-modal="true" aria-labelledby="pp-nome">
+  <div class="cartaz">
+    <div class="pp-topo">
+      <div class="pp-capa" id="pp-capa"></div>
+      <div class="pp-info">
+        <h2 id="pp-nome"></h2>
+        <div class="pp-meta" id="pp-meta"></div>
+        <div class="pp-meta" id="pp-situacao"></div>
+        <div class="pp-meta dim" id="pp-falta"></div>
+      </div>
+    </div>
+    <!-- As barras das garantidas (só booster; vazio, some pelo `:empty`). -->
+    <div class="garantias" id="pp-garantias"></div>
+    <div class="botoes">
+      <button id="pp-ver">ver lista de cards</button>
+    </div>
+    <div class="botoes" id="pp-booster" hidden>
+      <button id="pp-abrir" class="btn-primary">abrir</button>
+      <button id="pp-abrir10" class="buy10">abrir 10</button>
+    </div>
+    <div class="botoes" id="pp-estrutural" hidden>
+      <button id="pp-comprar" class="btn-primary">comprar</button>
+    </div>
+    <button class="fechar" id="pp-fechar">fechar</button>
   </div>
 </div>
 
 <!-- A lista de cartas de um conteúdo (booster ou Deck Estrutural). Mesma
-     caixa da lista de drops da Trilha — ver `web/js/gavetas.js`. -->
+     caixa da lista de drops da Trilha — ver `web/js/gavetas.js`. Fica POR
+     CIMA do popup (z-index 60 contra 30): fechar a lista volta a ele. -->
 <div id="conteudo-back" class="gav-back">
   <div class="gav-box">
     <h2 id="conteudo-titulo">Cartas deste conteúdo</h2>

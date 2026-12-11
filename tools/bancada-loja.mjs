@@ -11,16 +11,20 @@
  * desenha nada, não dá erro e não aparece no console — e o jeito de descobrir
  * seria um jogador dizendo "sumiu".
  *
- * O CSS é FATIADO de `web/loja.html`, nunca copiado. Uma cópia passaria a valer
- * por si e daria para "consertar a bancada" publicando a Loja quebrada — ela
- * deixaria de provar o que está no jogo.
+ * Desde 11/12/2026 o medidor mora no POPUP do booster (a Loja virou vitrine de
+ * caixas). O CSS é FATIADO de `web/loja.html` e o markup sai da MESMA função que
+ * a Loja chama (`garantiasHtml`, em `web/js/vitrineloja.js`), com o estado montado
+ * pela mesma `estadoDoBooster`. Nada aqui é cópia: uma cópia passaria a valer por
+ * si e daria para "consertar a bancada" publicando a Loja quebrada.
  */
 import fs from 'node:fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(RAIZ, 'web', 'loja.html'), 'utf8');
+const { estadoDoBooster, garantiasHtml } = await import(
+  pathToFileURL(path.join(RAIZ, 'web', 'js', 'vitrineloja.js')).href);
 
 /** Fatia o CSS entre dois marcadores do arquivo real. */
 function fatiar(de, ate) {
@@ -35,56 +39,29 @@ function fatiar(de, ate) {
   return html.slice(i, j);
 }
 
-const css = fatiar('  .pack {', '</style>');
+const css = fatiar('  .pity {', '  /* ---------------------------------------------- fim do medidor */');
 
 // ---------------------------------------------------------------- os estados
-// Cada linha é um caso que o jogador vive. Os dois últimos são os que erram
-// calado: divisão que dá NaN e progresso cheio.
+// Cada linha é um caso que o jogador vive: [rótulo, abertos, semUr]. Os dois
+// últimos são os que erram calado — o contador que passou do teto e o NaN.
+const CADA = 10, TETO_UR = 30;
 const CASOS = [
-  ['nunca abriu',            0,  20,    0, 10000],
-  ['no meio da volta',       7,  20, 2400, 10000],
-  ['quase la',              19,  20, 9800, 10000],
-  ['acabou de ganhar',      20,  20,    0, 10000],
-  ['muitas voltas (273)',  273,  20, 7600, 10000],
-  ['UR pronta',              5,  20, 10000, 10000],
+  ['nunca abriu',            0,   0],
+  ['no meio da volta',       7,  12],
+  ['SR no próximo',         19,  18],
+  ['acabou de ganhar a SR', 20,  20],
+  ['muitas voltas (273)',  273,  29],
+  ['UR passou do teto',      5,  44],
+  ['contador torto (NaN)',  NaN, NaN],
 ];
+const BOOSTER = { cards: { UR: [1], SR: [2], R: [3], N: [4] } };
 
-const card = (rot, opens, cada, gasto, teto) => {
-  const passos = opens % cada;
-  const faltam = cada - passos;
-  const proxSR = faltam === 1;
-  const g = Math.min(teto, gasto);
-  const urPronta = teto - g === 0;
-  const pct = (n, d) => (d ? (n / d) * 100 : 0);
+const caixa = ([rot, abertos, semUr]) => {
+  const e = estadoDoBooster(BOOSTER, { dp: 0, preco: 100, abertos, semUr, cada: CADA, tetoUr: TETO_UR });
   return `
-  <div class="pack">
-    <div class="art"></div>
-    <div class="body">
-      <span class="name">Booster de Mentira</span>
-      <span class="meta">${rot} · 40 cartas · 100 DP</span>
-
-      <div class="pity ${proxSR ? 'pronta' : ''}">
-        <div class="pity-topo">
-          <span class="pity-rot">${proxSR ? '★ SR GARANTIDA NO PRÓXIMO!' : 'SR garantida'}</span>
-          <span class="pity-n">${passos}<i>/${cada}</i></span>
-        </div>
-        <div class="pity-trilho"><div class="pity-fill" style="width:${pct(passos, cada)}%"></div></div>
-      </div>
-
-      <div class="pity ur ${urPronta ? 'pronta' : ''}">
-        <div class="pity-topo">
-          <span class="pity-rot">${urPronta ? '★★ UR GARANTIDA NO PRÓXIMO!' : 'UR garantida'}</span>
-          <span class="pity-n">${g}<i>/${teto} DP</i></span>
-        </div>
-        <div class="pity-trilho"><div class="pity-fill" style="width:${pct(g, teto)}%"></div></div>
-      </div>
-
-      <div class="compra">
-        <button class="buy btn-primary">abrir (100 DP)</button>
-        <button class="buy10">abrir 10 <b>(1000 DP)</b></button>
-      </div>
-      <button class="ver">ver as cartas</button>
-    </div>
+  <div class="popup">
+    <div class="rot">${rot}</div>
+    <div class="garantias">${garantiasHtml(e)}</div>
   </div>`;
 };
 
@@ -100,17 +77,19 @@ const pagina = `<!doctype html>
   h1 { color:var(--gold); font-size:15px; letter-spacing:2px; font-weight:normal; }
   p.nota { color:var(--dim); max-width:70ch; }
   .grade { display:flex; flex-wrap:wrap; gap:14px; margin-top:18px; }
-  .btn-primary { background:var(--gold); border:0; color:#1a1a24; font-family:inherit;
-                 padding:6px 10px; cursor:pointer; }
+  /* a largura de dentro do popup no celular (420px - bordas e respiro) */
+  .popup { width: 330px; background:var(--panel); border:2px solid var(--gold); padding:16px; }
+  .popup .rot { font-size:11px; color:var(--dim); margin-bottom:10px; }
+  .garantias { display:flex; flex-direction:column; gap:8px; }
 ${css}
 </style>
 <h1>MEDIDOR DAS GARANTIDAS</h1>
 <p class="nota">
-  Os estados que o jogador vive, com dados de mentira. O CSS e o markup vêm
-  FATIADOS de <code>web/loja.html</code> — se algo aqui estiver torto, está torto
-  no jogo. Passe o mouse nos botões; o estado <b>pronta</b> pulsa sozinho.
+  Os estados que o jogador vive, com dados de mentira. O CSS vem FATIADO de
+  <code>web/loja.html</code> e o markup da MESMA função que a Loja chama — se algo
+  aqui estiver torto, está torto no jogo. O estado <b>pronta</b> pulsa sozinho.
 </p>
-<div class="grade">${CASOS.map((c) => card(...c)).join('')}</div>
+<div class="grade">${CASOS.map(caixa).join('')}</div>
 `;
 
 const saida = path.join(RAIZ, 'bancada-loja.html');

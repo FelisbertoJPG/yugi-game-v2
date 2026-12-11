@@ -862,6 +862,23 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
+node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
+                             # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
+                             # a lateral vira o perfil e UMA fileira [Amigos]
+                             # [Chat global][Notificações], com a lista de
+                             # amigos como dropdown; o título e o [sair] somem;
+                             # e o contador de online é só de ADMIN, em qualquer
+                             # tela. Layout se prova OLHANDO (a bancada-home
+                             # fotografada a 412px dentro de um iframe — o
+                             # Chrome sem janela não desce abaixo de ~500px e
+                             # recorta a foto, o que parece layout quebrado).
+                             # Aqui fica o que erra CALADO no CSS: a regra do
+                             # celular escrita ANTES da base perde a cascata
+                             # (com o par CONTROLE da ordem trocada), o botão
+                             # [Amigos] e o rótulo curto não podem vazar para o
+                             # PC, o estilo inline que impediria a lista de
+                             # fechar, o `focus()` que abriria o teclado por
+                             # cima da lista, e o `[hidden]` do contador
 node web/js/cartascustom.test.mjs # 7 testes da CARTA DO CARD BUILDER EM
                              # TODA TELA QUE A MOSTRA (11/12/2026). A carta
                              # pode ir para booster, Deck Estrutural e drop, e
@@ -2529,7 +2546,16 @@ adversário duela sobre o próprio campo sem o jogador precisar ativar nada.
 seu perfil (nome, etiqueta, DP), a **lista de amigos** com quem está online, e o
 botão de **notificações** no pé. O menu de sempre (Loja, Deck Builder,
 Inventário, Trilha, Multiplayer) e os atalhos 1–5 continuam intactos à direita,
-e o canto superior direito mostra **quantas pessoas estão jogando agora**.
+e o canto superior direito mostra **quantas pessoas estão jogando agora** — só
+para ADMIN desde 11/12/2026 (nasce `hidden` e o boot o mostra pelo perfil, como
+o botão da Área de Teste).
+
+> **No celular (abaixo de 880px, 11/12/2026)** a lateral vira o perfil e uma
+> fileira de três botões — **[Amigos] [Chat global] [Notificações]** —, e a
+> lista de amigos só abre quando pedida, como um dropdown logo abaixo
+> (`.lateral.amigos-aberto`). O título e o [sair] somem. Ali não há outro
+> lugar para sair da conta. No PC nada disso muda. Guardado por
+> `homecelular.test.mjs`; olhado pela bancada-home a 412px.
 
 > **O cartão do perfil errava para o ADMIN.** `meuPerfil()` fazia
 > `perfis?select=…&limit=1`, e a policy de `perfis` é `id = auth.uid() OR

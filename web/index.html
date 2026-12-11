@@ -139,6 +139,51 @@
   .notif-btn.tem .cont { background: var(--red); color: #fff; }
   .notif-btn .ic { font-size: 12px; }
 
+  /* A caixa de amigos: aberta sempre no PC. No celular ela é o dropdown do
+     botão [Amigos] (ver a media query logo abaixo). */
+  .amigos-cartao { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+  /* O botão [Amigos] só existe no celular: no PC a lista fica sempre à vista na
+     lateral, e um botão para abrir o que já está aberto seria ruído. */
+  .btn-amigos { display: none; }
+  /* `inline-block`: `transform` não vale em elemento inline, e a seta não virava. */
+  .btn-amigos .seta { display: inline-block; font-size: 9px; color: var(--dim); transition: transform .15s; }
+  .btn-amigos .cont.on { background: var(--green); color: var(--bg); }
+  /* Os dois rótulos do botão de notificações: o do desenho no PC, e um que cabe
+     num terço da largura de um celular. */
+  .so-cel { display: none; }
+
+  /* ---------------------------------------- a lateral no CELULAR (11/12/2026)
+     Empilhada, ela empurrava o menu para baixo de uma tela inteira de amigos.
+     Agora é o perfil e UMA fileira de três botões — [Amigos] [Chat global]
+     [Notificações] —, e a lista de amigos só abre quando pedida, como um
+     dropdown logo abaixo da fileira (`.amigos-aberto`, ligado pelo botão).
+     É uma grade com `order`: no DOM a lista vem ANTES dos botões, que é a ordem
+     do PC, e aqui ela desce para depois deles. O aviso de notificação continua
+     piscando no botão dele — perder um desafio é o pior desfecho possível. */
+  @media (max-width: 880px) {
+    .lateral { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+               max-height: none; overflow: visible; }
+    .lateral > .cartao-eu { grid-column: 1 / -1; order: 0; }
+    .btn-amigos { order: 1; }   /* aparece pela regra de `.lateral .notif-btn` abaixo */
+    #btn-chat-global { order: 2; }
+    #btn-notif { order: 3; }
+    .lateral > .amigos-cartao { display: none; grid-column: 1 / -1; order: 4; max-height: 55vh; }
+    .lateral.amigos-aberto > .amigos-cartao { display: flex; }
+    .lateral.amigos-aberto .btn-amigos { border-color: var(--gold); }
+    .lateral.amigos-aberto .btn-amigos .seta { transform: rotate(180deg); }
+    /* Os três com a MESMA cara: ícone e nome em cima, o número embaixo. Com
+       `flex-wrap` cada um quebrava conforme o tamanho do nome — o [Amigos] numa
+       linha, os outros dois em duas. */
+    .lateral .notif-btn { display: grid; grid-template-columns: auto auto; justify-content: center;
+                          align-items: center; gap: 5px; padding: 9px 4px; text-align: center; }
+    .lateral .notif-btn .ic { grid-row: 1; }
+    .lateral .notif-btn .txt { grid-row: 1; font-size: 9px; }
+    .lateral .notif-btn .cont { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+    .so-pc { display: none; }
+    .so-cel { display: inline; }
+  }
+
   /* ------------------------------------------------------- a doca de chats
      Presa no rodapé e à direita da lateral, para as janelas crescerem de lado
      sem espremer o menu. `row-reverse` é o "se gruda mais a lateral" do
@@ -219,6 +264,11 @@
      certo, só demora mais a mudar. É informação, não alarme. */
   .online-agora .vivo { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
   .online-agora.frio .vivo { background: var(--dim); }
+  /* Desde 11/12/2026 o número é só de ADMIN: ele nasce `hidden` e o boot o
+     mostra pelo perfil. O `display:flex` acima ganha do `[hidden]` da folha do
+     navegador — sem este guarda ele apareceria para todo mundo. Ver
+     esconder.test.mjs. */
+  .online-agora[hidden] { display: none; }
 
   .title { text-align: center; margin-bottom: 22px; border-bottom: 2px solid var(--line); padding-bottom: 16px; }
   .title h1 { margin: 0; font-size: 30px; letter-spacing: 5px; color: var(--gold); text-shadow: 0 2px 0 #0008; }
@@ -233,6 +283,15 @@
   .menu button:hover:not(:disabled) { background: var(--panel2); }
   .menu .k { color: var(--gold); font-weight: bold; min-width: 18px; }
   .menu .why { margin-left: auto; font-size: 10px; color: var(--dim); }
+
+  /* No CELULAR o título e o [sair] saem (11/12/2026, pedido do dono): numa tela
+     de 400px o título sozinho comia o espaço de dois botões do menu. Fica DEPOIS
+     das regras de `.title` e de `.test-link` de propósito — antes, perderia na
+     cascata (mesma especificidade). */
+  @media (max-width: 880px) {
+    .title { display: none; }
+    #btn-logout { display: none; }
+  }
 
   /* ---------------------------------------------------- cartão de aviso */
   .fundo { display: none; position: fixed; inset: 0; z-index: 30;
@@ -342,7 +401,7 @@
 
   <!-- ============================================================ LATERAL -->
   <aside class="lateral">
-    <div class="cartao">
+    <div class="cartao cartao-eu">
       <div class="eu">
         <button class="avatar" id="btn-icone" title="trocar o ícone do perfil">
           <img id="eu-icone" src="img/icone.png" alt="">
@@ -358,7 +417,16 @@
       </div>
     </div>
 
-    <div class="cartao" style="display:flex; flex-direction:column; flex:1; min-height:0">
+    <!-- No CELULAR a lista de amigos é um dropdown, e este botão a abre e fecha.
+         No PC ele não aparece (`.btn-amigos`): a lista fica sempre aberta. O
+         número é quantos amigos estão online agora. -->
+    <button class="notif-btn btn-amigos" id="btn-amigos" aria-expanded="false" aria-controls="amigos-cartao">
+      <span class="ic" aria-hidden="true">👥</span>
+      <span class="txt">AMIGOS <span class="seta" aria-hidden="true">▾</span></span>
+      <span class="cont" id="amigos-on">0</span>
+    </button>
+
+    <div class="cartao amigos-cartao" id="amigos-cartao">
       <div class="amigos-topo">
         <h2>AMIGOS</h2>
         <span class="n" id="amigos-n"></span>
@@ -390,7 +458,7 @@
     </button>
 
     <button class="notif-btn" id="btn-notif">
-      <span class="txt">SOLICITAÇÕES<br>NOTIFICAÇÃO</span>
+      <span class="txt"><span class="so-pc">SOLICITAÇÕES<br>NOTIFICAÇÃO</span><span class="so-cel">NOTIFICAÇÕES</span></span>
       <span class="cont" id="notif-n">0</span>
     </button>
   </aside>
@@ -405,7 +473,9 @@
     <div class="topline">
       <span class="muted" id="user-tag"></span>
       <span class="spacer"></span>
-      <span class="online-agora frio" id="online-agora" title="jogadores vistos nos últimos 2 minutos">
+      <!-- Só para ADMIN (11/12/2026): nasce escondido e o boot o mostra pelo
+           perfil, como o botão da Área de Teste ao lado. -->
+      <span class="online-agora frio" id="online-agora" hidden title="jogadores vistos nos últimos 2 minutos">
         <span class="vivo"></span> <b id="online-n">—</b> online
       </span>
       <button class="test-link" id="btn-logout">sair</button>
@@ -623,6 +693,15 @@ $('btn-inv').onclick = () => (location.href = 'inventario.html');
 $('btn-adv').onclick = () => (location.href = 'trilha.html');
 $('btn-test').onclick = () => (location.href = 'teste.html');
 
+// [Amigos], no celular: abre e fecha a lista como um dropdown. Quem a mostra é o
+// CSS (`.lateral.amigos-aberto`); no PC o botão nem aparece.
+$('btn-amigos').onclick = () => {
+  const aberto = document.querySelector('.lateral').classList.toggle('amigos-aberto');
+  // Sem `focus()` na busca de propósito: no celular ele abriria o teclado por
+  // cima da lista que a pessoa pediu para ver.
+  $('btn-amigos').setAttribute('aria-expanded', String(aberto));
+};
+
 document.addEventListener('keydown', (e) => {
   // Com o cartão aberto, os números seriam atalhos para SAIR da tela em cima de
   // um convite com prazo. Esc fecha; o resto espera.
@@ -678,8 +757,12 @@ async function pintarAmigos() {
   // para não oferecer "adicionar" a quem já é amigo ou já tem pedido em aberto.
   amigosAgora = r.dados ?? [];
   const lista = amigosAgora.filter((a) => a.direcao === 'amigo');
-  $('amigos-n').textContent = lista.length
-    ? `${lista.filter((a) => a.online).length}/${lista.length} online` : '';
+  const onlineAgora = lista.filter((a) => a.online).length;
+  $('amigos-n').textContent = lista.length ? `${onlineAgora}/${lista.length} online` : '';
+  // O botão [Amigos] do celular: com a lista fechada, é ele que diz se tem
+  // alguém para chamar.
+  $('amigos-on').textContent = String(onlineAgora);
+  $('amigos-on').classList.toggle('on', onlineAgora > 0);
 
   if (!lista.length) {
     caixa.replaceChildren(Object.assign(document.createElement('div'), {
@@ -1182,6 +1265,10 @@ if (meuPerfilAgora?.usuario) {
 // Teste tem o seu próprio `requireAdmin()` — quem digitar o endereço na barra
 // volta para cá.
 $('btn-test').hidden = !meuPerfilAgora?.admin;
+// Quantos estão jogando agora: só para ADMIN (11/12/2026). O número continua
+// chegando a todo mundo — ele sai do MESMO `bater_ponto` que mantém a presença —;
+// só não é desenhado. Esconder de verdade seria a função não o devolver.
+$('online-agora').hidden = !meuPerfilAgora?.admin;
 
 try {
   const amigosAgora = await listarAmigos();

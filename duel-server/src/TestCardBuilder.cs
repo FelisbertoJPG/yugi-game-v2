@@ -465,6 +465,7 @@ end
             ShinyMedicine(sa);
             EvilDragon(sa);
             EvilKnight(sa);
+            Battletested(sa);
             Log.Info($"\n=== {_pass} passaram, {_fail} falharam ===");
             return _fail == 0 ? 0 : 1;
         }
@@ -2574,6 +2575,426 @@ end
                     r = Padrao(duel, q);
                 }
                 if (res.trouxe) break;
+            }
+            return res;
+        }
+
+        // ------------------------------------------ Battletested Curse of Dragon
+        //
+        // A carta do usuário (id REAL 950000014, 11/12/2026). Peças novas do
+        // gerador que ela exercita: a Invocação-Normal sem tributo da PRÓPRIA
+        // carta, o "tratada como 2 tributos" (DOUBLE_TRIBUTE) filtrado por
+        // ARQUÉTIPO, o custo "1 de cada" só do Deck, o bônus que pode escolher
+        // esta carta, e a Invocação-Fusão com os materiais do Cemitério indo para
+        // a MÃO. O combo é o da carta: ela entra sem tributo com o campo vazio,
+        // manda Gaia + Curse do Deck ao Cemitério ganhando +200, e no turno
+        // seguinte vira os DOIS tributos do Gaia The Fierce Knight — sair do campo
+        // assim Invoca a Gaia the Dragon Champion com aqueles dois.
+
+        const uint BATTLETESTED = 950000014;
+        const uint CHAMPION = 66889139;        // Gaia the Dragon Champion — Fusão de Gaia + Curse (AddProcMix)
+        const uint MAGO_NEGRO = 46986414;      // Dark Magician — Nv7 FORA do arquétipo: o controle do filtro
+
+        /// <summary>
+        /// Saída do gerador (`cardbuilder.js`) para a carta como está no banco.
+        /// `node web/js/cardbuilder.test.mjs` cobra que continue sendo.
+        /// </summary>
+        const string LUA_BATTLETESTED =
+@"--Battletested Curse of Dragon
+--Classic Duels · Card Builder · Monstro de Efeito
+--Gerado a partir dos dados da carta: edite no Card Builder, não aqui.
+local s,id=GetID()
+function s.initial_effect(c)
+	--Invocação-Normal sem tributo, se você não controlar monstros
+	local ens=Effect.CreateEffect(c)
+	ens:SetType(EFFECT_TYPE_SINGLE)
+	ens:SetCode(EFFECT_SUMMON_PROC)
+	ens:SetProperty(EFFECT_FLAG_UNCOPYABLE)
+	ens:SetCountLimit(1,{id,8})
+	ens:SetCondition(s.semtribcon)
+	ens:SetOperation(s.semtribop)
+	c:RegisterEffect(ens)
+	--no campo (Main Phase): dar bônus de ATK/DEF (outra carta)
+	local e1=Effect.CreateEffect(c)
+	e1:SetCategory(CATEGORY_ATKCHANGE)
+	e1:SetType(EFFECT_TYPE_IGNITION)
+	e1:SetProperty(EFFECT_FLAG_CARD_TARGET)
+	e1:SetRange(LOCATION_MZONE)
+	e1:SetCountLimit(1,{id,1})
+	e1:SetCost(s.custo1)
+	e1:SetTarget(s.alvo1)
+	e1:SetOperation(s.operacao1)
+	c:RegisterEffect(e1)
+	--quando ESTA carta deixa o campo (por qualquer motivo): Invocação-Fusão (um monstro do Extra Deck)
+	local e2=Effect.CreateEffect(c)
+	e2:SetCategory(CATEGORY_SPECIAL_SUMMON+CATEGORY_FUSION_SUMMON+CATEGORY_TOHAND)
+	e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+	e2:SetProperty(EFFECT_FLAG_DAMAGE_STEP+EFFECT_FLAG_DELAY)
+	e2:SetCode(EVENT_LEAVE_FIELD)
+	e2:SetCountLimit(1,{id,2})
+	e2:SetCondition(s.condicao2)
+	e2:SetTarget(s.alvo2)
+	e2:SetOperation(s.operacao2)
+	c:RegisterEffect(e2)
+end
+function s.semtribcon(e,c,minc)
+	if c==nil then return true end
+	local tp=c:GetControler()
+	return minc==0
+		and c:GetLevel()>4
+		and Duel.GetLocationCount(tp,LOCATION_MZONE)>0
+		and Duel.GetFieldGroupCount(tp,LOCATION_MZONE,0)==0
+end
+function s.semtribop(e,tp,eg,ep,ev,re,r,rp,c)
+	local e1=Effect.CreateEffect(c)
+	e1:SetType(EFFECT_TYPE_SINGLE)
+	e1:SetCode(EFFECT_DOUBLE_TRIBUTE)
+	e1:SetValue(s.semtribduplo)
+	e1:SetReset(RESET_EVENT|RESETS_STANDARD-RESET_TOFIELD)
+	c:RegisterEffect(e1)
+end
+function s.semtribduplo(e,c)
+	return c:IsType(TYPE_MONSTER) and c:IsSetCard(0xbd)
+end
+function s.custocada1_1(c)
+	return (c:IsCode(6368038)) and c:IsAbleToGraveAsCost()
+end
+function s.custocada1_2(c)
+	return (c:IsCode(28279543)) and c:IsAbleToGraveAsCost()
+end
+s.custocada1={s.custocada1_1,s.custocada1_2}
+function s.custocada1_resta(tp,sg,ex,i)
+	if i>#s.custocada1 then return true end
+	local g=Duel.GetMatchingGroup(s.custocada1[i],tp,LOCATION_DECK,0,sg)
+	if ex then g:RemoveCard(ex) end
+	local tc=g:GetFirst()
+	while tc do
+		sg:AddCard(tc)
+		local ok=s.custocada1_resta(tp,sg,ex,i+1)
+		sg:RemoveCard(tc)
+		if ok then return true end
+		tc=g:GetNext()
+	end
+	return false
+end
+function s.custocada1_escolhe(tp,ex,hint)
+	local sg=Group.CreateGroup()
+	for i=1,#s.custocada1 do
+		local g=Duel.GetMatchingGroup(s.custocada1[i],tp,LOCATION_DECK,0,sg)
+		if ex then g:RemoveCard(ex) end
+		g=g:Filter(function(c)
+			sg:AddCard(c)
+			local ok=s.custocada1_resta(tp,sg,ex,i+1)
+			sg:RemoveCard(c)
+			return ok
+		end,nil)
+		if #g==0 then return Group.CreateGroup() end
+		Duel.Hint(HINT_SELECTMSG,tp,hint)
+		sg:Merge(g:Select(tp,1,1,nil))
+	end
+	return sg
+end
+function s.custo1(e,tp,eg,ep,ev,re,r,rp,chk)
+	if chk==0 then return s.custocada1_resta(tp,Group.CreateGroup(),e:GetHandler(),1) end
+	local sg=s.custocada1_escolhe(tp,e:GetHandler(),HINTMSG_TOGRAVE)
+	Duel.SendtoGrave(sg,REASON_COST)
+end
+function s.filtro1(c)
+	return (c:IsType(TYPE_MONSTER)) and c:IsFaceup()
+end
+function s.alvo1(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+	if chkc then return chkc:IsLocation(LOCATION_MZONE) and s.filtro1(chkc) end
+	if chk==0 then return Duel.IsExistingTarget(s.filtro1,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
+	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_FACEUP)
+	Duel.SelectTarget(tp,s.filtro1,tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil)
+end
+function s.operacao1(e,tp,eg,ep,ev,re,r,rp)
+	local tc=Duel.GetFirstTarget()
+	if tc and tc:IsFaceup() and tc:IsRelateToEffect(e) then
+		local e1=Effect.CreateEffect(e:GetHandler())
+		e1:SetType(EFFECT_TYPE_SINGLE)
+		e1:SetCode(EFFECT_UPDATE_ATTACK)
+		e1:SetValue(200)
+		e1:SetReset(RESET_EVENT|RESETS_STANDARD)
+		tc:RegisterEffect(e1)
+	end
+end
+function s.condicao2(e,tp,eg,ep,ev,re,r,rp)
+	local c=e:GetHandler()
+	return c:IsPreviousLocation(LOCATION_ONFIELD) and c:IsPreviousControler(tp)
+end
+function s.material2_1(c)
+	return c:IsType(TYPE_MONSTER) and (c:IsLocation(LOCATION_GRAVE) or c:IsFaceup())
+		and c:IsCanBeFusionMaterial() and c:IsAbleToHand()
+end
+function s.fusao2_1(c,e,tp,mg)
+	return (c:IsType(TYPE_MONSTER) and (c:ListsCode(6368038) or c:ListsCodeAsMaterial(6368038))) and c:IsType(TYPE_FUSION)
+		and c:IsCanBeSpecialSummoned(e,SUMMON_TYPE_FUSION,tp,false,false) and c:CheckFusionMaterial(mg,nil,tp)
+end
+function s.podefundir2_1(e,tp)
+	local mg=Duel.GetMatchingGroup(s.material2_1,tp,LOCATION_GRAVE|LOCATION_REMOVED,0,nil)
+	return Duel.IsExistingMatchingCard(s.fusao2_1,tp,LOCATION_EXTRA,0,1,nil,e,tp,mg)
+end
+function s.passo2_1(e,tp,eg,ep,ev,re,r,rp)
+	if not s.podefundir2_1(e,tp) then return false end
+	local mg=Duel.GetMatchingGroup(s.material2_1,tp,LOCATION_GRAVE|LOCATION_REMOVED,0,nil)
+	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+	local fc=Duel.SelectMatchingCard(tp,s.fusao2_1,tp,LOCATION_EXTRA,0,1,1,nil,e,tp,mg):GetFirst()
+	if not fc then return false end
+	local mat=Duel.SelectFusionMaterial(tp,fc,mg,nil,tp)
+	if #mat==0 then return false end
+	fc:SetMaterial(mat)
+	Duel.SendtoHand(mat,nil,REASON_EFFECT+REASON_MATERIAL+REASON_FUSION)
+	Duel.ConfirmCards(1-tp,mat)
+	Duel.BreakEffect()
+	if Duel.SpecialSummon(fc,SUMMON_TYPE_FUSION,tp,tp,false,false,POS_FACEUP)==0 then return false end
+	fc:CompleteProcedure()
+	return true
+end
+function s.alvo2(e,tp,eg,ep,ev,re,r,rp,chk)
+	if chk==0 then return s.podefundir2_1(e,tp) end
+	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_EXTRA)
+end
+function s.operacao2(e,tp,eg,ep,ev,re,r,rp)
+	s.passo2_1(e,tp,eg,ep,ev,re,r,rp)
+end
+";
+
+        /// <summary>
+        /// Troca um trecho do script para montar um CONTROLE. Trecho que não está lá
+        /// é FALHA, e não um no-op: o controle rodaria o script original e
+        /// "não aconteceu" deixaria de provar qualquer coisa.
+        /// </summary>
+        static string Trocar(string lua, string de, string para)
+        {
+            if (lua.Contains(de, StringComparison.Ordinal)) return lua.Replace(de, para, StringComparison.Ordinal);
+            Check($"o controle acha o trecho \"{de}\" no script", false);
+            return lua;
+        }
+
+        static void Battletested(string sa)
+        {
+            Log.Info("\n-- Battletested Curse of Dragon: sem tributo, 2 tributos para Gaia, +200, Fusão do Cemitério --");
+            var com = JogarBattletested(sa, LUA_BATTLETESTED,
+                r => r.fundiu && r.gaiaVoltou && r.curseVoltou && r.dmNaMaoComGaia && r.btNaMaoComBtEmCampo);
+            Check("com o campo vazio, entrou por Invocação-Normal SEM tributo (Nível 7)", com.semTributo);
+            Check("o efeito em campo foi oferecido e mandou Gaia + Curse DO DECK ao Cemitério", com.custoGaia && com.custoCurse,
+                  $"(gaia={com.custoGaia} curse={com.custoCurse})");
+            Check("sozinha em campo, escolheu A SI MESMA e ganhou 200 de ATK (2000 → 2200)", com.ganhou200);
+            Check("sozinha em campo, ela basta para Invocar o Gaia The Fierce Knight (Nível 7: 2 tributos)",
+                  com.gaiaOferecido && com.gaiaInvocado, $"(oferecido={com.gaiaOferecido} invocado={com.gaiaInvocado})");
+            Check("controle: no MESMO instante, o Dark Magician (Nível 7, fora do arquétipo) não é invocável",
+                  com.dmNaMaoComGaia && !com.dmOferecido, $"(naMao={com.dmNaMaoComGaia} oferecido={com.dmOferecido})");
+            Check("controle: com ela em campo, outra cópia na mão não entra sem tributo",
+                  com.btNaMaoComBtEmCampo && !com.btOferecidoComBtEmCampo,
+                  $"(naMao={com.btNaMaoComBtEmCampo} oferecida={com.btOferecidoComBtEmCampo})");
+            Check("ao sair do campo como tributo, a Gaia the Dragon Champion saiu do Extra Deck", com.btSaiu && com.fundiu,
+                  $"(saiu={com.btSaiu} fundiu={com.fundiu})");
+            Check("e os materiais (Gaia + Curse) voltaram do Cemitério para a MÃO", com.gaiaVoltou && com.curseVoltou,
+                  $"(gaia={com.gaiaVoltou} curse={com.curseVoltou})");
+            Check("nada ficou 'unsupported'", !com.unsupported);
+
+            // CONTROLE: sem a operação que registra o DOUBLE_TRIBUTE, ela entra
+            // sem tributo igual — e passa a valer UM tributo só.
+            var semDuplo = JogarBattletested(sa, Trocar(LUA_BATTLETESTED, "\tens:SetOperation(s.semtribop)\n", ""),
+                r => r.idlesGaiaSemOferta >= 2);
+            Check("controle: sem o \"2 tributos\", com o Gaia na mão e ela sozinha em campo, o Gaia nunca é invocável",
+                  semDuplo.semTributo && semDuplo.idlesGaiaSemOferta >= 2 && !semDuplo.gaiaOferecido,
+                  $"(semTributo={semDuplo.semTributo} idles={semDuplo.idlesGaiaSemOferta} oferecido={semDuplo.gaiaOferecido})");
+
+            // CONTROLE: sem a condição "se você não controlar monstros", a cópia da
+            // mão passa a ser oferecida com ela em campo. Sem isto, "não entra"
+            // poderia ser só a Invocação-Normal do turno já gasta.
+            var semCondicao = JogarBattletested(sa, Trocar(LUA_BATTLETESTED, "\n\t\tand Duel.GetFieldGroupCount(tp,LOCATION_MZONE,0)==0", ""),
+                r => r.btOferecidoComBtEmCampo);
+            Check("controle: sem a condição, a cópia da mão É oferecida com ela em campo", semCondicao.btOferecidoComBtEmCampo);
+
+            // CONTROLE: o bônus como "1 OUTRO monstro" (o padrão do gerador). Com ela
+            // sozinha em campo dos dois lados, não há alvo e o efeito nem aparece.
+            var soOutro = Trocar(LUA_BATTLETESTED, "chkc:IsLocation(LOCATION_MZONE) and s.filtro1(chkc)",
+                                 "chkc:IsLocation(LOCATION_MZONE) and chkc~=e:GetHandler() and s.filtro1(chkc)");
+            soOutro = Trocar(soOutro, "LOCATION_MZONE,LOCATION_MZONE,1,nil)", "LOCATION_MZONE,LOCATION_MZONE,1,e:GetHandler())");
+            soOutro = Trocar(soOutro, "LOCATION_MZONE,LOCATION_MZONE,1,1,nil)", "LOCATION_MZONE,LOCATION_MZONE,1,1,e:GetHandler())");
+            var outro = JogarBattletested(sa, soOutro, r => r.idlesComBtSemUsar >= 3);
+            Check("controle: como \"1 outro monstro\", sozinha em campo o efeito nunca é oferecido",
+                  outro.idlesComBtSemUsar >= 3 && !outro.ofereceuEfeito,
+                  $"(idles={outro.idlesComBtSemUsar} ofereceu={outro.ofereceuEfeito})");
+        }
+
+        sealed class ResultadoBattletested
+        {
+            public bool semTributo, ofereceuEfeito, custoGaia, custoCurse, ganhou200;
+            public bool gaiaOferecido, gaiaInvocado, dmNaMaoComGaia, dmOferecido;
+            public bool btNaMaoComBtEmCampo, btOferecidoComBtEmCampo;
+            public bool btSaiu, fundiu, gaiaVoltou, curseVoltou, unsupported;
+            public int idlesComBtSemUsar, idlesGaiaSemOferta;
+        }
+
+        /// <summary>
+        /// O jogador joga a Battletested contra um NPC que NUNCA põe monstro em
+        /// campo (40 Gaia: Nível 7 sem tributo nenhum), então o "se você não
+        /// controlar monstros" depende só do lado de cá e o bônus tem um alvo só —
+        /// ela. Com o campo vazio ela entra sem tributo; em campo, usa o efeito
+        /// (o custo sai do Deck); no turno seguinte, com o Gaia na mão, ela é os
+        /// dois tributos dele, e sair do campo dispara a Fusão. A mão é contada
+        /// pelos eventos (`draw` e `move`), porque "não foi oferecido" só prova
+        /// alguma coisa com a carta lá para ser oferecida.
+        /// </summary>
+        static ResultadoBattletested JogarBattletested(string sa, string lua, Func<ResultadoBattletested, bool> pronto)
+        {
+            var res = new ResultadoBattletested();
+            var cartas = CartaCustom.Ler(Corpo(new
+            {
+                id = BATTLETESTED, nome = "Battletested Curse of Dragon", type = 0x21, level = 7,
+                attribute = 0x20, race = 0x2000, atk = 2000, def = 1500, lua,
+            }));
+            var deck = Enumerable.Repeat(BATTLETESTED, 12)
+                .Concat(Enumerable.Repeat(GAIA_KNIGHT, 10))
+                .Concat(Enumerable.Repeat(CURSE_DRAGON, 10))
+                .Concat(Enumerable.Repeat(MAGO_NEGRO, 8)).ToArray();
+            var npc = Enumerable.Repeat(GAIA_KNIGHT, 40).ToArray();
+
+            foreach (ulong seed in new ulong[] { 7, 31337, 2024, 99, 4242, 777, 3, 17, 404, 2718, 8080, 42, 5, 11, 23 })
+            {
+                using var duel = new InteractiveDuel(sa, deck, seed, 0x1000000UL, npc: true, npcDeck: npc,
+                                                     extra: new[] { CHAMPION }, cartasCustom: cartas);
+                var r = duel.Advance();
+                var parcial = new ResultadoBattletested();
+                var naMao = new Dictionary<uint, int>();
+                int NaMao(uint c) => naMao.TryGetValue(c, out var n) ? n : 0;
+                void Mao(uint c, int d) => naMao[c] = NaMao(c) + d;
+                bool btEmCampo = false, efeitoUsado = false, usandoEfeito = false, invocandoGaia = false, invocouNoTurno = false;
+                int meusMonstros = 0, btSeq = -1, idles = 0;
+
+                for (int guard = 0; guard < 2000 && !r.ended; guard++)
+                {
+                    foreach (var e in r.events)
+                    {
+                        var t = e.GetType();
+                        string tipo = t.GetProperty("type")?.GetValue(e) as string;
+                        if (DIAG) Log.Info($"  [diag] bt seed={seed} ev={JsonSerializer.Serialize(e)}");
+                        if (tipo == "draw" && Convert.ToInt32(t.GetProperty("player")?.GetValue(e) ?? -1) == 0)
+                        {
+                            foreach (var c in (t.GetProperty("cards")?.GetValue(e) as IEnumerable) ?? Array.Empty<object>())
+                                Mao(Convert.ToUInt32(c.GetType().GetProperty("code")?.GetValue(c) ?? 0u), +1);
+                            continue;
+                        }
+                        if (tipo == "stats")
+                        {
+                            int ctrl = Convert.ToInt32(t.GetProperty("controller")?.GetValue(e) ?? -1);
+                            int seq = Convert.ToInt32(t.GetProperty("seq")?.GetValue(e) ?? -1);
+                            int atk = Convert.ToInt32(t.GetProperty("atk")?.GetValue(e) ?? 0);
+                            int baseAtk = Convert.ToInt32(t.GetProperty("baseAtk")?.GetValue(e) ?? 0);
+                            if (btEmCampo && ctrl == 0 && seq == btSeq && baseAtk == 2000 && atk == 2200) parcial.ganhou200 = true;
+                            continue;
+                        }
+                        if (tipo != "move") continue;
+                        uint code = Convert.ToUInt32(t.GetProperty("code")?.GetValue(e) ?? 0u);
+                        byte de = Convert.ToByte(t.GetProperty("fromLoc")?.GetValue(e) ?? (byte)0);
+                        byte deCtrl = Convert.ToByte(t.GetProperty("fromCtrl")?.GetValue(e) ?? (byte)0);
+                        byte loc = Convert.ToByte(t.GetProperty("loc")?.GetValue(e) ?? (byte)0);
+                        byte ctrlNovo = Convert.ToByte(t.GetProperty("controller")?.GetValue(e) ?? (byte)0);
+                        int seqNova = Convert.ToInt32(t.GetProperty("seq")?.GetValue(e) ?? -1);
+                        bool saiuDoMeuCampo = deCtrl == 0 && (de & LOC_MZONE) != 0;
+                        bool chegouNoMeuCampo = ctrlNovo == 0 && (loc & LOC_MZONE) != 0;
+
+                        if (deCtrl == 0 && de == LOC_HAND) Mao(code, -1);
+                        if (ctrlNovo == 0 && loc == LOC_HAND) Mao(code, +1);
+
+                        if (code == BATTLETESTED && de == LOC_HAND && chegouNoMeuCampo)
+                        {
+                            if (meusMonstros == 0) parcial.semTributo = true;
+                            btEmCampo = true; btSeq = seqNova;
+                        }
+                        if (usandoEfeito && code == GAIA_KNIGHT && de == LOC_DECK && loc == LOC_GRAVE) parcial.custoGaia = true;
+                        if (usandoEfeito && code == CURSE_DRAGON && de == LOC_DECK && loc == LOC_GRAVE) parcial.custoCurse = true;
+                        if (code == BATTLETESTED && saiuDoMeuCampo && !chegouNoMeuCampo) { btEmCampo = false; parcial.btSaiu = true; }
+                        if (invocandoGaia && code == GAIA_KNIGHT && de == LOC_HAND && chegouNoMeuCampo) parcial.gaiaInvocado = true;
+                        if (parcial.btSaiu && code == CHAMPION && de == LOC_EXTRA && chegouNoMeuCampo) parcial.fundiu = true;
+                        if (parcial.btSaiu && code == GAIA_KNIGHT && de == LOC_GRAVE && loc == LOC_HAND) parcial.gaiaVoltou = true;
+                        if (parcial.btSaiu && code == CURSE_DRAGON && de == LOC_GRAVE && loc == LOC_HAND) parcial.curseVoltou = true;
+
+                        if (chegouNoMeuCampo && !saiuDoMeuCampo) meusMonstros++;
+                        if (saiuDoMeuCampo && !chegouNoMeuCampo) meusMonstros--;
+                    }
+
+                    var q = r.question;
+                    if (q == null) break;
+                    if (q.kind == "unsupported") { parcial.unsupported = true; break; }
+
+                    // O alvo do bônus: ela mesma, a única com a face para cima em campo.
+                    if (q.kind == "selectcard" && q.player == 0 && usandoEfeito)
+                    {
+                        var ela = q.choices.FirstOrDefault(c => c.code == BATTLETESTED && (c.location & LOC_MZONE) != 0);
+                        if (ela.code == BATTLETESTED) { r = duel.Respond("select", 0, new List<int> { ela.index }); continue; }
+                    }
+
+                    if (q.kind == "idle" && q.player == 0)
+                    {
+                        usandoEfeito = invocandoGaia = false;
+                        if (pronto(parcial) || ++idles > 70) break;
+
+                        if (btEmCampo)
+                        {
+                            var ef = q.activatable.FirstOrDefault(a => a.code == BATTLETESTED && (a.location & LOC_MZONE) != 0);
+                            if (ef.code == BATTLETESTED) parcial.ofereceuEfeito = true;
+                            if (!efeitoUsado && ef.code == BATTLETESTED)
+                            {
+                                efeitoUsado = usandoEfeito = true;
+                                r = duel.Respond("activate", ef.index);
+                                continue;
+                            }
+                            if (!efeitoUsado) parcial.idlesComBtSemUsar++;
+
+                            if (!invocouNoTurno)
+                            {
+                                var gaia = q.summonable.FirstOrDefault(a => a.code == GAIA_KNIGHT);
+                                bool gaiaOf = gaia.code == GAIA_KNIGHT;
+                                if (NaMao(GAIA_KNIGHT) > 0 && meusMonstros == 1)
+                                {
+                                    if (gaiaOf) parcial.gaiaOferecido = true;
+                                    else parcial.idlesGaiaSemOferta++;
+                                }
+                                if (gaiaOf && NaMao(MAGO_NEGRO) > 0)
+                                {
+                                    parcial.dmNaMaoComGaia = true;
+                                    if (q.summonable.Any(a => a.code == MAGO_NEGRO)) parcial.dmOferecido = true;
+                                }
+                                if (NaMao(BATTLETESTED) > 0)
+                                {
+                                    parcial.btNaMaoComBtEmCampo = true;
+                                    if (q.summonable.Any(a => a.code == BATTLETESTED)) parcial.btOferecidoComBtEmCampo = true;
+                                }
+                                // Só com o custo pago: são os materiais que ele pôs no Cemitério.
+                                if (efeitoUsado && gaiaOf && !parcial.fundiu)
+                                {
+                                    invocouNoTurno = invocandoGaia = true;
+                                    r = duel.Respond("summon", gaia.index);
+                                    continue;
+                                }
+                            }
+                        }
+                        else if (!invocouNoTurno && meusMonstros == 0)
+                        {
+                            var inv = q.summonable.FirstOrDefault(a => a.code == BATTLETESTED);
+                            if (inv.code == BATTLETESTED)
+                            {
+                                invocouNoTurno = true;
+                                r = duel.Respond("summon", inv.index);
+                                continue;
+                            }
+                        }
+                        invocouNoTurno = false;
+                        r = duel.Respond("endturn", 0);
+                        continue;
+                    }
+                    if (q.kind == "battle" && q.player == 0) { r = duel.Respond("endbattle", 0); continue; }
+                    r = Padrao(duel, q);
+                }
+                // Um seed só vale INTEIRO: juntar pedaços de duelos diferentes
+                // provaria cada peça em separado, nunca a carta.
+                if (pronto(parcial) || !res.semTributo) res = parcial;
+                if (pronto(parcial)) break;
             }
             return res;
         }

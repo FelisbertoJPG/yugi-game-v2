@@ -377,6 +377,31 @@ function pintarTipo() {
         (v) => { carta.arquetipo.setcode = v; atualizar(); }, { placeholder: 'ex.: 0x62 (Toon)' })),
       campo('nome do arquétipo', textoCurto(carta.arquetipo.nome, (v) => { carta.arquetipo.nome = v; atualizar(); },
         { placeholder: 'ex.: Toon' })),
+    );
+    // INVOCAÇÃO-NORMAL SEM TRIBUTO da própria carta (o Beast King Barbaros):
+    // propriedade da CARTA, como a Invocação-Especial própria logo abaixo. Só no
+    // Monstro de Efeito — ver `podeSemTributo`.
+    if (CB.podeSemTributo(carta)) {
+      carta.invocacaoSemTributo ??= { ligado: false, semMonstros: false, umaVezPorTurno: false, duploTributo: false, duploFiltros: [] };
+      const st = carta.invocacaoSemTributo;
+      filhos.push(marcar('pode ser Invocada por Invocação-Normal sem tributo', st.ligado,
+        (v) => { st.ligado = v; pintarTudo(); }));
+      if (st.ligado) {
+        const box = el('div');
+        box.append(
+          marcar('só se você não controlar monstros', st.semMonstros, (v) => { st.semMonstros = v; atualizar(); }),
+          marcar('só uma vez por turno (desta forma)', st.umaVezPorTurno, (v) => { st.umaVezPorTurno = v; atualizar(); }),
+          marcar('se Invocada desta forma, conta como 2 tributos para…', st.duploTributo,
+            (v) => { st.duploTributo = v; pintarTudo(); }),
+        );
+        if (st.duploTributo) {
+          box.append(el('div', { class: 'ou', textContent: '…a Invocação-Tributo de 1 monstro destes:' }));
+          box.append(editorDeFiltros(st.duploFiltros, 'sem condição: qualquer monstro'));
+        }
+        filhos.push(box);
+      }
+    }
+    filhos.push(
       // PROCEDIMENTO PRÓPRIO de Invocação-Especial: é propriedade da CARTA (como
       // a receita da Fusão), e não um efeito da lista — por isso mora aqui.
       marcar('tem Invocação-Especial própria (sai da mão pagando um preço)',
@@ -485,6 +510,12 @@ function editorDeFiltros(filtros, textoVazio, categoria = null, cada = false) {
       // declara, não por busca no texto.
       campo('que lista (id)', numero(f.lista, muda('lista'), { min: 1, placeholder: 'cita esta carta' })),
       campo('nome dela', textoCurto(f.listaNome, muda('listaNome'), { placeholder: 'só para o texto da carta' })),
+      // Do ARQUÉTIPO — o `IsSetCard`: "1 monstro 'Gaia The Fierce Knight'" no
+      // texto oficial é qualquer carta do arquétipo. O setcode sai de
+      // `archetype_setcode_constants.lua`; o nome é só do texto.
+      campo('arquétipo (setcode)', textoCurto(typeof f.setcode === 'number' ? `0x${f.setcode.toString(16)}` : (f.setcode ?? ''),
+        muda('setcode'), { placeholder: 'ex.: 0xbd', max: 8 })),
+      campo('nome dele', textoCurto(f.setcodeNome, muda('setcodeNome'), { placeholder: 'só para o texto da carta', max: 40 })),
     ));
   });
   const mais = el('button', {
@@ -535,7 +566,8 @@ function editorDeEfeito(ef, i) {
     box.append(editorDeFiltros(ef.gatilhoFiltros, 'sem condição: qualquer monstro seu'));
   }
   if (ef.custo === 'enviar-cada') {
-    box.append(el('div', { class: 'ou', textContent: 'enviar ao Cemitério (1 de cada, da mão ou Deck):' }));
+    box.append(campo('de onde', seletor(CB.ORIGENS_DO_CUSTO, ef.custoOrigem ?? 'mao-deck', muda('custoOrigem'))));
+    box.append(el('div', { class: 'ou', textContent: 'enviar ao Cemitério (1 de cada):' }));
     box.append(editorDeFiltros(ef.custoFiltros, 'nenhuma carta ainda — acrescente uma', 'qualquer', true));
   }
   // "Se você ativar 1 X e 1 Y": cada opção é UMA carta que precisa ser ativada,
@@ -686,6 +718,17 @@ function camposDaAcao(box, obj, muda) {
         box.append(campo('duração', seletor(CB.DURACOES, obj.duracao, muda('duracao'))));
       }
       if (outra) box.append(campo('em quem', seletor(CB.LADOS.bonus, obj.lado, muda('lado'))));
+      // "Escolha 1 monstro com a face para cima no campo" pode ser ESTA carta
+      // também — o texto oficial que não diz "outro". No contínuo é "cada outro",
+      // de propósito, e no equipamento não há escolha.
+      if (outra && CB.ehMonstro(carta) && obj.quando !== 'continuo' && obj.quando !== 'equipado') {
+        box.append(marcar('pode escolher esta carta também', obj.incluiEsta, (v) => { obj.incluiEsta = v; atualizar(); }));
+      }
+      break;
+    case 'fusao':
+      // O monstro de Fusão sai do FILTRO abaixo ("que lista X" já olha os
+      // materiais dele também); os materiais saem da receita dele.
+      box.append(campo('materiais', seletor(CB.ORIGENS.fusao, obj.origem, muda('origem'))));
       break;
     case 'ataques':
       box.append(campo('ataques', numero(obj.ataques, muda('ataques'), { min: 2, max: 5 }),
@@ -725,6 +768,9 @@ function camposDaAcao(box, obj, muda) {
     } else if (obj.acao === 'nao-alvo') {
       box.append(el('div', { class: 'ou', textContent: 'quais monstros ficam protegidos:' }));
       box.append(editorDeFiltros(obj.filtros, 'sem condição: QUALQUER monstro'));
+    } else if (obj.acao === 'fusao') {
+      box.append(el('div', { class: 'ou', textContent: 'qual monstro de Fusão (do seu Extra Deck):' }));
+      box.append(editorDeFiltros(obj.filtros, 'sem condição: QUALQUER monstro de Fusão'));
     } else {
       const baixar = obj.acao === 'baixar';
       const cada = (obj.acao === 'adicionar' || obj.acao === 'reviver') && !!obj.umDeCada;

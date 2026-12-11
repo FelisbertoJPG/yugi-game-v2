@@ -104,11 +104,26 @@ function todasAsCartas() {
         filtros: [{ categoria: 'qualquer', codigo: 950000003, codigoNome: 'Legado dos Guerreiros' }],
       }],
     },
+    // As peças da Battletested Curse of Dragon (11/12/2026), que nascem
+    // desligadas: o custo "1 de cada" só do Deck, o bônus que pode escolher esta
+    // carta, a Fusão com materiais do Cemitério/banidas voltando à mão — e ela
+    // como PASSO, com o bônus "esta também" depois.
+    {
+      custoOrigem: 'deck', incluiEsta: true, origem: 'cemiterio-banidas-mao',
+      custoFiltros: [{ categoria: 'qualquer', codigo: 6368038 }, { categoria: 'monstro', setcode: 0xbd }],
+      depois: [
+        { acao: 'fusao', origem: 'cemiterio-banidas-mao', filtros: [{ categoria: 'monstro', lista: 6368038 }] },
+        { acao: 'bonus', alvo: 'outra', lado: 'qualquer', atk: 200, incluiEsta: true, filtros: [] },
+      ],
+    },
   ];
   for (const base of bases) {
+    // A Invocação-Normal sem tributo da própria carta, toda ligada: é propriedade
+    // da CARTA, e só sai no Monstro de Efeito (`podeSemTributo`).
     const carta0 = {
       ...CB.novaCarta(), ...base, nome: 'Teste', efeitos: [],
       ritual: { codigo: 5405694 }, equipa: { lado: 'qualquer', filtros: [filtroCheio()] },
+      invocacaoSemTributo: { ligado: true, semMonstros: true, umaVezPorTurno: true, duploTributo: true, duploFiltros: [filtroCheio()] },
     };
     const qs = CB.quandoPermitidos(carta0);
     if (!qs.length) { fora.push(carta0); continue; }
@@ -121,7 +136,9 @@ function todasAsCartas() {
               for (const v of variantes) {
                 const ef = CB.ajustarEfeito(carta0, {
                   ...CB.novoEfeito(), quando, acao, alvo, custo, limite, ...v,
-                  filtros: [filtroCheio(), { categoria: 'monstro', raca: 'Warrior' }],
+                  // O arquétipo e o "que lista" entram aqui para a Fusão escrever
+                  // o `ListsCodeAsMaterial` e todo filtro escrever o `IsSetCard`.
+                  filtros: [filtroCheio(), { categoria: 'monstro', raca: 'Warrior', setcode: 0xbd, lista: 6368038 }],
                 });
                 fora.push({ ...carta0, efeitos: [ef] });
               }
@@ -1634,6 +1651,198 @@ t('"sempre tratada como um card Toon": EFFECT_ADD_SETCODE permanente, com o setc
   assert.match(CB.problemasDaCarta({ ...BICKURI, arquetipo: { setcode: null, nome: 'Toon' } }).map((p) => p.texto).join(' | '),
     /falta o setcode/);
   assert.equal(CB.normalizarCarta({ ...BICKURI, arquetipo: { setcode: '0x10000' } }).arquetipo.setcode, null);
+});
+
+// ------------------------------------ Battletested Curse of Dragon (950000014)
+//
+// A carta do usuário (11/12/2026). Cinco peças novas, todas genéricas: a
+// Invocação-Normal sem tributo da PRÓPRIA carta (com o "tratada como 2
+// tributos"), o filtro por ARQUÉTIPO, o custo "1 de cada" só do Deck, o bônus
+// que pode escolher esta carta, e a ação Invocação-Fusão com os materiais do
+// Cemitério/banidas voltando à mão. O `--test-card-builder` joga este Lua.
+
+const GAIA_KNIGHT = 6368038;
+const CURSE_OF_DRAGON = 28279543;
+const F_ARQ_GAIA = { ...CB.novoFiltro(), categoria: 'monstro', setcode: 0xbd, setcodeNome: 'Gaia The Fierce Knight' };
+const BATTLETESTED = {
+  ...CB.novaCarta(), id: 950000014, nome: 'Battletested Curse of Dragon', tipo: 'monstro-efeito', visual: 'completa',
+  atributo: 'DARK', raca: 'Dragon', nivel: 7, atk: 2000, def: 1500,
+  invocacaoSemTributo: { ligado: true, semMonstros: true, umaVezPorTurno: true, duploTributo: true, duploFiltros: [F_ARQ_GAIA] },
+  efeitos: [
+    { ...CB.novoEfeito(), quando: 'campo', custo: 'enviar-cada', custoOrigem: 'deck', limite: 'por-efeito',
+      custoFiltros: [{ ...CB.novoFiltro(), categoria: 'qualquer', codigo: GAIA_KNIGHT, codigoNome: 'Gaia The Fierce Knight' },
+        { ...CB.novoFiltro(), categoria: 'qualquer', codigo: CURSE_OF_DRAGON, codigoNome: 'Curse of Dragon' }],
+      acao: 'bonus', alvo: 'outra', lado: 'qualquer', atk: 200, def: 0, duracao: 'permanente', incluiEsta: true, filtros: [] },
+    { ...CB.novoEfeito(), quando: 'esta-deixou-campo', obrigatorio: true, limite: 'por-efeito',
+      acao: 'fusao', origem: 'cemiterio-banidas-mao',
+      filtros: [{ ...CB.novoFiltro(), categoria: 'monstro', lista: GAIA_KNIGHT, listaNome: 'Gaia The Fierce Knight' }] },
+  ],
+};
+const semTributo = (mudar) => ({ ...BATTLETESTED, invocacaoSemTributo: { ...BATTLETESTED.invocacaoSemTributo, ...mudar } });
+const textoDosProblemas = (c) => CB.problemasDaCarta(c).map((p) => p.texto).join(' | ');
+
+t('Invocação-Normal sem tributo da PRÓPRIA carta: o SUMMON_PROC single do Barbaros, com minc==0', () => {
+  assert.deepEqual(CB.problemasDaCarta(BATTLETESTED), []);
+  const lua = CB.gerarLua(BATTLETESTED);
+  const ens = lua.split('local ens=')[1].split('c:RegisterEffect(ens)')[0];
+  assert.match(ens, /ens:SetType\(EFFECT_TYPE_SINGLE\)\s+ens:SetCode\(EFFECT_SUMMON_PROC\)/);
+  // Longe dos {id,1..5} dos efeitos e do {id,9} da Invocação-Especial própria.
+  assert.match(ens, /ens:SetCountLimit\(1,\{id,8\}\)/);
+  const con = lua.split('function s.semtribcon(e,c,minc)')[1].split('\nend\n')[0];
+  // O `c==nil` é o motor perguntando se o procedimento existe; `minc==0` é o "sem tributo".
+  assert.match(con, /if c==nil then return true end/);
+  assert.match(con, /minc==0\s+and c:GetLevel\(\)>4\s+and Duel\.GetLocationCount\(tp,LOCATION_MZONE\)>0/);
+  assert.match(con, /and Duel\.GetFieldGroupCount\(tp,LOCATION_MZONE,0\)==0/);
+  // Sem `EFFECT_SET_PROC`: o texto fala de Invocar, não de baixar.
+  assert.doesNotMatch(lua, /EFFECT_SET_PROC/);
+  // Controles, uma coisa por vez.
+  assert.doesNotMatch(CB.gerarLua(semTributo({ semMonstros: false })), /GetFieldGroupCount/);
+  assert.doesNotMatch(CB.gerarLua(semTributo({ umaVezPorTurno: false })), /\{id,8\}/);
+  assert.doesNotMatch(CB.gerarLua(semTributo({ ligado: false })), /EFFECT_SUMMON_PROC|semtrib/);
+  // Só no Monstro de Efeito: Normal não tem efeito, Fusão e Ritual não se Invocam por Invocação-Normal.
+  for (const tipo of ['monstro-normal', 'monstro-fusao', 'monstro-ritual']) {
+    assert.doesNotMatch(CB.gerarLua({ ...BATTLETESTED, tipo, efeitos: [] }), /EFFECT_SUMMON_PROC/, tipo);
+  }
+  // Nível 4 já se Invoca sem tributo: o `GetLevel()>4` recusaria, calado.
+  assert.match(textoDosProblemas({ ...BATTLETESTED, nivel: 4 }), /Nível 4 ou menos já é Invocado sem tributo/);
+  assert.match(CB.textoDosEfeitos(BATTLETESTED),
+    /^Se você não controlar monstros, você pode Invocar esta carta por Invocação-Normal sem oferecer tributos\. Se Invocada desta forma, esta carta é tratada como 2 tributos para a Invocação-Tributo de 1 monstro "Gaia The Fierce Knight"\. Você só pode Invocar "Battletested Curse of Dragon" desta forma uma vez por turno\./);
+});
+
+t('"tratada como 2 tributos" é o DOUBLE_TRIBUTE do Kaiser Sea Horse, registrado só por quem entrou sem tributo', () => {
+  const lua = CB.gerarLua(BATTLETESTED);
+  assert.match(lua, /ens:SetOperation\(s\.semtribop\)/);
+  const op = lua.split('function s.semtribop(e,tp,eg,ep,ev,re,r,rp,c)')[1].split('\nend\n')[0];
+  assert.match(op, /e1:SetType\(EFFECT_TYPE_SINGLE\)\s+e1:SetCode\(EFFECT_DOUBLE_TRIBUTE\)\s+e1:SetValue\(s\.semtribduplo\)/);
+  // A operação roda ANTES de a carta pisar no campo: com o RESET_TOFIELD o
+  // efeito morreria ao chegar (o Barbaros oficial tira o mesmo bit).
+  assert.match(op, /e1:SetReset\(RESET_EVENT\|RESETS_STANDARD-RESET_TOFIELD\)/);
+  // O `c` do valor é o monstro que vai ser Invocado: o do ARQUÉTIPO.
+  assert.match(lua, /function s\.semtribduplo\(e,c\)\s+return c:IsType\(TYPE_MONSTER\) and c:IsSetCard\(0xbd\)\s+end/);
+  // A forma do oficial, lida do arquivo.
+  const kaiser = ler(new URL('official/c17444133.lua', SCRIPTS));
+  assert.match(kaiser, /SetCode\(EFFECT_DOUBLE_TRIBUTE\)[\s\S]*SetValue\(s\.condition\)[\s\S]*function s\.condition\(e,c\)/);
+  // Controle: sem o "2 tributos", nem operação nem efeito.
+  assert.doesNotMatch(CB.gerarLua(semTributo({ duploTributo: false })), /DOUBLE_TRIBUTE|SetOperation\(s\.semtribop\)/);
+});
+
+t('filtro por ARQUÉTIPO: o IsSetCard, com o setcode em número e o nome só no texto', () => {
+  // "0xbd" vira o número; normalizar de novo não muda nada.
+  const f = CB.normalizarCarta(semTributo({ duploFiltros: [{ ...F_ARQ_GAIA, setcode: '0xbd' }] })).invocacaoSemTributo.duploFiltros[0];
+  assert.equal(f.setcode, 0xbd);
+  assert.equal(f.setcodeNome, 'Gaia The Fierce Knight');
+  assert.doesNotMatch(semComentarios(CB.gerarLua(BATTLETESTED)), /Gaia/, 'o nome nunca entra no código');
+  // O setcode bate com o do motor (lido do arquivo, não copiado).
+  assert.match(ler(new URL('archetype_setcode_constants.lua', SCRIPTS)), /^SET_GAIA_THE_FIERCE_KNIGHT\s*=\s*0xbd\b/m);
+  // Nome sem setcode é recusado: casaria com QUALQUER monstro, calado.
+  assert.match(textoDosProblemas(semTributo({ duploFiltros: [{ ...F_ARQ_GAIA, setcode: null }] })),
+    /arquétipo "Gaia The Fierce Knight": falta o setcode/);
+  // Sem nome, o texto mostra o setcode cru.
+  assert.match(CB.textoDosEfeitos(semTributo({ duploFiltros: [{ ...F_ARQ_GAIA, setcodeNome: '' }] })),
+    /1 monstro do arquétipo 0xbd/);
+});
+
+t('custo "1 de cada" só do DECK — e o "da mão ou Deck" de antes não muda', () => {
+  const lua = CB.gerarLua(BATTLETESTED);
+  assert.match(lua, /function s\.custocada1_1\(c\)\s+return \(c:IsCode\(6368038\)\) and c:IsAbleToGraveAsCost\(\)/);
+  assert.match(lua, /Duel\.GetMatchingGroup\(s\.custocada1\[i\],tp,LOCATION_DECK,0,sg\)/);
+  assert.doesNotMatch(lua, /LOCATION_HAND\|LOCATION_DECK/);
+  assert.match(CB.textoDosEfeitos(BATTLETESTED),
+    /Durante sua Main Phase: envie 1 "Gaia The Fierce Knight" e 1 "Curse of Dragon" do seu Deck ao Cemitério;/);
+  // Controle: sem a escolha (carta salva antes dela), é a mão OU o Deck — a Shiny.
+  const antes = { ...BATTLETESTED, efeitos: [{ ...BATTLETESTED.efeitos[0], custoOrigem: undefined }] };
+  assert.equal(CB.normalizarCarta(antes).efeitos[0].custoOrigem, 'mao-deck');
+  assert.match(CB.gerarLua(antes), /GetMatchingGroup\(s\.custocada1\[i\],tp,LOCATION_HAND\|LOCATION_DECK,0,sg\)/);
+});
+
+t('bônus em "1 monstro com a face para cima": com "esta também", nada sai da escolha', () => {
+  const lua = CB.gerarLua(BATTLETESTED);
+  const alvo = lua.split('function s.alvo1(')[1].split('\nend\n')[0];
+  assert.match(alvo, /if chkc then return chkc:IsLocation\(LOCATION_MZONE\) and s\.filtro1\(chkc\) end/);
+  assert.match(alvo, /IsExistingTarget\(s\.filtro1,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil\)/);
+  assert.match(alvo, /SelectTarget\(tp,s\.filtro1,tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil\)/);
+  assert.match(lua, /e1:SetValue\(200\)\s+e1:SetReset\(RESET_EVENT\|RESETS_STANDARD\)/);
+  assert.match(CB.textoDosEfeitos(BATTLETESTED), /escolha 1 monstro com a face para cima em campo; ele ganha 200 de ATK\./);
+  // Controle: desligado, é o "outro monstro" de sempre — no alvo, no `chkc` e no texto.
+  const outro = { ...BATTLETESTED, efeitos: [{ ...BATTLETESTED.efeitos[0], incluiEsta: false }, BATTLETESTED.efeitos[1]] };
+  const luaOutro = CB.gerarLua(outro);
+  assert.match(luaOutro, /chkc~=e:GetHandler\(\) and s\.filtro1\(chkc\)/);
+  assert.match(luaOutro, /IsExistingTarget\(s\.filtro1,tp,LOCATION_MZONE,LOCATION_MZONE,1,e:GetHandler\(\)\)/);
+  assert.match(CB.textoDosEfeitos(outro), /escolha 1 outro monstro com a face para cima em campo/);
+  // E no PASSO, a mesma escolha.
+  const passo = { ...BATTLETESTED, efeitos: [{ ...CB.novoEfeito(), quando: 'campo', acao: 'comprar', quantidade: 1,
+    depois: [{ acao: 'bonus', alvo: 'outra', lado: 'qualquer', atk: 200, incluiEsta: true, filtros: [] }] }] };
+  assert.match(CB.gerarLua(passo), /SelectMatchingCard\(tp,s\.filtro1_2,tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil\)/);
+});
+
+t('Invocação-Fusão de um monstro "que lista X": ListsCode OU ListsCodeAsMaterial, materiais do Cemitério/banidas à mão', () => {
+  const lua = CB.gerarLua(BATTLETESTED);
+  // A Gaia the Dragon Champion NÃO tem `listed_names`: o nome dos materiais mora
+  // em `c.material`, gravado pelo `Fusion.AddProcMix`. Só o ListsCode a deixaria de fora.
+  const champion = ler(new URL('official/c66889139.lua', SCRIPTS));
+  assert.match(champion, /Fusion\.AddProcMix\(c,true,true,6368038,28279543\)/);
+  assert.doesNotMatch(champion, /listed_names/);
+  assert.match(ler(new URL('proc_fusion.lua', SCRIPTS)), /mt\.material=mat/);
+  assert.match(UTILITY, /function Card\.ListsCodeAsMaterial\(/);
+  assert.match(lua, /function s\.fusao2_1\(c,e,tp,mg\)\s+return \(c:IsType\(TYPE_MONSTER\) and \(c:ListsCode\(6368038\) or c:ListsCodeAsMaterial\(6368038\)\)\) and c:IsType\(TYPE_FUSION\)\s+and c:IsCanBeSpecialSummoned\(e,SUMMON_TYPE_FUSION,tp,false,false\) and c:CheckFusionMaterial\(mg,nil,tp\)/);
+  // Os materiais: monstro do Cemitério, ou banido com a face para cima, que pode ir para a mão.
+  assert.match(lua, /function s\.material2_1\(c\)\s+return c:IsType\(TYPE_MONSTER\) and \(c:IsLocation\(LOCATION_GRAVE\) or c:IsFaceup\(\)\)\s+and c:IsCanBeFusionMaterial\(\) and c:IsAbleToHand\(\)/);
+  const passo = lua.split('function s.passo2_1(')[1].split('\nend\n')[0];
+  assert.match(passo, /local mg=Duel\.GetMatchingGroup\(s\.material2_1,tp,LOCATION_GRAVE\|LOCATION_REMOVED,0,nil\)/);
+  assert.match(passo, /Duel\.SelectFusionMaterial\(tp,fc,mg,nil,tp\)[\s\S]*fc:SetMaterial\(mat\)\s+Duel\.SendtoHand\(mat,nil,REASON_EFFECT\+REASON_MATERIAL\+REASON_FUSION\)\s+Duel\.ConfirmCards\(1-tp,mat\)\s+Duel\.BreakEffect\(\)/);
+  assert.match(passo, /Duel\.SpecialSummon\(fc,SUMMON_TYPE_FUSION,tp,tp,false,false,POS_FACEUP\)==0 then return false end\s+fc:CompleteProcedure\(\)/);
+  const e2 = lua.split('local e2=')[1].split('c:RegisterEffect(e2)')[0];
+  assert.match(e2, /SetCategory\(CATEGORY_SPECIAL_SUMMON\+CATEGORY_FUSION_SUMMON\+CATEGORY_TOHAND\)/);
+  assert.match(e2, /SetType\(EFFECT_TYPE_SINGLE\+EFFECT_TYPE_TRIGGER_F\)\s+e2:SetProperty\(EFFECT_FLAG_DAMAGE_STEP\+EFFECT_FLAG_DELAY\)\s+e2:SetCode\(EVENT_LEAVE_FIELD\)\s+e2:SetCountLimit\(1,\{id,2\}\)/);
+  assert.match(CB.textoDosEfeitos(BATTLETESTED),
+    /Se esta carta deixar o campo: Invoque por Invocação-Fusão 1 monstro que lista "Gaia The Fierce Knight" do seu Extra Deck, adicionando à sua mão os materiais de Fusão mencionados nele do seu Cemitério e\/ou das suas cartas banidas\./);
+  // Sem alvo, o filtro É a escolha: a tela tem de oferecê-lo.
+  assert.equal(CB.usaFiltros(BATTLETESTED.efeitos[1]), true);
+  // Fora da Fusão, "que lista" continua só o ListsCode — o Lua do Sorcerer não muda.
+  assert.doesNotMatch(CB.gerarLua(SORCERER), /ListsCodeAsMaterial/);
+  // Controle: "da mão/campo" é a Polymerization — GetFusionMaterial e materiais ao Cemitério.
+  const polimerizacao = { ...BATTLETESTED, efeitos: [BATTLETESTED.efeitos[0], { ...BATTLETESTED.efeitos[1], origem: 'mao-campo' }] };
+  const luaPoli = CB.gerarLua(polimerizacao);
+  assert.match(luaPoli, /local mg=Duel\.GetFusionMaterial\(tp\)/);
+  assert.match(luaPoli, /Duel\.SendtoGrave\(mat,REASON_EFFECT\+REASON_MATERIAL\+REASON_FUSION\)/);
+  assert.doesNotMatch(luaPoli, /SendtoHand\(mat|CATEGORY_TOHAND/);
+  // O filtro só pede monstro: "que lista X" de Magia nunca seria Fusão.
+  const magia = { ...BATTLETESTED, efeitos: [BATTLETESTED.efeitos[0], { ...BATTLETESTED.efeitos[1], filtros: [{ ...CB.novoFiltro(), categoria: 'magia' }] }] };
+  assert.match(textoDosProblemas(magia), /este alvo só pode ser monstro/);
+});
+
+t('toda constante da Battletested existe no motor, sem Group.Iter nem SelectUnselectGroup', () => {
+  const lua = CB.gerarLua(BATTLETESTED);
+  const faltam = [...new Set([...semComentarios(lua).matchAll(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g)].map((m) => m[0]))]
+    .filter((c) => !definida(c));
+  assert.deepEqual(faltam, []);
+  assert.doesNotMatch(lua, /Group\.Iter|SelectUnselectGroup/);
+  const s = semComentarios(lua);
+  assert.equal(conta(s, 'function') + conta(s, 'if') + conta(s, 'do'), conta(s, 'end'));
+});
+
+t('o Lua que o --test-card-builder joga no motor é o que o gerador escreve (Battletested)', () => {
+  const cs = ler(new URL('duel-server/src/TestCardBuilder.cs', RAIZ));
+  const codigo = (lua) => lua.replace(/""/g, '"').split(/\r?\n/)
+    .map((l) => l.replace(/--.*$/, '').trim()).filter(Boolean);
+  const m = cs.match(/const string LUA_BATTLETESTED =\s*@"([\s\S]*?)";/);
+  assert.ok(m, 'não achei o LUA_BATTLETESTED em duel-server/src/TestCardBuilder.cs');
+  assert.deepEqual(codigo(m[1]), codigo(CB.gerarLua(BATTLETESTED)),
+    'o gerador mudou: atualize LUA_BATTLETESTED em TestCardBuilder.cs e rode --test-card-builder de novo');
+});
+
+t('abrir a Battletested do banco e salvar sem mexer não muda o Lua', () => {
+  const dados = { ...CB.normalizarCarta(BATTLETESTED) };
+  delete dados.id;
+  const aberta = CB.normalizarCarta({ ...JSON.parse(JSON.stringify(dados)), id: BATTLETESTED.id });
+  assert.deepEqual(aberta, CB.normalizarCarta(BATTLETESTED));
+  assert.equal(CB.gerarLua(aberta), CB.gerarLua(BATTLETESTED));
+  // Carta salva ANTES das peças novas abre com tudo desligado, e o Lua dela não muda.
+  const velha = JSON.parse(JSON.stringify(CB.normalizarCarta(EVIL)));
+  delete velha.invocacaoSemTributo;
+  velha.efeitos.forEach((ef) => { delete ef.custoOrigem; delete ef.incluiEsta; });
+  assert.equal(CB.gerarLua(velha), CB.gerarLua(EVIL));
+  assert.equal(CB.normalizarCarta(velha).invocacaoSemTributo.ligado, false);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

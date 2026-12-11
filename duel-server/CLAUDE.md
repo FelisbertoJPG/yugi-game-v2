@@ -288,7 +288,20 @@ Dragon's Inferno registrada pelo id real 950000002 e a Magia de teste
 `LUA_DESTROI_MEU`): o gatilho obrigatório que destrói tudo o que é seu e manda o
 Ox ao Cemitério, o baixar com o campo vazio e a volta dos dois materiais ao
 deixar o campo. Controle: sem o 1º efeito registrado, com a carta baixada ainda
-em campo, o baixar nunca é oferecido),
+em campo, o baixar nunca é oferecido.
+E a **Battletested Curse of Dragon** (`LUA_BATTLETESTED`, id real 950000014),
+contra um NPC de 40 Gaia que nunca põe monstro em campo. Com o campo vazio ela
+entra sem tributo (`EFFECT_SUMMON_PROC`). O efeito manda Gaia + Curse do DECK, e
+ela, sozinha em campo, escolhe a si mesma e ganha +200. No turno seguinte ela é
+os DOIS tributos do Gaia The Fierce Knight (`EFFECT_DOUBLE_TRIBUTE`, pelo
+arquétipo 0xbd), e sair do campo assim Invoca a Gaia the Dragon Champion do Extra,
+com os materiais voltando do Cemitério para a mão. Os controles são o Dark
+Magician (Nv7 fora do arquétipo) não invocável no MESMO instante e três trocas no
+script, uma coisa por vez: sem a operação do DOUBLE_TRIBUTE o Gaia nunca é
+invocável; sem a condição "sem monstros" a cópia da mão entra com ela em campo; e
+com o bônus em "1 outro monstro" o efeito nem aparece. As trocas passam por
+`Trocar`, que FALHA se o trecho sumiu do script: um controle que rodasse o script
+original não provaria nada),
 `--test-dust` (Dust Tornado/remoção de magia-armadilha), `--test-synchro`
 (Invocação-Sincro pelo Extra Deck + negação do Stardust Dragon via corrente),
 `--test-cerebro-sincro` (o **CÉREBRO DE SINCRO**, 09/12/2026 — o primeiro

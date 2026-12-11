@@ -139,6 +139,13 @@ export const ehMonstro = (carta) => MONSTROS.has(carta.tipo);
  */
 export const ehFusaoOuRitual = (carta) => carta.tipo === 'monstro-fusao' || carta.tipo === 'monstro-ritual';
 
+/**
+ * Quem pode ter a "Invocação-Normal sem tributo" da própria carta: o Monstro de
+ * Efeito. O Normal não tem efeito nenhum (e o procedimento É um efeito), e
+ * Fusão/Ritual não se Invocam por Invocação-Normal.
+ */
+export const podeSemTributo = (carta) => carta.tipo === 'monstro-efeito';
+
 // --------------------------------------------------------------- os efeitos
 
 export const QUANDO = {
@@ -170,6 +177,10 @@ export const ACOES = {
   adicionar: 'adicionar à mão',
   comprar: 'comprar',
   reviver: 'Invocação-Especial',
+  // A Invocação-Fusão de um monstro do Extra Deck, com os materiais vindos de
+  // onde `origem` diz (ver `LUGAR_DA_FUSAO`). Não é o `fundir` (passo que usa
+  // ESTA carta como material obrigatório): aqui esta carta não precisa entrar.
+  fusao: 'Invocação-Fusão (um monstro do Extra Deck)',
   destruir: 'destruir',
   bonus: 'dar bônus de ATK/DEF',
   negar: 'negar a ativação',
@@ -207,6 +218,15 @@ export const CUSTOS = {
   'enviar-cada': 'enviar 1 de cada (mão ou Deck) ao Cemitério',
   'pagar-lp': 'pagar LP',
 };
+
+/**
+ * De onde sai o custo `enviar-cada`. "Da mão ou Deck" vem PRIMEIRO: é o que valia
+ * antes de a escolha existir, e é para ele que uma carta salva antes cai — o Lua
+ * dela (a Shiny Medicine) não pode mudar sozinho.
+ */
+export const ORIGENS_DO_CUSTO = [['mao-deck', 'da mão ou do Deck'], ['deck', 'só do Deck']];
+const LOCAL_DO_CUSTO = { 'mao-deck': 'LOCATION_HAND|LOCATION_DECK', deck: 'LOCATION_DECK' };
+const TEXTO_LOCAL_DO_CUSTO = { 'mao-deck': 'da sua mão ou Deck', deck: 'do seu Deck' };
 
 export const LIMITES = {
   nenhum: 'sem limite',
@@ -260,7 +280,28 @@ export const ORIGENS = {
     ['mao-deck-cemiterio', 'da sua mão, Deck ou Cemitério'],
     ['banidas-meu', 'das suas cartas banidas'], ['banidas-ambos', 'das cartas banidas (qualquer lado)'],
   ],
+  // De onde saem os MATERIAIS da Invocação-Fusão, e para onde eles vão.
+  fusao: [
+    ['mao-campo', 'materiais da mão/campo (vão ao Cemitério)'],
+    ['cemiterio-banidas-mao', 'materiais do Cemitério/banidas (voltam para a mão)'],
+  ],
 };
+
+/**
+ * Os materiais da Invocação-Fusão, por origem. `mao-campo` é a Polymerization:
+ * `Duel.GetFusionMaterial` (mão + campo) e os materiais ao Cemitério. A outra
+ * forma tira os materiais do Cemitério e das cartas banidas com a face para cima
+ * (a virada não mostra o que é) e os ADICIONA À MÃO, em vez de mandá-los a algum
+ * lugar — "adicionando os materiais do seu Cemitério ou banidos à sua mão".
+ */
+const LUGAR_DA_FUSAO = {
+  'mao-campo': { mao: false, texto: 'usando monstros da sua mão e/ou campo como materiais' },
+  'cemiterio-banidas-mao': {
+    mao: true,
+    texto: 'adicionando à sua mão os materiais de Fusão mencionados nele do seu Cemitério e/ou das suas cartas banidas',
+  },
+};
+const lugarDaFusao = (origem) => LUGAR_DA_FUSAO[origem] ?? LUGAR_DA_FUSAO['mao-campo'];
 
 /**
  * Cada origem da Invocação-Especial no idioma do motor: as zonas (minha, dele),
@@ -407,7 +448,7 @@ export function acoesPermitidas(carta, quando) {
   // nome que ela ganhasse morreria junto.
   // `sem-dano`, como o `menos-tributo`, ACONTECE e dura até o fim do turno: é
   // registrado no jogador, e não na carta que já foi para o Cemitério.
-  return ['adicionar', 'comprar', 'reviver', 'destruir', 'bonus', 'ataques', 'baixar', 'menos-tributo', 'sem-dano',
+  return ['adicionar', 'comprar', 'reviver', 'fusao', 'destruir', 'bonus', 'ataques', 'baixar', 'menos-tributo', 'sem-dano',
     ...(ehMonstro(carta) ? ['ganhar-nome'] : []), 'enviar-cemiterio'];
 }
 
@@ -426,7 +467,7 @@ export const permiteSequencia = (ef) =>
  * As ações de um passo do "e depois" — as mesmas do efeito, menos a negação.
  * A Invocação-Fusão "usando esta carta" só existe num monstro: é ele o material.
  */
-export const acoesDoPasso = (carta = null) => ['adicionar', 'comprar', 'reviver', 'destruir', 'bonus', 'ataques', 'baixar',
+export const acoesDoPasso = (carta = null) => ['adicionar', 'comprar', 'reviver', 'fusao', 'destruir', 'bonus', 'ataques', 'baixar',
   'sem-dano', ...(carta && ehMonstro(carta) ? ['fundir'] : []), 'enviar-cemiterio'];
 
 /**
@@ -545,6 +586,8 @@ export function usaFiltros(ef) {
   if (!ef) return false;
   // Sem alvo: o filtro é a única coisa que diz de quem a ação fala.
   if (ef.acao === 'sem-tributo' || ef.acao === 'menos-tributo') return true;
+  // A Invocação-Fusão também não tem alvo: o filtro diz QUAL monstro de Fusão.
+  if (ef.acao === 'fusao') return true;
   // A proteção de grupo filtra; a da própria carta não tem o que escolher.
   if (ef.acao === 'nao-alvo') return ef.alvo !== 'esta';
   // Comprar não escolhe carta nenhuma: quem compra, compra de cima.
@@ -579,13 +622,15 @@ export function novoFiltro() {
     categoria: 'monstro', raca: '', atributo: '',
     nivelMin: null, nivelMax: null, atkMin: null, atkMax: null, defMin: null, defMax: null,
     codigo: null, codigoNome: '', lista: null, listaNome: '',
+    setcode: null, setcodeNome: '',
   };
 }
 
 export function novoEfeito(carta) {
   const ef = {
     quando: '', custo: 'nenhum', custoLp: 1000, limite: 'nenhum',
-    custoQtd: 1, custoTiposDiferentes: false, custoFiltros: [],
+    custoQtd: 1, custoTiposDiferentes: false, custoFiltros: [], custoOrigem: 'mao-deck',
+    incluiEsta: false,
     acao: 'adicionar', alvo: 'outra', quantidade: 1,
     origem: 'deck', lado: 'oponente', zona: 'monstro',
     atk: 500, def: 0, duracao: 'turno', ataques: 2,
@@ -617,6 +662,7 @@ export function novaCarta() {
     tratadoComo: { codigo: null, nome: '' },
     arquetipo: { setcode: null, nome: '' },
     invocacaoEspecial: { ligado: false, umaVezPorTurno: false, custoFiltros: [], destruir: [] },
+    invocacaoSemTributo: { ligado: false, semMonstros: false, umaVezPorTurno: false, duploTributo: false, duploFiltros: [] },
     texto: '',
     ritual: { codigo: null },
     // A Fusão começa com dois materiais de 1 monstro cada: é a forma mínima
@@ -685,6 +731,11 @@ function normalizarFiltro(f) {
     // nome: não é busca em texto, e uma carta sem script não lista nada.
     lista: intOuNulo(b.lista, 1, 4294967295),
     listaNome: String(b.listaNome ?? '').replace(QUEBRAS, ' ').trim().slice(0, 80),
+    // Do ARQUÉTIPO — o `IsSetCard` do motor: "1 monstro 'Gaia The Fierce Knight'"
+    // no texto oficial é qualquer carta do arquétipo, não só a de mesmo nome. O
+    // setcode manda (aceita "0xbd"); o nome é rótulo do texto, como o `codigoNome`.
+    setcode: setcodeOuNulo(b.setcode),
+    setcodeNome: String(b.setcodeNome ?? '').replace(QUEBRAS, ' ').trim().slice(0, 40),
   };
 }
 
@@ -718,6 +769,12 @@ export function ajustarEfeito(carta, bruto) {
   ef.custoQtd = int(b.custoQtd, 1, 5, 1);
   ef.custoTiposDiferentes = !!b.custoTiposDiferentes;
   ef.custoFiltros = (Array.isArray(b.custoFiltros) ? b.custoFiltros : []).slice(0, 6).map(normalizarFiltro);
+  // De onde sai o "1 de cada" do custo. Desconhecido cai em "mão ou Deck", o de
+  // antes: o Lua de quem já foi salvo não muda.
+  ef.custoOrigem = escolha(b.custoOrigem, chaves(ORIGENS_DO_CUSTO));
+  // O bônus em "1 monstro com a face para cima" pode escolher ESTA carta também.
+  // Desligado, ela fica de fora, como sempre ficou (o "outro" do texto oficial).
+  ef.incluiEsta = !!b.incluiEsta;
   ef.ataques = int(b.ataques, 2, 5, 2);
   ef.nomesDiferentes = !!b.nomesDiferentes;
   // "Adicione 1 X e 1 Y": cada opção do filtro é UMA carta, todas obrigatórias
@@ -774,6 +831,7 @@ export function ajustarPasso(carta, bruto, quando) {
   p.nomesDiferentes = !!b.nomesDiferentes;
   p.umDeCada = !!b.umDeCada;
   p.todas = !!b.todas;
+  p.incluiEsta = !!b.incluiEsta;
   p.ativaNoTurno = !!b.ativaNoTurno;
   p.ganhaCodigo = intOuNulo(b.ganhaCodigo, 1, 4294967295);
   p.ganhaNome = String(b.ganhaNome ?? '').replace(QUEBRAS, ' ').trim().slice(0, 80);
@@ -857,6 +915,22 @@ export function normalizarCarta(bruta) {
           filtros: (Array.isArray(g?.filtros) ? g.filtros : []).slice(0, 6).map(normalizarFiltro),
         })),
     },
+    // A carta se Invoca por Invocação-NORMAL sem tributo — o `EFFECT_SUMMON_PROC`
+    // SINGLE do Beast King Barbaros oficial, da própria carta (o `sem-tributo` da
+    // lista de efeitos é o de CAMPO, que vale para as cartas da mão). Só num
+    // Monstro de Efeito: Fusão e Ritual não se Invocam por Invocação-Normal.
+    //
+    // `duploTributo`: "se Invocada desta forma, é tratada como 2 tributos para a
+    // Invocação-Tributo de 1 X" — o `EFFECT_DOUBLE_TRIBUTE` do Kaiser Sea Horse,
+    // registrado só quando ela entra por ESTE caminho.
+    invocacaoSemTributo: {
+      ligado: !!b.invocacaoSemTributo?.ligado,
+      semMonstros: !!b.invocacaoSemTributo?.semMonstros,
+      umaVezPorTurno: !!b.invocacaoSemTributo?.umaVezPorTurno,
+      duploTributo: !!b.invocacaoSemTributo?.duploTributo,
+      duploFiltros: (Array.isArray(b.invocacaoSemTributo?.duploFiltros) ? b.invocacaoSemTributo.duploFiltros : [])
+        .slice(0, 6).map(normalizarFiltro),
+    },
     texto: String(b.texto ?? '').slice(0, 1200),
     ritual: { codigo: intOuNulo(b.ritual?.codigo, 1, 4294967295) },
     // Os materiais entram no Lua como funções de filtro: coagidos aqui, como
@@ -906,6 +980,9 @@ function problemasDoFiltro(f, { soMonstro, soMagiaArmadilha, soBaixavel }) {
   if (f.lista == null && f.listaNome) {
     p.push(`"${f.listaNome}": falta o id da carta listada — só o nome não aponta para nada`);
   }
+  if (f.setcode == null && f.setcodeNome) {
+    p.push(`arquétipo "${f.setcodeNome}": falta o setcode (ex.: 0xbd) — só o nome não aponta para nada`);
+  }
   return p;
 }
 
@@ -928,6 +1005,12 @@ function problemasDoEfeito(carta, ef) {
       if (ef.acao === 'menos-tributo' && ef.quantidade > 1 && f.nivelMax != null && f.nivelMax < 7) {
         p.push(`${onde}monstro de Nível 5 ou 6 pede só 1 tributo: "${ef.quantidade} a menos" não muda nada`);
       }
+    });
+  }
+  // A Fusão não tem alvo, mas tem filtro: ele diz QUAL monstro de Fusão.
+  if (ef.acao === 'fusao') {
+    ef.filtros.forEach((f, i) => {
+      for (const t of problemasDoFiltro(f, { soMonstro: true })) p.push(ef.filtros.length > 1 ? `opção ${i + 1}: ${t}` : t);
     });
   }
   // Toda condição escrita tem filtro — não só a de controlar.
@@ -1043,6 +1126,11 @@ function problemasDoPasso(passo) {
     for (const t of problemasDoFiltro(f, {})) p.push(`condição, opção ${i + 1}: ${t}`);
   });
   if (passo.acao === 'bonus' && passo.atk === 0 && passo.def === 0) p.push('o bônus precisa mudar o ATK ou a DEF');
+  if (passo.acao === 'fusao') {
+    passo.filtros.forEach((f, i) => {
+      for (const t of problemasDoFiltro(f, { soMonstro: true })) p.push(passo.filtros.length > 1 ? `opção ${i + 1}: ${t}` : t);
+    });
+  }
   if ((passo.acao === 'adicionar' || passo.acao === 'reviver') && passo.alvo === 'outra' && passo.umDeCada && !passo.filtros.length) {
     p.push('"1 de cada" precisa de uma opção por carta');
   }
@@ -1098,6 +1186,16 @@ export function problemasDaCarta(bruta) {
   if (!carta.tratadoComo.codigo && carta.tratadoComo.nome) {
     card(`"tratada como ${carta.tratadoComo.nome}": falta o id da carta`);
   }
+  const st = carta.invocacaoSemTributo;
+  if (st.ligado && podeSemTributo(carta)) {
+    // Nível 4 ou menos já se Invoca sem tributo: o procedimento nunca seria
+    // oferecido como caminho a mais (o `c:GetLevel()>4` dele o recusa), calado.
+    if (carta.nivel < 5) card('Invocação sem tributo: um monstro de Nível 4 ou menos já é Invocado sem tributo');
+    if (st.duploTributo) {
+      st.duploFiltros.forEach((f) => problemasDoFiltro(f, { soMonstro: true })
+        .forEach((t) => card(`tratada como 2 tributos: ${t}`)));
+    }
+  }
   if (carta.efeitos.filter((e) => e.quando === 'ativacao').length > 1) {
     card('só um efeito pode ser o da ativação da carta');
   }
@@ -1122,7 +1220,7 @@ export function problemasDaCarta(bruta) {
 const T = (n) => '\t'.repeat(n);
 
 /** As condições de UM grupo do filtro, ligadas por `and`. */
-function condicoes(f, { exigeMonstro = false, faceUp = false } = {}) {
+function condicoes(f, { exigeMonstro = false, faceUp = false, listaMaterial = false } = {}) {
   const c = [];
   const stats = temStats(f);
   if (faceUp && stats) c.push('c:IsFaceup()');
@@ -1146,7 +1244,14 @@ function condicoes(f, { exigeMonstro = false, faceUp = false } = {}) {
   if (f.defMin != null) c.push(`c:IsDefenseAbove(${f.defMin})`);
   if (f.defMax != null) c.push(`c:IsDefenseBelow(${f.defMax})`);
   if (f.codigo != null) c.push(`c:IsCode(${f.codigo})`);
-  if (f.lista != null) c.push(`c:ListsCode(${f.lista})`);
+  if (f.setcode != null) c.push(`c:IsSetCard(0x${f.setcode.toString(16)})`);
+  // Numa Fusão, "que lista X" é também ter X como MATERIAL: a Gaia the Dragon
+  // Champion não tem `listed_names` — o `Fusion.AddProcMix` guarda os materiais em
+  // `c.material`, e é o `ListsCodeAsMaterial` que olha ali. Só o `ListsCode`
+  // deixaria de fora justamente a Fusão que nomeia a carta no texto.
+  if (f.lista != null) {
+    c.push(listaMaterial ? `(c:ListsCode(${f.lista}) or c:ListsCodeAsMaterial(${f.lista}))` : `c:ListsCode(${f.lista})`);
+  }
   return c;
 }
 
@@ -1521,15 +1626,20 @@ function acao(carta, ef, n) {
       const MEU = ef.lado === 'oponente' ? '0' : 'LOCATION_MZONE';
       const OPP = ef.lado === 'meus' ? '0' : 'LOCATION_MZONE';
       const ctrl = ef.lado === 'meus' ? ' and chkc:IsControler(tp)' : ef.lado === 'oponente' ? ' and chkc:IsControler(1-tp)' : '';
+      // "Escolha 1 monstro com a face para cima no campo" pode ser ESTA carta
+      // (`incluiEsta`): sem a exclusão do handler, no alvo e no `chkc`. Desligado,
+      // é o "outro monstro" de sempre — e o Lua das cartas já salvas não muda.
+      const EXCL = ef.incluiEsta ? 'nil' : 'e:GetHandler()';
+      const naoEsta = ef.incluiEsta ? '' : ' and chkc~=e:GetHandler()';
       out.flags.push('EFFECT_FLAG_CARD_TARGET');
       f.push(`function s.filtro${n}(c)`,
         `${T(1)}return ${eJunto(expressao(ef.filtros, { exigeMonstro: true }), 'c:IsFaceup()')}`,
         'end',
         cabecaAlvo(n, true),
-        `${T(1)}if chkc then return chkc:IsLocation(LOCATION_MZONE)${ctrl} and chkc~=e:GetHandler() and s.filtro${n}(chkc) end`,
-        `${T(1)}if chk==0 then return Duel.IsExistingTarget(s.filtro${n},tp,${MEU},${OPP},1,e:GetHandler()) end`,
+        `${T(1)}if chkc then return chkc:IsLocation(LOCATION_MZONE)${ctrl}${naoEsta} and s.filtro${n}(chkc) end`,
+        `${T(1)}if chk==0 then return Duel.IsExistingTarget(s.filtro${n},tp,${MEU},${OPP},1,${EXCL}) end`,
         `${T(1)}Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_FACEUP)`,
-        `${T(1)}Duel.SelectTarget(tp,s.filtro${n},tp,${MEU},${OPP},1,1,e:GetHandler())`,
+        `${T(1)}Duel.SelectTarget(tp,s.filtro${n},tp,${MEU},${OPP},1,1,${EXCL})`,
         'end',
         cabecaOp(n),
         `${T(1)}local tc=Duel.GetFirstTarget()`,
@@ -1662,10 +1772,10 @@ function acao(carta, ef, n) {
 // aconteceriam, calados.
 
 // As ações que só existem na forma de passo (escolha NA RESOLUÇÃO, sem alvo) vão
-// por aqui mesmo sozinhas: destruir TODAS, enviar ao Cemitério e o "Invoque 1 X
-// e 1 Y".
+// por aqui mesmo sozinhas: destruir TODAS, enviar ao Cemitério, o "Invoque 1 X
+// e 1 Y" e a Invocação-Fusão.
 const emSequencia = (ef) => ef.acao === 'ataques' || (ef.depois?.length ?? 0) > 0
-  || (ef.acao === 'destruir' && ef.todas) || ef.acao === 'enviar-cemiterio'
+  || (ef.acao === 'destruir' && ef.todas) || ef.acao === 'enviar-cemiterio' || ef.acao === 'fusao'
   || (ef.acao === 'reviver' && ef.alvo === 'outra' && ef.umDeCada);
 
 /** Marcou "de Tipos diferentes" e/ou "de Atributos diferentes"? */
@@ -1995,6 +2105,65 @@ function passoDaSequencia(carta, p, n, k, quando, anterior = null, proximo = nul
       break;
     }
 
+    // "Invoque por Invocação-Fusão 1 X do seu Extra Deck" — o monstro sai do
+    // FILTRO (não de um id só, como no `fundir`) e esta carta não é material
+    // obrigatório. A forma é a da Miracle Fusion de antes do `Fusion.CreateSummonEff`
+    // (que a dll daqui não garante): `CheckFusionMaterial(mg,nil,tp)`, com
+    // `chkf=tp` conferindo a zona — o `Fusion.CheckMixGoal` faz o
+    // `GetLocationCountFromEx` com os materiais já fora do campo —, e o
+    // `CompleteProcedure` no fim, pelo mesmo motivo do `fundir`.
+    //
+    // Os materiais vêm de onde `origem` diz (`LUGAR_DA_FUSAO`). Do Cemitério e
+    // das banidas eles VOLTAM PARA A MÃO em vez de ir a algum lugar: o grupo é
+    // montado à mão (`GetFusionMaterial` só olha mão e campo), só com monstro que
+    // pode ser material e pode ir para a mão; a banida virada fica de fora, como
+    // em toda carta oficial que tira das banidas.
+    case 'fusao': {
+      const lugar = lugarDaFusao(p.origem);
+      cat.push('CATEGORY_SPECIAL_SUMMON', 'CATEGORY_FUSION_SUMMON');
+      if (lugar.mao) cat.push('CATEGORY_TOHAND');
+      const fus = `s.fusao${n}_${k}`;
+      const mat = `s.material${n}_${k}`;
+      const podeFundir = `s.podefundir${n}_${k}`;
+      const mg = lugar.mao
+        ? `Duel.GetMatchingGroup(${mat},tp,LOCATION_GRAVE|LOCATION_REMOVED,0,nil)`
+        : 'Duel.GetFusionMaterial(tp)';
+      if (lugar.mao) {
+        fn.push(`function ${mat}(c)`,
+          `${T(1)}return c:IsType(TYPE_MONSTER) and (c:IsLocation(LOCATION_GRAVE) or c:IsFaceup())`,
+          `${T(2)}and c:IsCanBeFusionMaterial() and c:IsAbleToHand()`,
+          'end');
+      }
+      fn.push(`function ${fus}(c,e,tp,mg)`,
+        `${T(1)}return ${eJunto(expressao(p.filtros, { exigeMonstro: true, listaMaterial: true }), 'c:IsType(TYPE_FUSION)')}`,
+        `${T(2)}and c:IsCanBeSpecialSummoned(e,SUMMON_TYPE_FUSION,tp,false,false) and c:CheckFusionMaterial(mg,nil,tp)`,
+        'end',
+        `function ${podeFundir}(e,tp)`,
+        `${T(1)}local mg=${mg}`,
+        `${T(1)}return Duel.IsExistingMatchingCard(${fus},tp,LOCATION_EXTRA,0,1,nil,e,tp,mg)`,
+        'end');
+      pode = `${podeFundir}(e,tp)`;
+      info = 'Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,LOCATION_EXTRA)';
+      corpo = [
+        `if not ${podeFundir}(e,tp) then return false end`,
+        `local mg=${mg}`,
+        'Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)',
+        `local fc=Duel.SelectMatchingCard(tp,${fus},tp,LOCATION_EXTRA,0,1,1,nil,e,tp,mg):GetFirst()`,
+        'if not fc then return false end',
+        'local mat=Duel.SelectFusionMaterial(tp,fc,mg,nil,tp)',
+        'if #mat==0 then return false end',
+        'fc:SetMaterial(mat)',
+        ...(lugar.mao
+          ? ['Duel.SendtoHand(mat,nil,REASON_EFFECT+REASON_MATERIAL+REASON_FUSION)', 'Duel.ConfirmCards(1-tp,mat)']
+          : ['Duel.SendtoGrave(mat,REASON_EFFECT+REASON_MATERIAL+REASON_FUSION)']),
+        'Duel.BreakEffect()',
+        'if Duel.SpecialSummon(fc,SUMMON_TYPE_FUSION,tp,tp,false,false,POS_FACEUP)==0 then return false end',
+        'fc:CompleteProcedure()',
+        'return true',
+      ];
+      break;
+    }
+
     case 'baixar': {
       const { loc: LOC, excl: EXCL } = lugarDaBusca(p.origem);
       const livre = `s.nomelivre${n}_${k}`;
@@ -2118,11 +2287,13 @@ function passoDaSequencia(carta, p, n, k, quando, anterior = null, proximo = nul
       }
       const MEU = p.lado === 'oponente' ? '0' : 'LOCATION_MZONE';
       const OPP = p.lado === 'meus' ? '0' : 'LOCATION_MZONE';
+      // Com "esta carta também", nada fica de fora da escolha (ver `acao`).
+      const EXCL = p.incluiEsta ? 'nil' : 'e:GetHandler()';
       fn.push(`function ${filtro}(c)`, `${T(1)}return ${eJunto(expressao(p.filtros, { exigeMonstro: true }), 'c:IsFaceup()')}`, 'end');
-      pode = `Duel.IsExistingMatchingCard(${filtro},tp,${MEU},${OPP},1,e:GetHandler())`;
+      pode = `Duel.IsExistingMatchingCard(${filtro},tp,${MEU},${OPP},1,${EXCL})`;
       corpo = [
         'Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_FACEUP)',
-        `local tc=Duel.SelectMatchingCard(tp,${filtro},tp,${MEU},${OPP},1,1,e:GetHandler()):GetFirst()`,
+        `local tc=Duel.SelectMatchingCard(tp,${filtro},tp,${MEU},${OPP},1,1,${EXCL}):GetFirst()`,
         'if not tc then return false end',
         ...linhasDoBonus(p, 'tc').map((l) => l.replace(/^\t\t/, '')),
         'return true',
@@ -2263,8 +2434,10 @@ function custoComFiltro(ef, n) {
  */
 function custoDeCada(ef, n) {
   const cada = `s.custocada${n}`;
+  // "Da mão ou Deck" (o de sempre) ou "só do Deck" (`ORIGENS_DO_CUSTO`).
+  const LOC = LOCAL_DO_CUSTO[ef.custoOrigem] ?? LOCAL_DO_CUSTO['mao-deck'];
   return [
-    ...funcoesDeCada(cada, ef.custoFiltros, 'LOCATION_HAND|LOCATION_DECK', 'c:IsAbleToGraveAsCost()'),
+    ...funcoesDeCada(cada, ef.custoFiltros, LOC, 'c:IsAbleToGraveAsCost()'),
     `function s.custo${n}(e,tp,eg,ep,ev,re,r,rp,chk)`,
     `${T(1)}if chk==0 then return ${cada}_resta(tp,Group.CreateGroup(),e:GetHandler(),1) end`,
     `${T(1)}local sg=${cada}_escolhe(tp,e:GetHandler(),HINTMSG_TOGRAVE)`,
@@ -2812,6 +2985,59 @@ export function gerarLua(bruta) {
       `${T(1)}etn2:SetValue(TYPE_EFFECT)`,
       `${T(1)}c:RegisterEffect(etn2)`);
   }
+  // INVOCAÇÃO-NORMAL SEM TRIBUTO da própria carta — a forma do Beast King
+  // Barbaros e do Wicked Acolyte Chilam Sabak oficiais (`c78651105`,
+  // `c27103517`): `EFFECT_TYPE_SINGLE` com `EFFECT_SUMMON_PROC`, condição
+  // `(e,c,minc)`. O `minc==0` é o que faz dele um caminho SEM tributo (o motor o
+  // pergunta com o mínimo de tributos que a Invocação pede); o `c==nil` do
+  // começo é o motor perguntando se o procedimento existe. Sem clone de
+  // `EFFECT_SET_PROC`: o texto fala de Invocar, não de baixar.
+  //
+  // "Uma vez por turno" é `{id,8}`, longe dos `{id,n}` dos efeitos (até 5) e do
+  // `{id,9}` da Invocação-Especial própria — a Kashtira Birth oficial conta o
+  // procedimento de Invocação do mesmo jeito.
+  //
+  // "Se Invocada desta forma, é tratada como 2 tributos para 1 X" é o
+  // `EFFECT_DOUBLE_TRIBUTE` do Kaiser Sea Horse oficial, só que registrado pela
+  // OPERAÇÃO do procedimento: só quem entrou por ele ganha. O reset tira o
+  // `RESET_TOFIELD` porque a operação roda ANTES de a carta pisar no campo (o
+  // Barbaros faz o mesmo) — com ele, o efeito morreria ao chegar.
+  if (podeSemTributo(carta) && carta.invocacaoSemTributo.ligado) {
+    const st = carta.invocacaoSemTributo;
+    corpo.push(`${T(1)}--Invocação-Normal sem tributo${st.semMonstros ? ', se você não controlar monstros' : ''}`,
+      `${T(1)}local ens=Effect.CreateEffect(c)`,
+      `${T(1)}ens:SetType(EFFECT_TYPE_SINGLE)`,
+      `${T(1)}ens:SetCode(EFFECT_SUMMON_PROC)`,
+      `${T(1)}ens:SetProperty(EFFECT_FLAG_UNCOPYABLE)`);
+    if (st.umaVezPorTurno) corpo.push(`${T(1)}ens:SetCountLimit(1,{id,8})`);
+    corpo.push(`${T(1)}ens:SetCondition(s.semtribcon)`);
+    if (st.duploTributo) corpo.push(`${T(1)}ens:SetOperation(s.semtribop)`);
+    corpo.push(`${T(1)}c:RegisterEffect(ens)`);
+
+    const conds = ['minc==0', 'c:GetLevel()>4', 'Duel.GetLocationCount(tp,LOCATION_MZONE)>0'];
+    // "Se você não controlar monstros" — a pergunta das cartas oficiais
+    // (`GetFieldGroupCount(...,LOCATION_MZONE,0)==0`): viradas contam.
+    if (st.semMonstros) conds.push('Duel.GetFieldGroupCount(tp,LOCATION_MZONE,0)==0');
+    funcoes.push('function s.semtribcon(e,c,minc)',
+      `${T(1)}if c==nil then return true end`,
+      `${T(1)}local tp=c:GetControler()`,
+      `${T(1)}return ${conds.join(`\n${T(2)}and `)}`,
+      'end');
+    if (st.duploTributo) {
+      funcoes.push('function s.semtribop(e,tp,eg,ep,ev,re,r,rp,c)',
+        `${T(1)}local e1=Effect.CreateEffect(c)`,
+        `${T(1)}e1:SetType(EFFECT_TYPE_SINGLE)`,
+        `${T(1)}e1:SetCode(EFFECT_DOUBLE_TRIBUTE)`,
+        `${T(1)}e1:SetValue(s.semtribduplo)`,
+        `${T(1)}e1:SetReset(RESET_EVENT|RESETS_STANDARD-RESET_TOFIELD)`,
+        `${T(1)}c:RegisterEffect(e1)`,
+        'end',
+        // `c` aqui é o monstro que vai ser Invocado por Invocação-Tributo.
+        'function s.semtribduplo(e,c)',
+        `${T(1)}return ${expressao(st.duploFiltros, { exigeMonstro: true })}`,
+        'end');
+    }
+  }
   // PROCEDIMENTO PRÓPRIO de Invocação-Especial — a forma do Dark Eradicator
   // Warlock oficial (`c29436665`): `EFFECT_TYPE_FIELD` com `EFFECT_SPSUMMON_PROC`
   // e alcance da MÃO, que é de onde a carta sai.
@@ -2976,6 +3202,9 @@ function textoDoGrupo(f) {
     magia: 'Magia', armadilha: 'Armadilha',
   }[f.categoria];
   let t = base;
+  // "1 monstro 'Gaia The Fierce Knight'" — o arquétipo vem logo depois do que a
+  // carta É, como o texto oficial escreve. Sem nome, sobra o setcode cru.
+  if (f.setcode != null) t += f.setcodeNome ? ` "${f.setcodeNome}"` : ` do arquétipo 0x${f.setcode.toString(16)}`;
   if (f.raca) t += ` ${RACA.get(f.raca)[1]}`;
   if (f.atributo) t += ` de ${ATRIBUTO.get(f.atributo)[1]}`;
   const nivel = faixa(f.nivelMin, f.nivelMax, 'de Nível ', '');
@@ -3047,8 +3276,13 @@ function textoDaAcao(carta, ef) {
       if (ef.quando === 'continuo') {
         return `cada ${ehMonstro(carta) ? 'outro ' : ''}${quem} ${LADO_TEXTO[ef.lado]} ${textoDoBonus(ef, false)}`;
       }
-      return `escolha 1 ${quem} com a face para cima ${LADO_TEXTO[ef.lado]}; ele ${textoDoBonus(ef, true)}`;
+      // Num monstro, sem "esta também", o escolhido é um OUTRO monstro — e o
+      // texto diz isso; com ela, a frase é a do texto oficial ("1 monstro").
+      const outro = ehMonstro(carta) && !ef.incluiEsta && ef.quando !== 'equipado' ? 'outro ' : '';
+      return `escolha 1 ${outro}${quem} com a face para cima ${LADO_TEXTO[ef.lado]}; ele ${textoDoBonus(ef, true)}`;
     }
+    case 'fusao':
+      return `Invoque por Invocação-Fusão 1 ${textoDoFiltro(ef.filtros, 'monstro de Fusão')} do seu Extra Deck, ${lugarDaFusao(ef.origem).texto}`;
     case 'baixar': {
       const onde = lugarDaBusca(ef.origem).texto;
       const podeAtivar = ef.ativaNoTurno
@@ -3098,7 +3332,7 @@ const TEXTO_DO_CUSTO = {
   'descartar-1': () => 'descarte 1 carta',
   'descartar-filtro': (ef) => `descarte ${ef.custoQtd} ${textoDoFiltro(ef.custoFiltros, ef.custoQtd > 1 ? 'cartas' : 'carta')}`
     + (ef.custoTiposDiferentes ? ' de Tipos diferentes' : ''),
-  'enviar-cada': (ef) => `envie ${textoDeCada(ef.custoFiltros)} da sua mão ou Deck ao Cemitério`,
+  'enviar-cada': (ef) => `envie ${textoDeCada(ef.custoFiltros)} ${TEXTO_LOCAL_DO_CUSTO[ef.custoOrigem] ?? TEXTO_LOCAL_DO_CUSTO['mao-deck']} ao Cemitério`,
   'pagar-lp': (ef) => `pague ${ef.custoLp} LP`,
 };
 
@@ -3144,6 +3378,15 @@ export function textoDosEfeitos(bruta) {
   }
   if (ehMonstro(carta) && carta.normalNoCemiterio) {
     frases.push('Enquanto estiver no Cemitério, esta carta é tratada como um monstro Normal.');
+  }
+  if (podeSemTributo(carta) && carta.invocacaoSemTributo.ligado) {
+    const st = carta.invocacaoSemTributo;
+    let frase = `${st.semMonstros ? 'Se você não controlar monstros, você' : 'Você'} pode Invocar esta carta por Invocação-Normal sem oferecer tributos.`;
+    if (st.duploTributo) {
+      frase += ` Se Invocada desta forma, esta carta é tratada como 2 tributos para a Invocação-Tributo de 1 ${textoDoFiltro(st.duploFiltros, 'monstro')}.`;
+    }
+    if (st.umaVezPorTurno) frase += ` Você só pode Invocar "${nome}" desta forma uma vez por turno.`;
+    frases.push(frase);
   }
   if (ehMonstro(carta) && carta.invocacaoEspecial.ligado) {
     const inv = carta.invocacaoEspecial;

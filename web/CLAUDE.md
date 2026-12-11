@@ -2455,6 +2455,60 @@ SCRIPT porque o motor **não lê setcode de carta do builder pelos dados**: o
 `archetype_setcode_constants.lua`, fora do `constant.lua` que o teste confere. O
 nome entra no `a` do índice, e o filtro de arquétipo do Deck Builder o acha.
 
+**Cinco peças para a Battletested Curse of Dragon** (Monstro de Efeito, id
+950000014, 11/12/2026). Todas são genéricas e todas nascem DESLIGADAS: abrir uma
+carta salva antes delas dá o mesmo Lua, e o teste cobra isso.
+
+- **`carta.invocacaoSemTributo`**: *"se você não controlar monstros, você pode
+  Invocar esta carta por Invocação-Normal sem tributos"*. É o `EFFECT_SUMMON_PROC`
+  SINGLE do Beast King Barbaros (`c78651105`), com a condição `(e,c,minc)` e o
+  `minc==0`. As opções são a do "sem monstros" (`GetFieldGroupCount==0`), uma vez
+  por turno (`{id,8}`, longe dos `{id,1..5}` dos efeitos e do `{id,9}` da
+  Invocação própria) e o **"tratada como 2 tributos para 1 X"**. Este último é o
+  `EFFECT_DOUBLE_TRIBUTE` do Kaiser Sea Horse (`c17444133`), registrado pela
+  OPERAÇÃO do procedimento. Por isso só vale quando ela entra desta forma. O reset
+  é `RESETS_STANDARD-RESET_TOFIELD`, porque a operação roda antes de a carta pisar
+  no campo; com o bit, o efeito morreria na chegada. Só no Monstro de Efeito
+  (`podeSemTributo`). Nível 4 ou menos é recusado: já entra sem tributo, e o
+  `GetLevel()>4` o deixaria mudo.
+- **Filtro por ARQUÉTIPO** (`setcode` + `setcodeNome` em todo filtro): escreve
+  `c:IsSetCard(0xbd)`. O nome vai só no texto. Nome sem setcode é recusado, porque
+  casaria com qualquer carta, calado. É o que faz o "2 tributos" valer para o
+  arquétipo Gaia The Fierce Knight inteiro.
+- **`ef.custoOrigem`** no custo "1 de cada": `mao-deck` (o de sempre, o da Shiny)
+  ou `deck` ("do seu Deck").
+- **`ef.incluiEsta`** no bônus em "1 outro monstro": *"escolha 1 monstro com a
+  face para cima"*, que pode ser ela. Tira o `chkc~=e:GetHandler()` e o
+  `e:GetHandler()` da escolha. Vale também no passo.
+- **Ação `fusao`**: *"Invoque por Invocação-Fusão 1 X do seu Extra Deck"*, como
+  efeito ou como passo. A origem `mao-campo` é a Polymerization
+  (`GetFusionMaterial`, materiais ao Cemitério). A origem `cemiterio-banidas-mao`
+  pega os materiais do Cemitério e das banidas com a face para cima e os manda
+  para a MÃO (`REASON_FUSION`).
+  `CheckFusionMaterial(mg,nil,tp)` já confere a zona, e o filtro da Fusão é a
+  escolha (`usaFiltros`). **Na Fusão, "que lista X" é `ListsCode(X) or
+  ListsCodeAsMaterial(X)`**: a Gaia the Dragon Champion não tem `listed_names`, e
+  o nome dos materiais mora em `c.material`, gravado pelo `Fusion.AddProcMix`.
+  Fora da Fusão continua só o `ListsCode`, e o Lua das cartas salvas não mudou.
+
+> **Provado no motor** (`--test-card-builder`, seção Battletested, 13
+> asserções), contra um NPC que nunca põe monstro em campo:
+> - com o campo vazio ela entra sem tributo;
+> - o efeito manda Gaia + Curse do DECK e ela, sozinha em campo, escolhe a si
+>   mesma (2000 → 2200);
+> - no turno seguinte ela basta para o Gaia The Fierce Knight (Nv7);
+> - saindo como tributo, a Gaia the Dragon Champion vem do Extra e os dois
+>   materiais voltam do Cemitério para a mão.
+>
+> Controles:
+> - no MESMO instante, o Dark Magician (Nv7, fora do arquétipo) não é invocável;
+> - sem a operação do DOUBLE_TRIBUTE, o Gaia nunca é;
+> - sem a condição, a cópia da mão entra com ela em campo;
+> - como "1 outro monstro", o efeito nem aparece.
+>
+> **Não entram** na "lista Gaia" a Sky Galloping Gaia e a Gaia the Magical
+> Knight of Dragons: elas citam o ARQUÉTIPO, não a carta.
+
 A tela também importa o **`.json` do card maker** (`cartaDoCardmaker`): nome,
 tipo/subtipo, os números, o texto COM as quebras (o `strip` do import do Deck
 Builder junta os "●" numa linha só) e a arte. Os efeitos não vêm, porque o card

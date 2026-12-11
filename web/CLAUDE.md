@@ -748,7 +748,7 @@ node web/js/poolordem.test.mjs # 15 testes da ORDENAÇÃO do pool de cartas — 
                              # guardam o resto: toda tela com `#f-sort` oferece
                              # a raridade, e nenhuma voltou a ter cópia própria
                              # da regra
-node web/js/filtrocartas.test.mjs # 73 testes do FILTRO DETALHADO das telas
+node web/js/filtrocartas.test.mjs # 75 testes do FILTRO DETALHADO das telas
                              # de montar (a barra única, 09/12/2026). O pedido:
                              # *"checkbox que possam 'combar' (marcar mais de uma
                              # pro filtro pegar quem compartilha das duas
@@ -1463,6 +1463,16 @@ Banlist e Listas. Três módulos e uma folha:
 ordem, nível, ATK/DEF, Lista 1, pertinência…): moram na segunda linha da barra,
 escritos no HTML dela, e a tela os aplica depois de `filtro.filtrar(...)`. O
 [🗑] chama o `aoLimpar` da tela, que zera os dela.
+
+> **[custom cards]** (11/12/2026) mostra só as cartas do Card Builder. A regra é
+> `ehIdDoBuilder` (`cardbuilder.js`, a faixa da CHECK da 0058): essas cartas só
+> entram no índice vindas do banco (`carregarCartasDoBuilder`), então estar na
+> faixa É estar registrada. As do import antigo (900000000+, só daquele
+> navegador) ficam de fora. Ele existe nas telas que CARREGAM o Card Builder no
+> pool, hoje o Deck Builder e a Banlist. Numa tela que não as carrega ele
+> sempre daria zero, e zero parece "não tenho nenhuma". `filtrocartas.test.mjs`
+> varre as cinco telas e cobra as duas direções. No modo Coleção
+> (`?owned=1`) valem só as que o jogador possui, como qualquer carta.
 
 As regras que o painel segue, todas pedidas e todas cobradas em
 `filtrocartas.test.mjs`:

@@ -48,6 +48,10 @@ import { perfilAtual } from './supabase.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
 import { configureCardDetail, showCardDetail } from './carddetail.js';
 import { carregarCartasDoBuilder } from './cartasdobuilder.js';
+// A faixa de id do Card Builder (a CHECK da migration 0058): é a regra do
+// filtro rápido [custom cards], a mesma que o duelo usa para saber o que pedir
+// ao banco (`cartasCustomDoDuelo`).
+import { ehIdDoBuilder } from './cardbuilder.js';
 // A barra de filtros (busca, famílias, filtro detalhado, lupa): a mesma das
 // cinco telas que montam coisa com carta.
 import { montarFiltro } from './filtropainel.js';
@@ -1391,6 +1395,7 @@ const filtro = montarFiltro({
   aoLimpar: () => {
     for (const id of FILTER_IDS) $(id).value = '';
     $('f-lista1').checked = false;
+    $('f-custom').checked = false;
     renderDeck();   // a Lista 1 muda o status do deck (ver o comentário do listener)
   },
   grade: $('pool-grid'),
@@ -1427,6 +1432,10 @@ function applyFilters() {
   else if (bl === 'group') poolResults = poolResults.filter((c) => (banlist.cardGroups[String(c.id)] ?? 0) > 0);
   // Lista 1: restringe ao pool jogável desta fase.
   if ($('f-lista1').checked) poolResults = poolResults.filter(inLista1);
+  // [custom cards]: só as cartas do Card Builder. Elas só entram no índice
+  // vindas do banco (`carregarCartasDoBuilder`), então estar na faixa É estar
+  // registrada. No modo Coleção valem as que o jogador possui, como o resto.
+  if ($('f-custom').checked) poolResults = poolResults.filter((c) => ehIdDoBuilder(c.id));
   // Coleção: no Deck Builder "real", só o que o jogador possui.
   if (ownedMode) poolResults = poolResults.filter((c) => ownsCard(c.id));
   // A raridade daqui e' a `raridadeReal` (booster e DEPOIS estrutural, na ordem
@@ -1682,7 +1691,7 @@ $('npc-drop-chance-icone').oninput = () => {
 
 // Os filtros RÁPIDOS desta tela. A busca (`f-name`) é do painel, que a escuta.
 const FILTER_IDS = ['f-tag', 'f-rar', 'f-banlist', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
-for (const id of [...FILTER_IDS, 'f-lista1']) $(id).addEventListener('input', applyFilters);
+for (const id of [...FILTER_IDS, 'f-lista1', 'f-custom']) $(id).addEventListener('input', applyFilters);
 // A banlist só vale com a Lista 1 ligada — ligar/desligar o filtro muda o
 // status de validade do deck sem tocar em nenhuma carta, então precisa
 // recalcular o status mesmo sem passar por `refresh()`. O mesmo vale pro

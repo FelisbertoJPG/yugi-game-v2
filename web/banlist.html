@@ -193,6 +193,10 @@
       <span class="fb-sep"></span>
       <input type="number" id="f-atk" placeholder="ATK =" min="0" step="50" title="ATK exato (vazio = qualquer)">
       <input type="number" id="f-def" placeholder="DEF =" min="0" step="50" title="DEF exato (vazio = qualquer)">
+      <span class="fb-sep"></span>
+      <label class="chk" title="só as cartas criadas no Card Builder (as salvas no banco)">
+        <input type="checkbox" id="f-custom"> custom cards
+      </label>
       </div>
     </div>
     <div class="sec-head">
@@ -222,6 +226,8 @@ import {
 } from './js/banlist.js';
 import { aoGravar } from './js/projectstore.js';
 import { carregarCartasDoBuilder } from './js/cartasdobuilder.js';
+// A faixa de id do Card Builder: a regra do filtro rápido [custom cards].
+import { ehIdDoBuilder } from './js/cardbuilder.js';
 
 import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -401,7 +407,7 @@ const FILTER_IDS = ['f-tag', 'f-rar', 'f-banlist-filter', 'f-sort', 'f-lvmin', '
 const filtro = montarFiltro({
   barra: $('filtros'),
   aoMudar: () => applyFilters(),
-  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; },
+  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; $('f-custom').checked = false; },
   grade: $('pool-grid'),
   base: 72,
   chave: 'banlist',
@@ -438,6 +444,8 @@ function applyFilters() {
   // A lista escolhida no topo sempre restringe o pool — banlist só faz
   // sentido dentro de um pool restrito.
   poolResults = poolResults.filter(getCardList(banlist.listId).filter);
+  // [custom cards]: só as do Card Builder — entram no índice vindas do banco.
+  if ($('f-custom').checked) poolResults = poolResults.filter((c) => ehIdDoBuilder(c.id));
   poolResults = ordenarPool(poolResults, $('f-sort').value);
   filtro.contagem(poolResults.length);
   renderPool();
@@ -499,7 +507,7 @@ function renderPool() {
     : 'selecione um campo de regra à esquerda, depois clique nas cartas aqui';
 }
 
-for (const id of [...FILTER_IDS]) $(id).addEventListener('input', applyFilters);
+for (const id of [...FILTER_IDS, 'f-custom']) $(id).addEventListener('input', applyFilters);
 
 // ---------------------------------------------------------------- lista + orçamento
 

@@ -31,6 +31,7 @@ import {
   casa, filtrar, buscar, presentes, etiquetas, familiaDe,
   EFEITOS, FAMILIAS, GRUPOS, ABAS, NIVEIS_ZOOM, larguraDoZoom, nivelValido,
 } from './filtrocartas.js';
+import { ehIdDoBuilder, ID_MIN, ID_MAX } from './cardbuilder.js';
 
 let pass = 0, fail = 0;
 const t = (nome, fn) => {
@@ -419,10 +420,10 @@ t('o Deck Builder não tem mais o [+ carta] nem o modal de importar', () => {
 
 t('os FILTROS RÁPIDOS de cada tela continuam lá', () => {
   const rapidos = {
-    'deck.html': ['f-tag', 'f-rar', 'f-banlist', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def', 'f-lista1'],
+    'deck.html': ['f-tag', 'f-rar', 'f-banlist', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def', 'f-lista1', 'f-custom'],
     'booster.html': ['f-tag', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def', 'f-lista1'],
     'estrutural.html': ['f-tag', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'],
-    'banlist.html': ['f-tag', 'f-rar', 'f-banlist-filter', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'],
+    'banlist.html': ['f-tag', 'f-rar', 'f-banlist-filter', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def', 'f-custom'],
     'listas.html': ['f-tag', 'f-rar', 'f-banlist', 'f-pert', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'],
   };
   for (const [tela, lista] of Object.entries(rapidos)) {
@@ -437,6 +438,63 @@ t('o build.py escreve o `c` no índice (o próximo data:build não o apaga)', ()
   assert.ok(/"c":\s*c\["categoryRaw"\]/.test(py), 'build.py não escreve "c"');
   const db = ler('ygo-data/src/ygodb.js', RAIZ);
   assert.ok(/c:\s*c\.categoryRaw/.test(db), 'o YgoDB montado do cards.json não traz o `c`');
+});
+
+// ------------------------------------------------------------ [custom cards]
+//
+// O pedido (11/12/2026): *"os custom cards tenham um filtro específico pra
+// eles (filtro rápido) chamado [custom cards], e traga meus custom que eu criei
+// e já estão registrados"*. "Registrados" é o banco: as cartas do Card Builder
+// só entram no índice vindas de `cartas_custom` (`carregarCartasDoBuilder`),
+// então a faixa de id da CHECK da 0058 (`ehIdDoBuilder`) É "está registrada".
+// As do import antigo (900000000+, só daquele navegador, `sem-efeito`) ficam
+// de fora de propósito.
+
+/** O código de cada tela de montar: o HTML e o módulo onde a lógica dela mora. */
+const TELAS_DE_MONTAR = {
+  'deck.html': ['deck.html', 'js/builder.js'],
+  'booster.html': ['booster.html', 'js/boosterbuilder.js'],
+  'estrutural.html': ['estrutural.html'],
+  'banlist.html': ['banlist.html'],
+  'listas.html': ['listas.html'],
+};
+
+t('[custom cards] reconhece só as cartas do Card Builder', () => {
+  assert.equal(ehIdDoBuilder(ID_MIN), true);
+  assert.equal(ehIdDoBuilder(950000008), true);    // a Evil Dragon do usuário
+  assert.equal(ehIdDoBuilder(ID_MAX), true);
+  // CONTROLE: o import antigo, uma carta de verdade e as bordas de fora
+  assert.equal(ehIdDoBuilder(900000001), false);
+  assert.equal(ehIdDoBuilder(5053103), false);
+  assert.equal(ehIdDoBuilder(ID_MIN - 1), false);
+  assert.equal(ehIdDoBuilder(ID_MAX + 1), false);
+  // o índice de verdade não tem nenhuma: o filtro sobre o banco puro é vazio
+  assert.equal(INDICE.filter((c) => ehIdDoBuilder(c.id)).length, 0);
+});
+
+// Uma tela que carrega as cartas do Card Builder no pool e não tem o filtro
+// obriga a caçá-las no meio de 13 mil; uma que TEM o filtro sem carregá-las
+// oferece um botão que sempre devolve zero — e zero parece "não tenho nenhuma".
+t('[custom cards] em toda tela de montar que carrega o Card Builder, e só nelas', () => {
+  const comCartas = [];
+  for (const [tela, arquivos] of Object.entries(TELAS_DE_MONTAR)) {
+    const html = ler(tela);
+    const codigo = arquivos.map((a) => ler(a)).join('\n');
+    const carrega = /carregarCartasDoBuilder\(\)/.test(codigo);
+    const tem = html.includes('id="f-custom"');
+    assert.equal(tem, carrega, carrega
+      ? `${tela} carrega as cartas do Card Builder e não tem o [custom cards]`
+      : `${tela} tem o [custom cards] e não carrega carta nenhuma do Card Builder — ele sempre daria zero`);
+    if (!carrega) continue;
+    comCartas.push(tela);
+    assert.match(codigo, /\$\('f-custom'\)\.checked\)\s*poolResults = poolResults\.filter\(\(c\) => ehIdDoBuilder\(c\.id\)\)/,
+      `${tela}: o filtro não usa ehIdDoBuilder`);
+    assert.match(codigo, /'f-custom'\]\)\s*\$\(id\)\.addEventListener\('input', applyFilters\)/,
+      `${tela}: marcar o [custom cards] não refiltra`);
+    assert.match(codigo, /\$\('f-custom'\)\.checked = false/, `${tela}: o 🗑 não desmarca o [custom cards]`);
+  }
+  // hoje são duas; zero seria a varredura cega
+  assert.deepEqual(comCartas.sort(), ['banlist.html', 'deck.html']);
 });
 
 console.log(`\n  ${pass} passaram, ${fail} falharam`);

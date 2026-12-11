@@ -99,6 +99,9 @@ publicar.exe
 publicar.pdb
 publicar/bin/
 publicar/obj/
+# o atalho de celular (`npm run celular:build`, sai em dist/celular/)
+tools/celular/bin/
+tools/celular/obj/
 
 # Distribuicao (`npm run pack`): 61 MB de artefato regeneravel. O payload.zip e'
 # intermediario e o proprio script o apaga; fica listado caso um pack quebre no

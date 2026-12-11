@@ -128,6 +128,18 @@ npm run release:publish      # sobe o Release para o repo privado de distribuiç
                              # EXCECAO FATAL — a primeira versao morreu assim ao
                              # nao conseguir apagar um rascunho, que so' devia avisar
                              # --test-remote (na mão) baixa o Release publicado e instala
+npm run celular:build        # gera dist/celular/classic-duels-celular.exe: o
+                             # atalho de DESENVOLVIMENTO que abre o jogo no
+                             # molde de celular (412 x 915). Ele acha o jogo nas
+                             # portas 8770..8779 pelo `/__update/status`; sem
+                             # jogo no ar, abre o ClassicDuels.exe com
+                             # `--no-browser` (o do atalho "Classic Duels" da área
+                             # de trabalho) e espera; e abre o Chrome em modo app
+                             # na tela que o jogo abriria (atualização ou home),
+                             # com perfil próprio em %LOCALAPPDATA%\ClassicDuelsCelular
+                             # — por isso o login dele é separado. Fonte em
+                             # tools/celular/. A cópia na área de trabalho se
+                             # chama "Classic Duels (celular).exe"
 npm run publicar:build       # gera publicar.exe na raiz (o publicador)
 .\publicar.exe               # DOIS CLIQUES = publicar. Faz, nesta ordem: confere
                              # ambiente (dotnet, gh, permissao de ESCRITA no repo

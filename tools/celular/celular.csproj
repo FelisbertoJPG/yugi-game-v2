@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- O CLASSIC DUELS NO MOLDE DE CELULAR — atalho de DESENVOLVIMENTO para olhar o
+       layout do celular (F3 do SAIR-DO-EXE.md) sem pedir a janela à mão toda vez.
+       Ver o cabeçalho de Program.cs. `npm run celular:build` publica em
+       dist/celular/. -->
+  <PropertyGroup>
+    <!-- WinExe: dois cliques e não aparece janela de terminal nenhuma. -->
+    <OutputType>WinExe</OutputType>
+    <!-- `-windows`: ele só existe no Windows (o atalho .lnk é lido por COM). -->
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>classic-duels-celular</AssemblyName>
+    <RootNamespace>Celular</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Framework-dependent e num arquivo só, como o launcher: ~150 KB, e o
+         runtime .NET 8 já é pré-requisito do jogo. -->
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>$(MSBuildThisFileDirectory)../../assets/icone.ico</ApplicationIcon>
+  </PropertyGroup>
+
+</Project>

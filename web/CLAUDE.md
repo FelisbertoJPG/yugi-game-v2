@@ -862,7 +862,7 @@ node web/js/arena.test.mjs   # 26 testes do DUELO NA ARENA (10/12/2026, F2 do
                              # `p_deck`: `iniciar_duelo` sempre o aceitou e a
                              # tela nunca o mandou, e sem ele a arena recusa
                              # todo duelo
-node web/js/meusdecks.test.mjs # 19 testes de MEUS DECKS e do DECK BUILDER NO
+node web/js/meusdecks.test.mjs # 20 testes de MEUS DECKS e do DECK BUILDER NO
                              # CELULAR (11/12/2026). A tela nova (`decks.html`)
                              # fica entre a home e o builder, com o popup
                              # [Usar][Editar][Excluir]; o builder no celular
@@ -1505,7 +1505,10 @@ um módulo por assunto em `web/js/`.
 >
 > **No celular, tocar numa carta abre o POPUP dela** (do deck ou do pool): a
 > janela de detalhe de sempre (`carddetail.js`) no modo `enxuto` — a carta em
-> cima, os números e o texto —, com "No deck: N · você pode usar até M" e
+> cima, os números em FICHAS lado a lado (ATRIBUTO na cor dele, TIPO valendo
+> duas colunas, NÍVEL/RANK/LINK, ATK, DEF; numa grade de seis colunas, para um
+> Tipo longo não quebrar a fileira) e o texto —, com "No deck: N · você pode
+> usar até M" e
 > **[+ Adicionar][− Remover]**, uma cópia por toque. É o único jeito de TIRAR
 > carta no celular: no PC tira-se arrastando, e arrastar não funciona com o
 > dedo. No PC o clique continua somando. A recusa ("limite: 3 cópias") aparece

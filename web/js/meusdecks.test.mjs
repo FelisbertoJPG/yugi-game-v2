@@ -230,5 +230,22 @@ t('a janela de detalhe de sempre não muda: sem ações, sem botões', () => {
   assert.match(BUILDER, /function addCard\(c\)[\s\S]*?return msg;/);
 });
 
+// As FICHAS do popup (11/12/2026): os números da carta em caixinhas lado a lado,
+// e não em lista — a lista empurrava o texto para baixo. Elas erram CALADAS de
+// um jeito só, e foi o que a prévia mostrou: um Tipo longo ("Winged Beast")
+// quebrava a fileira e o DEF caía sozinho, esticado, na linha de baixo.
+t('o popup mostra os números em fichas numa fileira só', () => {
+  const cd = ler('js/carddetail.js');
+  assert.match(cd, /#card-dlg \.fichas \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/);
+  assert.match(cd, /#card-dlg \.ficha\.tipo \{ grid-column: span 2; \}/);
+  // cinco fichas de um monstro (ATRIBUTO, TIPO em duas, NÍVEL, ATK, DEF) = seis colunas
+  assert.match(cd, /\['TIPO', tipo, 'tipo'\]/);
+  // o modo enxuto pinta as fichas e NÃO a lista — e a janela de sempre continua com a lista
+  const ini = cd.indexOf('if (enxuto) {\n    if (c.cardType');
+  assert.ok(ini > 0, 'o modo enxuto não pinta as fichas');
+  assert.match(cd.slice(ini, ini + 500), /pintarFichas\(q\('\.fichas'\)/);
+  assert.match(cd, /linhas\(q\('dl'\), rows\);/);
+});
+
 console.log(`\n  ${pass} passaram, ${fail} falharam`);
 process.exit(fail === 0 ? 0 : 1);

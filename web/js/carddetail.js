@@ -60,6 +60,36 @@ function build() {
     }
     #card-dlg dt { color: var(--dim, #8b95ae); }
     #card-dlg dd { margin: 0; }
+    #card-dlg dl:empty { display: none; }
+    /* As FICHAS do modo enxuto (11/12/2026): os números da carta em caixinhas
+       lado a lado, e não uma lista de quatro linhas — a lista empurrava o texto
+       para baixo e, num texto grande, o celular tinha de rolar. Elas quebram de
+       linha sozinhas quando o nome do Tipo não cabe. */
+    /* Seis colunas iguais e o TIPO em duas: tudo numa fileira só. Com caixas do
+       tamanho do conteúdo, um Tipo longo ("Winged Beast") empurrava o DEF
+       sozinho para uma segunda linha, esticado na largura inteira. */
+    #card-dlg .fichas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+    #card-dlg .fichas:empty { display: none; }
+    #card-dlg .ficha {
+      min-width: 0; padding: 4px 3px 5px; text-align: center;
+      background: var(--panel2, #232b41); border: 1px solid var(--line, #38425f);
+    }
+    #card-dlg .ficha.tipo { grid-column: span 2; }
+    #card-dlg .ficha .rot { display: block; font-size: 8px; letter-spacing: 1px; color: var(--dim, #8b95ae); }
+    #card-dlg .ficha .val { display: block; font-size: 12px; margin-top: 1px; white-space: nowrap;
+                            overflow: hidden; text-overflow: ellipsis; }
+    #card-dlg .ficha.estrela .val { color: var(--gold, #e8c46a); }
+    #card-dlg .ficha.atk .val { color: #f08a7a; }
+    #card-dlg .ficha.def .val { color: #7fb8f0; }
+    /* A cor do atributo, como na carta — a palavra continua escrita: cor
+       sozinha nunca carrega a informação. */
+    #card-dlg .ficha.at-LIGHT  { border-color: #c9a93f; } #card-dlg .ficha.at-LIGHT  .val { color: #f1d36b; }
+    #card-dlg .ficha.at-DARK   { border-color: #7c5aa8; } #card-dlg .ficha.at-DARK   .val { color: #c3a2f2; }
+    #card-dlg .ficha.at-FIRE   { border-color: #b4523b; } #card-dlg .ficha.at-FIRE   .val { color: #f08a6a; }
+    #card-dlg .ficha.at-WATER  { border-color: #3f78b0; } #card-dlg .ficha.at-WATER  .val { color: #7fb8f0; }
+    #card-dlg .ficha.at-WIND   { border-color: #3f9a62; } #card-dlg .ficha.at-WIND   .val { color: #86dca2; }
+    #card-dlg .ficha.at-EARTH  { border-color: #8f7448; } #card-dlg .ficha.at-EARTH  .val { color: #d3b07c; }
+    #card-dlg .ficha.at-DIVINE { border-color: #c9b25a; } #card-dlg .ficha.at-DIVINE .val { color: #f5e6a8; }
     #card-dlg .desc {
       font-size: 11px; white-space: pre-wrap; margin-top: 10px; padding-top: 8px;
       border-top: 1px solid var(--line, #38425f); max-height: 34vh; overflow: auto;
@@ -95,6 +125,7 @@ function build() {
         <h2></h2>
         <div class="sub"></div>
         <dl></dl>
+        <div class="fichas"></div>
         <div class="desc"></div>
       </div>
     </div>
@@ -169,6 +200,7 @@ export async function showCardDetail(id, opcoes = {}) {
   q('h2').textContent = brief?.name ?? String(id);
   q('.sub').textContent = brief?.tl ?? '';
   q('dl').replaceChildren();
+  q('.fichas').replaceChildren();
   q('.desc').textContent = '';
   pintarAcoes(d, opcoes);
   if (!d.open) d.showModal();
@@ -176,16 +208,24 @@ export async function showCardDetail(id, opcoes = {}) {
   // Carta customizada não existe no cards.json: usa o que a tela souber dela.
   const descCustom = cfg.descOf?.(id);
   if (brief?.custom) {
-    const numeros = brief.t === 'M' ? [
-      ['atributo', brief.at], ['tipo/raça', brief.r],
-      ['nível', brief.lv], ['ATK / DEF', `${brief.atk ?? '?'} / ${brief.def ?? '?'}`],
-    ] : [];
-    linhas(q('dl'), enxuto ? numeros : [
-      ['id', id],
-      ['tipo', brief.tl],
-      ...numeros,
-      ['origem', 'carta customizada (sem efeito em duelo)'],
-    ]);
+    if (enxuto) {
+      if (brief.t === 'M') {
+        pintarFichas(q('.fichas'), fichasDoMonstro({
+          atributo: brief.at, tipo: brief.r, nivel: brief.lv,
+          atk: brief.atk ?? '?', def: brief.def ?? '?',
+        }));
+      }
+    } else {
+      linhas(q('dl'), [
+        ['id', id],
+        ['tipo', brief.tl],
+        ...(brief.t === 'M' ? [
+          ['atributo', brief.at], ['tipo/raça', brief.r],
+          ['nível', brief.lv], ['ATK / DEF', `${brief.atk ?? '?'} / ${brief.def ?? '?'}`],
+        ] : []),
+        ['origem', 'carta customizada (sem efeito em duelo)'],
+      ]);
+    }
     q('.desc').textContent = descCustom || '(sem texto)';
     return;
   }
@@ -208,7 +248,19 @@ export async function showCardDetail(id, opcoes = {}) {
   q('h2').textContent = c.name;
   q('.sub').textContent = c.typeLabel;
 
-  const rows = enxuto ? [] : [['id', c.id]];
+  if (enxuto) {
+    if (c.cardType === 'Monster') {
+      pintarFichas(q('.fichas'), fichasDoMonstro({
+        atributo: c.attribute, tipo: c.race, nivelRotulo: c.levelLabel, nivel: c.level,
+        atk: c.atkLabel, def: c.defLabel,
+        escalas: c.scales ? `${c.scales.left} / ${c.scales.right}` : null,
+      }));
+    }
+    q('.desc').textContent = c.desc;
+    return;
+  }
+
+  const rows = [['id', c.id]];
   if (c.cardType === 'Monster') {
     rows.push(
       ['atributo', c.attribute], ['tipo', c.race],
@@ -217,16 +269,51 @@ export async function showCardDetail(id, opcoes = {}) {
     if (c.scales) rows.push(['escalas', `${c.scales.left} / ${c.scales.right}`]);
     if (c.linkArrows) rows.push(['markers', c.linkArrows.join(' ')]);
   }
-  if (!enxuto) {
-    if (c.archetypes?.length) {
-      rows.push(['arquétipos', c.archetypes.map((a) => a.name || a.hex).join(', ')]);
-    }
-    rows.push(['legal em', c.legal.join(' / ') || '—']);
-    rows.push(['script lua', c.hasScript ? c.script : '(vanilla, sem script)']);
+  if (c.archetypes?.length) {
+    rows.push(['arquétipos', c.archetypes.map((a) => a.name || a.hex).join(', ')]);
   }
+  rows.push(['legal em', c.legal.join(' / ') || '—']);
+  rows.push(['script lua', c.hasScript ? c.script : '(vanilla, sem script)']);
 
   linhas(q('dl'), rows);
   q('.desc').textContent = c.desc;
+}
+
+/** O nível em português, a partir do `levelLabel` do banco (Level/Rank/Link). */
+const ROTULO_NIVEL = { Level: 'NÍVEL', Rank: 'RANK', Link: 'LINK' };
+
+/**
+ * As fichas de um monstro, `[rótulo, valor, classe]`. Valor vazio fica de fora:
+ * a DEF de um Link não existe, e uma ficha "DEF —" seria espaço gasto em nada.
+ */
+function fichasDoMonstro({ atributo, tipo, nivelRotulo = 'Level', nivel, atk, def, escalas = null }) {
+  const marca = nivelRotulo === 'Rank' ? '☆ ' : nivelRotulo === 'Link' ? '' : '★ ';
+  return [
+    ['ATRIBUTO', atributo, atributo ? `at-${atributo}` : ''],
+    ['TIPO', tipo, 'tipo'],
+    [ROTULO_NIVEL[nivelRotulo] ?? String(nivelRotulo).toUpperCase(),
+     nivel == null ? null : `${marca}${nivel}`, 'estrela'],
+    ['ATK', atk, 'atk'],
+    ['DEF', def, 'def'],
+    ['ESCALA', escalas, ''],
+  ];
+}
+
+function pintarFichas(alvo, itens) {
+  alvo.replaceChildren(...itens
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([rot, val, classe]) => {
+      const el = document.createElement('div');
+      el.className = 'ficha' + (classe ? ` ${classe}` : '');
+      const r = document.createElement('span');
+      r.className = 'rot';
+      r.textContent = rot;
+      const v = document.createElement('span');
+      v.className = 'val';
+      v.textContent = String(val);
+      el.append(r, v);
+      return el;
+    }));
 }
 
 function linhas(dl, rows) {

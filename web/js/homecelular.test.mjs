@@ -57,11 +57,8 @@ function celularVenceBase(css, base, seletor, decl) {
 t('no celular o título e o [sair] somem — e a regra vence a base na cascata', () => {
   assert.equal(celularVenceBase(CSS, '.title', '.title', 'display: none'), true,
     'a regra do celular para .title vem antes da base — o título continuaria lá');
-  // o [sair] e o nome solto acima do menu (que repetia o do cartão do perfil)
-  // são por id: especificidade maior, mas a regra tem de existir
+  // o [sair] é por id: especificidade maior, mas a regra tem de existir
   assert.ok(blocosDoCelular(CSS).some((b) => /#btn-logout \{ display: none; \}/.test(b.texto)));
-  assert.ok(blocosDoCelular(CSS).some((b) => /#user-tag \{ display: none; \}/.test(b.texto)),
-    'o nome aparece duas vezes no celular');
   // CONTROLE: a mesma conferência com a regra posta ANTES da base diz que perde
   const torto = '@media (max-width: 880px) { .title { display: none; } }\n  .title { text-align: center; }';
   assert.equal(celularVenceBase(torto, '.title', '.title', 'display: none'), false);
@@ -105,6 +102,13 @@ t('o botão [Amigos] abre e fecha — sem abrir o teclado do celular', () => {
     'focar a busca abre o teclado por cima da lista que a pessoa pediu para ver');
   // e o número dele é o de amigos ONLINE, o mesmo da contagem da lista
   assert.match(JS, /\$\('amigos-on'\)\.textContent = String\(onlineAgora\)/);
+});
+
+// O nome da conta aparece UMA vez, no cartão do perfil. O `#user-tag` da barra
+// antiga (de antes da lateral) o repetia — no celular, logo abaixo do cartão.
+t('o nome da conta aparece uma vez só, no cartão do perfil', () => {
+  assert.match(MARKUP, /id="eu-nome"/);
+  assert.doesNotMatch(HOME, /id="user-tag"|\$\('user-tag'\)/, 'o nome repetido voltou');
 });
 
 t('o contador de online é só de ADMIN', () => {

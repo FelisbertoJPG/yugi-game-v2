@@ -291,9 +291,6 @@
   @media (max-width: 880px) {
     .title { display: none; }
     #btn-logout { display: none; }
-    /* O nome solto acima do menu repetia o do cartão do perfil, que no celular
-       está logo em cima — sobra da barra antiga, de antes da lateral existir. */
-    #user-tag { display: none; }
   }
 
   /* ---------------------------------------------------- cartão de aviso */
@@ -474,7 +471,8 @@
   <!-- =========================================================== CONTEÚDO -->
   <main>
     <div class="topline">
-      <span class="muted" id="user-tag"></span>
+      <!-- O nome solto que ficava aqui saiu em 11/12/2026: era a barra de antes
+           da lateral existir, e repetia o nome do cartão do perfil. -->
       <span class="spacer"></span>
       <!-- Só para ADMIN (11/12/2026): nasce escondido e o boot o mostra pelo
            perfil, como o botão da Área de Teste ao lado. -->
@@ -686,7 +684,6 @@ document.addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------- navegação
-$('user-tag').textContent = username;
 $('eu-nome').textContent = username;
 $('btn-logout').onclick = async () => { await logout(); location.href = 'login.html'; };
 
@@ -1254,10 +1251,7 @@ render();
 const meuPerfilAgora = await meuPerfil().catch(() => null);
 meuId = (await contaAtual().catch(() => null))?.id ?? null;
 if (meuPerfilAgora?.etiqueta) $('eu-etiqueta').textContent = `[${meuPerfilAgora.etiqueta}]`;
-if (meuPerfilAgora?.usuario) {
-  $('eu-nome').textContent = meuPerfilAgora.usuario;
-  $('user-tag').textContent = meuPerfilAgora.usuario;
-}
+if (meuPerfilAgora?.usuario) $('eu-nome').textContent = meuPerfilAgora.usuario;
 
 // A Área de Teste é das ferramentas de quem administra o jogo, e todas elas
 // publicam conteúdo — a RLS (`eh_admin()`) recusa o resto. O botão NASCE

@@ -81,7 +81,6 @@ const html = `<!doctype html>
   .replace('<div class="vazio">carregando…</div>', linhas)
   .replace('<span class="cont" id="notif-n">0</span>', '<span class="cont" id="notif-n">2</span>')
   .replace('<button class="notif-btn" id="btn-notif">', '<button class="notif-btn tem" id="btn-notif">')
-  .replace('<span class="muted" id="user-tag"></span>', '<span class="muted" id="user-tag">Felisberto</span>')
   .replace('<b id="online-n">—</b>', '<b id="online-n">12</b>')
   .replace('class="online-agora frio"', 'class="online-agora"')
   .replace('<footer id="foot">carregando…</footer>',

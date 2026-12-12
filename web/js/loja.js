@@ -28,8 +28,12 @@ import { listCustom } from './customcards.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { ehIdDoBuilder } from './cardbuilder.js';
 import {
-  getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds,
+  getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds, comprarItem,
 } from './wallet.js';
+import { meusItens } from './itens.js';
+import { animacaoDoItem, TITULO } from './efeitosduelo.js';
+import { montarPrevia } from './previaefeito.js';
+import { ligarSom } from './sons.js';
 import { requireLogin } from './auth.js';
 import {
   listarEstruturais, jaComprados, comprarEstrutural,
@@ -37,7 +41,7 @@ import {
 import { deYdk, gavetasDoDeck, totalDoDeck } from './ydk.js';
 import {
   secaoDaUrl, estadoDoBooster, seloDoBooster, garantiasHtml,
-  estadoDoEstrutural, faltaDeDp,
+  estadoDoEstrutural, faltaDeDp, animacoesNaLoja,
 } from './vitrineloja.js';
 
 const priceOf = (b) => (Number.isFinite(b.price) ? b.price : DEFAULT_PRICE);
@@ -45,7 +49,7 @@ const priceOf = (b) => (Number.isFinite(b.price) ? b.price : DEFAULT_PRICE);
 const PACK_SIZE_TXT = String(PACK_SIZE);
 const pityKey = (b) => b.name;   // identidade do booster para o contador "a cada 10"
 
-/** Qual das três telas: `'boosters'`, `'estruturais'` ou `null` (a porta). */
+/** Qual das telas: `'boosters'`, `'estruturais'`, `'animacoes'` ou `null` (a porta). */
 const SECAO = secaoDaUrl(location.search);
 
 const $ = (id) => document.getElementById(id);
@@ -199,6 +203,55 @@ function renderEstruturais() {
   $('grade-estruturais').replaceChildren(frag);
 }
 
+// ------------------------------------------------------------- as animações
+let animacoes = [];
+const carregarAnimacoes = async () => { animacoes = animacoesNaLoja(await meusItens(), animacaoDoItem); };
+const semMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function renderAnimacoes() {
+  $('n-itens').textContent = contagem(animacoes.length, 'animação', 'animações');
+  const frag = document.createDocumentFragment(), palcos = [];
+  for (const a of animacoes) {
+    const tem = a.item.tenho;
+    const el = caixa({
+      nome: a.animacao.nome, linha: tem ? 'adquirida' : `${a.item.preco} DP`, linhaClasse: tem ? 'tem' : '',
+      selo: tem ? { texto: '✓ SUA', classe: 'tem' } : null, classe: tem ? 'tem' : '',
+    });
+    el.title = `${TITULO[a.animacao.tipo]}: ${a.animacao.nome}`;
+    palcos.push(montarPrevia(el.querySelector('.capa'), a.animacao.tipo, a.animacao.id));
+    el.onclick = () => abrirPopup({ tipo: 'animacao', a });
+    frag.append(el);
+  }
+  if (!animacoes.length) frag.append(vazio('Nenhuma animação à venda ainda.'));
+  $('grade-animacoes').replaceChildren(frag);
+  passear(palcos);
+}
+
+/** As caixas tocam uma de cada vez, sem som: a vitrine se mexe sem virar bagunça. */
+let passeio = 0;
+async function passear(palcos) {
+  const eu = ++passeio;
+  for (let i = 0; palcos.length && !semMovimento && eu === passeio; i = (i + 1) % palcos.length) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (!document.hidden && !$('fundo').classList.contains('show')) await palcos[i]({ som: false });
+  }
+}
+
+let tocarPrevia = () => {};
+$('pp-previa').onclick = $('pp-tocar').onclick = () => tocarPrevia();
+$('pp-comprar-animacao').onclick = async () => {
+  if (noPopup?.tipo !== 'animacao') return;
+  const { item, animacao } = noPopup.a;
+  $('pp-comprar-animacao').disabled = true;
+  const r = await comprarItem(item.id).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+  if (!r.ok) { toast(r.error); pintarPopup(); return; }
+  toast(`"${animacao.nome}" é sua. Escolha no Deck Builder.`);
+  item.tenho = true;
+  renderDP();
+  renderAnimacoes();
+  pintarPopup();
+};
+
 // ------------------------------------------------------------- o popup
 /** O que está no popup: `{ tipo: 'booster', b }`, `{ tipo: 'estrutural', d }` ou `null`. */
 let noPopup = null;
@@ -207,6 +260,10 @@ function abrirPopup(alvo) {
   noPopup = alvo;
   pintarPopup();
   $('fundo').classList.add('show');
+  if (alvo.tipo === 'animacao') {
+    tocarPrevia = montarPrevia($('pp-previa'), alvo.a.animacao.tipo, alvo.a.animacao.id);
+    tocarPrevia();
+  }
 }
 
 function fecharPopup() {
@@ -222,9 +279,25 @@ function fecharPopup() {
  */
 function pintarPopup() {
   if (!noPopup) return;
-  const booster = noPopup.tipo === 'booster';
+  const booster = noPopup.tipo === 'booster', animacao = noPopup.tipo === 'animacao';
   $('pp-booster').hidden = !booster;
-  $('pp-estrutural').hidden = booster;
+  $('pp-estrutural').hidden = booster || animacao;
+  $('pp-previa').hidden = $('pp-animacao').hidden = !animacao;
+  $('pp-lista').hidden = $('pp-capa').hidden = animacao;
+
+  if (animacao) {
+    const { item, animacao: an } = noPopup.a;
+    $('pp-nome').textContent = an.nome;
+    $('pp-meta').textContent = `${TITULO[an.tipo]} · ${an.diz}`;
+    const sit = $('pp-situacao');
+    sit.textContent = item.tenho ? '✓ é sua: escolha no Deck Builder' : '';
+    sit.className = `pp-meta${item.tenho ? ' tem' : ''}`;
+    $('pp-falta').textContent = item.tenho ? '' : faltaDeDp(getDP(), item.preco);
+    $('pp-garantias').innerHTML = '';
+    $('pp-comprar-animacao').textContent = item.tenho ? 'adquirida' : `comprar · ${item.preco} DP`;
+    $('pp-comprar-animacao').disabled = item.tenho || getDP() < item.preco;
+    return;
+  }
 
   if (booster) {
     const b = noPopup.b;
@@ -619,6 +692,9 @@ async function mostrarPorta() {
   $('sub-estruturais').textContent = decks.length
     ? contagem(decks.length, 'deck à venda', 'decks à venda')
     : 'nenhum à venda ainda';
+  montarPrevia($('previa-porta'), 'destruicao', 'estilhaco');
+  const anima = animacoesNaLoja(await meusItens(), animacaoDoItem).filter((a) => !a.item.tenho);
+  $('sub-animacoes').textContent = anima.length ? contagem(anima.length, 'à venda', 'à venda') : 'nenhuma à venda';
 
   const capasB = boosters.slice(0, 3).map((b) => b.coverId);
   const capasE = decks.slice(0, 3).map((d) => d.capa);
@@ -650,10 +726,15 @@ for (const c of listCustom()) {
 }
 
 renderDP();
-$('titulo').textContent = { boosters: 'BOOSTER PACKS', estruturais: 'DECKS ESTRUTURAIS' }[SECAO] ?? 'LOJA';
+$('titulo').textContent = { boosters: 'BOOSTER PACKS', estruturais: 'DECKS ESTRUTURAIS', animacoes: 'ANIMAÇÕES' }[SECAO] ?? 'LOJA';
 
+ligarSom();   // a prévia das animações tem som, depois do primeiro toque
 if (!SECAO) {
   await mostrarPorta();
+} else if (SECAO === 'animacoes') {
+  $('vista-animacoes').hidden = false;
+  await carregarAnimacoes();
+  renderAnimacoes();
 } else {
   // A banlist publicada, para o selo das cartas. `hydrateBanlist` é cache com
   // fallback (cópia local nunca vence a nuvem), então sem rede ela devolve o

@@ -7,6 +7,7 @@
 <link rel="icon" href="img/icone.png">
 <link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/filtro.css">
+<link rel="stylesheet" href="css/efeitos.css">
 <style>
   body { display: flex; flex-direction: column; overflow: hidden; }
 
@@ -320,6 +321,7 @@
     body:not(.modo-npc) #btn-new { order: 1; flex: 1 1 26%; }
     body:not(.modo-npc) #btn-delete { order: 2; flex: 1 1 26%; }
     body:not(.modo-npc) #btn-save { order: 3; flex: 1 1 26%; }
+    body:not(.modo-npc) #btn-animacoes { order: 4; flex: 1 1 100%; }
 
     body:not(.modo-npc) .workspace { display: block; }
     body:not(.modo-npc) .col.deck { border-right: 0; border-bottom: 2px solid var(--line); }
@@ -343,6 +345,7 @@
   <span class="spacer"></span>
   <button id="btn-new">novo</button>
   <button id="btn-auto" title="monta um deck de 40 com as cartas que você tem — prioriza ATK sem tributo, leva a magia junto do Ritual e só põe Fusão que dá para invocar">⚡ auto montagem</button>
+  <button id="btn-animacoes" title="como este deck invoca e como destrói as cartas do adversário">animações</button>
   <button id="btn-import">importar .ydk</button>
   <button id="btn-export">exportar .ydk</button>
   <button id="btn-delete" class="btn-danger">excluir deck</button>

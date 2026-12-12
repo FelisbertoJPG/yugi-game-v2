@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ataques e ativações</title>
+<style>
+@font-face{font-family:"Saira Extra Condensed";src:url("web/fontes/saira-extra-condensed-700.woff2");font-weight:700}
+@font-face{font-family:"Barlow";src:url("web/fontes/barlow-500.woff2");font-weight:500}
+/*CSS*/
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}
+:root{--osso:#ece7db;--cinza:#a9aeb4}
+body{background:#1b1c1e;color:var(--osso);font:500 17px/1.45 Barlow,sans-serif;padding:26px 20px 110px}
+main,header{max-width:1500px;margin:0 auto}
+h1,h2,h3,button{font-family:"Saira Extra Condensed",sans-serif;font-weight:700}
+h1{font-size:42px;line-height:1}header p,section>p{max-width:74ch;margin-top:8px;color:#c9ccce}
+section{margin-top:40px}h2{font-size:34px;line-height:1}h3{font-size:25px;line-height:1.1}
+.ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px 20px;margin-top:18px}
+article p{font-size:16px;color:var(--cinza);margin:2px 0 8px;min-height:46px}
+button{color:var(--osso);background:#2b3035;border:0;cursor:pointer;font-size:21px;min-height:44px;padding:0 16px}
+button:hover{background:#3a4046}button:focus-visible{outline:3px solid #ffc21f;outline-offset:2px}
+button[aria-pressed=true]{background:var(--osso);color:#0c0d0f}
+.linha{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.linha span{color:#c9ccce;margin-right:4px}
+.palco{display:block;position:relative;width:100%;height:440px;overflow:hidden;padding:0;border-radius:8px;background:radial-gradient(ellipse 90% 60% at 50% 45%,#363b41,#111315);cursor:pointer}
+.palco:hover{background:radial-gradient(ellipse 90% 60% at 50% 45%,#3d434a,#14171a)}
+.mesa{position:absolute;inset:0}
+.z{position:absolute;width:78px;height:114px;border:1.5px solid #ffffff26}
+.c{position:absolute;inset:0;background:center/100% 100%;border-radius:4px}
+.p{position:absolute;width:52px;height:76px;border:1.5px solid #ffffff26}
+.p small{position:absolute;left:0;right:0;bottom:-21px;font:500 14px Barlow;color:#fff9;text-align:center}
+.mao{position:absolute;width:74px;height:108px;border-radius:4px;background:center/100% 100%;transform-origin:50% 320%}
+.lado{position:absolute;left:10px;font:500 14px Barlow;color:#fff7}
+.some{visibility:hidden}
+.toque{position:absolute;right:10px;bottom:6px;font:500 14px Barlow;color:#fff8}
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:12px 20px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 20px;background:#0f1113f2;border-top:2px solid var(--osso)}
+.barra label{display:flex;align-items:center;gap:8px}input[type=range]{width:130px;accent-color:var(--osso)}
+#todos{background:#e8472f;color:#fff}
+.turno{display:grid;grid-template-columns:392px minmax(0,1fr);gap:20px 40px;margin-top:18px;align-items:start}
+.cel{position:relative;width:392px;max-width:100%;height:782px;border:1px solid #626971;border-radius:8px;overflow:hidden;background:#111}
+.cel iframe{border:0;display:block;width:390px;height:780px}
+#jogar{position:absolute;inset:0;width:100%;height:100%;background:#0d0f11d9;font-size:40px}#jogar[hidden]{display:none}
+.passos{list-style:none;margin:16px 0 0;padding:0}.passos button{width:100%;display:flex;gap:14px;align-items:center;text-align:left;background:none;font:500 17px Barlow;border-top:1px solid #363b41;min-height:42px;padding:4px 10px}
+.passos button:hover{background:#2b3035}.passos button.agora{background:var(--osso);color:#0c0d0f}.passos small{margin-left:auto;font-size:14px;opacity:.75}
+.esc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.esc b{font:700 20px "Saira Extra Condensed";min-width:104px}.esc button{font-size:18px;min-height:40px;padding:0 12px}
+@media(max-width:900px){.turno{grid-template-columns:minmax(0,1fr)}.cel{margin:0 auto}}
+</style></head><body>
+<header><h1>Ataques e ativações</h1><p>Toque num quadro para ver e ouvir. Em cada ataque o monstro de baixo destrói o de cima, e a carta destruída vai para o Cemitério do outro jogador.</p></header>
+<main>
+<section><h2>Um turno completo</h2><p>Da compra até a batalha, com os sons novos. Toque num passo da lista para ouvir só o som dele.</p>
+<div class="turno"><div class="cel"><iframe id="tela" title="um turno de exemplo"></iframe><button id="jogar">Começar o turno</button></div>
+<div><div class="esc" id="e-invocacao"><b>Invocação</b></div><div class="esc" id="e-destruicao"><b>Destruição</b></div><div class="esc" id="e-elemento"><b>Quem ataca</b></div><div class="esc" id="e-musica"><b>Música</b></div>
+<ol class="passos" id="passos"></ol></div></div></section>
+<section><h2>Ataque, um por elemento</h2><p>A carta levanta, recua na diagonal enquanto o elemento se junta em volta, voa, bate e volta para o lugar.</p>
+<div class="linha" id="quebras"><span>O monstro atacado sai com:</span></div><div class="ops" id="ataques"></div></section>
+<section><h2>Ativar efeito</h2><p>A carta que ativa levanta do lugar com o brilho dourado. Da mão, ela se mostra para o adversário enquanto sobe.</p><div class="ops" id="ativas"></div></section>
+</main>
+<div class="barra"><button id="todos">Ver os sete ataques em sequência</button><label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".8"></label><button id="lento" aria-pressed="false">Câmera lenta</button></div>
+<script>
+/*MODULOS*/
+const SONS=/*SONS*/{};
+const $=(id)=>document.getElementById(id),ART=(id)=>`https://images.ygoprodeck.com/images/cards/${id}.jpg`;
+let ctx,geral;const prontos={};
+async function ligar(){if(!ctx){ctx=new AudioContext();geral=ctx.createGain();geral.connect(ctx.destination);vol();}if(ctx.state!=='running')await ctx.resume();}
+const vol=()=>{if(geral)geral.gain.value=$('vol').value**1.6*1.6;};$('vol').oninput=vol;
+async function tocar(n,volume=1){if(!SONS[n]||!ctx)return;const b=await(prontos[n]??=ctx.decodeAudioData(Uint8Array.from(atob(SONS[n]),c=>c.charCodeAt(0)).buffer));const f=ctx.createBufferSource();f.buffer=b;f.playbackRate.value=(1+(Math.random()-.5)*.06)*(lento?.45:1);const g=ctx.createGain();g.gain.value=volume;f.connect(g).connect(geral);f.start();(window.TOCOU??=[]).push(n);}
+let lento=false;$('lento').onclick=()=>{lento=!lento;$('lento').setAttribute('aria-pressed',lento);};
+// câmera lenta: todas as animações e as esperas no mesmo passo
+const anima0=Element.prototype.animate;Element.prototype.animate=function(q,o){const a=anima0.call(this,q,o);if(lento)a.playbackRate=.35;return a;};
+
+const ATAQUES=[
+ ['vento','Vento','Lâminas de ar verdes dão a volta na carta e explodem para os lados.',76812113,70781052],
+ ['agua','Água','Fitas de água giram em volta e o impacto levanta uma coroa de gotas.',3643300,97590747],
+ ['fogo','Fogo','Chamas sobem da borda e ficam para trás no voo. Bate com uma labareda.',45231177,74677422],
+ ['terra','Terra','Pedras orbitam a carta. O golpe racha o chão e joga pedaços e poeira.',6368038,15025844],
+ ['luz','Luz','Raios saem de trás da carta e o impacto abre uma estrela.',89631139,74677422],
+ ['trevas','Trevas','Fumaça roxa com descargas. Bate com um vácuo negro e relâmpagos.',46986414,91152256],
+ ['divino','Divino','Só para os Deuses: raios, auréola e chama dourada.',10000000,89631139],
+];
+const QUEBRAS=[['rachada','Rachada (padrão)'],['estilhaco','Estilhaço'],['queima','Queima'],['corte','Corte'],['explosao','Explosão'],['dissolver','Dissolver']];
+let quebra='rachada';
+$('quebras').insertAdjacentHTML('beforeend',QUEBRAS.map(([i,n])=>`<button data-q="${i}" aria-pressed="${i===quebra}">${n}</button>`).join(''));
+$('quebras').onclick=(e)=>{const b=e.target.closest('[data-q]');if(!b)return;quebra=b.dataset.q;for(const x of $('quebras').querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);};
+const fundo=(id)=>`style="background-image:url('${id?ART(id):'web/assets/back_card.png'}')"`;
+const ret=(p,q)=>{const a=p.getBoundingClientRect(),e=p.querySelector(q),b=e.getBoundingClientRect();return{left:b.left-a.left+(b.width-e.offsetWidth)/2,top:b.top-a.top+(b.height-e.offsetHeight)/2,width:e.offsetWidth,height:e.offsetHeight};};
+const pausa=(ms)=>new Promise(r=>setTimeout(r,lento?ms/.35:ms));
+
+$('ataques').innerHTML=ATAQUES.map(([el,n,d,eu,ele],i)=>`<article><h3>${n}</h3><p>${d}</p><button class="palco" data-a="${i}" aria-label="Ver o ataque de ${n}"><span class="mesa">
+<span class="z" style="left:calc(50% - ${i%2?70:8}px);top:34px"><i class="c alvo" ${fundo(ele)}></i></span><span class="z" style="left:calc(50% - ${i%2?8:70}px);bottom:74px"><i class="c meu" ${fundo(eu)}></i></span>
+<span class="p gy" style="right:16px;top:16px"><small>Cemitério</small></span></span><span class="toque">toque para ver</span></button></article>`).join('');
+const ocupado=new Set();
+async function cena(p,faz){if(ocupado.has(p))return;ocupado.add(p);const base=p.innerHTML;p.querySelector('.toque').remove();try{await ligar();await faz(p);}finally{p.innerHTML=base;ocupado.delete(p);}}
+async function atacar(p){
+  const [el,,,eu,ele]=ATAQUES[p.dataset.a],mesa=p.querySelector('.mesa'),meu=p.querySelector('.meu'),alvo=p.querySelector('.alvo'),gy=p.querySelector('.gy');
+  const de=ret(p,'.meu'),la=ret(p,'.alvo'),cem=ret(p,'.gy');meu.classList.add('some');let some;
+  await golpear(p,{de,alvo:la,arte:ART(eu),elemento:el,mesa,aoTocar:tocar,aoBater:()=>{some=(async()=>{await pausa(90);alvo.classList.add('some');await destruir(p,la,{arte:ART(ele),estilo:quebra,gy:cem,mesa,aoTocar:tocar});gy.insertAdjacentHTML('afterbegin',`<i class="c" ${fundo(ele)}></i>`);})();}});
+  meu.classList.remove('some');await some;await pausa(700);
+}
+for(const p of document.querySelectorAll('[data-a]'))p.onclick=()=>cena(p,atacar);
+
+const CG=91152256,DM=46986414,BE=89631139,MF=44095762,MR=83764718;
+const leque=(dele,ids)=>ids.map((id,i)=>{const a=(i-(ids.length-1)/2)*9*(dele?-1:1);return `<i class="mao m${i}" ${fundo(dele?0:id)} data-g="${a}"></i>`;}).join('');
+const ATIVAS=[
+ ['Magia ou armadilha baixada','Abre enquanto levanta, e volta virada para cima.',`<span class="z" style="left:calc(50% - 39px);top:150px"><i class="c x" ${fundo(0)}></i></span>`,async(p)=>{const x=p.querySelector('.x'),r=ret(p,'.x');x.classList.add('some');await ativar(p,r,{arte:ART(MF),virada:true,aoTocar:tocar});x.style.backgroundImage=`url('${ART(MF)}')`;x.classList.remove('some');}],
+ ['Monstro em campo','O efeito do monstro que já está na mesa, em ataque ou em defesa.',`<span class="z" style="left:calc(50% - 110px);top:150px"><i class="c x" ${fundo(DM)}></i></span><span class="z" style="left:calc(50% + 32px);top:150px"><i class="c y" style="background-image:url('${ART(BE)}');transform:rotate(90deg) scale(.82)"></i></span>`,async(p)=>{const x=p.querySelector('.x'),y=p.querySelector('.y');let r=ret(p,'.x');x.classList.add('some');await ativar(p,r,{arte:ART(DM),aoTocar:tocar});x.classList.remove('some');await pausa(250);r=ret(p,'.y');const r2={left:r.left,top:r.top,width:r.width,height:r.height};y.classList.add('some');await ativar(p,r2,{arte:ART(BE),deitada:true,aoTocar:tocar});y.classList.remove('some');}],
+ ['Da tua mão','Sobe e dá a volta completa, mostrando a frente para o adversário.',`<span class="lado" style="bottom:130px">tua mão</span>${leque(false,[CG,BE,MR,DM,MF])}`,async(p)=>{const x=p.querySelector('.m2'),r=ret(p,'.m2');x.classList.add('some');await ativar(p,r,{arte:ART(MR),origem:'mao',minha:true,segura:560,aoTocar:tocar});x.classList.remove('some');}],
+ ['Da mão do adversário','Desce de costas e vira para você ler.',`<span class="lado" style="bottom:12px">mão do adversário</span>${leque(true,[0,0,0,0,0])}`,async(p)=>{const x=p.querySelector('.m2'),r=ret(p,'.m2');x.classList.add('some');await ativar(p,r,{arte:ART(MR),origem:'mao',minha:false,segura:700,aoTocar:tocar});x.classList.remove('some');}],
+ ['Do Cemitério','Levanta da pilha com o mesmo brilho do campo.',`<span class="p" style="right:70px;top:165px"><i class="c" ${fundo(CG)}></i><i class="c x" ${fundo(DM)}></i><small>Cemitério</small></span>`,async(p)=>{const x=p.querySelector('.x'),r=ret(p,'.x');x.classList.add('some');await ativar(p,r,{arte:ART(DM),aoTocar:tocar});x.classList.remove('some');}],
+ ['Das banidas','Igual ao Cemitério.',`<span class="p" style="left:70px;top:165px"><i class="c x" ${fundo(MR)}></i><small>Banidas</small></span>`,async(p)=>{const x=p.querySelector('.x'),r=ret(p,'.x');x.classList.add('some');await ativar(p,r,{arte:ART(MR),aoTocar:tocar});x.classList.remove('some');}],
+];
+$('ativas').innerHTML=ATIVAS.map(([n,d,h],i)=>`<article><h3>${n}</h3><p>${d}</p><button class="palco" data-t="${i}" aria-label="Ver: ${n}"><span class="mesa">${h}</span><span class="toque">toque para ver</span></button></article>`).join('');
+for(const m of document.querySelectorAll('.mao')){const dele=m.previousElementSibling?.closest?.('.palco')&&m.closest('[data-t="3"]');m.style.left='calc(50% - 37px)';if(dele){m.style.top='-26px';m.style.transformOrigin='50% -220%';m.style.transform=`rotate(${m.dataset.g}deg)`;}else{m.style.bottom='-14px';m.style.transform=`rotate(${m.dataset.g}deg)`;}}
+for(const p of document.querySelectorAll('[data-t]'))p.onclick=()=>cena(p,async()=>{await ATIVAS[p.dataset.t][3](p);await pausa(500);});
+$('todos').onclick=async()=>{for(const p of document.querySelectorAll('[data-a]')){p.scrollIntoView({block:'center',behavior:'smooth'});await pausa(450);await cena(p,atacar);}};
+
+// ------------------------------------------------------------------ o turno completo
+const TELA=/*TELA*/'',MUSICA=/*MUSICA*/null;
+const turno={invocacao:'mesa',destruicao:'rachada',elemento:'luz',musica:!!MUSICA};
+const ESC={invocacao:[['mesa','Na mesa'],['pancada','Pancada'],['energia','Energia']],destruicao:QUEBRAS,elemento:ATAQUES.map(a=>[a[0],a[1]]),musica:MUSICA?[[true,'com música'],[false,'sem música']]:[]};
+for(const [k,ops] of Object.entries(ESC)){const d=$('e-'+k);if(!ops.length){d.remove();continue;}d.insertAdjacentHTML('beforeend',ops.map(([i,n])=>`<button data-v="${i}" aria-pressed="${String(turno[k])===String(i)}">${n}</button>`).join(''));
+ d.onclick=(e)=>{const b=e.target.closest('button');if(!b)return;turno[k]=k==='musica'?b.dataset.v==='true':b.dataset.v;for(const x of d.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);musicaDeFundo();};}
+const PASSOS=[['fase','Seu turno','faixa da fase'],['comprar','Compra uma carta','comprar'],['levantar','Levanta cartas da mão','levantar'],['inv','Invoca o Celtic Guardian','invocação'],['ativar','Ativa Monster Reborn da mão','ativar'],['inv2','O monstro volta do Cemitério','invocação'],['set','Baixa uma carta virada','carta baixada'],['fase2','Entra na Batalha','faixa da fase'],['golpe1','Celtic Guardian ataca','seta'],['ativar2','O adversário ativa a armadilha dele','ativar'],['quebra','O Celtic Guardian é destruído por efeito','rachada (a dele)'],['golpe','O teu monstro ataca','golpe do elemento'],['quebra2','O Summoned Skull quebra','a tua destruição'],['fase3','Fim do turno','faixa da fase']];
+const SOM={fase:()=>'fase',comprar:()=>'comprar',levantar:()=>'levantar',inv:()=>'invocacao-'+turno.invocacao,ativar:()=>'ativar',inv2:()=>'invocacao-'+turno.invocacao,set:()=>'invocacao-mesa',fase2:()=>'fase',golpe1:()=>null,ativar2:()=>'ativar',quebra:()=>'destruicao-rachada',golpe:()=>'golpe-'+turno.elemento,quebra2:()=>'destruicao-'+turno.destruicao,fase3:()=>'fase'};
+$('passos').innerHTML=PASSOS.map(([k,n,s])=>`<li><button data-k="${k}"><span>${n}</span><small>${s}</small></button></li>`).join('');
+$('passos').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=SOM[b.dataset.k]();if(s)tocar(s);};
+window.passo=(k)=>{for(const b of $('passos').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+window.tocar=tocar;window.turno=turno;window.pausaDoTurno=pausa;window.ehLento=()=>lento;
+let gMus,fonte;
+async function musicaDeFundo(liga=jogando){if(!MUSICA||!ctx)return;if(!liga||!turno.musica){if(fonte){const f=fonte;fonte=null;gMus.gain.setTargetAtTime(0,ctx.currentTime,.25);f.stop(ctx.currentTime+1.2);}return;}
+ if(fonte)return;const b=await(prontos.musica??=ctx.decodeAudioData(Uint8Array.from(atob(MUSICA.b64),c=>c.charCodeAt(0)).buffer));gMus=ctx.createGain();gMus.gain.value=.26;gMus.connect(geral);fonte=ctx.createBufferSource();fonte.buffer=b;fonte.loop=true;fonte.loopStart=MUSICA.de;fonte.loopEnd=MUSICA.ate;fonte.connect(gMus);fonte.start();}
+let jogando=false;
+$('jogar').onclick=async()=>{if(jogando)return;jogando=true;$('jogar').hidden=true;await ligar();musicaDeFundo(true);try{await $('tela').contentWindow.jogar();}finally{jogando=false;passo('');musicaDeFundo(false);$('jogar').textContent='Jogar de novo';$('jogar').hidden=false;}};
+$('tela').srcdoc=TELA;
+for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR]))new Image().src=ART(id);
+</script></body></html>

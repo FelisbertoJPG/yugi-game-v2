@@ -32,6 +32,8 @@ export const ETIQUETA = {
   playmat: 'Playmat',
   deckbox: 'Deck Box',
   generico: 'Item',
+  invocacao: 'Animação de invocação',
+  destruicao: 'Animação de destruição',
 };
 
 export const etiquetaDe = (tipo) => ETIQUETA[tipo] ?? String(tipo ?? 'Item');

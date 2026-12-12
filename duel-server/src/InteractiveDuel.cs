@@ -1474,9 +1474,10 @@ namespace DuelServer
                 // TROCA de lugar, então o efeito ativado em campo não acendia nada
                 // e a jogada do oponente passava sem o jogador ver o que foi.
                 //
-                // Só o código e o controlador saem daqui — os mesmos 6 bytes que o
-                // MarcaGatilho lê, a parte do layout que não muda entre versões do
-                // core (ver o comentário dele). `controller` é −1 quando o motor
+                // Saem daqui o código, o controlador e ONDE a carta está (`loc`,
+                // `seq`): é o começo do layout, a parte que não muda entre versões
+                // do core (ver o comentário do MarcaGatilho). O lugar é o que faz a
+                // carta certa levantar na mesa. `controller` é −1 quando o motor
                 // não disse de quem é; o front trata como desconhecido.
                 //
                 // Ativar carta é público (é assim na mesa também), então a
@@ -1494,7 +1495,7 @@ namespace DuelServer
                     // sumir sozinho.
                     if (_gatilhoPlayer >= 0 && _s.Cards.Perfil(_gatilhoCode).TrazCorpoCondenado)
                         _condenaProximoDoExtra = _gatilhoPlayer;
-                    ev.Add(new { type = "chaining", code = _gatilhoCode, controller = _gatilhoPlayer });
+                    ev.Add(new { type = "chaining", code = _gatilhoCode, controller = _gatilhoPlayer, loc = d[o + 6], seq = BitConverter.ToInt32(d, o + 7) });
                     break;
                 case 50: // MOVE
                 {
@@ -1502,10 +1503,14 @@ namespace DuelServer
                     uint code = BitConverter.ToUInt32(d, p) & 0x7FFFFFFF; p += 4;
                     byte pc = d[p++], pl = d[p++]; int ps = BitConverter.ToInt32(d, p); p += 4; int ppo = BitConverter.ToInt32(d, p); p += 4;
                     byte cc = d[p++], cl = d[p++]; int cs = BitConverter.ToInt32(d, p); p += 4; int cpo = BitConverter.ToInt32(d, p); p += 4;
+                    // POR QUE a carta se moveu (os REASON_* do motor: 0x1 destruída, 0x2
+                    // tributo, 0x20 batalha, 0x40 efeito). É o que deixa a tela quebrar a
+                    // carta destruída e não a magia que só foi usada.
+                    int motivo = BitConverter.ToInt32(d, p); p += 4;
                     // O código REAL viaja aqui dentro. Quem apaga a carta virada é
                     // `Result.Projetar`, na SAÍDA, uma vez por espectador — porque
                     // com dois humanos a mesma jogada tem duas leituras.
-                    ev.Add(new { type = "move", code, hidden = false, fromCtrl = pc, fromLoc = pl, fromSeq = ps, controller = cc, loc = cl, seq = cs, pos = cpo });
+                    ev.Add(new { type = "move", code, hidden = false, fromCtrl = pc, fromLoc = pl, fromSeq = ps, controller = cc, loc = cl, seq = cs, pos = cpo, motivo });
 
                     // O corpo CONDENADO chegando do Extra. A marca e' por ZONA, e
                     // nao por codigo: o mesmo monstro pode vir da Polymerization

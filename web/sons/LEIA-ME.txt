@@ -1,0 +1,9 @@
+Os sons das cartas do duelo (dezembro de 2026). As gravações são de domínio
+público (CC0), que não pede crédito. De onde vieram:
+
+  Casino Audio e 50 RPG Sound Effects - Kenney (kenney.nl)
+  37 hits/punches, Battle sound effects, Magic Spell SFX e Various Paper
+  Sound Effects - opengameart.org
+
+Nada aqui vem de outro jogo. As músicas NÃO moram aqui: cada pessoa escolhe as
+dela no próprio aparelho (web/js/musicapropria.js).

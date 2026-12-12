@@ -5,6 +5,7 @@
  * filtro. Carrega só o índice (~2 MB); o `cards.json` completo (~14 MB) entra
  * sob demanda, na primeira vez que alguém pede o detalhe de uma carta.
  */
+import { abrirAnimacoesDoDeck } from './animacoesdodeck.js';
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import { Deck, RULES, isExtraDeck } from './deck.js';
 import {
@@ -1596,6 +1597,9 @@ $('btn-save').onclick = () => {
   toast(gravarLivre ? 'deck salvo no banco (admin — sem conferir a Coleção)' : 'deck salvo');
 };
 
+// As ANIMAÇÕES do deck: a escolha entra no deck aberto e vale quando ele for salvo.
+$('btn-animacoes').onclick = () => abrirAnimacoesDoDeck(deck, { livre: !!npcMode, aoMudar: () => markDirty() });
+
 $('btn-new').onclick = () => {
   if (!confirmDiscard()) return;
   deck = new Deck();
@@ -1649,7 +1653,7 @@ $('btn-auto').onclick = async () => {
     const { main, extra, relatorio } = montarAuto(pool, { descOf: (id) => textos.get(Number(id)) ?? '' });
     if (!main.length) return void toast('sua Coleção ainda não dá para montar um deck');
 
-    deck = new Deck({ name: deck.name || 'Auto', main, extra, coverId: main[0] ?? null });
+    deck = new Deck({ ...deck.toJSON(), name: deck.name || 'Auto', main, extra, coverId: main[0] ?? null });
     markDirty();
     refresh();
 

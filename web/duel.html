@@ -261,6 +261,10 @@
   }
   #fx .ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
   /* [bancada:fx] --- fim --- */
+  /* A carta que está NO AR (batendo, quebrando, ativando): quem se vê é a da
+     animação, e a da mesa some até ela pousar. */
+  .no-ar > *, .card.no-ar { visibility: hidden; }
+  .no-ar::before { display: none; }
   /* [bancada:lp] --- inicio --- */
   /* ---------- o número do dano/cura ----------
      Nasce grande no meio da tela e voa até os LP de quem sofreu — e só quando
@@ -472,27 +476,24 @@
   /* Entra deslizando, segura um instante e sai. Não intercepta clique.
      A DURAÇÃO vem do JS (`--fase-ms`): o aviso trava o duelo enquanto está na
      tela, então quem manda no tempo é quem espera por ele, não o CSS. */
-  #phase-toast {
-    position: fixed; top: 38%; left: 0; right: 0; text-align: center;
-    pointer-events: none; z-index: 55;
-  }
+  /* A faixa da FASE cruza a tela: entra por um lado, para no meio e sai pelo outro.
+     As fases que só passam (`rapida`) acendem no lugar, sem som. */
+  #phase-toast { position: fixed; top: 38%; left: 0; right: 0; text-align: center; pointer-events: none; z-index: 55; overflow: hidden; }
   #phase-toast span {
-    display: inline-block; padding: 8px 26px;
-    background: #0c1118dd; border: 2px solid var(--gold); color: var(--gold);
-    font-size: 22px; letter-spacing: 4px; text-transform: uppercase;
-    animation: fase var(--fase-ms, 1400ms) ease-out forwards;
+    display: block; padding: 12px 20px; background: var(--gold); color: #10131c;
+    font-size: 34px; line-height: 1.1; font-weight: bold; letter-spacing: 2px; text-transform: uppercase;
+    clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 100%, 34px 100%);
+    animation: fase var(--fase-ms, 900ms) both;
   }
-  /* O aviso de TURNO é o marco maior: mesma faixa, peso de manchete. */
-  #phase-toast span.turno {
-    font-size: 30px; padding: 12px 34px; border-width: 3px;
-    box-shadow: 0 0 30px #f1c40f33, 0 10px 30px #000a;
-  }
+  #phase-toast span.turno { font-size: 42px; padding: 16px 20px; }
+  #phase-toast span.rapida { display: inline-block; clip-path: none; font-size: 22px; padding: 8px 26px; animation-name: fase-rapida; }
   @keyframes fase {
-    0%   { opacity: 0; transform: translateX(-70px); }
-    14%  { opacity: 1; transform: translateX(0); }
-    74%  { opacity: 1; transform: translateX(0); }
-    100% { opacity: 0; transform: translateX(70px); }
+    0%   { transform: translateX(-100%); animation-timing-function: cubic-bezier(.1, .8, .2, 1); }
+    28%  { transform: none; }
+    72%  { transform: none; animation-timing-function: cubic-bezier(.7, 0, .9, .3); }
+    100% { transform: translateX(100%); }
   }
+  @keyframes fase-rapida { 0%, 100% { opacity: 0; } 20%, 80% { opacity: 1; } }
 
   /* ---------- a faixa da batalha (os momentos do ataque) ---------- */
   /* [bancada:batalha] --- inicio --- */
@@ -1275,6 +1276,7 @@
      do <style>: é a roupa por cima do layout em pé. -->
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/estilo-campo.css">
+<link rel="stylesheet" href="css/efeitos.css">
 </head>
 <body>
 
@@ -1299,6 +1301,7 @@
   <div class="correntes-retrato so-retrato" id="correntes-retrato"></div>
   <div class="escolha so-retrato" id="estilo-campo"></div>
   <button class="so-retrato" id="btn-log-retrato">registro do duelo</button>
+  <button id="btn-som">som e música</button>
   <button id="btn-desistir" class="btn-danger"
           title="encerra o duelo — no multiplayer, seu adversário vence">desistir</button>
 </div>
@@ -1511,6 +1514,15 @@ import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from './js/boa
 import { CONSULTA_RETRATO, anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase } from './js/retrato.js';
 import { ESTILOS, estiloGuardado, vestir } from './js/estilocampo.js';
 import { corDoCampo } from './js/corcampo.js';
+// AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
+// do deck de cada jogador (`efeitosduelo.js`).
+import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas } from './js/efeitosduelo.js';
+import { comprar, invocar, golpear, ativar, destruir, espera } from './js/efeitostela.js';
+import { elementoDe } from './js/elementos.js';
+import { ligarSom, tocar, musica } from './js/sons.js';
+import { faixaPronta } from './js/musicapropria.js';
+import { abrirPainelDoSom } from './js/painelsom.js';
+import { temaDoTurno, monstroDaZona } from './js/musicaduelo.js';
 // Arrastar a carta com o DEDO até a zona (o arrasto do navegador só vale no mouse).
 import { ligarArrasto, alvoSobACarta } from './js/arrastar.js';
 import { listProjectBoards } from './js/projectboards.js';
@@ -1582,6 +1594,10 @@ if (!username) throw new Error('redirecionando para login');
 
 baterPonto();
 
+// O som espera o primeiro toque (regra do navegador) e nunca segura o duelo.
+musica.faixaDe = faixaPronta;
+ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada']);
+
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
 // definido no deck (padrão 100) + a carta-assinatura dele.
@@ -1606,6 +1622,7 @@ let advNpc = advId ? getNpc(advId) : null;
 let advDeckNome = null;    // nome do deck do NPC neste duelo (registrado no banco)
 let advCerebro = '';       // `#cerebro` do deck: qual cérebro o motor usa ('' = padrão)
 let advDeck = null;        // deck do NPC (main ids), carregado no boot
+let advAnimacoes = null;   // o deck dele inteiro: de lá saem `#invocacao` e `#destruicao`
 let advExtra = null;       // extra do NPC (fusões etc.), idem
 let advSignature = null;
 let advCapa = null;        // carta de capa do deck do NPC: o ROSTO dele nos LP
@@ -2026,7 +2043,7 @@ function espiar(el, code) {
  */
 const AVISO_MS = {
   turno: 1100,   // o marco maior: mudou de dono a vez
-  fase: 600,     // Main, Battle, End — as fases em que se decide alguma coisa
+  fase: 800,     // Main, Battle, End — as fases em que se decide alguma coisa
   rapida: 280,   // Draw, Standby e os passos de batalha (ver FASES_RAPIDAS)
   carta: 1000,   // a carta ativada, grande no meio da tela
 };
@@ -2078,6 +2095,8 @@ function avisoFase(texto, { turno = false, rapida = false } = {}) {
   const box = $('phase-toast');
   const s = document.createElement('span');
   if (turno) s.className = 'turno';
+  else if (rapida) s.className = 'rapida';
+  if (!rapida) tocar('fase', { vario: 0.02 });
   s.style.setProperty('--fase-ms', `${ms}ms`);
   s.textContent = texto;
   box.replaceChildren(s);
@@ -2307,6 +2326,8 @@ async function start() {
   dueloId = registro?.id ?? null;
   desfechoDaArena = null;
 
+  animacoes = { 0: animacoesDe(deck), 1: animacoesDe(advAnimacoes) };
+  noAr.clear(); jaSeMostrou = null;
   deckName = deck.name;
   hand = { 0: [], 1: 0 }; field = { 0: fresh(), 1: fresh() };
   lp = { 0: 8000, 1: 8000 };
@@ -2417,6 +2438,8 @@ async function startMultiplayer() {
   nomearHud(); atualizarHud();
   $('log').replaceChildren();
 
+  animacoes = { 0: animacoesDoYdk(sala.meuYdk), 1: animacoesDoYdk(sala.ydkAdversario) };
+  noAr.clear(); jaSeMostrou = null;
   deckName = 'multiplayer';
   deckCount = { 0: deckA.main.length, 1: deckB.main.length };
   extraCount = { 0: deckA.extra.length, 1: deckB.extra.length };
@@ -3606,67 +3629,107 @@ function mostrarDicaDaMira(ligar) {
 }
 
 /**
- * O AVANÇO da investida: fração do caminho até o alvo, com teto em pixels.
+ * O GOLPE. Só sai quando o motor resolve a batalha, que é depois da janela de
+ * resposta: a armadilha que impede o ataque impede também a animação dele.
  *
- * O teto é a metade que resolve o caso normal. As duas fileiras de monstro são
- * VIZINHAS, então a distância entre uma zona e a outra é da ordem de uma carta:
- * uma fração sozinha já daria um avanço grande o bastante para o fantasma
- * aterrissar em cima do alvo — que é exatamente o que ele fazia.
+ * A carta levanta, recua na diagonal com o elemento dela em volta, voa e ENCOSTA
+ * no alvo (`golpear`). Por um tempo ela só avançava um palmo, porque ia centro a
+ * centro e cobria a carta atacada: parecia que a ATACADA é que voltava voando ("o
+ * card alvejado vai pra mão do oponente"). O que desfaz a confusão agora são três
+ * coisas: a carta da mesa some enquanto a do golpe está no ar, ela para na borda do
+ * alvo, e quem apanhou quebra no instante do impacto.
  */
-const INVESTIDA_FRACAO = 0.34;
-const INVESTIDA_TETO = 34;
-
-/**
- * A investida — o golpe de verdade. Só sai quando o motor resolve a batalha,
- * que é depois da janela de resposta: a armadilha que impede o ataque impede
- * também a animação dele.
- *
- * **O atacante avança na DIREÇÃO do alvo, e não até ele.** Ia até: o fantasma
- * tem o tamanho de uma carta e era levado CENTRO A CENTRO, então pousava em
- * cima da carta atacada, cobria-a por um terço de segundo e voltava para a zona
- * de quem atacou. Quem estava olhando a carta atacada via uma carta sair de
- * cima dela e ir embora — e, com o NPC atacando, "ir embora" é para CIMA, na
- * direção da mão dele. A leitura era "o monstro alvejado foi para a mão do
- * oponente", sobre uma carta que nunca saiu do lugar (o estado sempre esteve
- * certo: nenhum evento move o alvo de uma batalha).
- *
- * Hoje é um avanço curto: o bastante para ler como investida, nunca o bastante
- * para encostar no alvo. Quem diz que houve colisão continua sendo o tremor do
- * alvo (`fx-hit`), os dois números da faixa e o dano voando até os LP — nenhum
- * deles precisa mexer na carta atacada.
- *
- * Vale igual no ataque DIRETO, e não por simetria: ali o alvo é o retângulo da
- * MÃO do oponente, e o fantasma acabava dentro da fileira de cartas dela. Era o
- * segundo (e último) caminho pelo qual uma carta em movimento chegava àquele
- * canto da tela.
- */
-async function resolverInvestida() {
+async function resolverInvestida(eventos = [], i = 0) {
   const a = ataquePendente;
   ataquePendente = null;
   limparSeta();
   if (!a || prefersReduced) return;
-  const from = anchorRect(`${a.atkCtrl}:4:${a.atkSeq}`);
+  const ancora = `${a.atkCtrl}:4:${a.atkSeq}`, de = anchorRect(ancora);
+  // No ataque direto o alvo é a pessoa: em pé é o rosto dela, no PC a mão.
   const alvo = a.direct
-    ? containerRect(a.atkCtrl === 0 ? 'hand-opp' : 'hand-you')
+    ? containerRect(retrato ? `hud-rosto${1 - a.atkCtrl}` : a.atkCtrl === 0 ? 'hand-opp' : 'hand-you')
     : anchorRect(`${a.defCtrl}:4:${a.defSeq}`);
-  if (!from || !alvo) return;
-  const code = field[a.atkCtrl]?.m?.[a.atkSeq]?.code || 0;
-  const dx = (alvo.left + alvo.width / 2) - (from.left + from.width / 2);
-  const dy = (alvo.top + alvo.height / 2) - (from.top + from.height / 2);
-  const dist = Math.hypot(dx, dy);
-  // Sem distância não há direção — investida nenhuma, e uma divisão por zero
-  // poria `NaN` no `transform`, que o navegador ignora em silêncio (a mesma
-  // armadilha que `geometriaDaSeta` documenta).
-  if (!(dist > 1)) return;
-  const passo = Math.min(dist * INVESTIDA_FRACAO, INVESTIDA_TETO) / dist;
-  const g = spawnGhost(from, code, 'art');
-  g.style.setProperty('--fxdur', '170ms');
-  await nextFrame(); g.style.transform = `translate(${dx * passo}px, ${dy * passo}px)`;
-  await sleep(170);
-  if (!a.direct) flashZone(`${a.defCtrl}:4:${a.defSeq}`, 'fx-hit', 280);
-  await sleep(140);
-  g.style.transform = 'translate(0,0)';
-  await sleep(170); g.remove();
+  const code = field[a.atkCtrl]?.m?.[a.atkSeq]?.code;
+  if (!de || !alvo || !code) return;
+  const quebras = [];
+  erguer(ancora);
+  await golpear($('fx'), {
+    de, alvo, arte: ART(code), elemento: elementoDe(db?.brief(code)?.at), mesa: $('mesa3d'), aoTocar: tocar,
+    aoBater: () => {
+      if (a.direct) return;
+      flashZone(`${a.defCtrl}:4:${a.defSeq}`, 'fx-hit', 280);
+      // Quem apanhou quebra NO impacto, e não quando o aviso dele chegar na fila.
+      const morreu = eventos.slice(i + 1).find((ev) => foiDestruida(ev) && ev.fromLoc === 4
+        && ev.fromCtrl === a.defCtrl && ev.fromSeq === a.defSeq);
+      if (morreu) { quebrando.add(morreu); quebras.push(espera(90).then(() => quebrar(morreu))); }
+    },
+  }).catch(() => {});
+  pousar(ancora);
+  await Promise.all(quebras);
+}
+
+// ---------------- as cartas que animam ----------------
+// O desenho é de `efeitostela.js`, o mesmo da prévia na Loja. Aqui fica só ONDE
+// cada carta está e QUAL animação toca: a de quem invoca, e, na destruição, a do
+// adversário do dono da carta.
+const noAr = new Set();            // zonas com a carta voando: sobrevivem ao redesenho
+const quebrando = new WeakSet();   // destruições que já estão na tela
+let animacoes = { 0: animacoesDe(null), 1: animacoesDe(null) };
+let jaSeMostrou = null;            // a magia que saiu da mão se mostrando não levanta de novo
+
+function erguer(ancora) { noAr.add(ancora); elDaAncora(ancora)?.classList.add('no-ar'); }
+function pousar(ancora) { noAr.delete(ancora); elDaAncora(ancora)?.classList.remove('no-ar'); }
+
+async function quebrar(ev, comSom = true) {
+  quebrando.add(ev);
+  const ancora = locAnchor(ev.fromCtrl, ev.fromLoc, ev.fromSeq), r = anchorRect(ancora), c = cartaNaZona(ev.fromCtrl, ev.fromLoc, ev.fromSeq);
+  if (!r) return;
+  erguer(ancora);
+  await destruir($('fx'), r, {
+    arte: c?.code && !estaVirada(c.pos) ? ART(c.code) : null,
+    estilo: animacoes[1 - ev.fromCtrl]?.destruicao,
+    deitada: ev.fromLoc === 4 && !!(c?.pos & 0xC),
+    gy: rectDoLugar(lugarDaCarta(ev.controller, ev.loc, ev.seq), r),
+    mesa: $('mesa3d'), aoTocar: comSom ? tocar : undefined,
+  }).catch(() => {});
+}
+
+/** O retângulo de uma carta da MÃO sem a inclinação do leque. */
+function rectDaMao(el) {
+  const r = el?.getBoundingClientRect();
+  if (!r?.width) return null;
+  const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height, z = Math.min(r.width / w, r.height / h) >= 1.2 ? r.width / w : 1;
+  return { left: r.left + (r.width - w * z) / 2, top: r.top + (r.height - h * z) / 2, width: w * z, height: h * z };
+}
+const cartaDaMao = (p, code) => {
+  const i = p === 0 ? hand[0].indexOf(code) : Math.floor((hand[1] - 1) / 2);
+  return i >= 0 ? elDaAncora(`${p}:hand:${i}`) : null;
+};
+
+/**
+ * A carta que ativou LEVANTA de onde está, com o brilho dourado. Devolve `false`
+ * quando não há o que levantar (motor sem o lugar, lugar fora da tela).
+ */
+async function levantarAtivada(ev) {
+  const { controller: p, loc, seq, code } = ev;
+  if (prefersReduced || (p !== 0 && p !== 1) || !loc) return false;
+  const ancora = ancoraDaCarta(p, loc, seq);
+  if (jaSeMostrou && jaSeMostrou === ancora) { jaSeMostrou = null; return true; }
+  jaSeMostrou = null;
+  if (loc === LOCAL.MAO) {
+    const el = cartaDaMao(p, code), r = rectDaMao(el);
+    if (!r) return false;
+    el.classList.add('no-ar');
+    await ativar($('fx'), r, { arte: ART(code), origem: 'mao', minha: p === 0, aoTocar: tocar }).catch(() => {});
+    el.classList.remove('no-ar');
+    return true;
+  }
+  const r = anchorRect(ancora), naMesa = loc === 4 || loc === 8, c = naMesa ? cartaNaZona(p, loc, seq) : null;
+  if (!r) return false;
+  if (naMesa) erguer(ancora);
+  await ativar($('fx'), r, { arte: ART(code), virada: !!c && estaVirada(c.pos), deitada: loc === 4 && !!(c?.pos & 0xC), aoTocar: tocar }).catch(() => {});
+  if (naMesa) pousar(ancora);
+  return true;
 }
 
 /**
@@ -3796,7 +3859,7 @@ function animateCoinFlip(results, player) {
 }
 
 /** Animação de UM evento, ANTES de mutar o estado (a origem ainda está na tela). */
-async function animateEvent(ev) {
+async function animateEvent(ev, eventos = [], i = 0) {
   try {
     if (ev.type === 'coin') {
       await animateCoinFlip(ev.results, ev.player);
@@ -3809,8 +3872,20 @@ async function animateEvent(ev) {
       // mundo quando a mão deixou de ser destino só da compra.
       const to = rectDoLugar(lugarDaCarta(ev.player, LOCAL.MAO), from) || from;
       const n = ev.cards?.length || 1;
-      for (let i = 0; i < n; i++) { flyGhost(from, to, 0, 'back', 240); await sleep(130); }
-      await sleep(150);
+      if (!from || prefersReduced) { tocar('comprar'); return; }
+      for (let k = 0; k < n; k++) {
+        const code = ev.player === 0 ? ev.cards?.[k]?.code : 0;   // a minha vira no caminho
+        comprar($('fx'), { de: from, para: to, arte: code ? ART(code) : null, aoTocar: (s) => tocar(s, { volume: ev.player === 0 ? 1 : 0.6 }) }).catch(() => {});
+        await sleep(130);
+      }
+      await sleep(230);
+      return;
+    }
+    if (ev.type === 'move' && foiDestruida(ev)) {
+      if (quebrando.has(ev)) return;                       // já quebrou no impacto
+      const juntas = caemJuntas(eventos, i).filter((e) => !quebrando.has(e));
+      if (prefersReduced) { tocar('destruicao-rachada'); return; }
+      await Promise.all((juntas.length ? juntas : [ev]).map((e, k) => quebrar(e, k === 0)));
       return;
     }
     if (ev.type === 'move') {
@@ -3831,6 +3906,27 @@ async function animateEvent(ev) {
       // se lê quando uma carta desaparece e a contagem da mão dele sobe.
       const to = rectDoLugar(lugarDaCarta(ev.controller, ev.loc, ev.seq), from);
       const face = (ev.hidden || !ev.code) ? 'back' : 'art';
+      // CHEGANDO À MESA: a carta bate nela, com a animação de quem a pôs.
+      if ((ev.loc === 4 || ev.loc === 8) && ev.fromLoc !== 4 && ev.fromLoc !== 8 && to) {
+        const aberta = !estaVirada(ev.pos), arte = aberta && face === 'art' ? ART(ev.code) : null;
+        const som = (s) => tocar(s, { volume: aberta ? 1 : 0.6 });   // a baixada soa mais leve
+        if (prefersReduced) { som('invocacao-mesa'); return; }
+        // Magia e armadilha que saem da mão já abertas estão sendo ATIVADAS.
+        if (ev.loc === 8 && ev.fromLoc === LOCAL.MAO && arte) {
+          const el = cartaDaMao(ev.fromCtrl, ev.code), r = rectDaMao(el);
+          if (r) {
+            el.classList.add('no-ar');
+            jaSeMostrou = locAnchor(ev.controller, ev.loc, ev.seq);
+            await ativar($('fx'), r, { arte, origem: 'mao', minha: ev.fromCtrl === 0, segura: ev.fromCtrl === 0 ? 380 : 160, para: to, aoTocar: tocar });
+            return;
+          }
+        }
+        await invocar($('fx'), {
+          de: from, para: to, arte, deitada: ev.loc === 4 && !!(ev.pos & 0xC), mesa: $('mesa3d'), aoTocar: som,
+          estilo: foiInvocado(ev) ? animacoes[ev.controller]?.invocacao : 'mesa',
+        });
+        return;
+      }
       // Indo pro cemitério (pilha pequena): encolhe na chegada pra "encaixar".
       const endScale = ev.loc === 0x10 ? 0.55 : 1;
       // Sem destino nenhum ela SOME NO LUGAR. Nunca em silêncio: carta que
@@ -3890,13 +3986,13 @@ async function animateEvent(ev) {
       calculoNaTela = calculoDaBatalha(ev, { posDoAlvo: alvo?.pos ?? 0, direto: !!a?.direct });
       renderBatalha();
       await sleep(prefersReduced ? 0 : 720);
-      await resolverInvestida();
+      await resolverInvestida(eventos, i);
       return;
     }
     if (ev.type === 'lp') {
       // Ataque direto sem cálculo na tela (motor antigo, sem os eventos da
       // etapa de dano): o golpe vem antes do número — é ele que causa o dano.
-      if (ataquePendente?.direct && ev.delta < 0) await resolverInvestida();
+      if (ataquePendente?.direct && ev.delta < 0) await resolverInvestida(eventos, i);
       await voarNumeroLp(ev.player, ev.delta);
       return;
     }
@@ -3907,7 +4003,8 @@ async function apply(j) {
   busy = true;
   try {
     $('warn').hidden = true;
-    for (const ev of j.events || []) {
+    const eventos = j.events || [];
+    for (const [i, ev] of eventos.entries()) {
       // A posição de ANTES, medida antes de `handle` sobrescrevê-la: é a única
       // forma de saber que um `pos` foi um FLIP (virada → para cima) e não uma
       // troca de ataque para defesa, que não devia acender nada.
@@ -3917,8 +4014,9 @@ async function apply(j) {
       // e a animação de cada evento já conta com o passo em que está.
       etapaDaBatalha = proximaEtapa(etapaDaBatalha, ev);
       renderBatalha();
-      await animateEvent(ev);   // move o fantasma (origem ainda visível)
+      await animateEvent(ev, eventos, i);   // a carta se move (a origem ainda está na tela)
       await handle(ev);         // muta o estado (o premio de vitoria vai ao servidor)
+      if (ev.type === 'move') noAr.delete(locAnchor(ev.fromCtrl, ev.fromLoc, ev.fromSeq));
       render();                 // a carta "assenta" no lugar
       renderBatalha();          // a faixa nomeia as cartas, e o `pos` acabou de abrir uma
       const brilho = brilhoDaEntrada(ev, viradaAntes);
@@ -4126,6 +4224,10 @@ async function handle(ev) {
     case 'turn':
       turn = ev.player; turnNo++;
       ataqueDeclarado = false;   // bandeira velha faria toda janela parecer ataque
+      musica.toca(temaDoTurno({
+        lp: [lp[0], lp[1]], vez: ev.player,
+        campo: [0, 1].map((p) => field[p].m.filter(Boolean).map(monstroDaZona)),
+      }).tema);
       log(`— turno ${turnNo} (jogador ${ev.player}) —`, true);
       await avisoFase(ev.player === 0 ? 'Seu turno' : 'Turno do oponente', { turno: true });
       break;
@@ -4148,7 +4250,11 @@ async function handle(ev) {
       if (!ev.code) break;
       const quem = ev.controller === 0 ? 'você' : ev.controller === 1 ? 'oponente' : 'alguém';
       log(`⛓ ${quem} ativou ${nameOf(ev.code)}`, true);
-      await revelarAtivacao(ev.code, ev.controller);
+      // A carta levanta de onde está. A do ADVERSÁRIO vem também grande para o
+      // meio: no celular ela é pequena demais para ler, e a minha eu conheço.
+      const gesto = levantarAtivada(ev);
+      if (ev.controller === 0) { if (!await gesto) await revelarAtivacao(ev.code, 0); }
+      else await Promise.all([gesto, espera(220).then(() => revelarAtivacao(ev.code, ev.controller))]);
       break;
     }
     case 'summoning': log(`invocando ${nameOf(ev.code)}`); break;
@@ -4322,6 +4428,7 @@ async function handle(ev) {
       break;
     }
     case 'end': {
+      musica.fim();
       // Vencedor definitivo do motor (0/1 = jogador, 2 = empate); se não veio,
       // deduz pelos LP zerados.
       const w = (typeof ev.winner === 'number' && ev.winner >= 0) ? ev.winner
@@ -4384,7 +4491,8 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
    * Existe como função, e não como duas chamadas iguais, porque o próximo
    * `return` cedo esqueceria a linha de novo. `alvos.test.mjs` varre isto.
    */
-  const pronta = () => { applyZonePosition(z, zoneIdFromAnchor(selKey)); return z; };
+  // `no-ar`: a carta desta zona está voando numa animação, e só volta ao pousar.
+  const pronta = () => { applyZonePosition(z, zoneIdFromAnchor(selKey)); z.classList.toggle('no-ar', noAr.has(selKey)); return z; };
   // Consome o gesto de "segurar": sem isso, soltar o dedo depois de abrir os
   // detalhes dispararia o clique logo atrás e abriria o menu por cima deles.
   let segurouZona = () => false;
@@ -4870,6 +4978,7 @@ function toggleSelect(h) {
   const acts = actionsFor(h);
   if (!acts.length) return;
   selectedHand = h;
+  tocar('levantar', { vario: 0.09 });
   render();
   // A âncora do menu é buscada DEPOIS do render: ele reconstrói a mão inteira,
   // e o elemento que recebeu o clique já não está no documento.
@@ -5006,6 +5115,7 @@ const arrastarDaMao = (el, h, code) => arrastoDoDedo(el, code, {
     // A mão pode ter mudado desde que esta carta foi desenhada.
     if (hand[0][h] !== code || !actionsFor(h).length) return false;
     fecharMenuCarta();
+    tocar('levantar', { vario: 0.09 });
     startDrag(h, el);
     return true;
   },
@@ -6172,6 +6282,7 @@ function acenderEstilo() {
   for (const b of $('estilo-campo').querySelectorAll('button')) b.classList.toggle('on', b.dataset.estilo === estiloDoCampo);
 }
 acenderEstilo();
+$('btn-som').onclick = () => { document.body.classList.remove('menu-aberto'); abrirPainelDoSom(); };
 $('btn-log-retrato').onclick = () => {
   $('log').classList.toggle('show');
   document.body.classList.remove('menu-aberto');
@@ -6224,6 +6335,7 @@ if (advNpc) {
     advDeckNome = active?.name ?? null;
     advCerebro = active?.cerebro ?? '';
     advDeck = active?.deck?.main?.length ? active.deck.main : null;
+    advAnimacoes = active?.deck ?? null;
     advExtra = active?.deck?.extra?.length ? active.deck.extra : null;
     advSignature = active?.signatureId ?? advNpc.signatureId;
     advCapa = active?.coverId ?? advSignature;

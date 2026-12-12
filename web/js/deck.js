@@ -12,6 +12,7 @@
  * continua valendo. As artes alternativas contariam como a mesma carta, mas
  * elas já ficam fora do pool (o índice as marca com `alt`).
  */
+import { TIPOS_DE_ANIMACAO, existe, padrao } from './efeitosduelo.js';
 
 export const RULES = {
   MAIN_MIN: 40,
@@ -33,6 +34,9 @@ export function isExtraDeck(card) {
   return /\b(Fusion|Synchro|Xyz|Link)\b/.test(tl);
 }
 
+/** A animação escolhida, ou `null` quando é a padrão (ou não existe). */
+const animacao = (tipo, id) => (existe(tipo, id) && id !== padrao(tipo) ? id : null);
+
 export class Deck {
   /** @param {{name?: string, main?: number[], extra?: number[], coverId?: number}} init */
   constructor(init = {}) {
@@ -41,6 +45,9 @@ export class Deck {
     this.extra = [...(init.extra ?? [])];
     /** Carta que ilustra o deck (a "moldura"). Só visual; null = usa a 1ª do Main. */
     this.coverId = Number(init.coverId) || null;
+    /** As animações deste deck (`efeitosduelo.js`). `null` = a padrão. */
+    this.invocacao = animacao('invocacao', init.invocacao);
+    this.destruicao = animacao('destruicao', init.destruicao);
   }
 
   /** A carta que representa o deck: a moldura escolhida, ou a primeira do Main. */
@@ -155,11 +162,14 @@ export class Deck {
   }
 
   clone() {
-    return new Deck({ name: this.name, main: this.main, extra: this.extra, coverId: this.coverId });
+    return new Deck(this.toJSON());
   }
 
   toJSON() {
-    return { name: this.name, main: this.main, extra: this.extra, coverId: this.coverId };
+    return {
+      name: this.name, main: this.main, extra: this.extra, coverId: this.coverId,
+      invocacao: this.invocacao, destruicao: this.destruicao,
+    };
   }
 
   /**
@@ -180,7 +190,11 @@ export class Deck {
     // A moldura entra como `#cover` (mesma chave que os decks de NPC já usam),
     // então ela sobrevive ao export/import do .ydk. Um `meta.cover` explícito
     // continua tendo a palavra final.
-    const all = { name: this.name, ...(this.coverId ? { cover: this.coverId } : {}), ...meta };
+    // As animações viajam do mesmo jeito: `#invocacao` e `#destruicao`.
+    const all = {
+      name: this.name, ...(this.coverId ? { cover: this.coverId } : {}),
+      invocacao: this.invocacao, destruicao: this.destruicao, ...meta,
+    };
     for (const [k, v] of Object.entries(all)) {
       if (RESERVED_YDK_KEYS.has(k.toLowerCase())) continue;
       if (v === null || v === undefined || v === '') continue;
@@ -227,6 +241,7 @@ export class Deck {
 
     if (deck.meta.name) deck.name = deck.meta.name;
     if (deck.meta.cover) deck.coverId = Number(deck.meta.cover) || null;
+    for (const t of TIPOS_DE_ANIMACAO) deck[t] = animacao(t, deck.meta[t]);
     return deck;
   }
 }

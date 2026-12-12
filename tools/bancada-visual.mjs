@@ -72,13 +72,6 @@ const jsMoverMira = fatia('function aoMoverMira(e) {', '\n}', 'aoMoverMira');
 const jsAlvoPonteiro = fatia('function alvoSobOPonteiro(x, y) {', '\n}', 'alvoSobOPonteiro');
 const jsDesenharMira = fatia('function desenharMira() {', '\n}', 'desenharMira');
 const jsDicaMira = fatia('function mostrarDicaDaMira(ligar) {', '\n}', 'mostrarDicaDaMira');
-// A INVESTIDA — o golpe. Ela e' o unico gesto do ataque em que uma CARTA se
-// move, e o quanto ela avanca so' da' para julgar olhando: no jogo as duas
-// fileiras de monstro sao vizinhas, entao um avanco grande demais poe o
-// fantasma em cima da carta atacada e a leitura vira "o alvo saiu do lugar".
-const jsSpawnGhost = fatia('function spawnGhost(rect, code, face) {', '\n}', 'spawnGhost');
-const jsAvanco = fatia('const INVESTIDA_FRACAO = 0.34;', 'const INVESTIDA_TETO = 34;', 'INVESTIDA_*');
-const jsInvestida = fatia('async function resolverInvestida() {', '\n}', 'resolverInvestida');
 // A faixa da batalha e o nome da carta na zona. Ela e' o item mais visual desta
 // tela — tres passos, uma frase e dois numeros —, e nenhum teste de logica diz
 // se ela cabe na largura nem se o passo aceso da' para ler.
@@ -143,9 +136,6 @@ ${[0,1,2,3,4].map((i) => `<div class="zona zone" data-anchor="0:8:${i}" style="l
   <button onclick="vira({type:'pos',loc:8,seq:2,controller:0,code:5053103,pos:1}, 0x8)">VIRA: armadilha baixada (nao deita)</button>
   <button onclick="vira({type:'pos',loc:4,seq:1,controller:0,code:5053103,pos:4}, 0x1)">NAO vira: so deitou em defesa</button>
   <button onclick="vira({type:'pos',loc:4,seq:1,controller:0,code:0,pos:8}, 0x2)">NAO vira: virada continua virada</button>
-  <button onclick="investida({atkCtrl:1,atkSeq:1,defCtrl:0,defSeq:2,direct:false})">INVESTIDA: NPC bate no seu (olhe o ALVO)</button>
-  <button onclick="investida({atkCtrl:0,atkSeq:2,defCtrl:1,defSeq:1,direct:false})">INVESTIDA: voce bate no dele</button>
-  <button onclick="investida({atkCtrl:0,atkSeq:2,defCtrl:1,defSeq:0,direct:true})">INVESTIDA: ataque direto</button>
   <button onclick="mirar(0, ['1:4:1','1:4:2','1:4:4'])">MIRA: 3 alvos (mexa o mouse)</button>
   <button onclick="mirar(2, ['1:4:1'])">MIRA: 1 alvo so</button>
   <button onclick="pararMira()">MIRA: sai</button>
@@ -191,9 +181,6 @@ ${jsDicaMira}
 ${jsAlvoPonteiro}
 ${jsDesenharMira}
 ${jsMoverMira}
-${jsSpawnGhost}
-${jsAvanco}
-${jsInvestida}
 ${jsNomeZona}
 ${jsFaixa}
 
@@ -217,16 +204,6 @@ async function vira(ev, posAntes) {
   await virarNaZona(v);
 }
 window.vira = vira;
-
-// A INVESTIDA. Olhe a carta ATACADA, e nao o atacante: o defeito que fez esta
-// funcao mudar era so' visivel dali — o fantasma pousava em cima dela e depois
-// ia embora para o lado de quem atacou, e o que se lia era "a carta atacada saiu
-// da zona". Com o NPC atacando, "ir embora" e' para cima, na direcao da mao dele.
-async function investida(a) {
-  ataquePendente = a;
-  await resolverInvestida();
-}
-window.investida = investida;
 
 // A mira, sem a pergunta do motor: os alvos entram na mao porque quem os
 // escolhe (alvosDoAtaque) le o SELECT_CARD, e aqui nao ha duelo nenhum. O

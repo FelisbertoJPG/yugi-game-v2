@@ -47,6 +47,11 @@ namespace DuelServer
             // campo (ver `revelarAtivacao` em web/duel.html). Sem ele o jogador
             // só vê o resultado do efeito, nunca a causa.
             var revelacoes = new List<(uint code, int controller)>();
+            // As animações da mesa: de ONDE a carta ativou, e POR QUE cada uma foi
+            // ao cemitério. Sem o motivo, a armadilha usada "quebraria" igual ao
+            // monstro que ela destruiu.
+            var lugares = new List<int>();
+            var motivos = new Dictionary<uint, int>();
 
             // Vários seeds até o jogador 0 abrir com Mirror Force na mão.
             foreach (ulong seed in new ulong[] { 7, 31337, 999, 2024, 12345, 555, 88, 41, 13 })
@@ -66,12 +71,17 @@ namespace DuelServer
                             revelacoes.Add((
                                 Convert.ToUInt32(t.GetProperty("code")?.GetValue(e) ?? 0u),
                                 Convert.ToInt32(t.GetProperty("controller")?.GetValue(e) ?? -1)));
+                            lugares.Add(Convert.ToInt32(t.GetProperty("loc")?.GetValue(e) ?? -1));
                             continue;
                         }
                         if (tipo != "move") continue;
                         byte loc = Convert.ToByte(t.GetProperty("loc")?.GetValue(e) ?? (byte)0);
                         uint code = Convert.ToUInt32(t.GetProperty("code")?.GetValue(e) ?? 0u);
-                        if (loc == LOC_GRAVE) aoCemiterio.Add(code);
+                        if (loc == LOC_GRAVE)
+                        {
+                            aoCemiterio.Add(code);
+                            motivos[code] = Convert.ToInt32(t.GetProperty("motivo")?.GetValue(e) ?? 0);
+                        }
                     }
                 }
 
@@ -128,6 +138,13 @@ namespace DuelServer
             Check("o evento diz de QUEM e' a carta ativada (o jogador, 0)",
                   revelacoes.Any(x => x.code == MIRROR && x.controller == 0),
                   $"(controllers: {string.Join(",", revelacoes.Select(x => x.controller))})");
+            Check("e DE ONDE ela ativou: a zona de magia e armadilha (0x8)",
+                  lugares.Count > 0 && lugares.All(l => l == 0x8), $"(lugares: {string.Join(",", lugares)})");
+
+            const int DESTRUIDA = 0x1, POR_EFEITO = 0x40;
+            int doBoi = motivos.TryGetValue(OX, out var a) ? a : 0, daArmadilha = motivos.TryGetValue(MIRROR, out var b) ? b : 0;
+            Check("o monstro sai DESTRUIDO por efeito", (doBoi & DESTRUIDA) != 0 && (doBoi & POR_EFEITO) != 0, $"(motivo 0x{doBoi:X})");
+            Check("CONTROLE: a armadilha usada vai ao cemiterio sem ser destruida", motivos.ContainsKey(MIRROR) && (daArmadilha & DESTRUIDA) == 0, $"(motivo 0x{daArmadilha:X})");
         }
 
         static InteractiveDuel.Result Idle(InteractiveDuel duel, InteractiveDuel.Question q)

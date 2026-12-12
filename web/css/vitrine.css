@@ -64,7 +64,7 @@ body { display: block; margin: 0;
 .pp-info h2 { margin: 0; font-size: 15px; color: var(--gold); overflow-wrap: anywhere; }
 
 .botoes { display: flex; gap: 8px; }
-.botoes[hidden] { display: none; }
+.botoes[hidden], .pp-capa[hidden] { display: none; }
 .botoes + .botoes { margin-top: 8px; }
 .botoes button { flex: 1; padding: 10px 6px; }
 .fechar { width: 100%; margin-top: 12px; padding: 8px; }

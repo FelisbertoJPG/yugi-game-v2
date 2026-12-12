@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="css/gavetas.css">
 <!-- A revelação carta a carta — a MESMA do drop de NPC no fim de duelo. -->
 <link rel="stylesheet" href="css/revelacao.css">
+<!-- As animações das cartas: a prévia é a do duelo, tocando de verdade. -->
+<link rel="stylesheet" href="css/efeitos.css">
 <style>
   /* A LOJA (11/12/2026) são TRÊS telas neste arquivo, escolhidas por `?secao=`
      (`secaoDaUrl`, em `web/js/vitrineloja.js`): a PORTA, com [Booster Packs] e
@@ -56,6 +58,10 @@
   .leque.pilha span:nth-child(3) { transform: none; }
   .porta-nome { font-size: 12px; letter-spacing: 1px; color: var(--gold); font-weight: bold; }
   .porta-sub { font-size: 10px; color: var(--dim); }
+  /* Três portas em duas colunas: a última ocupa a linha, deitada. */
+  .porta.larga { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 18px; padding: 12px; }
+  .porta.larga .previa { width: 120px; height: 120px; flex: none; }
+  .porta.larga .porta-txt { display: flex; flex-direction: column; gap: 5px; text-align: left; }
 
   /* ------------------------------------------------ as caixas e o popup */
   .caixa .preco { font-size: 10px; color: var(--gold); margin-top: -4px; }
@@ -70,6 +76,12 @@
   .pp-meta:empty { display: none; }
   .garantias { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
   .garantias:empty { display: none; }
+
+  /* A prévia de uma animação: na caixa ela toca sozinha, sem som; no popup,
+     grande, ao tocar. */
+  .caixa .capa.previa { background: radial-gradient(ellipse 90% 70% at 50% 40%, #363b41, #111315); }
+  #pp-previa { width: 100%; height: 250px; margin-bottom: 12px; padding: 0; border: 1px solid var(--line); cursor: pointer; }
+  #pp-previa[hidden] { display: none; }
 
   /* [abrir 10] no roxo de sempre, ao lado do dourado do [abrir]. */
   .buy10 {
@@ -184,6 +196,11 @@
         <span class="porta-nome">DECKS ESTRUTURAIS</span>
         <span class="porta-sub" id="sub-estruturais">carregando…</span>
       </a>
+      <a class="porta larga" id="porta-animacoes" href="loja.html?secao=animacoes">
+        <span id="previa-porta"></span>
+        <span class="porta-txt"><span class="porta-nome">ANIMAÇÕES</span>
+        <span class="porta-sub" id="sub-animacoes">carregando…</span></span>
+      </a>
     </div>
   </section>
 
@@ -205,12 +222,23 @@
     </p>
     <div class="grade" id="grade-estruturais"></div>
   </section>
+
+  <!-- As animações de invocar e de destruir. Comprada, ela é escolhida no Deck
+       Builder, em cada deck. -->
+  <section id="vista-animacoes" hidden>
+    <p class="dica">
+      Como o teu deck invoca, e como as cartas do adversário são destruídas.
+      Compre uma vez e escolha no Deck Builder, em cada deck.
+    </p>
+    <div class="grade" id="grade-animacoes"></div>
+  </section>
 </div>
 
 <!-- O popup de um booster ou de um Deck Estrutural. Aparece pela classe `show`
      (o `display:flex` do `.fundo` ganharia do `hidden`). -->
 <div class="fundo" id="fundo" role="dialog" aria-modal="true" aria-labelledby="pp-nome">
   <div class="cartaz">
+    <button id="pp-previa" aria-label="ver a animação" hidden></button>
     <div class="pp-topo">
       <div class="pp-capa" id="pp-capa"></div>
       <div class="pp-info">
@@ -222,7 +250,7 @@
     </div>
     <!-- As barras das garantidas (só booster; vazio, some pelo `:empty`). -->
     <div class="garantias" id="pp-garantias"></div>
-    <div class="botoes">
+    <div class="botoes" id="pp-lista">
       <button id="pp-ver">ver lista de cards</button>
     </div>
     <div class="botoes" id="pp-booster" hidden>
@@ -231,6 +259,10 @@
     </div>
     <div class="botoes" id="pp-estrutural" hidden>
       <button id="pp-comprar" class="btn-primary">comprar</button>
+    </div>
+    <div class="botoes" id="pp-animacao" hidden>
+      <button id="pp-tocar">ver de novo</button>
+      <button id="pp-comprar-animacao" class="btn-primary">comprar</button>
     </div>
     <button class="fechar" id="pp-fechar">fechar</button>
   </div>

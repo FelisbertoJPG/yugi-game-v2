@@ -217,10 +217,14 @@ body.retrato[class*="estilo-"] :is(.bat-passos, .bat-quem, .bat-calculo, .bat-an
 body.retrato[class*="estilo-"] .bat-passo { font-size: 14px; letter-spacing: 0; text-transform: none; padding: 3px 8px; color: var(--dim); }
 body.retrato[class*="estilo-"] .bat-calculo { font-family: var(--titulo); font-weight: var(--peso); font-size: 27px; line-height: 1; padding: 6px 14px; }
 body.retrato[class*="estilo-"] .bat-calculo .lado small { font-size: 14px; letter-spacing: 0; }
+body.retrato.estilo-grafite #phase-toast span { background: var(--ink); color: #0c0d0f; }
+body.retrato.estilo-caixa #phase-toast span { background: var(--sol); color: var(--ink); }
 body.retrato[class*="estilo-"] #phase-toast span {
-  background: var(--panel); color: var(--ink); border: 0; font-family: var(--titulo); font-weight: var(--peso);
-  font-size: 38px; line-height: 1; letter-spacing: 0; text-transform: none; box-shadow: 0 8px 26px #000a;
+  border: 0; font-family: var(--titulo); font-weight: var(--peso);
+  font-size: 50px; line-height: 1; letter-spacing: 0; text-transform: none;
 }
+body.retrato[class*="estilo-"] #phase-toast span.turno { font-size: 58px; }
+body.retrato[class*="estilo-"] #phase-toast span.rapida { font-size: 30px; }
 
 /* O botão que AVANÇA (ativar, confirmar, o modo escolhido) é o aceso de cada roupa. */
 body.retrato.estilo-grafite :is(.btn-primary, .chain-mode button.on, .escolha button.on, .bat-passo.agora, #cardmenu .mi.prim) { background: var(--ink) !important; color: #0c0d0f !important; box-shadow: none; }

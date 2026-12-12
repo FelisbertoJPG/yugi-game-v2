@@ -151,6 +151,16 @@ export async function abrirPacote(nomeDoBooster, quantos = 1) {
  * laço — quem tem 300 duelos baixaria 300 registros para desenhar meia dúzia
  * de números.
  */
+export async function comprarItem(id) {
+  const r = await req('rpc/comprar_item', { method: 'POST', body: { p_item: id } });
+  if (r.ok) { if (r.dados?.carteira) guardarCache(r.dados.carteira); return { ok: true }; }
+  const m = r.error ?? '';
+  if (/ja tem este item/i.test(m)) return { ok: false, error: 'você já tem este item' };
+  if (/DP insuficiente/i.test(m)) return { ok: false, error: 'DP insuficiente' };
+  if (/nao esta a venda/i.test(m)) return { ok: false, error: 'este item não está à venda' };
+  return { ok: false, error: m || 'não consegui comprar' };
+}
+
 export async function vitoriasPorNpc() {
   if (!sessao()) return {};
   const r = await req('rpc/vitorias_por_npc', { method: 'POST', body: {} });

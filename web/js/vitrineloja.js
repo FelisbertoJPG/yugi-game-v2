@@ -12,7 +12,7 @@
  */
 
 /** As telas da Loja além da porta. */
-export const SECOES = Object.freeze(['boosters', 'estruturais']);
+export const SECOES = Object.freeze(['boosters', 'estruturais', 'animacoes']);
 
 /**
  * A tela pedida na URL. Qualquer outra coisa — nada, erro de digitação, um link
@@ -99,6 +99,19 @@ export function garantiasHtml(e) {
 export function estadoDoEstrutural(d, { dp = 0, comprados } = {}) {
   const tem = !!comprados?.has(d.id);
   return { tem, preco: d.preco, podeComprar: !tem && dp >= d.preco };
+}
+
+/**
+ * As animações à venda, na ordem da Loja: do catálogo do banco (`meus_itens`) ficam
+ * as que o jogo sabe desenhar. `animacaoDe` é `animacaoDoItem`, de `efeitosduelo.js`.
+ * Vendida e sem desenho seria cobrar por nada; desenho sem venda simplesmente não
+ * aparece.
+ */
+export function animacoesNaLoja(itens, animacaoDe) {
+  return (Array.isArray(itens) ? itens : [])
+    .map((i) => ({ item: i, animacao: animacaoDe(i?.id) }))
+    .filter(({ item, animacao }) => animacao && (item.na_loja || item.tenho))
+    .sort((a, b) => a.item.ordem - b.item.ordem);
 }
 
 /** "faltam 40 DP" — ou nada, quando dá. Quem está sem saldo precisa do número. */

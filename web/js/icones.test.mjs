@@ -16,6 +16,7 @@
  */
 import { caminhoDoIcone, mapaDeArquivos, slug, semImagem, PADRAO } from './icones.js';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const t = (nome, fn) => {
@@ -136,6 +137,39 @@ t('entrada que nao vira slug nenhum devolve vazio, e nao lixo', () => {
   for (const nada of ['', '   ', '!!!', '---', null, undefined]) {
     assert.equal(slug(nada), '');
   }
+});
+
+// ------------------------------------------------- o ROSTO nos LP do duelo
+// O pedido (11/12/2026): *"no duelo por o ícone do jogador junto dos LP"*. É
+// enfeite, e enfeite que trava o duelo é o pior defeito possível dele.
+const DUELO = readFileSync(new URL('../duel.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+t('cada lado do placar tem o rosto do SEU jogador, com o icone do jogo de reserva', () => {
+  for (const p of [0, 1]) {
+    const lado = DUELO.slice(DUELO.indexOf(`id="hud-p${p}"`), DUELO.indexOf(`id="hud-lp${p}"`));
+    assert.ok(lado.includes(`id="hud-rosto${p}"><img src="${PADRAO}"`), `hud-p${p}`);
+  }
+});
+
+t('os rostos nunca seguram nem derrubam o duelo', () => {
+  assert.match(DUELO, /^mostrarRostos\(\)\.catch\(/m, 'um erro de rede viraria a faixa do bootguard');
+  assert.doesNotMatch(DUELO, /await mostrarRostos/);
+  assert.ok(DUELO.indexOf('mostrarRostos().catch') < DUELO.lastIndexOf('start();'));
+});
+
+t('a arte que nao chega vira o icone do jogo, sem laco e sem o recorte da carta', () => {
+  const i = DUELO.indexOf('function porRosto(');
+  const img = {}, classes = new Set();
+  const caixa = { firstElementChild: img, classList: {
+    toggle: (c, v) => (v ? classes.add(c) : classes.delete(c)), remove: (c) => classes.delete(c) } };
+  const porRosto = new Function('$', 'PADRAO', `${DUELO.slice(i, DUELO.indexOf('\n}', i) + 2)}; return porRosto;`)(() => caixa, PADRAO);
+  porRosto(1, 'https://fora/74677422.jpg', true);
+  assert.equal(img.src, 'https://fora/74677422.jpg');
+  assert.ok(classes.has('carta'));
+  img.onerror();
+  assert.equal(img.src, PADRAO);
+  assert.ok(!classes.has('carta'), 'o icone do jogo sairia recortado');
+  assert.equal(img.onerror, null, 'se o padrao tambem faltasse, o erro se repetiria para sempre');
 });
 
 console.log(`\n  ${pass} passaram, ${fail} falharam`);

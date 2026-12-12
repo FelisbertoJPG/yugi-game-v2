@@ -116,17 +116,29 @@ t('a mão em leque não sai da tela nem entra embaixo dos meus LP', () => {
   const c = regra(BLOCO, 'body.retrato #hand-you .card');
   const desvio = num(c, /left:\s*calc\(50% - var\(--mao\) \/ 2 - (\d+)px\)/, 'o desvio da mão');
   const pivo = num(c, /transform-origin:\s*50% (\d+)%/, 'o pivô do leque') / 100;
+  const desce = num(c, /bottom:\s*calc\(var\(--mao\) \* -([\d.]+)\)/, 'quanto a mão desce');
+  // A minha caixa de LP: rosto + vão + barra + as duas margens, encostada na direita.
+  const lado = regra(BLOCO, 'body.retrato .hud-side');
+  const caixa = 8 + 2 + 2 * num(lado, /padding:\s*\d+px (\d+)px/, 'a margem dos LP')
+    + num(lado, /gap:\s*\d+px (\d+)px/, 'o vão dos LP')
+    + num(regra(BLOCO, 'body.retrato .hud-icone'), /width:\s*(\d+)px/, 'o rosto')
+    + num(regra(BLOCO, 'body.retrato .hud-bar'), /width:\s*(\d+)px/, 'a barra dos LP');
+  const ALTO_DOS_LP = 60;
   const extremos = (w, h, abertura = 30) => {
     const { mao } = medidas(w, h);
-    const rad = (abertura / 2) * Math.PI / 180;
-    // o canto de cima da carta da ponta, girado em volta do pivô
-    const alcance = (mao / 2) * Math.cos(rad) + pivo * mao * (86 / 59) * Math.sin(rad);
-    return [w / 2 - desvio - alcance, w / 2 - desvio + alcance];
+    const rad = (abertura / 2) * Math.PI / 180, alto = mao * (86 / 59);
+    const x = (r) => (mao / 2) * Math.cos(rad) + r * Math.sin(rad);
+    // à esquerda conta o canto de cima da carta; à direita, só o pedaço da borda
+    // na altura dos LP (o leque abre para cima, e em cima deles não há nada)
+    const base = alto * (1 - pivo) - desce * mao;
+    const r = (ALTO_DOS_LP - base + (mao / 2) * Math.sin(rad)) / Math.cos(rad);
+    return [w / 2 - desvio - x(pivo * alto), w / 2 - desvio + x(Math.min(r, pivo * alto))];
   };
   for (const [w, h] of CELULARES) {
     const [esq, dir] = extremos(w, h);
     assert.ok(esq >= 0, `${w}×${h}: a primeira carta sai ${(-esq).toFixed(1)}px da tela`);
-    assert.ok(dir <= w - 100, `${w}×${h}: a última carta entra nos LP (${dir.toFixed(0)} de ${w})`);
+    // um canto de carta atrás da caixa ainda se lê e se toca; mais que isso, não
+    assert.ok(dir - (w - caixa) <= 12, `${w}×${h}: a última carta entra ${(dir - w + caixa).toFixed(0)}px nos LP`);
   }
   assert.ok(extremos(360, 915, 60)[0] < 0, 'CONTROLE: um leque escancarado tem de acusar');
 });

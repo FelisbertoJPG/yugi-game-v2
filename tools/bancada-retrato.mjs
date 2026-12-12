@@ -141,6 +141,9 @@ function tela({ mao = MAO6, erguida = -1, menu = false } = {}) {
   corpo = trocar(corpo, '<i id="hud-bar1"></i>', '<i id="hud-bar1" style="width:67%"></i>');
   corpo = trocar(corpo, '<div class="hud-nome" id="hud-nome1">oponente</div>', '<div class="hud-nome" id="hud-nome1">Rex Raptor</div>');
   corpo = trocar(corpo, '<div class="hud-side you" id="hud-p0">', '<div class="hud-side you on" id="hud-p0">');
+  // o rosto do NPC: a carta de capa do deck, recortada na janela da arte
+  corpo = trocar(corpo, '<span class="hud-icone" id="hud-rosto1"><img src="img/icone.png" alt=""></span>',
+    `<span class="hud-icone carta" id="hud-rosto1"><img src="${ART(74677422)}" alt=""></span>`);
   corpo = trocar(corpo, '<span class="prompt" id="prompt">—</span>',
     '<span class="prompt" id="prompt">Sua vez: toque numa carta para escolher o que fazer.</span>');
   // O menu da carta erguida: o MESMO DOM de `abrirMenuCarta`, posicionado

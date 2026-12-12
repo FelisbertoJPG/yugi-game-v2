@@ -708,13 +708,17 @@ node web/js/cardmakerpresets.test.mjs # 29 testes dos PRESETS do Card Maker
                              # cobra que `cardmaker-presets` está na
                              # `conteudo_chave_check` — fora dela, a edição fica
                              # presa na fila de pendências, como foi com `cena-*`
-node web/js/icones.test.mjs  # 15 testes dos ÍCONES de perfil. A posse e a
+node web/js/icones.test.mjs  # 18 testes dos ÍCONES de perfil. A posse e a
                              # escolha são decididas no SERVIDOR, então o que
                              # se prova aqui é o que erra CALADO no cliente: a
                              # arte vem do banco como data URL, e um valor
                              # torto (vazio, texto, `data:text/html`) vira um
                              # `src` que o navegador busca, não acha e desenha
-                             # como quadrado vazio
+                             # como quadrado vazio. E o ROSTO ao lado dos LP no
+                             # duelo (11/12/2026): o meu ícone, a carta de capa
+                             # do deck do NPC, ou o ícone e o nome do amigo no
+                             # multiplayer. É enfeite: nunca segura o duelo, e a
+                             # arte que não chega vira o ícone do jogo
 node web/js/selobanlist.test.mjs # 26 testes do SELO da banlist ([L1]/[L2]/BAN) e da
                              # LISTA permitida. O selo e a validacao dependiam
                              # do checkbox "Lista 1" do Deck Builder — que e' um
@@ -1629,6 +1633,7 @@ um módulo por assunto em `web/js/`.
 > registro, [desistir]). O tabuleiro do editor é um quadro DEITADO de 1600×900:
 > em pé ele só dá o FUNDO, e quem o aplica sai sem fazer nada. Quem decide é UMA
 > consulta (`CONSULTA_RETRATO`), que liga `body.retrato`; o CSS só olha a classe.
+> Nos dois layouts o ROSTO de cada jogador fica colado nos LP (`mostrarRostos`).
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

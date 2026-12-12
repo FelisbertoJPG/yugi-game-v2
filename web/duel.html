@@ -42,6 +42,15 @@
              color: var(--gold); text-shadow: 0 2px 4px #000; }
   .hud-side.opp .hud-num { color: #f0a0a8; }
   .hud-lp { flex: 1 1 auto; min-width: 0; }
+  /* O ROSTO de cada lado, colado nos LP: o ícone do perfil de quem joga, ou a
+     arte da carta de capa do deck do NPC (ver `mostrarRostos`). */
+  .hud-icone { flex: none; position: relative; width: 34px; height: 34px; overflow: hidden;
+               border-radius: 50%; border: 2px solid var(--line2); background: #0b1020; }
+  .hud-icone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* Da carta só a JANELA DA ARTE cabe no círculo: a miniatura é a carta inteira,
+     com nome em cima e texto embaixo. */
+  .hud-icone.carta img { position: absolute; left: -15%; top: -34%; width: 130%; height: auto; max-width: none; }
+  .hud-side.on .hud-icone { border-color: var(--gold); }
   .hud-nome { font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
               color: var(--dim); white-space: nowrap; overflow: hidden;
               text-overflow: ellipsis; margin-bottom: 3px; }
@@ -1072,26 +1081,32 @@
 
   /* Os LP, cada um no SEU canto: os dele em cima à esquerda, os meus embaixo à
      direita. `display: contents` desmonta o placar do topo e o `.hud-lp`, para
-     nome, número e barra virarem uma coluna só. */
+     nome, número e barra virarem uma coluna só, ao lado do rosto. */
   body.retrato .hud { display: contents; }
   body.retrato .hud-turn { display: none; }
   body.retrato .hud-side {
-    position: fixed; z-index: 30; flex: none; min-width: 92px; padding: 5px 10px;
-    flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    position: fixed; z-index: 30; padding: 5px 7px; text-align: left;
+    display: grid; grid-template-columns: auto auto; gap: 2px 6px;
+    align-items: center; justify-items: start;
     border: 1px solid var(--line2); border-radius: 9px; background: #0b1020e6;
   }
+  /* O rosto fica do lado de FORA da tela: o dele à esquerda, o meu à direita. */
+  body.retrato .hud-icone { grid-row: 1 / span 3; width: 32px; height: 32px; }
+  body.retrato #hud-p0 .hud-icone { grid-column: 2; }
   body.retrato .hud-side.on { border-color: var(--gold); }
   body.retrato .hud-lp { display: contents; }
-  body.retrato .hud-nome { order: 1; margin: 0; font-size: 9px; max-width: 120px; }
-  body.retrato .hud-num { order: 2; font-size: 19px; }
-  body.retrato .hud-bar { order: 3; width: 76px; height: 5px; }
+  body.retrato .hud-nome { grid-row: 1; margin: 0; font-size: 9px; max-width: 90px; }
+  body.retrato .hud-num { grid-row: 2; font-size: 19px; }
+  body.retrato .hud-bar { grid-row: 3; width: 60px; height: 5px; }
+  /* O meu é mais estreito: a ponta da mão em leque chega até ele. */
+  body.retrato #hud-p0 .hud-nome { max-width: 60px; }
   body.retrato #hud-p1 { top: 6px; left: 6px; }
-  body.retrato #hud-p0 { bottom: 8px; right: 8px; align-items: flex-end; text-align: right; }
+  body.retrato #hud-p0 { bottom: 8px; right: 8px; justify-items: end; text-align: right; }
 
   /* A linha do que fazer agora ("escolha uma zona…") fica no alto, entre os LP
      dele e o ≡. */
   body.retrato #prompt-bar {
-    min-height: 48px; padding: 4px 52px 4px 120px; display: flex; align-items: center;
+    min-height: 48px; padding: 4px 52px 4px 152px; display: flex; align-items: center;
   }
   body.retrato .prompt { font-size: 10px; line-height: 1.25; }
 
@@ -1173,6 +1188,7 @@
 -->
 <div class="hud">
   <div class="hud-side you" id="hud-p0">
+    <span class="hud-icone" id="hud-rosto0"><img src="img/icone.png" alt=""></span>
     <div class="hud-num" id="hud-lp0">8000</div>
     <div class="hud-lp">
       <div class="hud-nome" id="hud-nome0">você</div>
@@ -1181,6 +1197,7 @@
   </div>
   <div class="hud-turn"><b>TURNO</b><span id="hud-turno">—</span></div>
   <div class="hud-side opp" id="hud-p1">
+    <span class="hud-icone" id="hud-rosto1"><img src="img/icone.png" alt=""></span>
     <div class="hud-num" id="hud-lp1">8000</div>
     <div class="hud-lp">
       <div class="hud-nome" id="hud-nome1">oponente</div>
@@ -1376,7 +1393,7 @@ import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, motivoDaRecusa, acordarArena
 import { lerDesfecho } from './js/desfecho.js';
 import { nomeDeDeck } from './js/projectdecks.js';
 import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from './js/ponte.js';
-import { encerrar as encerrarPartida } from './js/multiplayer.js';
+import { encerrar as encerrarPartida, meuPerfil, amigos as listarAmigos } from './js/multiplayer.js';
 import { decidirCorrente, normalizarModo, MODOS, MODO_PADRAO } from './js/correntes.js';
 import { criarFilaDeVisoes } from './js/filavisoes.js';
 import { acharServidor } from './js/servidor.js';
@@ -1415,7 +1432,7 @@ import { ETAPAS, proximaEtapa, emBatalha, textoDoAtaque, calculoDaBatalha } from
 import { baterPonto } from './js/presenca.js';
 // O ícone ganho na vitória: a arte vem na resposta como data URL, e é esta
 // função que recusa o que não é imagem em vez de pôr um src quebrado na tela.
-import { caminhoDoIcone } from './js/icones.js';
+import { caminhoDoIcone, artesDe, PADRAO } from './js/icones.js';
 
 // EM PÉ ou deitado: decidido ANTES do primeiro `await`, senão a tela aparece no
 // layout do PC enquanto o login e o banco de cartas carregam, e só então pula.
@@ -1457,6 +1474,8 @@ let advCerebro = '';       // `#cerebro` do deck: qual cérebro o motor usa ('' 
 let advDeck = null;        // deck do NPC (main ids), carregado no boot
 let advExtra = null;       // extra do NPC (fusões etc.), idem
 let advSignature = null;
+let advCapa = null;        // carta de capa do deck do NPC: o ROSTO dele nos LP
+let rivalNome = '';        // nome do outro jogador (multiplayer), quando é amigo
 let advReward = WIN_REWARD; // DP que este deck do NPC dá ao ser vencido
 let rewardGiven = false;   // trava LOCAL; a de verdade é o `premiado_em` no banco
 let dueloId = null;        // id do duelo registrado no servidor; sem ele, sem premio
@@ -4996,7 +5015,34 @@ document.addEventListener('keydown', (e) => {
  */
 function nomearHud() {
   $('hud-nome0').textContent = username || 'você';
-  $('hud-nome1').textContent = advNpc?.name || (ehMultiplayer() ? 'adversário' : 'treino');
+  $('hud-nome1').textContent = advNpc?.name || rivalNome || (ehMultiplayer() ? 'adversário' : 'treino');
+}
+
+/** Troca o rosto de um lado. A arte que não chega (sem internet) vira o ícone do jogo. */
+function porRosto(p, src, carta = false) {
+  const caixa = $(`hud-rosto${p}`), img = caixa.firstElementChild;
+  img.onerror = () => { img.onerror = null; caixa.classList.remove('carta'); img.src = PADRAO; };
+  caixa.classList.toggle('carta', carta);
+  img.src = src;
+}
+
+/**
+ * O ROSTO de cada jogador ao lado dos LP: o meu ícone de perfil, e do outro lado
+ * a carta de capa do deck do NPC ou o ícone (e o nome) do amigo que está jogando.
+ *
+ * Só enfeite, então corre ao lado do boot e nunca o segura: sem rede, ou contra
+ * quem não é seu amigo (a RLS não deixa ler o perfil de um estranho), fica o
+ * ícone do jogo.
+ */
+async function mostrarRostos() {
+  if (advCapa) porRosto(1, ART(advCapa), true);
+  const rivalId = sala ? (sala.jogador_a === sala.meuId ? sala.jogador_b : sala.jogador_a) : null;
+  const [eu, lista] = await Promise.all([meuPerfil(), rivalId ? listarAmigos() : null]);
+  const rival = (lista?.dados ?? []).find((a) => a.id === rivalId) ?? null;
+  if (rival?.usuario) { rivalNome = rival.usuario; nomearHud(); }
+  const artes = await artesDe([eu?.icone_id, rival?.icone_id]);
+  porRosto(0, caminhoDoIcone(artes.get(eu?.icone_id)));
+  if (rival) porRosto(1, caminhoDoIcone(artes.get(rival.icone_id)));
 }
 
 /** LP, barra, número do turno e de quem é a vez. */
@@ -5884,6 +5930,7 @@ if (advNpc) {
     advDeck = active?.deck?.main?.length ? active.deck.main : null;
     advExtra = active?.deck?.extra?.length ? active.deck.extra : null;
     advSignature = active?.signatureId ?? advNpc.signatureId;
+    advCapa = active?.coverId ?? advSignature;
     advReward = Number.isFinite(Number(active?.rewardDp)) ? Number(active.rewardDp) : WIN_REWARD;
     if (h1 && active?.name) h1.textContent = `▚ ADVERSÁRIO — vs ${advNpc.name} · ${active.name}`;
     if (h1 && modoTeste) h1.textContent = `▚ TESTE — vs ${advNpc.name}${active?.name ? ` · ${active.name}` : ''}`;
@@ -5936,6 +5983,7 @@ if (partidaId && !multiplayerSemMotor) {
   }
 }
 
+mostrarRostos().catch((e) => console.warn('[duelo] rostos:', e));
 if (!multiplayerSemMotor) start();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.

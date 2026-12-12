@@ -981,7 +981,7 @@ node web/js/arrastar.test.mjs # 14 testes de ARRASTAR A CARTA COM O DEDO e dos
                              # ONDA do dourado: a duração no script e no CSS (se
                              # divergem, a onda dá tranco a cada jogada), e as
                              # caixas com `overflow: hidden`, que a recortariam
-node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
+node web/js/telacheia.test.mjs # 13 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no
                              # aplicativo instalado ou dentro dela mesma; o link
@@ -992,7 +992,11 @@ node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # navegador virando erro solto, que cobre o jogo com
                              # a faixa do bootguard. Que a tela cheia sobrevive à
                              # troca de tela foi provado num Chrome de verdade
-                             # com toque emulado; sem a casca ela cai
+                             # com toque emulado; sem a casca ela cai. O IPHONE
+                             # (12/12/2026) entra na casca também: lá quem
+                             # recolhe as barras é ARRASTAR, e o dedo que não
+                             # tem o que rolar no jogo não pode puxar a casca,
+                             # senão as barras voltam no meio do duelo
 node web/js/homecelular.test.mjs # 9 testes da HOME NO CELULAR (12/12/2026, na
                              # cara do jogo: `css/home-celular.css`). A arte do
                              # deck em uso no alto, o [Duelar], Loja, Decks e
@@ -1645,8 +1649,9 @@ um módulo por assunto em `web/js/`.
 > navegador, e o jogo é uma página por tela; com a casca quem fica em tela cheia
 > é ela. Qualquer toque pede a tela cheia de novo se ela cair, como no MMO, e a
 > tela atual fica no endereço (`jogar.html#loja.html`), para recarregar voltar a
-> ela. **O iPhone não tem tela cheia para páginas**: lá é o ícone da Tela de
-> Início que abre sem barra, e a home dá a dica. O `.exe` não muda. Página nova
+> ela. **O iPhone não tem tela cheia para páginas**: a casca abre com o
+> convite de ARRASTAR PARA CIMA (o Safari recolhe as barras, e elas não voltam ao
+> trocar de tela) e ensina o ícone da Tela de Início, que abre sem barra nenhuma. O `.exe` não muda. Página nova
 > não precisa de nada; só não pode supor que é a janela de cima (`window.top`).
 >
 > **O DUELO EM PÉ** (`duel.html` + `retrato.js`, 11/12/2026). Com o celular na

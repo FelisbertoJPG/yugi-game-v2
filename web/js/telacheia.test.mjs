@@ -13,7 +13,10 @@
  *   • o `#` da casca virando endereço: é texto de fora, e `javascript:` ali
  *     rodaria com a conta de quem abriu o link;
  *   • o toque que falhou (o navegador recusou) virando erro solto, que cobre o
- *     jogo com a faixa do `bootguard`.
+ *     jogo com a faixa do `bootguard`;
+ *   • o iPhone, que não tem tela cheia para páginas. *"iphone n ta ficando tela
+ *     cheia"* (12/12/2026): ele ficava fora da casca, com uma dica que sumia de
+ *     vez. Hoje entra, e arrastar recolhe as barras.
  *
  * Que a tela cheia sobrevive à troca de tela foi provado num Chrome de verdade,
  * com toque emulado e o CONTROLE sem a casca (ela cai). Node não prova isso.
@@ -21,7 +24,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import {
-  CASCA, telaDoEndereco, telaDoCaminho, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaDaDica,
+  CASCA, telaDoEndereco, telaDoCaminho, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaArrastar, aindaRola,
 } from './telacheia.js';
 
 let pass = 0, fail = 0;
@@ -38,8 +41,8 @@ await t('no celular, na URL, a casca entra', () => {
   assert.equal(deveEntrarNaCasca({ ...CELULAR, hash: '#' }), true);
 });
 
-await t('e não entra no PC, no .exe, no iPhone, no aplicativo instalado nem dentro dela mesma', () => {
-  for (const troca of [{ toque: false }, { web: false }, { temTelaCheia: false }, { instalado: true }, { dentro: true }]) {
+await t('e não entra no PC, no .exe, no aplicativo instalado nem dentro dela mesma', () => {
+  for (const troca of [{ toque: false }, { web: false }, { instalado: true }, { dentro: true }]) {
     assert.equal(deveEntrarNaCasca({ ...CELULAR, ...troca }), false, JSON.stringify(troca));
   }
 });
@@ -86,11 +89,36 @@ await t('o aparelho é lido do navegador: celular, .exe, app instalado e iPhone'
   assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: toque, host: 'localhost' }))), false, 'o .exe mudou');
   assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: [...toque, '(display-mode: fullscreen)'] }))), false);
   const iphone = aparelho(janela({ casa: toque, cheia: false }));
-  assert.equal(deveEntrarNaCasca(iphone), false);
-  assert.equal(precisaDaDica(iphone, false), true, 'o iPhone ficaria sem saber do ícone');
-  assert.equal(precisaDaDica(iphone, true), false, 'a dica dispensada voltaria sempre');
-  assert.equal(precisaDaDica(aparelho(janela({ casa: toque, cheia: false, standalone: true })), false), false);
-  assert.equal(precisaDaDica(aparelho(janela({ casa: toque })), false), false, 'no Android o toque resolve');
+  assert.equal(deveEntrarNaCasca(iphone), true, 'sem a casca as barras voltam a cada troca de tela');
+  assert.equal(precisaArrastar(iphone), true);
+  const peloIcone = aparelho(janela({ casa: toque, cheia: false, standalone: true }));
+  assert.equal(deveEntrarNaCasca(peloIcone) || precisaArrastar(peloIcone), false, 'pelo ícone já não há barra');
+  assert.equal(precisaArrastar(aparelho(janela({ casa: toque }))), false, 'no Android o toque resolve');
+  assert.equal(precisaArrastar(aparelho(janela({ casa: [], cheia: false, host: 'localhost' }))), false, 'o .exe ganharia o convite');
+});
+
+await t('iPhone: o dedo rola a lista, e quando ela acaba não puxa a casca (as barras voltariam)', () => {
+  const caixa = (overflowY, scrollTop, scrollHeight, parentElement = null) => ({ overflowY, scrollTop, scrollHeight, clientHeight: 100, parentElement });
+  const estilo = (n) => n;
+  const raiz = caixa('hidden', 0, 100), lista = caixa('auto', 50, 300, raiz), item = caixa('visible', 0, 20, lista);
+  assert.equal(aindaRola(item, -5, estilo, raiz), true);
+  assert.equal(aindaRola(item, 5, estilo, raiz), true);
+  lista.scrollTop = 200; assert.equal(aindaRola(item, -5, estilo, raiz), false, 'no fim da lista');
+  lista.scrollTop = 0; assert.equal(aindaRola(item, 5, estilo, raiz), false, 'no começo dela');
+  assert.equal(aindaRola(raiz, 5, estilo, raiz), false, 'o duelo, que não rola');
+  // a página comum rola pela raiz, que é `visible`
+  const pagina = caixa('visible', 30, 900);
+  assert.equal(aindaRola(pagina, -5, estilo, pagina), true);
+  assert.equal(aindaRola({ ...caixa('visible', 30, 900), parentElement: null }, -5, estilo, pagina), false, 'caixa comum que transborda não rola');
+});
+
+await t('iPhone: o convite tem saída, some de verdade, e a casca ganha altura para rolar', () => {
+  const h = ler(CASCA);
+  assert.match(h, /id="arraste" hidden>/, 'nasceria aberto no Android');
+  assert.match(h, /#arraste\[hidden\] \{ display: none; \}/);
+  assert.match(h, /id="arraste-nao"/);
+  assert.match(h, /html\.rola body \{ min-height: 220vh; \}/);
+  assert.match(h, /apple-mobile-web-app-capable" content="yes"/, 'o ícone criado de dentro da casca abriria com a barra');
 });
 
 await t('a recusa do navegador não vira erro, e o próximo toque tenta de novo', async () => {

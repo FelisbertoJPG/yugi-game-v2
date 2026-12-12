@@ -11,6 +11,13 @@
 <title>Classic Duels</title>
 <link rel="icon" href="img/icone.png">
 <link rel="manifest" href="manifest.json">
+<!-- quem adiciona à Tela de Início daqui de dentro também abre sem barra -->
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Classic Duels">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="css/fontes.css">
 <style>
   /* `overscroll-behavior`: puxar a tela para baixo no meio do duelo recarregaria
      a página. */
@@ -21,10 +28,40 @@
     width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
+
+  /* O IPHONE: a página ganha altura só para poder ser rolada, e é a rolagem que
+     recolhe as barras do Safari. O jogo está preso na tela e não se mexe. */
+  html.rola, html.rola body { height: auto; overflow: visible; }
+  html.rola body { min-height: 220vh; }
+  #arraste {
+    position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 26px calc(24px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #ece7db;
+    background: linear-gradient(#1c1f22f5, #0d0f11f5); font: 500 17px/1.45 "Barlow", sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+  #arraste[hidden] { display: none; }
+  #arraste svg { width: 64px; height: 84px; animation: sobe 1.5s ease-in-out infinite; }
+  #arraste b { display: block; margin: 16px 0 4px; font: 700 46px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
+  #arraste p { margin: 0; max-width: 32ch; color: #c9ccce; }
+  #arraste .icone { margin-top: 34px; padding-top: 22px; border-top: 1px solid #454b52; }
+  #arraste strong { color: #ece7db; }
+  #arraste button {
+    margin-top: 30px; min-height: 48px; padding: 0 22px; border: 1px solid #626971; background: none; color: #ece7db;
+    font: 700 22px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  }
+  @keyframes sobe { 0% { transform: translateY(22px); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #arraste svg { animation: none; } }
 </style>
 </head>
 <body>
 <iframe id="jogo" title="Classic Duels" allow="fullscreen; autoplay; clipboard-write"></iframe>
+<div id="arraste" hidden>
+  <svg viewBox="0 0 32 42" fill="none" stroke="#ece7db" stroke-width="4" aria-hidden="true"><path d="M4 20L16 8l12 12M4 36l12-12 12 12"/></svg>
+  <b>Arraste para cima</b>
+  <p>As barras do navegador se recolhem.</p>
+  <p class="icone">Para abrir <strong>sem barra nenhuma</strong>: no menu Compartilhar do navegador, toque em <strong>Adicionar à Tela de Início</strong> e jogue pelo ícone.</p>
+  <button id="arraste-nao">Jogar assim mesmo</button>
+</div>
 <noscript>O Classic Duels precisa de JavaScript.</noscript>
 <script type="module" src="js/bootguard.js"></script>
 <script type="module">

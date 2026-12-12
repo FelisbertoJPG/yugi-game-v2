@@ -20,9 +20,11 @@
  *   3. a tela em que se está fica no endereço (`jogar.html#loja.html?secao=…`),
  *      e recarregar volta para ela.
  *
- * **O iPhone não tem tela cheia para páginas.** Lá o caminho é [Compartilhar] →
- * [Adicionar à Tela de Início]: aberto pelo ícone, o jogo não tem barra nenhuma
- * (as metas `apple-*` da home). A home dá a dica, uma vez, até ser dispensada.
+ * **O iPhone não tem tela cheia para páginas** (a Apple só a dá para vídeo).
+ * Lá são dois caminhos, e a casca mostra os dois ao abrir: ARRASTAR PARA CIMA,
+ * que faz o Safari recolher as barras — e, como a casca nunca troca, elas
+ * continuam recolhidas de uma tela para outra —, e o ícone na Tela de Início,
+ * que abre sem barra nenhuma (as metas `apple-*`).
  * No Android o ícone também funciona (`manifest.json`), e aí a casca não entra:
  * o próprio aplicativo já é tela cheia.
  *
@@ -58,8 +60,8 @@ export function telaDoCaminho({ pathname = '', search = '' } = {}) {
  * O `hash` manda mais que tudo: o link de recuperar a senha chega como
  * `index.html#access_token=…&type=recovery`, e trocar de página o perderia.
  */
-export function deveEntrarNaCasca({ web, toque, temTelaCheia, instalado, dentro, hash }) {
-  return !!(web && toque && temTelaCheia && !instalado && !dentro && !String(hash ?? '').replace('#', ''));
+export function deveEntrarNaCasca({ web, toque, instalado, dentro, hash }) {
+  return !!(web && toque && !instalado && !dentro && !String(hash ?? '').replace('#', ''));
 }
 
 /** O que este aparelho é e sabe fazer. Tudo lido na hora, com a janela trocável no teste. */
@@ -121,12 +123,13 @@ export function entrarNaCasca(w = globalThis) {
     w.location.replace(`${CASCA}#${telaDoCaminho(w.location)}`);
     return true;
   }
-  dicaDoIphone(w, a);
   return false;
 }
 
 /** O lado da casca (`jogar.html`): abre a tela do endereço e acompanha as trocas. */
 export function ligarCasca(quadro, w = globalThis) {
+  const semTelaCheia = precisaArrastar(aparelho(w));
+  if (semTelaCheia) convidarAArrastar(w);
   pedirACadaToque(w);
   quadro.addEventListener('load', () => {
     let dentro;
@@ -134,6 +137,7 @@ export function ligarCasca(quadro, w = globalThis) {
     try { dentro = quadro.contentWindow; void dentro.location.href; } catch { return; }
     if (dentro.location.href === 'about:blank') return;
     pedirACadaToque(dentro);
+    if (semTelaCheia) segurarACasca(dentro);
     // Só as telas ao lado da casca vão para o endereço: a demonstração do banco
     // de cartas mora noutra pasta, e o nome dela aqui seria um 404 ao recarregar.
     const pasta = (l) => l.pathname.slice(0, l.pathname.lastIndexOf('/') + 1);
@@ -148,32 +152,51 @@ export function ligarCasca(quadro, w = globalThis) {
 
 // ------------------------------------------------------------ o iPhone
 
-const CHAVE_DICA = 'ygo:dica-iphone';
+/** Na URL, no celular, num navegador que não tem tela cheia, e sem o ícone instalado. */
+export const precisaArrastar = (a) => !!(a.web && a.toque && !a.temTelaCheia && !a.instalado);
 
-/** Só para quem precisa: celular na URL, sem tela cheia e sem o ícone instalado. */
-export const precisaDaDica = (a, dispensada) =>
-  !!(a.web && a.toque && !a.temTelaCheia && !a.instalado && !a.dentro && !dispensada);
+/**
+ * O convite de arrastar, na casca. A página ganha altura (`html.rola`, em
+ * jogar.html) e rolar faz o Safari recolher as barras dele; o jogo está preso na
+ * tela e não sai do lugar. Some ao fim do primeiro arrasto, tenham as barras
+ * recolhido ou não: nada aqui pode ficar entre a pessoa e o jogo.
+ */
+function convidarAArrastar(w) {
+  const d = w.document, convite = d.getElementById('arraste');
+  d.documentElement.classList.add('rola');
+  convite.hidden = false;
+  let parou;
+  const fechar = () => { clearTimeout(parou); convite.hidden = true; w.removeEventListener('scroll', aoRolar); };
+  const aoRolar = () => { clearTimeout(parou); if (w.scrollY > 40) parou = setTimeout(fechar, 250); };
+  w.addEventListener('scroll', aoRolar, { passive: true });
+  d.getElementById('arraste-nao').onclick = fechar;
+}
 
-function dicaDoIphone(w, a) {
-  let dispensada = false;
-  try { dispensada = !!w.localStorage.getItem(CHAVE_DICA); } catch { /* navegação privada */ }
-  if (!precisaDaDica(a, dispensada)) return;
-  const d = w.document;
-  const caixa = d.createElement('div');
-  caixa.id = 'dica-iphone';
-  caixa.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:45;display:flex;gap:10px;'
-    + 'align-items:center;padding:10px 12px;background:#131a2b;border:1px solid var(--gold);border-radius:8px;'
-    + 'font-size:12px;line-height:1.4';
-  const txt = d.createElement('span');
-  txt.style.flex = '1';
-  txt.textContent = 'Para jogar sem as barras do navegador: toque em Compartilhar e depois em '
-    + '“Adicionar à Tela de Início”. Abra o jogo pelo ícone.';
-  const ok = d.createElement('button');
-  ok.textContent = 'entendi';
-  ok.onclick = () => {
-    try { w.localStorage.setItem(CHAVE_DICA, '1'); } catch { /* volta na próxima */ }
-    caixa.remove();
-  };
-  caixa.append(txt, ok);
-  d.body.append(caixa);
+/** Alguma caixa, do elemento para fora, ainda rola nesse sentido? (`dy` < 0: dedo subindo) */
+export function aindaRola(el, dy, estilo, raiz) {
+  for (let n = el; n; n = n.parentElement) {
+    const o = estilo(n).overflowY;
+    if (!(n === raiz ? o !== 'hidden' && o !== 'clip' : o === 'auto' || o === 'scroll')) continue;
+    if (n.scrollHeight - n.clientHeight < 2) continue;
+    if (dy < 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * O dedo que não tem o que rolar no jogo rolaria a CASCA, e descer o dedo traz
+ * as barras de volta no meio do duelo. Aqui esse movimento morre. Tem de ser já
+ * no primeiro `touchmove`: depois que o Safari começa a rolar, não se cancela.
+ */
+function segurarACasca(dentro) {
+  const d = dentro.document;
+  let x = 0, y = 0;
+  d.addEventListener('touchstart', (e) => { ({ clientX: x, clientY: y } = e.touches[0]); }, { passive: true, capture: true });
+  d.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1 || !e.cancelable) return;
+    const { clientX, clientY } = e.touches[0], dx = clientX - x, dy = clientY - y;
+    if (Math.abs(dy) <= Math.abs(dx)) return;
+    const alvo = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+    if (!aindaRola(alvo, dy, (n) => dentro.getComputedStyle(n), d.scrollingElement)) e.preventDefault();
+  }, { passive: false, capture: true });
 }

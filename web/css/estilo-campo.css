@@ -1,0 +1,201 @@
+/* O ESTILO DO CAMPO — as roupas do duelo em pé (12/12/2026).
+
+   O layout é um só e mora no bloco `body.retrato` do duel.html. Aqui é cor, letra
+   e acabamento, uma roupa por classe: `body.retrato.estilo-<id>`, com o `<id>` de
+   `web/js/estilocampo.js`. Nenhuma regra daqui vale fora do celular em pé.
+
+   Cada roupa REDEFINE as variáveis do tema (`--panel`, `--ink`, `--gold`…): é o
+   que veste de uma vez as janelas que abrem no meio do duelo, sem reescrevê-las.
+
+   O fundo do tabuleiro do adversário (`--fundo`: a Floresta do Weevil, o Yami)
+   entra por baixo, escurecido na cor da roupa. */
+
+/* As fontes viajam no jogo: o .exe funciona sem internet. Licença ao lado (OFL). */
+@font-face { font-family: "Saira Extra Condensed"; src: url("../fontes/saira-extra-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fontes/barlow-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fontes/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Changa One"; src: url("../fontes/changa-one.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Archivo Narrow"; src: url("../fontes/archivo-narrow.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+/* ==================================================================== GRAFITE
+   Escuro e técnico: placa de metal, branco do meu lado, vermelho do dele. A cor
+   da mesa são as cartas. O corte em diagonal da moldura se repete em tudo. */
+body.retrato.estilo-grafite {
+  --bg: #0c0d0f; --bg2: #16181b; --panel: #1f2226; --panel2: #2c3035; --line: #454b52; --line2: #626971;
+  --ink: #ece7db; --dim: #a9aeb4; --gold: #ece7db; --blue: #c3cad1; --green: #9fdcbc; --red: #e8472f;
+  --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif; --peso: 700;
+  --corte: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  --cortinho: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  background: var(--bg); color: var(--ink); font-family: "Barlow", sans-serif; font-weight: 500;
+}
+body.retrato.estilo-grafite .arena {
+  background-color: #111315;
+  background-image: radial-gradient(ellipse 85% 45% at 50% 50%, #363b4199, #0c0d0fb8), var(--fundo, none) !important;
+}
+/* Linhas de circuito ligando a faixa do meio às duas pontas da mesa. */
+body.retrato.estilo-grafite .mesa3d::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 382 700' preserveAspectRatio='none' fill='none' stroke='%23fff' stroke-opacity='.1' stroke-width='1.4'%3E%3Cpath d='M0 288H28L52 268H330L354 288H382M0 412H28L52 432H330L354 412H382M12 70V240L30 258M370 70V240L352 258M12 630V460L30 442M370 630V460L352 442M191 20V268M191 432V680'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+body.retrato.estilo-grafite .moldura { filter: drop-shadow(0 0 7px #000); }
+body.retrato.estilo-grafite .moldura.cima::before { background: var(--red); }
+body.retrato.estilo-grafite .moldura.baixo::before { background: var(--ink); }
+body.retrato.estilo-grafite .moldura::after { background: linear-gradient(#2c3035, #191b1e); }
+
+/* A zona vazia é só o canto marcado: dá para achar e não disputa com a carta. */
+body.retrato.estilo-grafite .zone {
+  --q: #ffffff6e; --t: 12px; --e: 1.5px;
+  border-color: transparent; background:
+    linear-gradient(var(--q), var(--q)) 0 0 / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 0 / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 0 / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 0 / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 100% / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 100% / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 100% / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 100% / var(--e) var(--t) no-repeat, #ffffff0c;
+}
+body.retrato.estilo-grafite .zone.sz { --q: #ffffff4d; --t: 9px; }
+body.retrato.estilo-grafite .zone.fz { --q: #ffffff8f; --t: 16px; --e: 2px; }
+body.retrato.estilo-grafite .zone.free, body.retrato.estilo-grafite .zone.drop-ok { background: #ece7db2b; }
+body.retrato.estilo-grafite .zone img, body.retrato.estilo-grafite .zone .back { border-radius: 2px; box-shadow: 0 3px 9px #000a; }
+
+body.retrato.estilo-grafite .zone .atk, body.retrato.estilo-grafite .zone .def { background: #0c0d0ff2; color: var(--ink); font-family: var(--titulo); font-weight: 700; }
+body.retrato.estilo-grafite .zone .def { color: var(--dim); font-family: "Barlow", sans-serif; font-weight: 600; }
+body.retrato.estilo-grafite .zone .atk.boost, body.retrato.estilo-grafite .zone .def.boost { color: #8fe3b6; }
+body.retrato.estilo-grafite .zone .atk.reduced, body.retrato.estilo-grafite .zone .def.reduced { color: #ff8671; }
+body.retrato.estilo-grafite.em-ataque .zone.no-ataque { --q: var(--ink); --t: 20px; --e: 4px; }
+body.retrato.estilo-grafite.em-ataque #opp-field .zone.no-ataque { --q: var(--red); }
+
+body.retrato.estilo-grafite .pilezone { background-color: #ffffff0d; }
+body.retrato.estilo-grafite .pilezone::after { background: var(--bg); color: var(--dim); }
+body.retrato.estilo-grafite .pilezone.ativavel::after { background: var(--ink); color: var(--bg); }
+
+body.retrato.estilo-grafite .fr-turno, body.retrato.estilo-grafite .fr-espera { color: var(--dim); }
+body.retrato.estilo-grafite .fr-fase { font-family: var(--titulo); font-weight: 700; color: var(--ink); text-shadow: 0 2px 8px #000; }
+body.retrato.estilo-grafite .fr-botoes button { background: var(--ink); color: #0c0d0f; font-family: var(--titulo); font-weight: 700; clip-path: var(--corte); }
+body.retrato.estilo-grafite .fr-botoes button + button { background: #383d43; color: var(--ink); }
+
+/* O aro em volta do rosto é a vida que resta. */
+body.retrato.estilo-grafite .hud-side { --aro: 5px; }
+body.retrato.estilo-grafite .hud-side::before { border-radius: 50%; background: conic-gradient(var(--ink) var(--vida, 100%), #ffffff24 0); box-shadow: 0 3px 12px #000; }
+body.retrato.estilo-grafite .hud-side.opp::before { background: conic-gradient(var(--red) var(--vida, 100%), #ffffff24 0); }
+body.retrato.estilo-grafite .hud-icone { border: 3px solid var(--bg); }
+body.retrato.estilo-grafite .hud-num { background: var(--ink); color: #0c0d0f; font-family: var(--titulo); font-weight: 700; clip-path: var(--cortinho); }
+body.retrato.estilo-grafite .hud-side.opp .hud-num { background: var(--bg); color: var(--ink); }
+body.retrato.estilo-grafite .hud-num::before { font-family: "Barlow", sans-serif; font-weight: 600; opacity: .65; }
+body.retrato.estilo-grafite .hud-nome { color: var(--ink); text-shadow: 0 1px 4px #000; }
+
+body.retrato.estilo-grafite .menu-retrato { background: none; color: var(--ink); }
+body.retrato.estilo-grafite .prompt, body.retrato.estilo-grafite #warn, body.retrato.estilo-grafite #acordando { background: var(--panel); color: var(--ink); clip-path: var(--corte); }
+body.retrato.estilo-grafite #warn, body.retrato.estilo-grafite #acordando { padding: 10px 14px; }
+body.retrato.estilo-grafite #atk-seta .corpo { stroke: var(--ink); }
+body.retrato.estilo-grafite #atk-seta .ponta { fill: var(--ink); stroke: var(--ink); }
+body.retrato.estilo-grafite #atk-seta .alvo { stroke: var(--red); }
+
+/* ============================================================ CAIXA DE CARTAS
+   A embalagem dos anos 2000: cartão impresso, retícula e adesivo. A mesa é o
+   tapete de papel dobrado que vinha no deck inicial. */
+body.retrato.estilo-caixa {
+  --bg: #0f6e70; --bg2: #0a5557; --panel: #f6f2e9; --panel2: #ffffff; --line: #cfc5b4; --line2: #8f8375;
+  --ink: #1d1513; --dim: #63574f; --gold: #c62f1c; --blue: #0f6e70; --green: #ffd31a; --red: #d93a26;
+  --titulo: "Changa One", "Arial Narrow", sans-serif; --peso: 400; --sol: #ffd31a; --cartao: #f6f2e9;
+  background: var(--bg); color: var(--ink); font-family: "Archivo Narrow", sans-serif; font-weight: 500;
+}
+body.retrato.estilo-caixa .arena {
+  background-color: #0f6e70;
+  background-image:
+    linear-gradient(90deg, transparent 49.7%, #0004 50%, #ffffff26 50.4%, transparent 51%),
+    linear-gradient(transparent 33%, #0004 33.2%, #ffffff22 33.5%, transparent 34%, transparent 66%, #0004 66.2%, #ffffff22 66.5%, transparent 67%),
+    radial-gradient(circle, #0b6163 1.5px, transparent 2px),
+    linear-gradient(#0f6e70cc, #0f6e70cc), var(--fundo, none) !important;
+  background-size: auto, auto, 8px 8px, auto, cover !important;
+}
+body.retrato.estilo-caixa .moldura { filter: drop-shadow(0 0 0 #0a3f41) drop-shadow(0 3px 0 #0a3f41); --fio: 4px; }
+body.retrato.estilo-caixa .moldura::before { background: var(--cartao); }
+body.retrato.estilo-caixa .moldura.cima::after { background: radial-gradient(circle, #b92a19 1.8px, transparent 2.3px) 0 0 / 10px 10px, #d93a26; }
+body.retrato.estilo-caixa .moldura.baixo::after { background: radial-gradient(circle, #efbf00 1.8px, transparent 2.3px) 0 0 / 10px 10px, var(--sol); }
+
+body.retrato.estilo-caixa .zone { border: 1.5px solid #f6f2e973; border-radius: 6px; background: none; }
+body.retrato.estilo-caixa .zone.sz { border-color: #f6f2e94d; }
+body.retrato.estilo-caixa .zone.fz { border: 2px solid #f6f2e999; }
+body.retrato.estilo-caixa .zone.free, body.retrato.estilo-caixa .zone.drop-ok { background: #ffd31a3d; }
+body.retrato.estilo-caixa .zone.free { outline-color: var(--sol); }
+body.retrato.estilo-caixa .zone img, body.retrato.estilo-caixa .zone .back { border-radius: 4px; box-shadow: 0 2px 0 #0006; }
+
+body.retrato.estilo-caixa .zone .atk, body.retrato.estilo-caixa .zone .def { background: var(--sol); color: var(--ink); font-family: var(--titulo); font-weight: 400; }
+body.retrato.estilo-caixa .zone .atk { border-radius: 4px 4px 0 0; }
+body.retrato.estilo-caixa .zone .def { border-radius: 0 0 4px 4px; box-shadow: 0 2px 0 var(--ink); font-family: "Archivo Narrow", sans-serif; color: #5b4a00; }
+body.retrato.estilo-caixa .zone .atk.boost, body.retrato.estilo-caixa .zone .def.boost { color: #00635c; }
+body.retrato.estilo-caixa .zone .atk.reduced, body.retrato.estilo-caixa .zone .def.reduced { color: #c01f0c; }
+body.retrato.estilo-caixa.em-ataque .zone.no-ataque { border: 4px solid var(--sol); }
+
+body.retrato.estilo-caixa .pilezone { background-color: #ffffff14; }
+body.retrato.estilo-caixa .pilezone::after { background: var(--cartao); color: var(--ink); border-radius: 3px; }
+body.retrato.estilo-caixa .pilezone.ativavel::after { background: var(--sol); }
+
+body.retrato.estilo-caixa .fr-turno, body.retrato.estilo-caixa .fr-espera { color: var(--cartao); }
+body.retrato.estilo-caixa .fr-fase { font-family: var(--titulo); font-weight: 400; font-size: min(37px, 9.2vw); color: var(--cartao); text-shadow: 0 3px 0 #0a5153; }
+body.retrato.estilo-caixa .fr-botoes button { background: var(--sol); color: var(--ink); font-family: var(--titulo); font-weight: 400; font-size: 22px; border-radius: 22px; box-shadow: inset 0 -4px #dca400, 0 3px 0 var(--ink); }
+body.retrato.estilo-caixa .fr-botoes button + button { background: var(--cartao); font-size: 15px; box-shadow: inset 0 -3px #d6ccbb, 0 3px 0 var(--ink); }
+
+/* O rosto vem num selo de embalagem. */
+body.retrato.estilo-caixa .hud-side { --aro: 11%; filter: drop-shadow(0 3px 0 var(--ink)); }
+body.retrato.estilo-caixa .hud-icone { border: 0; }
+body.retrato.estilo-caixa .hud-side::before { background: #fff; clip-path: polygon(50% 0, 57% 7%, 66% 2%, 71% 11%, 81% 9%, 83% 19%, 93% 20%, 92% 30%, 100% 35%, 96% 44%, 100% 50%, 96% 57%, 100% 66%, 91% 71%, 93% 81%, 83% 82%, 81% 92%, 71% 90%, 66% 99%, 57% 94%, 50% 100%, 43% 94%, 34% 99%, 29% 90%, 19% 92%, 17% 82%, 7% 81%, 9% 71%, 0 66%, 4% 57%, 0 50%, 4% 44%, 0 35%, 8% 30%, 7% 20%, 17% 19%, 19% 9%, 29% 11%, 34% 2%, 43% 7%); }
+body.retrato.estilo-caixa .hud-num { background: var(--cartao); color: #0f6e70; font-family: var(--titulo); font-weight: 400; font-size: min(27px, 6.8vw); padding: 5px 7px; border-radius: 5px; box-shadow: 0 3px 0 var(--ink); transform: translateX(-50%) rotate(-3deg); }
+body.retrato.estilo-caixa .hud-side.opp .hud-num { color: #d93a26; }
+body.retrato.estilo-caixa .hud-num::before { color: var(--ink); }
+body.retrato.estilo-caixa .hud-nome { color: #fff; text-shadow: 0 1px 2px #0008; }
+
+body.retrato.estilo-caixa .menu-retrato { background: var(--cartao); color: var(--ink); border-radius: 50%; box-shadow: 0 2px 0 var(--ink); }
+body.retrato.estilo-caixa .prompt, body.retrato.estilo-caixa #warn, body.retrato.estilo-caixa #acordando { background: var(--cartao); color: var(--ink); border-radius: 8px; box-shadow: 0 3px 0 var(--ink); }
+body.retrato.estilo-caixa #warn, body.retrato.estilo-caixa #acordando { padding: 10px 14px; }
+
+body.retrato.estilo-caixa #atk-seta .ponta { stroke: var(--red); }
+body.retrato.estilo-caixa #atk-seta .halo { stroke: #fff; opacity: 1; }
+
+/* ================================================= AS JANELAS, NAS DUAS ROUPAS
+   As cores já chegam pelas variáveis; aqui vai a letra, o tamanho de dedo e os
+   fundos que o PC escreve à mão (escuros: o cartão claro não os leria). */
+body.retrato[class*="estilo-"] :is(.chain-box, .sel-box, .pos-box, .end-box, .gv, #cardmenu, .topbar, .log) {
+  background: var(--panel); color: var(--ink); border: 0; font-family: inherit;
+}
+body.retrato[class*="estilo-"] :is(.chain-box, .sel-box, .pos-box, .end-box, .gv) { font-size: 16px; line-height: 1.35; }
+body.retrato[class*="estilo-"] :is(.chain-box h3, .sel-box h3, .pos-box h3, .end-box h2, .gv-head b, .topbar h1) {
+  font-family: var(--titulo); font-weight: var(--peso); font-size: 27px; line-height: 1.02; color: var(--ink); letter-spacing: 0;
+}
+body.retrato[class*="estilo-"] .topbar h1 { font-size: 21px; }
+body.retrato[class*="estilo-"] .chain-opt { border: 0; border-radius: 4px; padding: 8px; }
+body.retrato[class*="estilo-"] .chain-opt img { width: 84px; }
+body.retrato[class*="estilo-"] .chain-opt .nome { font-family: var(--titulo); font-weight: var(--peso); font-size: 21px; line-height: 1.05; }
+body.retrato[class*="estilo-"] .chain-opt :is(.efeito, .carta) { font-size: 14px; }
+body.retrato[class*="estilo-"] .chain-box :is(.sub, .dica, .efeito-frase, .carta-frase) { font-size: 14px; }
+body.retrato[class*="estilo-"] :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button {
+  font-family: var(--titulo); font-weight: var(--peso); font-size: 19px; min-height: 44px; padding: 4px 15px; color: var(--ink);
+  background: var(--panel2); border: 0;
+}
+body.retrato[class*="estilo-"] .topbar :is(.escolha, .chain-mode) button { font-size: 17px; padding: 2px 6px; line-height: 1.02; }
+body.retrato[class*="estilo-"] #cardmenu { min-width: 190px; padding: 5px; }
+body.retrato[class*="estilo-"] #cardmenu .mtitulo { font-size: 14px; letter-spacing: 0; color: var(--dim); }
+body.retrato[class*="estilo-"] #cardmenu .mi { font-size: 19px; min-height: 42px; color: var(--ink); background: none; font-family: var(--titulo); font-weight: var(--peso); }
+body.retrato[class*="estilo-"] #cardmenu .mi .ic { display: none; }
+body.retrato[class*="estilo-"] #cardmenu .mi .sub { font: 500 14px/1.3 "Barlow", "Archivo Narrow", sans-serif; color: var(--dim); }
+body.retrato[class*="estilo-"] .log { font-size: 14px; }
+body.retrato[class*="estilo-"] :is(.bat-passos, .bat-quem, .bat-calculo, .bat-anulado) { background: var(--panel); color: var(--ink); border: 0; letter-spacing: 0; text-transform: none; font-size: 14px; }
+body.retrato[class*="estilo-"] .bat-passo { font-size: 14px; letter-spacing: 0; text-transform: none; padding: 3px 8px; color: var(--dim); }
+body.retrato[class*="estilo-"] .bat-calculo { font-family: var(--titulo); font-weight: var(--peso); font-size: 27px; line-height: 1; padding: 6px 14px; }
+body.retrato[class*="estilo-"] .bat-calculo .lado small { font-size: 14px; letter-spacing: 0; }
+body.retrato[class*="estilo-"] #phase-toast span {
+  background: var(--panel); color: var(--ink); border: 0; font-family: var(--titulo); font-weight: var(--peso);
+  font-size: 38px; line-height: 1; letter-spacing: 0; text-transform: none; box-shadow: 0 8px 26px #000a;
+}
+
+/* O botão que AVANÇA (ativar, confirmar, o modo escolhido) é o aceso de cada roupa. */
+body.retrato.estilo-grafite :is(.btn-primary, .chain-mode button.on, .escolha button.on, .bat-passo.agora, #cardmenu .mi.prim) { background: var(--ink) !important; color: #0c0d0f !important; box-shadow: none; }
+body.retrato.estilo-caixa :is(.btn-primary, .chain-mode button.on, .escolha button.on, .bat-passo.agora, #cardmenu .mi.prim) { background: var(--sol) !important; color: var(--ink) !important; box-shadow: none; }
+body.retrato.estilo-grafite :is(.chain-box, .sel-box, .pos-box, .end-box, .gv, .topbar) { background: linear-gradient(#2a2e33, #191b1e); border-top: 3px solid var(--ink); }
+body.retrato.estilo-grafite :is(.chain-box, .sel-box, .pos-box, .end-box) button { clip-path: var(--corte); }
+body.retrato.estilo-caixa :is(.chain-box, .sel-box, .pos-box, .end-box, .gv, .topbar, #cardmenu) { border-radius: 12px; box-shadow: 0 6px 0 var(--ink); }
+body.retrato.estilo-caixa :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button { border-radius: 8px; background: #e6dfd1; }
+body.retrato.estilo-caixa .btn-danger, body.retrato.estilo-grafite .btn-danger { color: var(--red) !important; }

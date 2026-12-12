@@ -24,7 +24,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  anguloDoLeque, LEQUE_DELE, ordemDasPilhas, FASES_RETRATO, pilulaDaFase,
+  anguloDoLeque, LEQUE_DELE, ordemDasPilhas, FASES_RETRATO, nomeDaFase,
   CONSULTA_RETRATO, LARGURA_CELULAR,
 } from './retrato.js';
 
@@ -73,74 +73,87 @@ t('o leque é simétrico, e uma carta sozinha fica reta', () => {
 t('mão cheia APERTA em vez de abrir: nove cartas no mesmo arco de seis', () => {
   const arco = (n, o) => anguloDoLeque(n - 1, n, o) - anguloDoLeque(0, n, o);
   assert.ok(Math.abs(arco(9) - arco(6)) < 1e-9);
-  for (let n = 2; n <= 20; n++) assert.ok(arco(n) <= 30 + 1e-9, `${n} cartas abrem ${arco(n)}°`);
+  for (let n = 2; n <= 20; n++) assert.ok(arco(n) <= 23 + 1e-9, `${n} cartas abrem ${arco(n)}°`);
   assert.ok(arco(2) < 10, 'duas cartas escancaradas parecem erro');
   for (let n = 2; n <= 20; n++) assert.ok(arco(n, LEQUE_DELE) <= LEQUE_DELE.abertura + 1e-9);
   // CONTROLE: sem o teto de abertura, nove cartas passariam dele
-  assert.ok(arco(9, { passoMax: 6.5, abertura: Infinity }) > 30);
+  assert.ok(arco(9, { passoMax: 6, abertura: Infinity }) > 23);
 });
 
 // ---------------------------------------------------------------- as medidas, lidas do CSS
+const raizCss = regra(BLOCO, 'body.retrato');
 const arena = regra(BLOCO, 'body.retrato .arena');
+const mesa = regra(BLOCO, 'body.retrato .mesa3d');
 const zw = arena.match(/--zw:\s*min\(calc\(\(100cqw - (\d+)px\) \/ (\d+)\), calc\(\(100cqh - (\d+)px\) \/ ([\d.]+)\)\)/);
-const fPw = num(arena, /--pw:\s*calc\(var\(--zw\) \* ([\d.]+)\)/, '--pw');
-const maoM = arena.match(/--mao:\s*min\((\d+)px, calc\(var\(--zw\) \* ([\d.]+)\)\)/);
+const vezes = (v) => num(arena, new RegExp(`--${v}:\\s*calc\\(var\\(--zw\\) \\* ([\\d.]+)\\)`), `--${v}`);
+const ALTO_CARTA = 86 / 59;   // a proporção da carta (.zone, .pilezone e .card)
 const medidas = (w, h, divisor = Number(zw[4])) => {
-  const faixa = num(regra(BLOCO, 'body.retrato #prompt-bar'), /min-height:\s*(\d+)px/, 'a faixa do alto');
-  const H = h - faixa;
-  const z = Math.min((w - Number(zw[1])) / Number(zw[2]), (H - Number(zw[3])) / divisor);
-  return { H, z, p: z * fPw, mao: Math.min(Number(maoM[1]), z * Number(maoM[2])) };
+  const z = Math.min((w - Number(zw[1])) / Number(zw[2]), (h - Number(zw[3])) / divisor);
+  return { z, p: z * vezes('pw'), campo: z * vezes('campo'), mao: z * vezes('mao'), dele: z * vezes('mao-dele') };
 };
-const CELULARES = [[360, 600], [360, 640], [375, 667], [390, 700], [412, 780], [412, 915], [430, 932]];
+const CELULARES = [[360, 600], [360, 640], [375, 667], [390, 700], [390, 780], [412, 780], [412, 915], [430, 932]];
+const rosto = raizCss.match(/--rosto:\s*min\((\d+)px, ([\d.]+)vw, ([\d.]+)dvh\)/);
+const doRosto = (w, h) => Math.min(Number(rosto[1]), w * rosto[2] / 100, h * rosto[3] / 100);
 
 t('as duas mãos e a mesa inteira cabem na altura, do celular baixo ao alto', () => {
-  assert.ok(zw && maoM, 'as medidas da arena mudaram de forma');
-  const mesa = regra(BLOCO, 'body.retrato .mesa3d');
-  const topo = num(mesa, /top:\s*calc\(var\(--pw\) \* ([\d.]+)\)/, 'o topo da mesa');
-  const base = num(mesa, /bottom:\s*calc\(var\(--mao\) \* ([\d.]+)\)/, 'a base da mesa');
+  assert.ok(zw && rosto, 'as medidas mudaram de forma');
+  const alturaDaMesa = mesa.match(/height:\s*calc\(\(100cqh - var\(--mao\) - (\d+)px\) \/ ([\d.]+)\)/);
+  assert.ok(alturaDaMesa, 'não li a altura da mesa');
   const gMesa = num(mesa, /gap:\s*(\d+)px/, 'o vão da mesa');
   const gRows = num(regra(BLOCO, 'body.retrato .rows'), /gap:\s*(\d+)px/, 'o vão das fileiras');
+  const mMeio = num(regra(BLOCO, 'body.retrato .midbar'), /margin:\s*(\d+)px 0/, 'a margem do meio');
   const sobra = ([w, h], divisor) => {
     const m = medidas(w, h, divisor);
-    const alto = 86 / 59;   // a proporção da carta (.zone e .pilezone)
-    // 4 fileiras de zona + 2 de pilha + a do meio (o Campo, do tamanho da pilha)
-    const conteudo = 4 * m.z * alto + 3 * m.p * alto + 4 * gRows + 2 * gMesa + 4;
-    return (m.H - topo * m.p - base * m.mao) - conteudo;
+    const conteudo = (4 * m.z + 2 * m.p + m.campo) * ALTO_CARTA + 4 * gRows + 2 * gMesa + 2 * mMeio;
+    return (h - m.mao - Number(alturaDaMesa[1])) / Number(alturaDaMesa[2]) - conteudo;
   };
   for (const c of CELULARES) assert.ok(sobra(c) >= 0, `${c.join('×')}: falta ${(-sobra(c)).toFixed(1)}px e a mão cobre as pilhas`);
-  // CONTROLE: a medida da primeira versão (9,3) falhava no celular baixo
-  assert.ok(sobra([390, 700], 9.3) < 0, 'a conta não reconhece o caso ruim');
+  assert.ok(sobra([390, 700], 8.6) < 0, 'CONTROLE: a conta não reconhece o caso ruim');
 });
 
-t('a mão em leque não sai da tela nem entra embaixo dos meus LP', () => {
+t('a mesa inclinada não sobe por cima da mão dele nem da moldura', () => {
+  const [, px, graus] = mesa.match(/perspective\((\d+)px\) rotateX\((\d+)deg\)/).map(Number);
+  const alturaDaMesa = mesa.match(/- (\d+)px\) \/ ([\d.]+)\)/).map(Number);
+  const folga = num(mesa, /bottom:\s*calc\(var\(--mao\) \+ (\d+)px\)/, 'a base da mesa');
+  const rad = graus * Math.PI / 180;
+  for (const [w, h] of CELULARES) {
+    const m = medidas(w, h);
+    const inteira = (h - m.mao - alturaDaMesa[1]) / alturaDaMesa[2];
+    const vista = inteira * Math.cos(rad) * px / (px + inteira * Math.sin(rad));   // projetada
+    const topo = h - m.mao - folga - vista;
+    const maoDele = m.dele * (ALTO_CARTA - .48);
+    assert.ok(topo >= maoDele - 2, `${w}×${h}: as pilhas dele (${topo.toFixed(0)}) começam atrás da mão dele (${maoDele.toFixed(0)})`);
+  }
+});
+
+t('a mão em leque não sai da tela nem cobre o meu rosto', () => {
   const c = regra(BLOCO, 'body.retrato #hand-you .card');
-  const desvio = num(c, /left:\s*calc\(50% - var\(--mao\) \/ 2 - (\d+)px\)/, 'o desvio da mão');
+  const centro = num(c, /left:\s*calc\(([\d.]+)% - var\(--mao\) \/ 2\)/, 'o centro da mão') / 100;
   const pivo = num(c, /transform-origin:\s*50% (\d+)%/, 'o pivô do leque') / 100;
-  const desce = num(c, /bottom:\s*calc\(var\(--mao\) \* -([\d.]+)\)/, 'quanto a mão desce');
-  // A minha caixa de LP: rosto + vão + barra + as duas margens, encostada na direita.
-  const lado = regra(BLOCO, 'body.retrato .hud-side');
-  const caixa = 8 + 2 + 2 * num(lado, /padding:\s*\d+px (\d+)px/, 'a margem dos LP')
-    + num(lado, /gap:\s*\d+px (\d+)px/, 'o vão dos LP')
-    + num(regra(BLOCO, 'body.retrato .hud-icone'), /width:\s*(\d+)px/, 'o rosto')
-    + num(regra(BLOCO, 'body.retrato .hud-bar'), /width:\s*(\d+)px/, 'a barra dos LP');
-  const ALTO_DOS_LP = 60;
-  const extremos = (w, h, abertura = 30) => {
-    const { mao } = medidas(w, h);
-    const rad = (abertura / 2) * Math.PI / 180, alto = mao * (86 / 59);
-    const x = (r) => (mao / 2) * Math.cos(rad) + r * Math.sin(rad);
-    // à esquerda conta o canto de cima da carta; à direita, só o pedaço da borda
-    // na altura dos LP (o leque abre para cima, e em cima deles não há nada)
-    const base = alto * (1 - pivo) - desce * mao;
-    const r = (ALTO_DOS_LP - base + (mao / 2) * Math.sin(rad)) / Math.cos(rad);
-    return [w / 2 - desvio - x(pivo * alto), w / 2 - desvio + x(Math.min(r, pivo * alto))];
+  const extremos = (w, h, abertura = 23) => {
+    const { mao } = medidas(w, h), rad = (abertura / 2) * Math.PI / 180;
+    const x = (mao / 2) * Math.cos(rad) + pivo * mao * ALTO_CARTA * Math.sin(rad);
+    return [w * centro - x, w * centro + x];
   };
   for (const [w, h] of CELULARES) {
     const [esq, dir] = extremos(w, h);
-    assert.ok(esq >= 0, `${w}×${h}: a primeira carta sai ${(-esq).toFixed(1)}px da tela`);
-    // um canto de carta atrás da caixa ainda se lê e se toca; mais que isso, não
-    assert.ok(dir - (w - caixa) <= 12, `${w}×${h}: a última carta entra ${(dir - w + caixa).toFixed(0)}px nos LP`);
+    // um canto de carta para fora ainda se lê e se toca; mais que isso, não
+    assert.ok(esq >= -6, `${w}×${h}: a primeira carta sai ${(-esq).toFixed(1)}px da tela`);
+    assert.ok(dir <= w - 8 - doRosto(w, h) + 10, `${w}×${h}: a última carta cobre o rosto (${dir.toFixed(0)} de ${w})`);
   }
-  assert.ok(extremos(360, 915, 60)[0] < 0, 'CONTROLE: um leque escancarado tem de acusar');
+  assert.ok(extremos(390, 844, 60)[0] < -6, 'CONTROLE: um leque escancarado tem de acusar');
+});
+
+t('o degrau da moldura é uma diagonal de 45° e cabe no celular estreito', () => {
+  assert.match(raizCss, /--passo:\s*calc\(var\(--alto\) - var\(--baixo\)\)/);
+  for (const lado of ['cima', 'baixo']) for (const p of ['before', 'after']) {
+    assert.match(regra(BLOCO, `body.retrato .moldura.${lado}::${p}`), /clip-path:\s*polygon\(/, `${lado}::${p}`);
+  }
+  for (const [w, h] of CELULARES) {
+    const r = doRosto(w, h), baixo = num(raizCss, /--baixo:\s*(\d+)px/, 'o lado baixo');
+    assert.ok(r + 12 > baixo, `${w}×${h}: sem degrau`);
+    assert.ok(r + 34 + (r + 12 - baixo) < w * .62, `${w}×${h}: o degrau invade a mão dele`);
+  }
 });
 
 // ---------------------------------------------------------------- as pilhas e as fases
@@ -165,16 +178,38 @@ t('as duas zonas de CAMPO ficam na faixa do meio, e o PC não perde a dele', () 
   assert.match(f.slice(f.indexOf('return wrap;')), /mrow\.append\(zonaDeCampo\(player, isYou\)\)/);
 });
 
-t('toda fase que o motor manda acende UMA pílula', () => {
+t('toda fase que o motor manda tem UM nome', () => {
   const nomes = JS.slice(JS.indexOf('const PHASE_NOME = {'), JS.indexOf('};', JS.indexOf('const PHASE_NOME = {')));
   const fases = [...nomes.matchAll(/(0x[\da-f]+|\d+):\s*'([^']+)'/gi)].map((m) => [Number(m[1]), m[2]]);
   assert.ok(fases.length >= 10, 'não li o PHASE_NOME');
-  const esperada = { 'Draw Phase': 'DP', 'Standby Phase': 'SP', 'Main Phase 1': 'M1', 'Main Phase 2': 'M2', 'End Phase': 'EP' };
+  const esperada = { 'Draw Phase': 'Compra', 'Standby Phase': 'Apoio', 'Main Phase 1': 'Principal', 'Main Phase 2': 'Principal 2', 'End Phase': 'Fim' };
   for (const [bit, nome] of fases) {
-    assert.equal(FASES_RETRATO[pilulaDaFase(bit)]?.rotulo, esperada[nome] ?? 'BP', nome);
-    assert.equal(FASES_RETRATO.filter((f) => f.bits & bit).length, 1, `${nome} acende mais de uma`);
+    assert.equal(nomeDaFase(bit), esperada[nome] ?? 'Batalha', nome);
+    assert.equal(FASES_RETRATO.filter((f) => f.bits & bit).length, 1, `${nome} tem mais de um nome`);
   }
-  assert.equal(pilulaDaFase(0), -1, 'antes do 1º turno nenhuma acende');
+  for (const nada of [0, undefined, null, 0x400]) assert.equal(nomeDaFase(nada), 'Duelo', 'antes do 1º turno não há fase');
+});
+
+t('no ataque ficam acesos os dois que brigam, e a mesa volta quando acaba', () => {
+  const classes = new Set(), zonas = ['0:4:1', '0:4:2', '1:4:2', '0:8:1'].map((ancora) => {
+    const z = { dataset: { anchor: ancora }, acesa: false };
+    z.classList = { toggle: (_, v) => { z.acesa = v; } };
+    return z;
+  });
+  const roda = (pendente, atual, etapa) => {
+    new Function('ataquePendente', 'ataqueAtual', 'etapaDaBatalha', 'document', '$', `${fatia('function marcarAtaque()')}\n} marcarAtaque();`)(
+      pendente, atual, etapa, { body: { classList: { toggle: (c, v) => (v ? classes.add(c) : classes.delete(c)) } } },
+      () => ({ querySelectorAll: () => zonas }));
+    return zonas.filter((z) => z.acesa).map((z) => z.dataset.anchor).join(' ');
+  };
+  const a = { atkCtrl: 0, atkSeq: 1, defCtrl: 1, defSeq: 2, direct: false };
+  assert.equal(roda(a, a, 'declaracao'), '0:4:1 1:4:2');
+  assert.ok(classes.has('em-ataque'));
+  assert.equal(roda({ ...a, direct: true }, a, 'declaracao'), '0:4:1', 'ataque direto não tem alvo');
+  assert.equal(roda(null, a, 'calculo'), '0:4:1 1:4:2', 'na conta do dano eles continuam acesos');
+  // o defeito visto no Chrome: `ataqueAtual` sobrevive, e a mesa ficava apagada
+  assert.equal(roda(null, a, null), '');
+  assert.ok(!classes.has('em-ataque'), 'a batalha acabou e a mesa continuou apagada');
 });
 
 // ---------------------------------------------------------------- a cascata
@@ -222,7 +257,7 @@ t('em pé o tabuleiro deitado não posiciona nada', () => {
 
 t('nada fixo mora dentro da mesa inclinada', () => {
   const mesa = HTML.slice(HTML.indexOf('<div class="mesa3d"'), HTML.indexOf('id="hand-you"'));
-  for (const id of ['acoes-retrato', 'correntes-retrato', 'btn-menu', 'btn-desistir', 'hud-p0']) {
+  for (const id of ['correntes-retrato', 'estilo-campo', 'btn-menu', 'btn-desistir', 'hud-p0']) {
     assert.ok(HTML.includes(`id="${id}"`), `sumiu o #${id}`);
     assert.ok(!mesa.includes(`id="${id}"`), `#${id} andaria junto com a mesa`);
   }

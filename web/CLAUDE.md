@@ -937,19 +937,29 @@ node web/js/trilhapopup.test.mjs # 9 testes da TRILHA SEM O PAINEL AO LADO
                              # serpentina no celular — `--no`/`--gap` menores
                              # no media query dão TRÊS por fileira até em 360px,
                              # com o par CONTROLE das medidas do PC (dois)
-node web/js/retrato.test.mjs # 13 testes do DUELO EM PÉ (11/12/2026): o campo no
+node web/js/retrato.test.mjs # 16 testes do DUELO EM PÉ (11/12/2026): o campo no
                              # celular na vertical (`body.retrato`, em
-                             # duel.html). Erra CALADO: a ALTURA (na primeira
-                             # foto a 390×700 a mão cobria a minha fileira de
-                             # pilhas — a conta é refeita com os números do CSS,
-                             # em sete tamanhos, com a medida antiga de
-                             # CONTROLE); o leque saindo da tela ou entrando
-                             # embaixo dos LP; regra sem `body.retrato` mudando
-                             # o PC, ou escrita antes da que sobrepõe; o
-                             # tabuleiro do editor (deitado, em pixel) mexendo
-                             # nas zonas; fase do motor sem pílula; e um
-                             # `fixed` dentro da mesa inclinada, que anda junto
-                             # com ela. Aparência: `tools/bancada-retrato.mjs`
+                             # duel.html). Erra CALADO: a ALTURA (numa tela
+                             # baixa a mão cobria a minha fileira de pilhas — a
+                             # conta é refeita com os números do CSS, em oito
+                             # tamanhos, com uma medida frouxa de CONTROLE); o
+                             # leque saindo da tela ou cobrindo o rosto; regra
+                             # sem `body.retrato` mudando o PC, ou escrita antes
+                             # da que sobrepõe; o tabuleiro do editor (deitado,
+                             # em pixel) mexendo nas zonas; um `fixed` dentro da
+                             # mesa inclinada, que anda junto com ela; e a mesa
+                             # que APAGA no ataque e não volta: `ataqueAtual`
+                             # sobrevive à batalha, e só um Chrome com motor de
+                             # mentira mostrou a mesa escura até o turno
+                             # seguinte. Aparência: `tools/bancada-retrato.mjs`
+node web/js/estilocampo.test.mjs # 9 testes do ESTILO DO CAMPO (12/12/2026), as
+                             # roupas do duelo em pé que se trocam no ≡. Erra
+                             # CALADO: duas roupas ao mesmo tempo; estilo na
+                             # lista sem bloco no CSS (o botão acende e a mesa
+                             # fica crua); regra valendo no PC; fonte que não
+                             # viajou; letra da cor do fundo (o contraste é
+                             # CALCULADO, com o dourado antigo de CONTROLE); e
+                             # filtro no verso da carta, que a deixava cinza
 node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no
@@ -1550,10 +1560,10 @@ node tools/bancada-trilha.mjs # gera bancada-trilha.html na raiz: a SERPENTINA d
                              # cabem e quantas linhas sairam
 
 node tools/bancada-retrato.mjs # gera bancada-retrato.html na raiz: o DUELO EM
-                             # PÉ em quatro celulares (412×915, a mão de 9 com
-                             # uma carta erguida e o menu dela, 390×700 e
-                             # 360×640, que é o que sobra com a barra do
-                             # navegador), sem servidor, login nem motor. CSS e
+                             # PÉ em seis celulares por ESTILO do campo (a vez, a
+                             # mão de 9 com uma carta erguida, o ataque, uma
+                             # pergunta, 390×700 e 360×640, que é o que sobra
+                             # com a barra do navegador), sem servidor nem motor. CSS e
                              # marcação FATIADOS do duel.html. O celular baixo é
                              # o que paga a bancada: no alto tudo cabe
 
@@ -1625,15 +1635,26 @@ um módulo por assunto em `web/js/`.
 > não precisa de nada; só não pode supor que é a janela de cima (`window.top`).
 >
 > **O DUELO EM PÉ** (`duel.html` + `retrato.js`, 11/12/2026). Com o celular na
-> vertical a mesa tem OUTRA disposição, fixa no CSS: os LP dele no canto superior
-> esquerdo e os meus no inferior direito, com o [▶ próxima fase] acima deles; as
-> mãos em leque; 5 + 5 zonas na largura toda, com a mesa inclinada; Deck, GY, BAN
-> e Extra numa fileira por fora de cada lado; e, na faixa do meio, as fases, o
-> turno e as duas zonas de CAMPO. O ≡ abre a barra do topo como menu (correntes,
-> registro, [desistir]). O tabuleiro do editor é um quadro DEITADO de 1600×900:
-> em pé ele só dá o FUNDO, e quem o aplica sai sem fazer nada. Quem decide é UMA
-> consulta (`CONSULTA_RETRATO`), que liga `body.retrato`; o CSS só olha a classe.
-> Nos dois layouts o ROSTO de cada jogador fica colado nos LP (`mostrarRostos`).
+> vertical a mesa tem OUTRA disposição, fixa no CSS: o rosto de cada jogador num
+> canto, sobre uma moldura com degrau (desenho do dono), com os LP encostados
+> nele; as mãos em leque; 5 + 5 zonas na largura toda, com a mesa inclinada; as
+> pilhas numa fileira por fora de cada lado; e, na faixa do meio, o nome da fase,
+> o botão de avançar e as duas zonas de CAMPO. No ataque a mesa apaga e ficam
+> acesos os dois que brigam (`marcarAtaque`). O ≡ abre a barra do topo como menu
+> (correntes, estilo do campo, registro, [desistir]). O tabuleiro do editor é um
+> quadro DEITADO de 1600×900: em pé ele só dá o FUNDO, e quem o aplica sai sem
+> fazer nada. Quem decide é UMA consulta (`CONSULTA_RETRATO`), que liga
+> `body.retrato`; o CSS só olha a classe.
+>
+> **O ESTILO DO CAMPO** (`estilocampo.js` + `css/estilo-campo.css`,
+> 12/12/2026). O LAYOUT em pé é um só e mora no bloco `[retrato]` do duel.html;
+> cor, letra e acabamento são da roupa que o jogador escolhe no ≡ — **grafite**
+> (o padrão) ou **caixa de cartas**. Cada roupa redefine as variáveis do tema
+> (`--panel`, `--ink`, `--gold`…), e é isso que veste as janelas que abrem no
+> meio do duelo sem reescrevê-las. É preferência, guardada no navegador. Roupa
+> nova é uma linha em `ESTILOS` e um bloco no CSS; o teste cobra as peças. As
+> fontes são livres (OFL, em `web/fontes/`) e viajam com o jogo. O PC ainda não
+> tem estilo.
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

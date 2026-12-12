@@ -68,6 +68,10 @@
     25% { transform: translateX(-4px); }
     75% { transform: translateX(4px); }
   }
+  /* O mesmo golpe no celular em pé, onde não há faixa para pintar: só o rosto treme. */
+  @keyframes hud-golpe-em-pe {
+    0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); }
+  }
   .hud-delta {
     position: absolute; left: 14px; top: 2px; z-index: 3; pointer-events: none;
     font: 700 16px/1 ui-monospace, monospace; text-shadow: 0 2px 5px #000;
@@ -994,63 +998,122 @@
      regras que ele sobrepõe — escrito antes, perderia a cascata calado.
      `retrato.test.mjs` cobra as duas coisas.
 
-     As medidas saem do espaço que a ARENA tem (unidades `cq`, ela é o
+     Aqui mora o LAYOUT. Cor, letra e acabamento são do estilo que o jogador
+     escolhe no ≡ (`css/estilo-campo.css`, uma roupa por `estilo-<id>`).
+
+     A MOLDURA tem um degrau: alta do lado do rosto (`--alto`), baixa do outro
+     (`--baixo`), com a diagonal a 45° — por isso ela anda na horizontal o mesmo
+     `--passo` que sobe. `--quina` é onde a diagonal começa. */
+  body.retrato {
+    height: 100dvh;
+    --rosto: min(92px, 23.5vw, 12dvh);
+    --alto: calc(var(--rosto) + 12px); --baixo: 48px;
+    --passo: calc(var(--alto) - var(--baixo)); --quina: calc(var(--rosto) + 34px); --fio: 3px;
+  }
+
+  /* As medidas saem do espaço que a ARENA tem (unidades `cq`, ela é o
      contêiner): a zona é a menor entre "cinco cabem na largura" e "a mesa
-     inteira cabe na altura". O 10,2 é a altura de tudo em larguras de zona —
-     quatro fileiras de zona, três de pilha (as duas de fora e a do meio) e as
-     duas mãos; os 44px são os vãos. Menor que isso, numa tela baixa a mão
-     cobre a minha fileira de pilhas (`retrato.test.mjs` refaz a conta). */
-  body.retrato { height: 100dvh; }
+     inteira cabe na altura". O 9,9 é a altura de tudo em larguras de zona —
+     quatro fileiras de zona, as duas de pilha, o Campo do meio e a minha mão,
+     já com a inclinação; os 155px são os vãos e a mão dele. Menor que isso,
+     numa tela baixa a mão cobre a minha fileira de pilhas (`retrato.test.mjs`
+     refaz a conta). */
   body.retrato .arena {
-    --zw: min(calc((100cqw - 44px) / 5), calc((100cqh - 44px) / 10.2));
-    --pw: calc(var(--zw) * .62);
-    --mao: min(84px, calc(var(--zw) * 1.12));
+    --zw: min(calc((100cqw - 32px) / 5), calc((100cqh - 155px) / 9.9));
+    --pw: calc(var(--zw) * .65);
+    --campo: calc(var(--zw) * 1.1);
+    --mao: calc(var(--zw) * 1.38);
+    --mao-dele: calc(var(--zw) * .95);
     display: block; position: relative; overflow: hidden; zoom: 1;
     padding: 0; gap: 0; container-type: size;
-    perspective: 1100px; perspective-origin: 50% 0%;
-    background: radial-gradient(ellipse at 50% 46%, #1d2a48 0%, #0d1220 58%, #070a12 100%);
+  }
+
+  body.retrato .moldura {
+    position: absolute; left: 0; right: 0; height: var(--alto); z-index: 4; pointer-events: none;
+  }
+  body.retrato .moldura::before, body.retrato .moldura::after { content: ""; position: absolute; inset: 0; }
+  body.retrato .moldura.cima { top: 0; }
+  body.retrato .moldura.cima::before {
+    clip-path: polygon(0 0, 100% 0, 100% var(--baixo), calc(var(--quina) + var(--passo)) var(--baixo),
+      var(--quina) 100%, 0 100%);
+  }
+  body.retrato .moldura.cima::after {
+    clip-path: polygon(0 0, 100% 0, 100% calc(var(--baixo) - var(--fio)),
+      calc(var(--quina) + var(--passo) - var(--fio) * .414) calc(var(--baixo) - var(--fio)),
+      calc(var(--quina) - var(--fio) * .414) calc(100% - var(--fio)), 0 calc(100% - var(--fio)));
+  }
+  body.retrato .moldura.baixo { bottom: 0; z-index: 18; }
+  body.retrato .moldura.baixo::before {
+    clip-path: polygon(0 var(--passo), calc(100% - var(--quina) - var(--passo)) var(--passo),
+      calc(100% - var(--quina)) 0, 100% 0, 100% 100%, 0 100%);
+  }
+  body.retrato .moldura.baixo::after {
+    clip-path: polygon(0 calc(var(--passo) + var(--fio)),
+      calc(100% - var(--quina) - var(--passo) + var(--fio) * .414) calc(var(--passo) + var(--fio)),
+      calc(100% - var(--quina) + var(--fio) * .414) var(--fio), 100% var(--fio), 100% 100%, 0 100%);
   }
 
   /* A mesa inclinada: o lado dele recua, o meu fica perto. O eixo é a BORDA DE
      BAIXO, então a minha fileira de pilhas não sai do lugar e nunca invade a
-     mão. Nada `fixed` mora aqui dentro: um pai com `transform` vira o
-     referencial dele, e o botão sairia voando junto com a mesa. */
+     mão. A altura é a que sobra entre as duas mãos, e o que passar vira vão em
+     volta da faixa do meio (`space-between`). Nada `fixed` mora aqui dentro: um
+     pai com `transform` vira o referencial dele, e ele sairia voando junto. */
   body.retrato .mesa3d {
-    display: flex; flex-direction: column; justify-content: center; gap: 6px;
-    position: absolute; left: 0; right: 0;
-    top: calc(var(--pw) * .55); bottom: calc(var(--mao) * 1.15);
-    transform: rotateX(18deg); transform-origin: 50% 100%;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 7px;
+    position: absolute; left: 4px; right: 4px; bottom: calc(var(--mao) + 12px);
+    height: calc((100cqh - var(--mao) - 86px) / .9);
+    transform: perspective(1200px) rotateX(13deg); transform-origin: 50% 100%;
   }
-  body.retrato .rows { gap: 6px; }
-  body.retrato .zonerow { gap: 7px; }
+  body.retrato .rows { gap: 7px; }
+  body.retrato .zonerow { gap: 6px; }
   body.retrato .zone { width: var(--zw); border-radius: 4px; }
-  body.retrato .pilezone { width: var(--pw); border-radius: 4px; }
-  /* As pilhas encostam no MEU canto esquerdo e no canto direito DELE: deixa o
-     canto de baixo à direita livre para os botões de fase e os meus LP. */
-  body.retrato .zonerow.pilhas { gap: 10px; padding: 0 6px; justify-content: flex-start; }
+  body.retrato .zone .zl { display: none; }
+  /* As pilhas encostam no MEU canto esquerdo e no canto direito DELE, fugindo do
+     degrau alto da moldura. O nome e a conta são UMA etiqueta no pé (`data-*`,
+     posta pelo `fieldRows`); o texto que a pilha traz para o PC se cala. */
+  body.retrato .pilezone {
+    width: var(--pw); border-width: 0; border-radius: 3px; overflow: visible; font-size: 0;
+  }
+  body.retrato .pilezone .n, body.retrato .pilezone .rot { display: none; }
+  body.retrato .pilezone img, body.retrato .pilezone .back { border-radius: 2px; }
+  body.retrato .pilezone.verso { background: url('assets/back_card.png') center / cover no-repeat; }
+  body.retrato .pilezone::after {
+    content: attr(data-nome) " " attr(data-n); position: absolute; left: 50%; bottom: -7px;
+    transform: translateX(-50%); white-space: nowrap; font-size: 13px; line-height: 1; padding: 2px 4px;
+  }
+  /* O vão cresce quando a pilha encolhe: a etiqueta tem largura de letra, não de
+     carta, e numa tela baixa uma encostaria na outra. */
+  body.retrato .zonerow.pilhas { gap: max(13px, calc(59px - var(--pw))); padding: 0 4px; justify-content: flex-start; }
   body.retrato .zonerow.pilhas.dele { justify-content: flex-end; }
 
-  /* A faixa do meio: o MEU Campo, as fases e o turno, o Campo DELE. */
+  /* O ATK grande no pé da carta, com a DEF menor embaixo: é o número que se
+     compara. A palavra ("ATK ") só aparece no PC. */
+  body.retrato .zone .atk, body.retrato .zone .def {
+    left: 2px; right: 2px; padding: 0; text-align: center; text-shadow: none;
+  }
+  body.retrato .zone .atk i, body.retrato .zone .def i { display: none; }
+  body.retrato .zone .atk { bottom: 3px; padding-top: 3px; font-size: calc(var(--zw) * .35); line-height: .86; }
+  body.retrato .zone .def { bottom: -12px; padding-bottom: 2px; font-size: 13px; line-height: 13px; height: 15px; }
+
+  /* A faixa do meio: o MEU Campo, a fase com o botão de avançar, o Campo DELE. */
   body.retrato .midbar {
-    background: none; border: 0; padding: 2px 6px;
-    justify-content: space-between; gap: 8px;
+    background: none; border: 0; padding: 0 2px; margin: 14px 0; justify-content: space-between; gap: 6px;
   }
-  body.retrato .midbar .zone { width: var(--pw); }
-  body.retrato .midbar .zone.campo-meu { border-color: #2f6fa8; }
-  body.retrato .midbar .zone.campo-dele { border-color: #a83a46; }
+  body.retrato .midbar .zone { width: var(--campo); flex: none; }
   body.retrato .fases-retrato {
-    flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
-    align-items: center; gap: 6px;
+    flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1;
   }
-  body.retrato .pilulas { display: flex; gap: 3px; }
-  body.retrato .pilulas span {
-    font: 700 10px/1 ui-monospace, monospace; padding: 4px 5px; color: var(--dim);
-    border: 1px solid var(--line); border-radius: 4px; background: #0b1020;
+  body.retrato .fr-turno { font-size: 15px; }
+  body.retrato .fr-fase { font-size: min(44px, 10.5vw); line-height: .95; white-space: nowrap; }
+  /* Altura fixa: sem botão (o turno dele, uma carta resolvendo) a fase não pula. */
+  body.retrato .fr-botoes { display: flex; align-items: center; gap: 7px; min-height: 42px; margin-top: 5px; }
+  body.retrato .fr-botoes button {
+    display: flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; font-size: 24px;
+    line-height: 1; white-space: nowrap;
   }
-  body.retrato .pilulas span.ag { background: var(--gold); color: #1a1408; border-color: var(--gold); }
-  body.retrato .pilulas.dele span.ag { background: #3a1f26; color: #f0a0a8; border-color: #a83a46; }
-  body.retrato .turno-linha { font-size: 9px; letter-spacing: 2px; color: var(--dim); white-space: nowrap; }
-  body.retrato .turno-linha b { color: var(--gold); font-weight: normal; }
+  body.retrato .fr-botoes button + button { font-size: 17px; padding: 0 11px; min-height: 34px; }
+  body.retrato .fr-botoes button:disabled { display: none; }
+  body.retrato .fr-espera { font-size: 16px; }
 
   /* As MÃOS em leque. O ângulo de cada carta vem do JS (`--a`, de
      `anguloDoLeque`); o resto é o pivô bem abaixo (a minha) ou bem acima (a
@@ -1060,94 +1123,115 @@
     overflow: visible; pointer-events: none; z-index: 20;
   }
   body.retrato .handrow .card {
-    position: absolute; pointer-events: auto; border-radius: 4px;
+    position: absolute; pointer-events: auto; border-radius: 4px; border: 0;
     transform: rotate(var(--a, 0deg)); z-index: var(--z, 0);
   }
-  body.retrato #hand-you { bottom: 0; height: calc(var(--mao) * 1.1); }
+  body.retrato .handrow .card img, body.retrato .handrow .card .back { border-radius: 4px; }
+  body.retrato #hand-you { bottom: 0; height: var(--mao); }
   body.retrato #hand-you .card {
-    width: var(--mao); left: calc(50% - var(--mao) / 2 - 56px); bottom: calc(var(--mao) * -.32);
-    transform-origin: 50% 330%; box-shadow: 0 3px 10px #000c; transition: transform .14s ease-out;
+    width: var(--mao); left: calc(36.5% - var(--mao) / 2); bottom: calc(var(--mao) * -.46);
+    transform-origin: 50% 330%; box-shadow: -2px 2px 8px #0009; transition: transform .14s ease-out;
   }
   /* A carta escolhida SOBE ampliada; o menu do que fazer com ela abre por cima
      (`abrirMenuCarta`, ancorado nela). */
   body.retrato #hand-you .card.selected {
-    transform: rotate(var(--a, 0deg)) translateY(calc(var(--mao) * -.55)) scale(1.18); z-index: 40;
+    transform: rotate(var(--a, 0deg)) translateY(calc(var(--mao) * -.62)) scale(1.15); z-index: 40;
   }
-  body.retrato #hand-opp { top: 0; height: calc(var(--pw) * .6); z-index: 5; }
+  body.retrato .handrow.opp { opacity: 1; }
+  body.retrato #hand-opp { top: 0; height: var(--mao-dele); z-index: 5; }
   body.retrato #hand-opp .card {
-    width: calc(var(--pw) * .95); left: calc(50% - var(--pw) * .475 + 30px); top: calc(var(--pw) * -.75);
-    transform-origin: 50% -300%;
+    width: var(--mao-dele); left: calc(64.5% - var(--mao-dele) / 2); top: calc(var(--mao-dele) * -.48);
+    transform-origin: 50% -300%; box-shadow: 0 2px 8px #0009;
   }
 
-  /* Os LP, cada um no SEU canto: os dele em cima à esquerda, os meus embaixo à
-     direita. `display: contents` desmonta o placar do topo e o `.hud-lp`, para
-     nome, número e barra virarem uma coluna só, ao lado do rosto. */
-  body.retrato .hud { display: contents; }
-  body.retrato .hud-turn { display: none; }
+  /* O ROSTO em cada canto, com a vida encostada nele: embaixo do dele, em cima
+     do meu. `display: contents` desmonta o placar do topo. A barra de LP do PC
+     some; quem quiser mostrar quanto falta lê `--vida` (o aro do grafite). */
+  body.retrato .hud, body.retrato .hud-lp { display: contents; }
+  body.retrato .hud-turn, body.retrato .hud-bar { display: none; }
   body.retrato .hud-side {
-    position: fixed; z-index: 30; padding: 5px 7px; text-align: left;
-    display: grid; grid-template-columns: auto auto; gap: 2px 6px;
-    align-items: center; justify-items: start;
-    border: 1px solid var(--line2); border-radius: 9px; background: #0b1020e6;
+    position: fixed; z-index: 30; display: block; width: var(--rosto); height: var(--rosto);
+    padding: 0; border: 0; background: none;
   }
-  /* O rosto fica do lado de FORA da tela: o dele à esquerda, o meu à direita. */
-  body.retrato .hud-icone { grid-row: 1 / span 3; width: 32px; height: 32px; }
-  body.retrato #hud-p0 .hud-icone { grid-column: 2; }
-  body.retrato .hud-side.on { border-color: var(--gold); }
-  body.retrato .hud-lp { display: contents; }
-  body.retrato .hud-nome { grid-row: 1; margin: 0; font-size: 9px; max-width: 90px; }
-  body.retrato .hud-num { grid-row: 2; font-size: 19px; }
-  body.retrato .hud-bar { grid-row: 3; width: 60px; height: 5px; }
-  /* O meu é mais estreito: a ponta da mão em leque chega até ele. */
-  body.retrato #hud-p0 .hud-nome { max-width: 60px; }
-  body.retrato #hud-p1 { top: 6px; left: 6px; }
-  body.retrato #hud-p0 { bottom: 8px; right: 8px; justify-items: end; text-align: right; }
+  body.retrato .hud-side.dano { animation: hud-golpe-em-pe .45s ease-in-out; }
+  body.retrato #hud-p1 { top: 4px; left: 8px; }
+  body.retrato #hud-p0 { bottom: 4px; right: 8px; }
+  /* O rosto mora DENTRO do enfeite do estilo (o aro, o selo), que é o
+     `::before` da caixa: a carta de capa do NPC é maior que o círculo e precisa
+     do `overflow` dele para ser recortada. */
+  body.retrato .hud-side::before { content: ""; position: absolute; inset: 0; }
+  body.retrato .hud-icone { display: block; position: absolute; inset: var(--aro, 5px); width: auto; height: auto; }
+  body.retrato .hud-num {
+    position: absolute; left: 50%; z-index: 2; transform: translateX(-50%); white-space: nowrap;
+    font-size: min(31px, 8vw); line-height: .84; padding: 5px 8px; text-shadow: none;
+  }
+  body.retrato .hud-num::before { content: "LP"; font-size: .56em; margin-right: 4px; }
+  body.retrato #hud-p1 .hud-num { bottom: -9px; }
+  body.retrato #hud-p0 .hud-num { top: -11px; }
+  body.retrato .hud-nome {
+    position: absolute; left: calc(100% + 9px); top: 3px; width: 64px; margin: 0; max-height: 2.2em;
+    font-size: 15px; line-height: 1.08; letter-spacing: 0; text-transform: none; white-space: normal;
+  }
+  body.retrato #hud-p0 .hud-nome { display: none; }
+  body.retrato .hud-delta, body.retrato .hud-side.opp .hud-delta { left: 18px; right: auto; top: 30%; font-size: 26px; }
 
-  /* A linha do que fazer agora ("escolha uma zona…") fica no alto, entre os LP
-     dele e o ≡. */
-  body.retrato #prompt-bar {
-    min-height: 48px; padding: 4px 52px 4px 152px; display: flex; align-items: center;
+  /* O que fazer agora só aparece quando há o que dizer (`util`): "escolha uma
+     zona…", "solte a carta…". "Sua vez" o botão aceso do meio já diz. Os avisos
+     descem para baixo da moldura, senão o rosto os cobriria. */
+  body.retrato .hint {
+    position: fixed; z-index: 32; left: 10px; right: 10px; top: calc(var(--alto) + 10px); text-align: center;
+    pointer-events: none;
   }
-  body.retrato .prompt { font-size: 10px; line-height: 1.25; }
+  body.retrato #prompt-bar:not(.util) { display: none; }
+  body.retrato .prompt { display: inline-block; font-size: 15px; line-height: 1.2; padding: 8px 14px; }
+  body.retrato #bat-faixa, body.retrato #sel-overlay.no-campo .sel-box { top: calc(var(--alto) + 8px); }
+  body.retrato #sel-overlay.no-campo .sel-box { margin-top: calc(var(--alto) + 8px); }
 
-  /* [▶ próxima fase] logo acima dos meus LP, onde o polegar já está. Quando o
-     motor não deixa avançar (o turno dele), o botão SOME em vez de apagar. */
-  body.retrato .acoes-retrato {
-    position: fixed; z-index: 30; right: 8px; bottom: 66px;
-    flex-direction: column; align-items: flex-end; gap: 4px;
-  }
-  body.retrato .acoes-retrato button {
-    border-radius: 18px; padding: 5px 12px; font-weight: bold; letter-spacing: 1px;
-    border: 1px solid var(--gold); color: var(--gold);
-    background: linear-gradient(180deg, #3a2d58, #241c3f);
-  }
-  body.retrato .acoes-retrato button + button { font-size: 10px; padding: 3px 10px; }
-  body.retrato .acoes-retrato button:disabled { display: none; }
+  /* Na hora do ATAQUE o resto da mesa apaga e ficam acesos os dois que brigam
+     (`marcarAtaque`). Carta que o motor oferece para responder nunca apaga. */
+  body.retrato .mesa3d .zone, body.retrato .fases-retrato { transition: opacity .18s; }
+  body.retrato.em-ataque .mesa3d .zone:not(.no-ataque):not(.selectable):not(.actionable) { opacity: .34; }
+  body.retrato.em-ataque .fases-retrato { opacity: .22; }
+  /* Por BAIXO da janela: em pé ela ocupa a metade de baixo da tela, e a seta
+     passaria em cima do texto da pergunta. */
+  body.retrato #atk-seta { z-index: 79; }
+  body.retrato #atk-seta .corpo { stroke-width: 9; }
+  body.retrato #atk-seta .halo { stroke-width: 15; opacity: .8; }
+  body.retrato #atk-seta .ponta { stroke-width: 11; stroke-linejoin: round; }
 
   /* O ≡ e o menu dele: a barra do topo inteira (o título, a conexão e o
-     [desistir], que é a ÚNICA saída do duelo) mais o modo das correntes e o
-     registro. Fechado, nada disso ocupa a tela. */
+     [desistir], que é a ÚNICA saída do duelo) mais o modo das correntes, o
+     estilo do campo e o registro. Fechado, nada disso ocupa a tela. */
   body.retrato .so-retrato { display: flex; }
   body.retrato .menu-retrato {
-    position: fixed; z-index: 67; top: 8px; right: 8px; width: 38px; height: 38px;
-    padding: 0; border-radius: 50%; font-size: 18px;
-    align-items: center; justify-content: center; background: #0b1020e6;
+    position: fixed; z-index: 67; top: 3px; right: 6px; width: 42px; height: 42px;
+    padding: 0; border: 0; font-size: 24px; line-height: 1; align-items: center; justify-content: center;
   }
   body.retrato .topbar {
     display: none; position: fixed; z-index: 66; top: 52px; right: 8px;
-    width: min(260px, calc(100vw - 16px)); flex-direction: column; align-items: stretch;
-    gap: 8px; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 8px;
-    box-shadow: 0 10px 26px #000c;
+    width: min(290px, calc(100vw - 16px)); flex-direction: column; align-items: stretch;
+    gap: 10px; padding: 14px; box-shadow: 0 10px 26px #000c;
   }
   body.retrato.menu-aberto .topbar { display: flex; }
-  body.retrato .topbar h1 { font-size: 11px; }
+  body.retrato .topbar h1 { font-size: 17px; letter-spacing: 0; }
   body.retrato .topbar .spacer { display: none; }
-  body.retrato .correntes-retrato { justify-content: center; }
+  body.retrato .topbar button { min-height: 42px; justify-content: center; align-items: center; font-size: 16px; }
+  body.retrato .escolha { flex-direction: column; gap: 5px; }
+  body.retrato .escolha b { font-size: 14px; font-weight: inherit; }
+  body.retrato .escolha div { display: flex; gap: 6px; }
+  body.retrato .escolha button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  body.retrato .correntes-retrato .chain-mode { width: 100%; align-items: stretch; padding: 0; gap: 5px; }
+  body.retrato .correntes-retrato .chain-mode > b { font-size: 14px; letter-spacing: 0; text-transform: none; }
+  body.retrato .correntes-retrato .chain-mode .botoes { gap: 6px; }
+  body.retrato .correntes-retrato .chain-mode button { flex: 1 1 0; min-width: 0; padding: 0 6px; letter-spacing: 0; }
   body.retrato .log-fab { display: none; }
   body.retrato .log { top: 52px; bottom: auto; right: 8px; }
-  body.retrato .raiox { position: absolute; top: 4px; right: 6px; z-index: 6; margin: 0; }
+  body.retrato .raiox { position: absolute; top: calc(var(--alto) + 12px); left: 6px; z-index: 6; margin: 0; }
   /* ================================================ [retrato] --- fim --- */
 </style>
+<!-- O estilo do campo que o jogador escolhe no ≡ (web/js/estilocampo.js). DEPOIS
+     do <style>: é a roupa por cima do layout em pé. -->
+<link rel="stylesheet" href="css/estilo-campo.css">
 </head>
 <body>
 
@@ -1170,14 +1254,12 @@
   <span class="spacer"></span>
   <!-- Em pé esta barra vira o menu do ≡, e ganha o que no PC mora na mesa. -->
   <div class="correntes-retrato so-retrato" id="correntes-retrato"></div>
-  <button class="so-retrato" id="btn-log-retrato">📜 registro do duelo</button>
+  <div class="escolha so-retrato" id="estilo-campo"></div>
+  <button class="so-retrato" id="btn-log-retrato">registro do duelo</button>
   <button id="btn-desistir" class="btn-danger"
           title="encerra o duelo — no multiplayer, seu adversário vence">desistir</button>
 </div>
-<button class="menu-retrato so-retrato" id="btn-menu" title="menu: correntes, registro, desistir">≡</button>
-<!-- Os botões de fase no celular em pé, ao pé dos meus LP. FORA da arena: a
-     mesa é inclinada com `transform`, e um `fixed` lá dentro andaria com ela. -->
-<div class="acoes-retrato so-retrato" id="acoes-retrato"></div>
+<button class="menu-retrato so-retrato" id="btn-menu" title="menu: correntes, estilo do campo, registro, desistir">≡</button>
 
 <!--
   O placar: LP de quem joga · o número do turno · LP do adversário. É a leitura
@@ -1344,6 +1426,10 @@
   </label>
   <div class="handrow opp" id="hand-opp"></div>
 
+  <!-- A moldura com degrau do duelo em pé (o desenho é do dono): o rosto mora no
+       lado alto de cada uma. Dentro da arena, para as mãos passarem por cima. -->
+  <div class="moldura cima so-retrato"></div>
+  <div class="moldura baixo so-retrato"></div>
   <div class="mesa3d" id="mesa3d">
     <div class="rows" id="opp-field"></div>
     <div class="midbar" id="mid"></div>
@@ -1379,7 +1465,8 @@ import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 import { carregarCartasDoBuilder, cartasCustomDoDuelo } from './js/cartasdobuilder.js';
 import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from './js/boards.js';
 // O duelo EM PÉ no celular: a pergunta "estou em pé?", o leque da mão e as pilhas.
-import { CONSULTA_RETRATO, anguloDoLeque, LEQUE_DELE, ordemDasPilhas, FASES_RETRATO, pilulaDaFase } from './js/retrato.js';
+import { CONSULTA_RETRATO, anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase } from './js/retrato.js';
+import { ESTILOS, estiloGuardado, vestir } from './js/estilocampo.js';
 import { listProjectBoards } from './js/projectboards.js';
 import { requireLogin, contaAtual } from './js/auth.js';
 // Direto do `supabase.js`, como `builder.js` e `listas.html`: o `auth.js` não
@@ -1439,6 +1526,7 @@ import { caminhoDoIcone, artesDe, PADRAO } from './js/icones.js';
 const RETRATO = matchMedia(CONSULTA_RETRATO);
 let retrato = RETRATO.matches;
 document.body.classList.toggle('retrato', retrato);
+let estiloDoCampo = vestir(document.body, estiloGuardado());
 
 // Com ou sem `?npc=`, o duelo sempre usa SEU deck/wallet — as duas coisas
 // agora são dado de conta. Gate incondicional, diferente do deck.html (lá
@@ -1797,6 +1885,8 @@ async function loadActiveBoard() {
       arena.style.backgroundImage = `url(${activeBoard.background})`;
       arena.style.backgroundSize = 'cover';
       arena.style.backgroundPosition = 'center';
+      // Em pé o fundo entra por BAIXO do estilo do campo (css/estilo-campo.css).
+      arena.style.setProperty('--fundo', `url(${activeBoard.background})`);
     }
     updateBoardScale();
     positionHandRows();
@@ -2105,7 +2195,7 @@ async function start() {
 
   // Aborta qualquer animação em curso — a seta de ataque inclusive: duelo
   // novo com a seta do anterior pendurada apontaria para zonas vazias.
-  busy = false; $('fx').replaceChildren(); ataquePendente = null; limparSeta();
+  busy = false; $('fx').replaceChildren(); ataquePendente = ataqueAtual = null; limparSeta();
   const deck = chosenDeck();
   const ids = deck ? deck.main : [];
   const extraIds = deck?.extra ?? [];
@@ -2264,7 +2354,7 @@ async function start() {
  *    ponte não paga DP (é o que `partidas.modo = 'ponte'` registra).
  */
 async function startMultiplayer() {
-  busy = false; $('fx').replaceChildren(); ataquePendente = null; limparSeta();
+  busy = false; $('fx').replaceChildren(); ataquePendente = ataqueAtual = null; limparSeta();
 
   const meu = idsDoYdk(sala.meuYdk);
   const dele = idsDoYdk(sala.ydkAdversario);
@@ -3151,6 +3241,7 @@ function encerrarAtaque() {
   ataquePendente = null;
   calculoNaTela = null;
   limparSeta();
+  marcarAtaque();
   renderBatalha();
 }
 
@@ -3264,6 +3355,7 @@ function desenharSeta(a = ataquePendente) {
   // caminho não desenha nada e não avisa), então é testada de verdade.
   const g = geometriaDaSeta(from, to, raio);
   if (!g) { limparSeta(); return; }
+  marcarAtaque();
 
   svg.replaceChildren();
   // Fora da mira: a seta desenhada aqui é a declaração de verdade, e as classes
@@ -4278,13 +4370,13 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     if (cls === 'mz' && !facedown && Number.isFinite(cell.atk)) {
       const stat = document.createElement('span');
       stat.className = 'atk' + (cell.atk > cell.baseAtk ? ' boost' : cell.atk < cell.baseAtk ? ' reduced' : '');
-      stat.textContent = `ATK ${cell.atk}`;
+      stat.innerHTML = `<i>ATK </i>${Number(cell.atk)}`;
       z.append(stat);
     }
     if (cls === 'mz' && !facedown && Number.isFinite(cell.def)) {
       const stat = document.createElement('span');
       stat.className = 'def' + (cell.def > cell.baseDef ? ' boost' : cell.def < cell.baseDef ? ' reduced' : '');
-      stat.textContent = `DEF ${cell.def}`;
+      stat.innerHTML = `<i>DEF </i>${Number(cell.def)}`;
       z.append(stat);
     }
     // Carta virada não revela nada: ver o detalhe dela seria trapaça.
@@ -4563,7 +4655,7 @@ function fieldRows(player, isYou) {
     // EM PÉ (ver retrato.js): as 5 + 5 na largura inteira e as pilhas numa
     // fileira à parte, por FORA. O Campo não está aqui — mora na faixa do meio,
     // e quem o desenha é o `render()`. Os botões de fase e o modo das correntes
-    // também saem: ficam fora da mesa (`#acoes-retrato`, o menu do ≡).
+    // também saem: um vai para a faixa do meio, o outro para o menu do ≡.
     for (let i = 0; i < 5; i++) mrow.append(zonaM(i));
     for (let i = 0; i < 5; i++) srow.append(zonaS(i));
     const prow = document.createElement('div');
@@ -4574,7 +4666,17 @@ function fieldRows(player, isYou) {
       gy: () => pileEl(player, 'GY', f.g),
       deck: () => deckEl(player),
     };
-    for (const z of ordemDasPilhas(isYou)) prow.append(pilha[z]());
+    const etiqueta = {
+      extra: ['Extra', extraCount[player]], banido: ['Ban.', f.b.length],
+      gy: ['Cemit.', f.g.length], deck: ['Deck', deckCount[player]],
+    };
+    for (const z of ordemDasPilhas(isYou)) {
+      const el = pilha[z]();
+      [el.dataset.nome, el.dataset.n] = etiqueta[z];
+      // Deck e Extra são cartas viradas: com alguma dentro, mostram o verso.
+      if ((z === 'deck' || z === 'extra') && etiqueta[z][1] > 0) el.classList.add('verso');
+      prow.append(el);
+    }
     // A minha mesa: monstros perto do meio, pilhas na borda. A dele, espelhada.
     if (isYou) wrap.append(mrow, srow, prow); else wrap.append(prow, srow, mrow);
     return wrap;
@@ -4624,27 +4726,37 @@ function zonaDeCampo(player, isYou) {
     null, `${player}:8:5`);
 }
 
-/** As seis fases e o turno, na faixa do meio do duelo EM PÉ. */
+/**
+ * O meio do duelo EM PÉ: o turno, o nome da fase e, embaixo dele, o botão de
+ * avançar — no centro do tabuleiro, entre as duas cartas de campo (pedido do
+ * dono). Sem `fixed`: eles andam com a mesa, e é para andar.
+ */
 function fasesEmPe() {
   const d = document.createElement('div');
   d.className = 'fases-retrato';
-  const pilulas = document.createElement('div');
-  pilulas.className = 'pilulas' + (turn === 0 ? '' : ' dele');
-  pilulas.title = PHASE_NOME[phase] ?? '';
-  const acesa = pilulaDaFase(phase);
-  FASES_RETRATO.forEach((f, i) => {
-    const s = document.createElement('span');
-    s.textContent = f.rotulo;
-    if (i === acesa) s.className = 'ag';
-    pilulas.append(s);
-  });
-  const linha = document.createElement('div');
-  linha.className = 'turno-linha';
-  const quem = document.createElement('b');
-  quem.textContent = turn === 0 ? 'SEU TURNO' : 'ADVERSÁRIO';
-  linha.append(`TURNO ${turnNo || '—'} · `, quem);
-  d.append(pilulas, linha);
+  const p = (cls, txt) => Object.assign(document.createElement('span'), { className: cls, textContent: txt });
+  const botoes = document.createElement('div');
+  botoes.className = 'fr-botoes';
+  if (turn === 0 || ended) botoes.append(...botoesDeFase());
+  else botoes.append(p('fr-espera', 'vez do adversário'));
+  const fase = p('fr-fase', nomeDaFase(phase));
+  fase.title = PHASE_NOME[phase] ?? '';
+  d.append(p('fr-turno', `Turno ${turnNo || '—'}`), fase, botoes);
   return d;
+}
+
+/**
+ * Quem está brigando, para o CSS em pé apagar o resto da mesa. Chamada por todo
+ * caminho que muda o ataque OU redesenha as zonas: elas nascem de novo a cada
+ * `render()`, e a marca iria embora com a velha.
+ */
+function marcarAtaque() {
+  // `ataqueAtual` SOBREVIVE à batalha (o cálculo e o log ainda o leem): sem a
+  // etapa junto, a mesa ficaria apagada até o ataque seguinte.
+  const a = ataquePendente || (etapaDaBatalha ? ataqueAtual : null);
+  document.body.classList.toggle('em-ataque', !!a);
+  const dois = a ? [`${a.atkCtrl}:4:${a.atkSeq}`, a.direct ? null : `${a.defCtrl}:4:${a.defSeq}`] : [];
+  for (const z of $('mesa3d').querySelectorAll('.zone')) z.classList.toggle('no-ataque', dois.includes(z.dataset.anchor));
 }
 
 // Mapeia cada carta da mão (por posição) ao índice dentro de uma lista do motor,
@@ -5050,7 +5162,9 @@ function atualizarHud() {
   for (const p of [0, 1]) {
     const v = Math.max(0, lp[p]);
     $(`hud-lp${p}`).textContent = v;
-    $(`hud-bar${p}`).style.width = Math.min(100, (v / LP_INICIAL) * 100) + '%';
+    const resta = Math.min(100, (v / LP_INICIAL) * 100) + '%';
+    $(`hud-bar${p}`).style.width = resta;
+    $(`hud-p${p}`).style.setProperty('--vida', resta);   // o aro do rosto, em pé
     $(`hud-p${p}`).classList.toggle('on', turn === p && !ended);
   }
   $('hud-turno').textContent = turnNo || '—';
@@ -5108,8 +5222,8 @@ function render() {
     midPhases.append(agora);
     $('mid').replaceChildren(midPhases);
   }
-  // Os botões de fase e o modo das correntes, que em pé moram FORA da mesa.
-  $('acoes-retrato').replaceChildren(...(retrato ? botoesDeFase() : []));
+  marcarAtaque();
+  // O modo das correntes, que em pé mora no menu do ≡.
   $('correntes-retrato').replaceChildren(...(retrato ? [chainModeEl()] : []));
 
   // mão do oponente (verso — ou a arte, com o raio-x de admin ligado)
@@ -5180,6 +5294,8 @@ segurar: ver detalhes" alt="" draggable="false">`;
   // (`abrirMenuCarta`), não numa barra no rodapé — a barra virou só o aviso.
   const unsupported = question && question.kind === 'unsupported';
   if (unsupported) warn(`O motor pediu uma ação que o treino ainda não suporta (msg ${question.rawType}). Dê "novo duelo".`);
+  // Em pé a barra só aparece quando diz algo que a mesa não mostra sozinha.
+  $('prompt-bar').classList.toggle('util', !!(ended || unsupported || yourPlace || dragging));
   $('prompt-bar').replaceChildren(Object.assign(document.createElement('span'), {
     className: 'prompt',
     textContent: ended ? 'duelo encerrado.'
@@ -5273,12 +5389,12 @@ function botoesDeFase() {
   const idle = meu && question.kind === 'idle';
   const batalha = meu && question.kind === 'battle';
 
-  // `curto`: o rótulo do celular em pé, onde o botão mora ao pé dos LP e o
-  // nome inteiro da fase empurraria a caixa por cima da mesa.
+  // `curto`: o rótulo do celular em pé, onde o botão mora no meio da mesa, entre
+  // as duas cartas de campo.
   let proxima = null;
-  if (idle && question.canBattle) proxima = { rotulo: '▶ Battle Phase', curto: '▶ BATALHA', acao: 'battle' };
-  else if (idle && question.canEnd) proxima = { rotulo: '▶ End Phase', curto: '▶ END', acao: 'endturn' };
-  else if (batalha && question.canMain2) proxima = { rotulo: '▶ Main Phase 2', curto: '▶ MAIN 2', acao: 'tomain2' };
+  if (idle && question.canBattle) proxima = { rotulo: '▶ Battle Phase', curto: 'Batalhar', acao: 'battle' };
+  else if (idle && question.canEnd) proxima = { rotulo: '▶ End Phase', curto: 'Encerrar', acao: 'endturn' };
+  else if (batalha && question.canMain2) proxima = { rotulo: '▶ Main Phase 2', curto: 'Principal 2', acao: 'tomain2' };
 
   const b1 = document.createElement('button');
   b1.textContent = proxima ? (retrato ? proxima.curto : proxima.rotulo) : '▶ próxima fase';
@@ -5287,11 +5403,13 @@ function botoesDeFase() {
   if (proxima) b1.onclick = () => act(proxima.acao, 0, proxima.rotulo);
 
   const b2 = document.createElement('button');
-  b2.textContent = retrato ? '⏭ END' : '⏭ End Phase';
+  b2.textContent = retrato ? 'Encerrar' : '⏭ End Phase';
   b2.title = 'pula direto para a End Phase';
   b2.disabled = !(idle ? question.canEnd : batalha);
   b2.onclick = () => act(batalha ? 'endbattle' : 'endturn', 0, 'End Phase');
 
+  // Em pé, quando avançar JÁ é encerrar, os dois diriam a mesma coisa.
+  if (retrato && proxima?.acao === 'endturn') return [b1];
   return [b1, b2];
 }
 
@@ -5876,6 +5994,20 @@ $('gv-back').addEventListener('click', (e) => { if (e.target === $('gv-back')) $
 $('log-fab').onclick = () => $('log').classList.toggle('show');
 // EM PÉ: o ≡ abre a barra do topo como menu, e o registro mora dentro dele.
 $('btn-menu').onclick = () => document.body.classList.toggle('menu-aberto');
+// O ESTILO DO CAMPO: troca a roupa na hora, sem redesenhar a mesa.
+$('estilo-campo').append(
+  Object.assign(document.createElement('b'), { textContent: 'estilo do campo' }),
+  document.createElement('div'));
+for (const [id, nome] of Object.entries(ESTILOS)) {
+  const b = Object.assign(document.createElement('button'), { textContent: nome });
+  b.dataset.estilo = id;
+  b.onclick = () => { estiloDoCampo = vestir(document.body, id); acenderEstilo(); };
+  $('estilo-campo').lastElementChild.append(b);
+}
+function acenderEstilo() {
+  for (const b of $('estilo-campo').querySelectorAll('button')) b.classList.toggle('on', b.dataset.estilo === estiloDoCampo);
+}
+acenderEstilo();
 $('btn-log-retrato').onclick = () => {
   $('log').classList.toggle('show');
   document.body.classList.remove('menu-aberto');

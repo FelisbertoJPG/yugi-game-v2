@@ -7,16 +7,19 @@
  * escala do tabuleiro, é OUTRA disposição, fixa no código — aprovada sobre uma
  * maquete pelo dono:
  *
- *   • os LP de cada um no SEU canto: os dele em cima à esquerda, os meus
- *     embaixo à direita, com o [▶ próxima fase] logo acima, onde o polegar está;
+ *   • o rosto e os LP de cada um no SEU canto, sobre uma moldura com degrau
+ *     (desenho do dono): a dele em cima à esquerda, com a vida embaixo do
+ *     rosto; a minha embaixo à direita, com a vida em cima;
  *   • a mão em LEQUE saindo da borda de baixo (a dele, de costas, pendurada no
  *     topo); tocar numa carta a ergue e abre o menu do que o motor oferece;
  *   • as 5 zonas de monstro e as 5 de magia na largura INTEIRA, a mesa
  *     inclinada (o lado dele recua), e Deck, Cemitério, Banidas e Extra numa
  *     fileira fina por FORA de cada lado;
- *   • na faixa do meio, as fases e o turno — e as duas zonas de CAMPO, uma de
- *     cada lado (pedido: "aquele espaço entre os campos, põe as cartas de campo
- *     ali").
+ *   • na faixa do meio, o nome da fase, o botão de avançar — e as duas zonas de
+ *     CAMPO, uma de cada lado (pedido: "aquele espaço entre os campos, põe as
+ *     cartas de campo ali").
+ *
+ * A cor, a letra e o acabamento são do ESTILO escolhido (`estilocampo.js`).
  *
  * O tabuleiro continua valendo no modo em pé, mas só com o FUNDO: as posições
  * em pixel dele são de um quadro deitado e não têm o que dizer aqui.
@@ -45,7 +48,7 @@ export const CONSULTA_RETRATO = `(orientation: portrait) and (max-width: ${LARGU
  * abertura TOTAL nunca passa de `abertura` — com a mão cheia o leque aperta em
  * vez de crescer para fora da tela. Nove cartas ocupam o mesmo arco que seis.
  */
-export function anguloDoLeque(i, n, { passoMax = 6.5, abertura = 30 } = {}) {
+export function anguloDoLeque(i, n, { passoMax = 6, abertura = 23 } = {}) {
   const total = Math.floor(Number(n));
   const k = Math.floor(Number(i));
   if (!(total > 1) || !Number.isFinite(k)) return 0;
@@ -53,8 +56,8 @@ export function anguloDoLeque(i, n, { passoMax = 6.5, abertura = 30 } = {}) {
   return (k - (total - 1) / 2) * passo;
 }
 
-/** O leque da mão do ADVERSÁRIO: menor, e pendurado do topo. */
-export const LEQUE_DELE = { passoMax: 7, abertura: 44 };
+/** O leque da mão do ADVERSÁRIO: pendurado do topo, com o pivô acima das cartas. */
+export const LEQUE_DELE = { passoMax: 4.6, abertura: 30 };
 
 /**
  * As pilhas da fileira de fora, da ESQUERDA para a direita de quem olha.
@@ -69,22 +72,21 @@ export function ordemDasPilhas(souEu) {
 }
 
 /**
- * As seis pílulas de fase da faixa do meio, e quais bits do motor acendem
- * cada uma. A Battle Phase é cinco bits: o motor reporta também o Battle Step
- * e o Damage Step (ver `PHASE_NOME` em duel.html), e todos são "BP" aqui.
+ * O nome GRANDE da fase, na faixa do meio, e os bits do motor que cada um cobre.
+ * A Battle Phase é cinco bits: o motor reporta também o Battle Step e o Damage
+ * Step (ver `PHASE_NOME` em duel.html), e todos são "Batalha" aqui.
  */
 export const FASES_RETRATO = [
-  { rotulo: 'DP', bits: 0x1 },
-  { rotulo: 'SP', bits: 0x2 },
-  { rotulo: 'M1', bits: 0x4 },
-  { rotulo: 'BP', bits: 0x8 | 0x10 | 0x20 | 0x40 | 0x80 },
-  { rotulo: 'M2', bits: 0x100 },
-  { rotulo: 'EP', bits: 0x200 },
+  { nome: 'Compra', bits: 0x1 },
+  { nome: 'Apoio', bits: 0x2 },
+  { nome: 'Principal', bits: 0x4 },
+  { nome: 'Batalha', bits: 0x8 | 0x10 | 0x20 | 0x40 | 0x80 },
+  { nome: 'Principal 2', bits: 0x100 },
+  { nome: 'Fim', bits: 0x200 },
 ];
 
-/** Qual pílula acende para a fase `phase` do motor (−1: nenhuma, antes do 1º turno). */
-export function pilulaDaFase(phase) {
+/** O nome da fase `phase` do motor. Antes do 1º turno não há fase nenhuma. */
+export function nomeDaFase(phase) {
   const p = Number(phase);
-  if (!(p > 0)) return -1;
-  return FASES_RETRATO.findIndex((f) => (f.bits & p) !== 0);
+  return (p > 0 && FASES_RETRATO.find((f) => (f.bits & p) !== 0)?.nome) || 'Duelo';
 }

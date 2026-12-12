@@ -1,0 +1,8 @@
+/* As letras do jogo. Viajam com ele: o .exe funciona sem internet. São livres, com
+   a licença ao lado (`web/fontes/OFL-*.txt`). Quem usa o nome da fonte linka esta
+   folha; sem ela o navegador troca a letra por outra, calado. */
+@font-face { font-family: "Saira Extra Condensed"; src: url("../fontes/saira-extra-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fontes/barlow-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fontes/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Changa One"; src: url("../fontes/changa-one.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Archivo Narrow"; src: url("../fontes/archivo-narrow.woff2") format("woff2"); font-weight: 500; font-display: swap; }

@@ -25,6 +25,7 @@ const t = (nome, fn) => {
 };
 const ler = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const CSS = ler('css/estilo-campo.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const FONTES = ler('css/fontes.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const DUELO = ler('duel.html');
 const ids = Object.keys(ESTILOS);
 
@@ -75,7 +76,7 @@ t('a roupa só vale no celular em pé', () => {
 });
 
 t('as fontes viajam com o jogo, com a licença, e toda letra usada foi declarada', () => {
-  const faces = [...CSS.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+  const faces = [...FONTES.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
   assert.ok(faces.length >= 4);
   for (const f of faces) {
     const url = f.match(/url\("([^"]+)"\)/)[1];
@@ -85,7 +86,10 @@ t('as fontes viajam com o jogo, com a licença, e toda letra usada foi declarada
     assert.equal(readFileSync(arq).subarray(0, 4).toString(), 'wOF2', url);
   }
   const declaradas = new Set(faces.map((f) => f.match(/font-family:\s*"([^"]+)"/)[1]));
-  const usadas = [...CSS.matchAll(/(?:--titulo|font-family|font):[^;]*?"([^"]+)"/g)].map((m) => m[1]);
+  const letras = (css) => [...css.matchAll(/(?:--titulo|font-family|font):[^;]*?"([^"]+)"/g)].map((m) => m[1]);
+  // toda folha que usa uma letra nossa, e a página dela linkando a das fontes
+  const usadas = [...letras(CSS), ...letras(ler('css/home-celular.css'))];
+  for (const pagina of ['duel.html', 'index.html']) assert.match(ler(pagina), /<link rel="stylesheet" href="css\/fontes\.css">/, pagina);
   for (const u of usadas) assert.ok(declaradas.has(u) || u === 'Arial Narrow', `"${u}" não foi declarada`);
   for (const l of ['sairaextracondensed', 'barlow', 'changaone', 'archivonarrow']) {
     assert.match(ler(`fontes/OFL-${l}.txt`), /SIL Open Font License/i, l);

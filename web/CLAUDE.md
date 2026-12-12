@@ -990,23 +990,17 @@ node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # a faixa do bootguard. Que a tela cheia sobrevive à
                              # troca de tela foi provado num Chrome de verdade
                              # com toque emulado; sem a casca ela cai
-node web/js/homecelular.test.mjs # 5 testes da HOME NO CELULAR (11/12/2026, o
-                             # começo da F3 do SAIR-DO-EXE.md). Abaixo de 880px
-                             # a lateral vira o perfil e UMA fileira [Amigos]
-                             # [Chat global][Notificações], com a lista de
-                             # amigos como dropdown; o título e o [sair] somem;
-                             # e o contador de online é só de ADMIN, em qualquer
-                             # tela. Layout se prova OLHANDO (a bancada-home
-                             # fotografada a 412px dentro de um iframe — o
-                             # Chrome sem janela não desce abaixo de ~500px e
-                             # recorta a foto, o que parece layout quebrado).
-                             # Aqui fica o que erra CALADO no CSS: a regra do
-                             # celular escrita ANTES da base perde a cascata
-                             # (com o par CONTROLE da ordem trocada), o botão
-                             # [Amigos] e o rótulo curto não podem vazar para o
-                             # PC, o estilo inline que impediria a lista de
-                             # fechar, o `focus()` que abriria o teclado por
-                             # cima da lista, e o `[hidden]` do contador
+node web/js/homecelular.test.mjs # 9 testes da HOME NO CELULAR (12/12/2026, na
+                             # cara do jogo: `css/home-celular.css`). A arte do
+                             # deck em uso no alto, o [Duelar], Loja, Decks e
+                             # Coleção em placas, os amigos no pé, chat e avisos
+                             # no canto. Erra CALADO: regra fora da media query
+                             # mudando o PC; a folha antes do <style>, perdendo a
+                             # cascata; o número de CONVITES que não aparecia no
+                             # sino (uma regra por id ganhava da que o mostra —
+                             # visto na primeira foto); e o destaque mentindo
+                             # sobre um deck incompleto. O contador de online
+                             # continua só de ADMIN
 node web/js/cartascustom.test.mjs # 7 testes da CARTA DO CARD BUILDER EM
                              # TODA TELA QUE A MOSTRA (11/12/2026). A carta
                              # pode ir para booster, Deck Estrutural e drop, e
@@ -1675,6 +1669,12 @@ um módulo por assunto em `web/js/`.
 > `[data-cor]`; quem tem imagem de campo fica com ela (`.com-fundo`). As
 > fontes são livres (OFL, em `web/fontes/`) e viajam com o jogo. O PC ainda não
 > tem estilo.
+>
+> **A HOME NO CELULAR** (`css/home-celular.css`, 12/12/2026) tem a cara do duelo
+> em grafite. No HTML tudo continua na ordem do PC; no celular a lateral e o
+> conteúdo se desmontam (`display: contents`) e quem ordena é o `order`. O
+> destaque (`#heroi`) é a carta de capa do deck em uso e leva a Meus Decks. As
+> letras do jogo moram em `css/fontes.css`, dividida com o duelo.
 >
 > **JOGAR COM O DEDO** (`arrastar.js`, 12/12/2026). Encostar e arrastar pega a
 > carta na hora; encostar e ficar parado abre os detalhes; tocar abre o menu. A

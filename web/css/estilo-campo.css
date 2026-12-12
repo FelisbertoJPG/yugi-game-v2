@@ -13,12 +13,6 @@
    em `--fundo`, por baixo de um véu na cor da roupa. O `!important` da `.arena` é
    para vencer o estilo inline que o PC usa. */
 
-/* As fontes viajam no jogo: o .exe funciona sem internet. Licença ao lado (OFL). */
-@font-face { font-family: "Saira Extra Condensed"; src: url("../fontes/saira-extra-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Barlow"; src: url("../fontes/barlow-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
-@font-face { font-family: "Barlow"; src: url("../fontes/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Changa One"; src: url("../fontes/changa-one.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Archivo Narrow"; src: url("../fontes/archivo-narrow.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 
 /* ==================================================================== GRAFITE
    Escuro e técnico: placa de metal, branco do meu lado, vermelho do dele. A cor

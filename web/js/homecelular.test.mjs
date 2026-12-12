@@ -29,6 +29,7 @@ const t = (nome, fn) => {
 
 const HOME = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const CSS = HOME.slice(HOME.indexOf('<style>'), HOME.indexOf('</style>'));
+const CEL = readFileSync(new URL('../css/home-celular.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
 const MARKUP = HOME.slice(HOME.indexOf('<body>'), HOME.indexOf('<script'));
 const JS = HOME.slice(HOME.indexOf('<script type="module">'));
 
@@ -68,28 +69,69 @@ t('no PC: sem botão [Amigos], sem rótulo curto, e a lista sempre aberta', () =
   // `.btn-amigos` também é `.notif-btn` (display:flex): o `none` precisa vir DEPOIS
   assert.ok(CSS.indexOf('.btn-amigos { display: none; }') > CSS.indexOf('.notif-btn { display: flex;'),
     'o botão [Amigos] apareceria no PC');
-  assert.ok(CSS.indexOf('.so-cel { display: none; }') >= 0);
+  assert.ok(CSS.indexOf('.so-cel, .heroi, .ic-menu { display: none; }') >= 0);
   // a lista no PC é a classe, não um estilo inline — o inline venceria o celular
   assert.match(CSS, /\.amigos-cartao \{ display: flex; flex-direction: column; flex: 1; min-height: 0; \}/);
   assert.doesNotMatch(MARKUP, /class="cartao amigos-cartao"[^>]*style=/,
     'estilo inline na caixa de amigos: o display:none do celular nunca a fecharia');
 });
 
-t('no celular: a fileira [Amigos][Chat global][Notificações] e a lista como dropdown', () => {
-  const cel = blocosDoCelular(CSS).find((b) => b.texto.includes('.amigos-aberto'));
-  assert.ok(cel, 'não achei a regra do dropdown');
-  assert.match(cel.texto, /\.lateral \{ display: grid; grid-template-columns: repeat\(3/);
-  // a lista DESCE para depois dos três botões (no DOM ela vem antes)
-  const ordem = (sel) => Number(new RegExp(`${sel.replace(/[.#>]/g, '\\$&')} \\{[^}]*order: (\\d)`).exec(cel.texto)?.[1]);
-  assert.ok(ordem('.btn-amigos') < ordem('#btn-chat-global'));
-  assert.ok(ordem('#btn-chat-global') < ordem('#btn-notif'));
-  assert.ok(ordem('#btn-notif') < ordem('.lateral > .amigos-cartao'));
-  // fechada por padrão, aberta só com a classe
-  assert.match(cel.texto, /\.lateral > \.amigos-cartao \{ display: none;/);
-  assert.match(cel.texto, /\.lateral\.amigos-aberto > \.amigos-cartao \{ display: flex; \}/);
-  // os três rótulos: AMIGOS, CHAT GLOBAL e o curto das notificações
-  assert.match(MARKUP, /id="btn-amigos"[\s\S]*?AMIGOS/);
-  assert.match(MARKUP, /class="so-cel">NOTIFICAÇÕES</);
+/** O corpo de uma regra da folha do celular. */
+const celular = (sel) => {
+  const m = CEL.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`));
+  assert.ok(m, `não achei ${sel} em home-celular.css`);
+  return m[1];
+};
+
+t('no celular: a arte do deck, o [Duelar], as três portas e os amigos no pé', () => {
+  const ordem = (sel) => Number(celular(sel).match(/order:\s*(-?\d+)/)?.[1]);
+  assert.ok(ordem('.heroi') < ordem('.menu') && ordem('.menu') < ordem('.btn-amigos') && ordem('.btn-amigos') < ordem('.lateral > .amigos-cartao'));
+  assert.equal(ordem('.menu #btn-adv'), -1, 'o [Duelar] é o primeiro');
+  assert.match(MARKUP, /id="btn-adv">[\s\S]*?class="so-cel">Duelar</);
+  // a lista de amigos nasce fechada e abre só com a classe
+  assert.match(celular('.lateral > .amigos-cartao'), /display: none/);
+  assert.match(celular('.lateral.amigos-aberto > .amigos-cartao'), /display: flex/);
+});
+
+t('a roupa nova vale só no celular, e entra depois do <style>', () => {
+  const fora = CEL.replace(/@media \(max-width: 880px\) \{[\s\S]*\n\}/, '').trim();
+  assert.equal(fora, '', 'regra fora da media query: mudaria o PC');
+  assert.ok(HOME.indexOf('href="css/home-celular.css"') > HOME.indexOf('</style>'), 'perderia a cascata');
+  // no PC o que é do celular não aparece
+  assert.match(CSS, /\.so-cel, \.heroi, \.ic-menu \{ display: none; \}/);
+});
+
+t('o número de convites APARECE no sino do celular', () => {
+  // visto na primeira foto: `#btn-notif .cont { opacity: 0 }` (id) ganhava de
+  // `.notif-btn.tem .cont { opacity: 1 }` (classe), e o sino ficava mudo
+  const some = CEL.match(/#btn-chat-global \.cont, #btn-notif \.cont \{[^}]*opacity: 0/);
+  const volta = CEL.match(/#btn-chat-global\.tem \.cont, #btn-notif\.tem \.cont \{[^}]*opacity: 1/);
+  assert.ok(some && volta && volta.index > some.index);
+  assert.match(MARKUP, /id="btn-notif">[\s\S]*?NOTIFICAÇÕES/, 'o leitor de tela perdeu o nome do botão');
+});
+
+t('o destaque diz a verdade: sem deck convida, com deck incompleto avisa', () => {
+  const ini = JS.indexOf('function pintarHeroi('), fim = JS.indexOf('\n}', ini) + 2;
+  const els = new Map();
+  const $ = (id) => {
+    if (!els.has(id)) {
+      const c = new Set();
+      els.set(id, { c, src: '', textContent: '', getAttribute() { return this.src; },
+        classList: { toggle: (k, v) => (v ? c.add(k) : c.delete(k)), remove: (k) => c.delete(k) } });
+    }
+    return els.get(id);
+  };
+  const pinta = new Function('$', 'ART_GRANDE', 'customArt', `${JS.slice(ini, fim)}; return pintarHeroi;`)($, (id) => `arte/${id}`, new Map([[950000001, 'data:x']]));
+  pinta(null);
+  assert.equal($('heroi-nome').textContent, 'Monte o seu primeiro deck');
+  pinta({ name: 'Dragões', cover: 89631139 }, true);
+  assert.equal($('heroi-arte').src, 'arte/89631139');
+  assert.equal($('heroi-sub').textContent, 'deck em uso');
+  pinta({ name: 'Dragões', cover: 950000001 }, false);
+  assert.equal($('heroi-sub').textContent, 'deck incompleto');
+  assert.ok($('heroi-sub').c.has('falta') && $('heroi-arte').c.has('inteira'), 'a carta do Card Builder sairia inteira e cortada');
+  $('heroi-arte').onerror();
+  assert.equal($('heroi-arte').src, 'img/icone-512.png', 'sem internet sobraria uma imagem quebrada no meio da tela');
 });
 
 t('o botão [Amigos] abre e fecha — sem abrir o teclado do celular', () => {

@@ -117,7 +117,9 @@ t('a home busca a arte do Card Builder só quando o deck ativo tem uma', () => {
   assert.match(home, /import\('\.\/js\/cartasdobuilder\.js'\)/);
   assert.doesNotMatch(home, /^\s*import .*cartasdobuilder\.js/m);
   // e uma vez só: sem a trava, a carta apagada do banco redesenharia para sempre
-  assert.match(home, /if \(!buscouCustom && mostradas\.some/);
+  // (a CAPA conta: no celular ela é o destaque da tela, e pode não estar entre as
+  // vinte primeiras cartas que o PC mostra)
+  assert.match(home, /if \(!buscouCustom && \[deck\.cover, \.\.\.mostradas\]\.some/);
   assert.match(home, /buscouCustom = true;/);
 });
 

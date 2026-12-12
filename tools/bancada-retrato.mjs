@@ -181,7 +181,7 @@ addEventListener('load', () => {
 });</script>` : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><base href="web/">
-<link rel="stylesheet" href="css/ui.css"><style>${css}</style><link rel="stylesheet" href="css/estilo-campo.css"></head>
+<link rel="stylesheet" href="css/ui.css"><style>${css}</style><link rel="stylesheet" href="css/fontes.css"><link rel="stylesheet" href="css/estilo-campo.css"></head>
 <body class="retrato${fundo ? ' com-fundo' : ''} estilo-${estilo}${menu ? ' menu-aberto' : ''}${ataque ? ' em-ataque' : ''}"${cor ? ` data-cor="${cor}"` : ''}${fundo ? ` style="--fundo:url(${fundo})"` : ''}>${corpo}${script}${seta}</body></html>`;
 }
 

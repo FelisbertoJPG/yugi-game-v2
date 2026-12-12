@@ -68,6 +68,8 @@ const html = `<!doctype html>
 <title>Bancada — Home</title>
 <link rel="stylesheet" href="web/css/ui.css">
 <style>${css}</style>
+<link rel="stylesheet" href="web/css/fontes.css">
+<link rel="stylesheet" href="web/css/home-celular.css">
 </head>
 <body>
 <div class="home">${corpo
@@ -79,6 +81,9 @@ const html = `<!doctype html>
   .replace('<span class="n" id="amigos-n"></span>',
            `<span class="n" id="amigos-n">${AMIGOS.filter((a) => a[1]).length}/${AMIGOS.length} online</span>`)
   .replace('<div class="vazio">carregando…</div>', linhas)
+  .replace('src="img/icone-512.png"', 'src="https://images.ygoprodeck.com/images/cards_cropped/89631139.jpg"')
+  .replace('<span class="heroi-nome" id="heroi-nome">…</span>', '<span class="heroi-nome" id="heroi-nome">Fúria do Dragão Branco</span>')
+  .replace('<span class="cont" id="amigos-on">0</span>', '<span class="cont on" id="amigos-on">3</span>')
   .replace('<span class="cont" id="notif-n">0</span>', '<span class="cont" id="notif-n">2</span>')
   .replace('<button class="notif-btn" id="btn-notif">', '<button class="notif-btn tem" id="btn-notif">')
   .replace('<b id="online-n">—</b>', '<b id="online-n">12</b>')

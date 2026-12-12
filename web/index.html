@@ -161,35 +161,15 @@
   .btn-amigos .cont.on { background: var(--green); color: var(--bg); }
   /* Os dois rótulos do botão de notificações: o do desenho no PC, e um que cabe
      num terço da largura de um celular. */
-  .so-cel { display: none; }
+  .so-cel, .heroi, .ic-menu { display: none; }
+  /* Os ícones do jogo: um desenho só, na cor da letra. `.v` é o vazado. */
+  .icone-jogo { width: 17px; height: 18px; vertical-align: -4px; }
+  .icone-jogo * { fill: currentColor; }
+  .icone-jogo .v { fill: none; stroke: var(--panel); stroke-width: 1.8; }
 
-  /* ---------------------------------------- a lateral no CELULAR (11/12/2026)
-     Empilhada, ela empurrava o menu para baixo de uma tela inteira de amigos.
-     Agora é o perfil e UMA fileira de três botões — [Amigos] [Chat global]
-     [Notificações] —, e a lista de amigos só abre quando pedida, como um
-     dropdown logo abaixo da fileira (`.amigos-aberto`, ligado pelo botão).
-     É uma grade com `order`: no DOM a lista vem ANTES dos botões, que é a ordem
-     do PC, e aqui ela desce para depois deles. O aviso de notificação continua
-     piscando no botão dele — perder um desafio é o pior desfecho possível. */
+  /* No CELULAR a lateral se desmonta e a home tem outra cara: ver
+     `css/home-celular.css`. Aqui só a troca dos rótulos. */
   @media (max-width: 880px) {
-    .lateral { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-               max-height: none; overflow: visible; }
-    .lateral > .cartao-eu { grid-column: 1 / -1; order: 0; }
-    .btn-amigos { order: 1; }   /* aparece pela regra de `.lateral .notif-btn` abaixo */
-    #btn-chat-global { order: 2; }
-    #btn-notif { order: 3; }
-    .lateral > .amigos-cartao { display: none; grid-column: 1 / -1; order: 4; max-height: 55vh; }
-    .lateral.amigos-aberto > .amigos-cartao { display: flex; }
-    .lateral.amigos-aberto .btn-amigos { border-color: var(--gold); }
-    .lateral.amigos-aberto .btn-amigos .seta { transform: rotate(180deg); }
-    /* Os três com a MESMA cara: ícone e nome em cima, o número embaixo. Com
-       `flex-wrap` cada um quebrava conforme o tamanho do nome — o [Amigos] numa
-       linha, os outros dois em duas. */
-    .lateral .notif-btn { display: grid; grid-template-columns: auto auto; justify-content: center;
-                          align-items: center; gap: 5px; padding: 9px 4px; text-align: center; }
-    .lateral .notif-btn .ic { grid-row: 1; }
-    .lateral .notif-btn .txt { grid-row: 1; font-size: 9px; }
-    .lateral .notif-btn .cont { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
     .so-pc { display: none; }
     .so-cel { display: inline; }
   }
@@ -405,6 +385,9 @@
     .deck-popup { left: auto; right: 16px; top: auto; bottom: 68px; }
   }
 </style>
+<!-- A cara do jogo no celular. DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/home-celular.css">
 </head>
 <body>
 <div class="home">
@@ -431,8 +414,8 @@
          No PC ele não aparece (`.btn-amigos`): a lista fica sempre aberta. O
          número é quantos amigos estão online agora. -->
     <button class="notif-btn btn-amigos" id="btn-amigos" aria-expanded="false" aria-controls="amigos-cartao">
-      <span class="ic" aria-hidden="true">👥</span>
-      <span class="txt">AMIGOS <span class="seta" aria-hidden="true">▾</span></span>
+      <span class="ic" aria-hidden="true"><svg class="icone-jogo" viewBox="0 0 30 31" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5"/><path d="M2 27c0-6 3.6-9.4 8.5-9.4S19 21 19 27z"/><circle cx="21.5" cy="12" r="3.8"/><path d="M20.8 27h7.4c0-4.8-2.5-8-6.7-8-.9 0-1.7.2-2.4.5 1.2 2 1.7 4.4 1.7 7.5z"/></svg></span>
+      <span class="txt">Amigos online <span class="seta" aria-hidden="true">▾</span></span>
       <span class="cont" id="amigos-on">0</span>
     </button>
 
@@ -462,12 +445,13 @@
          a mesma ideia. Minimizado, ele é só este botão — é o "ícone de globo"
          do desenho. -->
     <button class="notif-btn" id="btn-chat-global">
-      <span class="ic" aria-hidden="true">🌐</span>
+      <span class="ic" aria-hidden="true"><svg class="icone-jogo" viewBox="0 0 30 31" aria-hidden="true"><path d="M3 5h24v16H14l-7 6.5V21H3z"/><path class="v" d="M8 10.5h14M8 15.2h9"/></svg></span>
       <span class="txt">CHAT GLOBAL</span>
       <span class="cont" id="chat-n">0</span>
     </button>
 
     <button class="notif-btn" id="btn-notif">
+      <span class="ic so-cel" aria-hidden="true"><svg class="icone-jogo" viewBox="0 0 30 31" aria-hidden="true"><path d="M15 3c5 0 8 3.7 8 8.5 0 6 2.5 8.5 3.5 10h-23c1-1.5 3.5-4 3.5-10C7 6.700 10 3 15 3z"/><path d="M11.5 23.5h7a3.5 3.5 0 01-7 0z"/></svg></span>
       <span class="txt"><span class="so-pc">SOLICITAÇÕES<br>NOTIFICAÇÃO</span><span class="so-cel">NOTIFICAÇÕES</span></span>
       <span class="cont" id="notif-n">0</span>
     </button>
@@ -498,25 +482,37 @@
       <p>YUGI GAME V2</p>
     </div>
 
+    <!-- O DECK EM USO, só no celular (css/home-celular.css): a arte da carta de capa
+         é o destaque da tela, e tocar nela abre Meus Decks. No PC quem diz o deck é
+         o atalho do canto (`deck-fab`). -->
+    <button class="heroi" id="heroi" title="trocar de deck">
+      <span class="heroi-arte"><img id="heroi-arte" alt="" src="img/icone-512.png"></span>
+      <span class="heroi-sub" id="heroi-sub">deck em uso</span>
+      <span class="heroi-nome" id="heroi-nome">…</span>
+    </button>
+
     <div class="menu">
       <button id="btn-shop">
         <span class="k">1</span>
+        <svg class="icone-jogo ic-menu" viewBox="0 0 30 31" aria-hidden="true"><path d="M6 4l2 2 2-2 2 2 2-2 2 2 2-2v24l-2-2-2 2-2-2-2 2-2-2-2 2z"/><circle class="v" cx="12" cy="15" r="3.4"/></svg>
         <span>Loja</span>
         <span class="why">comprar boosters (100 DP · 5 cartas)</span>
       </button>
       <button id="btn-deck">
         <span class="k">2</span>
-        <span>Deck Builder</span>
+        <svg class="icone-jogo ic-menu" viewBox="0 0 30 31" aria-hidden="true"><path d="M5 7.5l10-2.7 5.2 19.3-10 2.7z"/><path class="v" d="M12.6 4.2h9.6v17.6l-4.2 1.1L13 5z"/></svg>
+        <span class="so-pc">Deck Builder</span><span class="so-cel">Decks</span>
         <span class="why">montar deck com as cartas da sua Coleção</span>
       </button>
       <button id="btn-inv">
         <span class="k">3</span>
-        <span>Inventário</span>
+        <svg class="icone-jogo ic-menu" viewBox="0 0 30 31" aria-hidden="true"><path d="M4 5h21v22H4z"/><path class="v" d="M9 5v22M12.6 9h3.8v5.4h-3.8zM18.6 9h3.8v5.4h-3.8zM12.6 17.4h3.8v5.4h-3.8zM18.6 17.4h3.8v5.4h-3.8z"/></svg>
+        <span class="so-pc">Inventário</span><span class="so-cel">Coleção</span>
         <span class="why">suas cartas e decks · vender cópias por DP</span>
       </button>
       <button id="btn-adv">
         <span class="k">4</span>
-        <span>Trilha de Duelos</span>
+        <span class="so-pc">Trilha de Duelos</span><span class="so-cel">Duelar</span>
         <span class="why">a campanha em trilha · cada vitória libera o próximo adversário</span>
       </button>
       <!-- O MUNDO SAIU DO MENU (08/09/2026). A tela (`mundo3d.html`) continua
@@ -627,6 +623,25 @@ let buscouCustom = false;
 const ART = (id) => customArt.get(Number(id))
   ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
 
+/** A arte recortada da carta, grande: o destaque da home no celular. */
+const ART_GRANDE = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
+
+/**
+ * O deck em uso no destaque do celular. Sem deck ele vira o convite para montar
+ * um; com deck que não pode duelar, diz isso antes de a pessoa tocar em [Duelar].
+ */
+function pintarHeroi(deck, valido) {
+  const capa = deck?.cover ?? null, img = $('heroi-arte');
+  const src = capa ? ART_GRANDE(capa) : 'img/icone-512.png';
+  img.onerror = () => { img.onerror = null; img.classList.remove('inteira'); img.src = 'img/icone-512.png'; };
+  img.classList.toggle('inteira', customArt.has(Number(capa)));
+  if (img.getAttribute('src') !== src) img.src = src;
+  $('heroi-nome').textContent = deck ? deck.name : 'Monte o seu primeiro deck';
+  $('heroi-sub').textContent = !deck ? 'toque para começar' : valido ? 'deck em uso' : 'deck incompleto';
+  $('heroi-sub').classList.toggle('falta', !!deck && !valido);
+}
+
 const toast = (t) => {
   const el = $('toast');
   el.textContent = t;
@@ -645,6 +660,7 @@ function render() {
     $('deck-info').innerHTML =
       `<span class="muted">Nenhum deck ainda. Compre boosters na Loja e monte um no Deck Builder.</span>`;
     $('preview').replaceChildren();
+    pintarHeroi(null);
     badge.hidden = false;
     badge.className = 'badge';
     badge.textContent = '!';
@@ -652,6 +668,7 @@ function render() {
   }
 
   const v = deck.validate();
+  pintarHeroi(deck, v.valid);
   badge.hidden = false;
   badge.className = 'badge' + (v.valid ? ' ok' : '');
   badge.textContent = v.valid ? '✓' : '!';
@@ -677,7 +694,7 @@ function render() {
   }
   $('preview').replaceChildren(frag);
 
-  if (!buscouCustom && mostradas.some((id) => Number(id) >= ID_MIN_DO_BUILDER)) {
+  if (!buscouCustom && [deck.cover, ...mostradas].some((id) => Number(id) >= ID_MIN_DO_BUILDER)) {
     buscouCustom = true;
     import('./js/cartasdobuilder.js')
       .then((m) => m.registrarCartasDoBuilder(null, { arte: customArt }))
@@ -703,6 +720,7 @@ $('btn-shop').onclick = () => (location.href = 'loja.html');
 // O Deck Builder passa por MEUS DECKS (11/12/2026): escolher o deck, usar,
 // editar ou excluir — e só então o builder, já com o deck certo aberto.
 $('btn-deck').onclick = () => (location.href = 'decks.html');
+$('heroi').onclick = () => (location.href = 'decks.html');
 $('btn-inv').onclick = () => (location.href = 'inventario.html');
 $('btn-adv').onclick = () => (location.href = 'trilha.html');
 $('btn-test').onclick = () => (location.href = 'teste.html');

@@ -1,0 +1,134 @@
+/* A HOME NO CELULAR, na cara do jogo (12/12/2026) — a mesma placa de grafite do
+   duelo em pé (`estilo-campo.css`): branco-osso, o corte em diagonal, e a cor vem
+   das cartas. O destaque é a arte do deck em uso, com o [Duelar] embaixo.
+
+   Tudo aqui vale SÓ até 880px, a largura de "celular" do resto do jogo: o PC
+   continua com a lateral de sempre. Esta folha é linkada DEPOIS do <style> da
+   página, porque sobrepõe regras dele com a mesma especificidade.
+
+   A ordem na tela é por `order`, e não pela do HTML: a lateral e o conteúdo se
+   desmontam (`display: contents`) para o cartão do perfil ficar por cima da arte e
+   os amigos descerem para o pé. No HTML eles continuam na ordem do PC. */
+@media (max-width: 880px) {
+  body {
+    --bg: #0e0f11; --bg2: #16181b; --panel: #22262a; --panel2: #2f343a; --line: #454b52; --line2: #626971;
+    --ink: #ece7db; --dim: #a9aeb4; --gold: #ece7db; --blue: #c3cad1; --green: #8fdcb0; --red: #e8472f;
+    --corte: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+    --arte: clamp(230px, 47dvh, 440px); --degrau: 54px;
+    padding: 0; min-height: 100dvh; height: auto; overflow-x: clip;
+    font-family: "Barlow", sans-serif; font-weight: 500; font-size: 15px;
+    background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1c1f22, #101214) fixed;
+  }
+  .home {
+    position: relative; width: 100%; max-width: 560px; min-height: 100dvh; display: flex; flex-direction: column;
+    padding: 0 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .lateral, main { display: contents; }
+
+  /* ---------------------------------------------- o perfil, por cima da arte */
+  .lateral > .cartao-eu {
+    position: absolute; left: 14px; right: 122px; top: 12px; z-index: 3; padding: 0; border: 0; background: none;
+  }
+  .eu .avatar { width: 46px; height: 46px; }
+  .eu .nome { font: 700 25px/1 var(--titulo); text-shadow: 0 1px 6px #000; }
+  .eu .etiqueta { font: 500 14px/1 "Barlow", sans-serif; color: #d5d2c8; }
+  .eu .dp { font: 700 19px/1.1 var(--titulo); letter-spacing: 0; color: #e0dccf; text-shadow: 0 1px 5px #000; }
+
+  /* Chat e avisos: dois botões no canto, com o número por cima. O aviso PISCA:
+     perder um desafio é o pior desfecho possível desta tela. */
+  .lateral .notif-btn { border: 0; }
+  #btn-chat-global, #btn-notif {
+    position: absolute; top: 13px; z-index: 4; width: 46px; height: 46px; padding: 0; justify-content: center;
+    background: #0c0d0fc7;
+  }
+  #btn-chat-global { right: 68px; }
+  #btn-notif { right: 14px; }
+  #btn-chat-global .txt, #btn-notif .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #btn-chat-global .cont, #btn-notif .cont {
+    position: absolute; right: -3px; top: -4px; min-width: 20px; padding: 0 5px; font-size: 13px; line-height: 20px;
+    text-align: center; border-radius: 10px; opacity: 0;
+  }
+  /* Pelo id, como a regra acima: só com a classe ela perderia e o número de
+     convites nunca apareceria. */
+  #btn-chat-global.tem .cont, #btn-notif.tem .cont { opacity: 1; background: var(--red); color: #fff; }
+  .notif-btn .ic svg { width: 24px; height: 24px; }
+
+  /* ---------------------------------------------- a arte do deck em uso */
+  .heroi {
+    order: 2; display: block; position: relative; margin: 0 -14px; padding: 0; border: 0; background: none;
+    text-align: left; color: var(--ink);
+  }
+  .heroi::before, .heroi-arte {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--degrau)), calc(44% + var(--degrau)) calc(100% - var(--degrau)),
+      44% 100%, 0 100%);
+  }
+  .heroi::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--arte) + 3px); background: var(--ink); }
+  .heroi-arte { display: block; position: relative; height: var(--arte); overflow: hidden; background: #17191c; }
+  .heroi-arte img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+  /* A carta do Card Builder só existe INTEIRA: mostra a janela da arte dela. */
+  .heroi-arte img.inteira { height: auto; width: 128%; margin: -42% 0 0 -14%; }
+  .heroi-arte::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0c0d0fd9, transparent 30%, transparent 70%, #0c0d0f66); }
+  .heroi-sub {
+    position: absolute; right: 16px; top: calc(var(--arte) - var(--degrau) + 14px); font-size: 16px; color: #c9ccce;
+  }
+  .heroi-sub.falta { color: #ff9a86; }
+  .heroi-nome {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    margin: 14px 16px 12px; font: 700 min(52px, 13vw)/.92 var(--titulo); letter-spacing: 0;
+  }
+
+  /* ---------------------------------------------- o que fazer */
+  .menu { order: 3; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .menu button {
+    flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 104px; padding: 12px 6px;
+    border: 0; clip-path: var(--corte); background: linear-gradient(#2d3237, #1d2023); color: var(--ink);
+    font: 700 25px/1 var(--titulo);
+  }
+  .menu button:hover:not(:disabled) { background: linear-gradient(#383e44, #23272b); color: var(--ink); }
+  .menu .k, .menu .why { display: none; }
+  .menu .ic-menu { display: block; width: 34px; height: 35px; }
+  .menu #btn-adv {
+    order: -1; grid-column: 1 / -1; min-height: 60px; background: var(--ink); color: #0c0d0f; font-size: 34px;
+  }
+  .menu #btn-adv:hover { background: #fffaf0; color: #0c0d0f; }
+  .menu #btn-adv .ic-menu { display: none; }
+
+  /* ---------------------------------------------- os amigos, no pé */
+  .btn-amigos { order: 4; margin-top: 14px; }
+  .lateral .btn-amigos {
+    display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; clip-path: var(--corte); background: #ffffff0f;
+  }
+  .lateral .btn-amigos .txt { flex: 1; font: 700 22px/1 var(--titulo); letter-spacing: 0; color: var(--ink); text-align: left; }
+  .lateral .btn-amigos .cont { font-size: 15px; line-height: 24px; padding: 0 9px; border-radius: 12px; }
+  .btn-amigos .seta { font-size: 13px; }
+  .lateral.amigos-aberto .btn-amigos .seta { transform: rotate(180deg); }
+  .lateral > .amigos-cartao { display: none; order: 5; max-height: 55vh; margin-top: 8px; border: 0; background: var(--panel); }
+  .lateral.amigos-aberto > .amigos-cartao { display: flex; }
+  .amigos-topo h2, .amigos-topo .n { font-size: 14px; letter-spacing: 0; }
+  .busca-amigo input { font-size: 16px; }   /* menos de 16 e o iPhone dá zoom ao tocar */
+  .amigo { min-height: 46px; border: 0; }
+  .amigo .nome { font-size: 16px; }
+  .amigo .estado { font-size: 13px; letter-spacing: 0; text-transform: lowercase; }
+  .vazio, .busca-res .vazio { font-size: 14px; }
+
+  .topline { order: 6; margin: 14px 0 0; justify-content: center; }
+  .topline .spacer { display: none; }
+  .test-link, .online-agora { font-size: 14px; border: 0; }
+  footer { order: 7; margin-top: auto; padding-top: 14px; font-size: 13px; }
+
+  /* O deck em uso já é a tela: o atalho dele e o painel ficam no PC. */
+  .deck-fab, .deck-popup, .deck-popup.show { display: none; }
+
+  /* ---------------------------------------------- as janelas da home */
+  .cartaz { border: 0; border-top: 3px solid var(--ink); background: linear-gradient(#2a2e33, #191b1e); }
+  .cartaz h2 { font: 700 29px/1 var(--titulo); letter-spacing: 0; }
+  .cartaz .sub, .detalhe .presenca, .detalhe .campo, .erro { font-size: 14px; }
+  .aviso { border: 0; min-height: 56px; }
+  .aviso .txt, .detalhe .frase { font-size: 16px; }
+  .aviso .tipo { font-size: 13px; letter-spacing: 0; }
+  .botoes button { min-height: 46px; font: 700 21px/1 var(--titulo); }
+  .icone-op .rot { font-size: 13px; letter-spacing: 0; }
+  .cj-tit, .cj-corpo, .cj-vazio { font-size: 14px; letter-spacing: 0; }
+  .cj-pe input { font-size: 16px; }
+}

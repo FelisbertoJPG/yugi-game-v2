@@ -27,6 +27,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase } from '../web/js/retrato.js';
 import { ESTILOS } from '../web/js/estilocampo.js';
+import { CORES } from '../web/js/corcampo.js';
+
+const FLORESTA = JSON.parse(fs.readFileSync(new URL('../boards/oficial_copia.json', import.meta.url), 'utf8')).background;
 import { MODOS } from '../web/js/correntes.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,7 +65,7 @@ function zona(cls, rotulo, carta = null, ancora = '') {
       dentro += `<span class="atk"><i>ATK </i>${carta.atk}</span><span class="def"><i>DEF </i>${carta.defv}</span>`;
     }
   }
-  return `<div class="zone ${cls}${carta?.briga ? ' no-ataque' : ''}">${dentro}</div>`;
+  return `<div class="zone ${cls}${carta?.briga ? ' no-ataque' : ''}${carta?.brilho ? ` brilho-${carta.brilho}` : ''}">${dentro}</div>`;
 }
 const pilhaComArte = (rot, n, topo, nome) => n
   ? `<div class="pilezone has comarte" data-nome="${nome}" data-n="${n}"><img src="${ART(topo)}" alt=""><span class="rot">${rot}</span><span class="n">${n}</span></div>`
@@ -74,8 +77,8 @@ const pilhaContada = (rot, n, nome) => n
 // ---------------------------------------------------------------- o duelo de mentira
 const MESA = {
   0: {
-    m: [{ virada: true, def: true }, { id: 89631139, atk: 3000, defv: 2500 }, { id: 46986414, atk: 2500, defv: 2100 }, null, null],
-    s: [{ id: 72302403 }, { virada: true }, null, null, null],
+    m: [{ virada: true, def: true, brilho: 'acao' }, { id: 89631139, atk: 3000, defv: 2500 }, { id: 46986414, atk: 2500, defv: 2100 }, null, null],
+    s: [{ id: 72302403 }, { virada: true, brilho: 'efeito' }, null, null, null],
     f: { id: 59197169 }, gy: [4, 55144522], ban: [0], deck: 28, extra: 3,
   },
   1: {
@@ -97,7 +100,7 @@ function fileiras(p, ataque) {
   const pilha = {
     extra: () => pilhaContada('EXTRA', f.extra, 'Extra'),
     banido: () => pilhaComArte('BAN', f.ban[0], f.ban[1], 'Ban.'),
-    gy: () => pilhaComArte('GY', f.gy[0], f.gy[1], 'Cemit.'),
+    gy: () => pilhaComArte('GY', f.gy[0], f.gy[1], 'Cemit.').replace('comarte"', souEu ? 'comarte ativavel brilho-efeito"' : 'comarte"'),
     deck: () => pilhaContada('DECK', f.deck, 'Deck'),
   };
   const prow = `<div class="zonerow pilhas ${souEu ? 'meu' : 'dele'}">${ordemDasPilhas(souEu).map((z) => pilha[z]()).join('')}</div>`;
@@ -113,7 +116,7 @@ function meio(fase, turno, turnoNo) {
 }
 
 const maoMinha = (ids, erguida) => ids.map((id, h) =>
-  `<div class="card playable${h === erguida ? ' selected' : ''}" style="--a:${anguloDoLeque(h, ids.length)}deg;--z:${h}">`
+  `<div class="card playable${h === erguida ? ' selected' : ''}${['', '', ' brilho-acao', ' brilho-acao', ' brilho-efeito', ''][h] ?? ''}" style="--a:${anguloDoLeque(h, ids.length)}deg;--z:${h}">`
   + `<img src="${ART(id)}" alt="" draggable="false"></div>`).join('');
 const maoDele = (n) => Array.from({ length: n }, (_, i) =>
   `<div class="card" style="--a:${-anguloDoLeque(i, n, LEQUE_DELE)}deg"><div class="back"></div></div>`).join('');
@@ -127,7 +130,7 @@ function trocar(html, de, para) {
   return html.replace(de, para);
 }
 
-function tela({ mao = MAO6, erguida = -1, menu = false, estilo = 'grafite', ataque = false, pergunta = false } = {}) {
+function tela({ mao = MAO6, erguida = -1, menu = false, estilo = 'grafite', ataque = false, pergunta = false, cor = '', fundo = '' } = {}) {
   let corpo = marcacao;
   corpo = trocar(corpo, '<div class="rows" id="opp-field"></div>', `<div class="rows" id="opp-field">${fileiras(1, ataque)}</div>`);
   corpo = trocar(corpo, '<div class="midbar" id="mid"></div>', `<div class="midbar" id="mid">${meio(ataque ? 0x8 : 0x4, pergunta ? 1 : 0, 5)}</div>`);
@@ -179,7 +182,7 @@ addEventListener('load', () => {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><base href="web/">
 <link rel="stylesheet" href="css/ui.css"><style>${css}</style><link rel="stylesheet" href="css/estilo-campo.css"></head>
-<body class="retrato estilo-${estilo}${menu ? ' menu-aberto' : ''}${ataque ? ' em-ataque' : ''}">${corpo}${script}${seta}</body></html>`;
+<body class="retrato${fundo ? ' com-fundo' : ''} estilo-${estilo}${menu ? ' menu-aberto' : ''}${ataque ? ' em-ataque' : ''}"${cor ? ` data-cor="${cor}"` : ''}${fundo ? ` style="--fundo:url(${fundo})"` : ''}>${corpo}${script}${seta}</body></html>`;
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -201,7 +204,7 @@ ${celular('o ataque', 390, 844, tela({ estilo, ataque: true }))}
 ${celular('a pergunta', 390, 844, tela({ estilo, pergunta: true }))}
 ${celular('com a barra do navegador', 390, 700, tela({ estilo }))}
 ${celular('menu do ≡ aberto', 360, 640, tela({ estilo, menu: true }))}
-</div>`).join('')}</body></html>`;
+</div><div class="fila">${celular('com imagem de campo', 390, 780, tela({ estilo, fundo: FLORESTA }))}${CORES.map((cor) => celular(cor, 390, 780, tela({ estilo, cor }))).join('')}</div>`).join('')}</body></html>`;
 
 const saida = path.join(raiz, 'bancada-retrato.html');
 fs.writeFileSync(saida, pagina);

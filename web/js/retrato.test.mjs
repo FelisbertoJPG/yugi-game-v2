@@ -167,7 +167,8 @@ t('toda pilha tem quem a desenhe, e a mesa dele é a minha ao contrário', () =>
 });
 
 t('as duas zonas de CAMPO ficam na faixa do meio, e o PC não perde a dele', () => {
-  const r = fatia('function render()');
+  assert.match(fatia('function render()'), /if \(retrato\) \{\s*desenharMeio\(\);/);
+  const r = fatia('function desenharMeio()');
   assert.match(r, /\$\('mid'\)\.replaceChildren\(meu, fasesEmPe\(\), dele\)/);
   assert.match(r, /const meu = zonaDeCampo\(0, true\)/);
   assert.match(r, /const dele = zonaDeCampo\(1, false\)/);

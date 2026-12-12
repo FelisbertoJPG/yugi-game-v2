@@ -10,11 +10,13 @@
  *   • regra da roupa valendo no PC, que não foi redesenhado;
  *   • fonte que não viajou: o navegador troca por outra e ninguém avisa;
  *   • letra da mesma cor do fundo, que só aparece na roupa que se olhou menos;
- *   • o fundo do tabuleiro do adversário (a Floresta, o Yami) sumindo.
+ *   • a cor de um duelista que esquece uma variável e herda a de outra mesa; 
+ *   • a imagem de campo do adversário (a Floresta) sumindo, ou tingida pela cor.
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ESTILOS, ESTILO_PADRAO, normalizarEstilo, estiloGuardado, vestir } from './estilocampo.js';
+import { CORES } from './corcampo.js';
 
 let pass = 0, fail = 0;
 const t = (nome, fn) => {
@@ -91,21 +93,50 @@ t('as fontes viajam com o jogo, com a licença, e toda letra usada foi declarada
 });
 
 // ---------------------------------------------------------------- dá para ler?
-const variaveis = (id) => Object.fromEntries([...CSS.match(new RegExp(`body\\.retrato\\.estilo-${id} \\{([^}]*)\\}`))[1]
-  .matchAll(/--([a-z0-9]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]));
+const pega = (corpoCss) => Object.fromEntries([...corpoCss.matchAll(/--([a-z0-9]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]));
+/** As variáveis de uma roupa, com as da cor do duelista por cima. */
+const variaveis = (id, cor) => ({
+  ...pega(CSS.match(new RegExp(`body\\.retrato\\.estilo-${id} \\{([^}]*)\\}`))[1]),
+  ...(cor ? pega(CSS.match(new RegExp(`estilo-${id}\\[data-cor="${cor}"\\] \\{([^}]*)\\}`))?.[1] ?? assert.fail(`${id} não tem a cor ${cor}`)) : {}),
+});
 const luz = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   .map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4))
   .reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-t('o texto das janelas se lê em toda roupa (contraste 4,5 ou mais)', () => {
-  for (const id of ids) {
-    const v = variaveis(id);
-    for (const letra of ['ink', 'dim', 'gold']) for (const fundo of ['panel', 'panel2']) {
+/** [letra, fundo, mínimo]: 4,5 para texto corrido, 3 para letra grande. */
+const PARES = {
+  grafite: [['ink', 'panel', 4.5], ['ink', 'panel2', 4.5], ['dim', 'panel', 4.5], ['dim', 'panel2', 4.5], ['dim', 'bg', 4.5],
+    ['ink', 'centro', 4.5], ['red', 'placa', 3], ['bg', 'ink', 4.5]],
+  caixa: [['ink', 'panel', 4.5], ['dim', 'panel', 4.5], ['gold', 'panel', 4.5], ['letra', 'mar', 3], ['ink', 'sol', 4.5],
+    ['meuletra', 'cartao', 3], ['dele', 'cartao', 3]],
+};
+t('tudo se lê em toda roupa, na cor de todo duelista', () => {
+  for (const id of ids) for (const cor of [null, ...CORES]) {
+    const v = variaveis(id, cor);
+    for (const [letra, fundo, minimo] of PARES[id]) {
       const c = contraste(v[letra], v[fundo]);
-      assert.ok(c >= 4.5, `${id}: --${letra} sobre --${fundo} dá ${c.toFixed(1)}`);
+      assert.ok(c >= minimo, `${id}/${cor ?? 'sem cor'}: --${letra} sobre --${fundo} dá ${c.toFixed(1)} (mínimo ${minimo})`);
     }
   }
   assert.ok(contraste('#e8c46a', '#f6f2e9') < 4.5, 'CONTROLE: o dourado antigo no cartão claro tem de reprovar');
+});
+
+t('a cor do duelista troca a mesa e os dois lados, e só variáveis', () => {
+  for (const id of ids) {
+    const mesas = new Set();
+    for (const cor of CORES) {
+      const bloco = CSS.match(new RegExp(`estilo-${id}\\[data-cor="${cor}"\\] \\{([^}]*)\\}`))[1];
+      for (const d of bloco.split(';').map((x) => x.trim()).filter(Boolean)) assert.match(d, /^--[a-z0-9]+:/, `${id}/${cor}: ${d}`);
+      const proprias = pega(bloco);
+      for (const v of id === 'grafite' ? ['mesa', 'centro', 'placa', 'ink', 'red'] : ['mar', 'ret', 'som', 'meu', 'dele', 'meuletra']) {
+        assert.ok(proprias[v], `${id}/${cor} esqueceu --${v}: sobraria a cor de outra mesa`);
+      }
+      mesas.add(proprias.mesa ?? proprias.mar);
+    }
+    assert.equal(mesas.size, CORES.length, `${id}: dois elementos com a mesma mesa`);
+  }
+  const usadas = new Set([...CSS.matchAll(/\[data-cor="([a-z]+)"\]/g)].map((m) => m[1]));
+  assert.deepEqual([...usadas].sort(), [...CORES].sort());
 });
 
 t('a carta virada tem a cor dela (nada de filtro no verso)', () => {
@@ -115,9 +146,18 @@ t('a carta virada tem a cor dela (nada de filtro no verso)', () => {
   }
 });
 
-t('o fundo do tabuleiro do adversário continua entrando, por baixo da roupa', () => {
-  for (const id of ids) assert.match(CSS, new RegExp(`estilo-${id} \\.arena \\{[^}]*var\\(--fundo, none\\) !important`), id);
-  assert.match(DUELO, /setProperty\('--fundo', `url\(\$\{activeBoard\.background\}\)`\)/);
+t('quem tem imagem de campo fica com ela; a cor é só de quem não tem', () => {
+  // *"mantém o fundo de campo, ficou muito maneiro... aplica só pros que não têm um
+  // campo definido de fundo"*
+  for (const id of ids) {
+    const arena = CSS.match(new RegExp(`estilo-${id}\\.com-fundo \\.arena \\{([^}]*)\\}`))?.[1];
+    assert.ok(arena, `${id} não mostra a imagem`);
+    assert.match(arena, /background-image:[^;]*var\(--fundo\) !important/, id);
+    assert.match(arena, /background-size:[^;]*cover !important/, id);
+  }
+  const i = DUELO.indexOf("if (activeBoard?.background) {\n  document.body.style.setProperty('--fundo'");
+  assert.ok(i > DUELO.indexOf('await loadActiveBoard();'));
+  assert.match(DUELO.slice(i, i + 320), /\} else if \(advNpc\) \{\s*const cor = corDoCampo/, 'a cor tingiria quem tem imagem');
 });
 
 t('o menu do ≡ oferece todos, e a roupa entra antes do primeiro await', () => {

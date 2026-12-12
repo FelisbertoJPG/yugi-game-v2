@@ -176,6 +176,7 @@ bancada-loja.html
 bancada-trilha.html
 bancada-retrato.html
 plano-visual.html
+brilhos.html
 
 # `modelos-teste/` — pacotes de personagem BAIXADOS para experimentar na
 # Bancada de Modelos (`web/modelos.html`). Fica fora do git por dois motivos, e

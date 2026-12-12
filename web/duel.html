@@ -155,8 +155,35 @@
 
   .card { width: 54px; aspect-ratio: 59/86; border: 1px solid var(--line); background: #0c141d; position: relative; border-radius: 2px; }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .card.playable { outline: 2px solid var(--green); outline-offset: -2px; cursor: pointer; }
-  .card.playable:hover { outline-color: var(--gold); }
+  .card.playable { cursor: pointer; }
+
+  /* OS BRILHOS (pedido do dono, 12/12/2026): DOURADO quando a carta tem efeito
+     para ativar, VERDE quando dá para agir com ela (invocar, baixar, virar, mudar
+     de posição). Valem na mão, no campo, no Cemitério e nas banidas. Com as duas
+     coisas, o efeito manda: é ele que se perde se ninguém avisar.
+     O halo é FIXO e o que pulsa é só a opacidade dele: animar a sombra repintaria
+     a mesa inteira a cada quadro, e no celular isso é bateria. */
+  .brilho-efeito { --brilho: #ffc21f; --brilho-claro: #fff0b3; }
+  .brilho-acao { --brilho: #1fe07f; --brilho-claro: #c4ffe0; }
+  .brilho-efeito::before, .brilho-acao::before {
+    content: ""; position: absolute; inset: -2px; z-index: 3; pointer-events: none;
+    border: 2px solid var(--brilho-claro); border-radius: 5px;
+    box-shadow: 0 0 5px 2px var(--brilho), 0 0 17px 5px var(--brilho), inset 0 0 9px var(--brilho);
+    animation: brilho 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes brilho { from { opacity: .5; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .brilho-efeito::before, .brilho-acao::before { animation: none; }
+  }
+
+  /* A carta no dedo. `touch-action`: sem isto o navegador tomaria o gesto para
+     rolar a página e o arrasto morreria no primeiro centímetro. */
+  .card.draggable, .zone.attacker { touch-action: none; }
+  #no-dedo {
+    position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; border-radius: 5px; overflow: hidden;
+    box-shadow: 0 16px 34px #000c, 0 0 0 2px #fff; will-change: transform;
+  }
+  #no-dedo img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .card.selected { outline: 3px solid var(--gold); outline-offset: -2px; }
   /* Verso da carta — uma definição só, usada pela zona virada, pela mão do
      oponente e pelo fantasma da animação (#fx .ghost). A arte mora em web/
@@ -196,8 +223,7 @@
   .phase-acts button { font-size: 11px; padding: 4px 8px; white-space: nowrap; width: 100%; }
 
   /* ---------- zona interativa (mudar posição / ativar em campo) ---------- */
-  .zone.actionable { outline: 2px solid var(--green); outline-offset: -2px; cursor: pointer; }
-  .zone.actionable:hover { outline-color: var(--gold); }
+  .zone.actionable { cursor: pointer; }
 
   /* ---------- ataque ---------- */
   .zone.attacker { outline: 2px solid var(--red); outline-offset: -2px; cursor: grab; }
@@ -633,7 +659,6 @@
   /* A pilha (Cemitério, banidas) com efeito ATIVÁVEL dali — o Stardust Synchron
      no Cemitério. Vem DEPOIS de `.comarte` de propósito: as duas regras têm a
      mesma especificidade e a borda marrom da pilha com arte venceria a dourada. */
-  .pilezone.ativavel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 10px #e8b84a99; }
   .gv-cel { display: flex; flex-direction: column; gap: 3px; }
   .gv-cel .thumb.ativavel { outline: 2px solid var(--gold); outline-offset: -2px; }
   .gv-ativar { font-size: 10px; padding: 2px 4px; }
@@ -1080,6 +1105,7 @@
   body.retrato .pilezone::after {
     content: attr(data-nome) " " attr(data-n); position: absolute; left: 50%; bottom: -7px;
     transform: translateX(-50%); white-space: nowrap; font-size: 13px; line-height: 1; padding: 2px 4px;
+    z-index: 4;   /* acima do brilho, que a tingiria */
   }
   /* O vão cresce quando a pilha encolhe: a etiqueta tem largura de letra, não de
      carta, e numa tela baixa uma encostaria na outra. */
@@ -1467,6 +1493,9 @@ import { getActiveBoard, allZoneIds, CARD_ASPECT, defaultLayout } from './js/boa
 // O duelo EM PÉ no celular: a pergunta "estou em pé?", o leque da mão e as pilhas.
 import { CONSULTA_RETRATO, anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase } from './js/retrato.js';
 import { ESTILOS, estiloGuardado, vestir } from './js/estilocampo.js';
+import { corDoCampo } from './js/corcampo.js';
+// Arrastar a carta com o DEDO até a zona (o arrasto do navegador só vale no mouse).
+import { ligarArrasto, alvoSobACarta } from './js/arrastar.js';
 import { listProjectBoards } from './js/projectboards.js';
 import { requireLogin, contaAtual } from './js/auth.js';
 // Direto do `supabase.js`, como `builder.js` e `listas.html`: o `auth.js` não
@@ -1885,8 +1914,6 @@ async function loadActiveBoard() {
       arena.style.backgroundImage = `url(${activeBoard.background})`;
       arena.style.backgroundSize = 'cover';
       arena.style.backgroundPosition = 'center';
-      // Em pé o fundo entra por BAIXO do estilo do campo (css/estilo-campo.css).
-      arena.style.setProperty('--fundo', `url(${activeBoard.background})`);
     }
     updateBoardScale();
     positionHandRows();
@@ -4394,7 +4421,8 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     z.classList.add('attacker');
     z.insertAdjacentHTML('beforeend', '<span class="sword" title="pode atacar">⚔️</span>');
     if (atacando && atacando.seq === atk.seq) z.classList.add('attacking');
-    z.draggable = true;
+    z.draggable = !NO_DEDO.matches;
+    const arrastou = arrastarAtacante(z, cell, atk);
     z.addEventListener('dragstart', (e) => {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(cell.code));
@@ -4405,6 +4433,8 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     });
     z.addEventListener('dragend', () => { atacando = null; render(); });
     z.onclick = () => {
+      const a = arrastou();
+      if (segurouZona() || a) return;
       // NÃO marcar `atacando` aqui: ele existe só para o arrasto. Deixá-lo
       // pendurado fazia toda zona do oponente virar alvo de drop para sempre, e
       // soltar uma carta da mão ali respondia "atacar" a uma pergunta de zona —
@@ -4426,9 +4456,7 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     z.classList.add('target');
     z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('over'); });
     z.addEventListener('dragleave', () => z.classList.remove('over'));
-    z.addEventListener('drop', (e) => {
-      e.preventDefault();
-      z.classList.remove('over');
+    const atacarEste = () => {
       const a = atacando;
       atacando = null;
       if (!a) return;
@@ -4436,7 +4464,9 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
       pendingTarget = cell ? { loc: atk.loc, seq: atk.seq } : null;
       declarante = `0:4:${a.seq}`;
       act('attack', a.index, `atacar com ${nameOf(a.code)}`);
-    });
+    };
+    z.aoSoltar = atacarEste;   // o arrasto do dedo
+    z.addEventListener('drop', (e) => { e.preventDefault(); z.classList.remove('over'); atacarEste(); });
   }
 
   // Durante uma seleção, a zona vira candidata clicável — e nada mais.
@@ -4501,7 +4531,7 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     // ninguém descobre sem alguém contar.
     const virada = estaVirada(cell.pos);
     const podeVer = !!cell.code;   // a virada do OPONENTE chega com code 0
-    if (opts.length) z.classList.add('actionable');
+    if (opts.length) z.classList.add('actionable', ativaveis.length ? 'brilho-efeito' : 'brilho-acao');
     // NUNCA por cima do clique de ATACAR. Na Battle Phase `acoesDeCampo` volta
     // vazio (ela só olha `idle`), então `opts` está vazio e só o "Detalhes"
     // chegaria aqui — e roubaria a declaração de ataque do monstro, que é a
@@ -4542,6 +4572,7 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
       if (sobreMonstro) z.title = `tributar ${nameOf(cell.code)} para invocar`;
       const escolher = () => dropOn(drop.type, drop.index, sobreMonstro ? drop.index : null);
       z.onclick = escolher;
+      z.aoSoltar = escolher;   // o arrasto do dedo
       z.addEventListener('dragover', (e) => { e.preventDefault(); z.classList.add('over'); });
       z.addEventListener('dragleave', () => z.classList.remove('over'));
       z.addEventListener('drop', (e) => {
@@ -4746,6 +4777,18 @@ function fasesEmPe() {
 }
 
 /**
+ * A faixa do meio EM PÉ: o MEU Campo à esquerda, a fase com o botão, o Campo DELE
+ * à direita — cada um do lado em que fica o resto da mesa daquele jogador.
+ */
+function desenharMeio() {
+  const meu = zonaDeCampo(0, true);
+  meu.classList.add('campo-meu');
+  const dele = zonaDeCampo(1, false);
+  dele.classList.add('campo-dele');
+  $('mid').replaceChildren(meu, fasesEmPe(), dele);
+}
+
+/**
  * Quem está brigando, para o CSS em pé apagar o resto da mesa. Chamada por todo
  * caminho que muda o ataque OU redesenha as zonas: elas nascem de novo a cada
  * `render()`, e a marca iria embora com a velha.
@@ -4863,6 +4906,82 @@ function dropTargets(h) {
   };
 }
 
+/** Quem toca com o dedo: nele o arrasto é o nosso, e não o do navegador. */
+const NO_DEDO = matchMedia('(pointer: coarse)');
+
+/**
+ * O miolo do arrasto do dedo, o mesmo para a carta da mão e para o atacante: a
+ * carta segue o dedo um pouco ACIMA dele (senão ele a cobre), e a zona acesa é a
+ * que está embaixo da CARTA, não do dedo. As zonas que valem são as que o
+ * `zoneEl` marcou com `aoSoltar` — a regra é uma só, com o mouse e com o dedo.
+ */
+function arrastoDoDedo(el, code, { pegar, fim }) {
+  let naMao = null, medida = null, alvo = null;
+  const centro = (x, y) => [x, y - medida.alto * .34];
+  const mirar = (x, y) => {
+    const zonas = [...document.querySelectorAll('.zone')].filter((z) => z.aoSoltar)
+      .map((z) => ({ z, rect: z.getBoundingClientRect() }));
+    const novo = alvoSobACarta(zonas, ...centro(x, y))?.z ?? null;
+    if (novo === alvo) return;
+    alvo?.classList.remove('over');
+    novo?.classList.add('over');
+    alvo = novo;
+  };
+  return ligarArrasto(el, {
+    caixa: $('hand-you'),
+    aoPegar() {
+      if (busy || ended || !pegar()) return false;
+      const larg = Math.max(64, el.offsetWidth * 1.08);
+      medida = { larg, alto: larg * 86 / 59 };
+      naMao = Object.assign(document.createElement('div'), { id: 'no-dedo' });
+      naMao.innerHTML = `<img src="${ART(code)}" alt="">`;
+      naMao.style.width = `${medida.larg}px`;
+      naMao.style.height = `${medida.alto}px`;
+      document.body.append(naMao);
+      navigator.vibrate?.(12);
+      return true;
+    },
+    aoMover(x, y) {
+      const [cx, cy] = centro(x, y);
+      naMao.style.transform = `translate(${cx - medida.larg / 2}px, ${cy - medida.alto / 2}px)`;
+      mirar(x, y);
+    },
+    aoSoltar(x, y) {
+      mirar(x, y);
+      alvo?.aoSoltar();
+    },
+    aoFim() {
+      naMao?.remove();
+      alvo?.classList.remove('over');
+      naMao = alvo = null;
+      fim();
+    },
+  });
+}
+
+/** A carta da MÃO no dedo: acende as zonas dela; soltar numa abre o menu ali. */
+const arrastarDaMao = (el, h, code) => arrastoDoDedo(el, code, {
+  pegar() {
+    // A mão pode ter mudado desde que esta carta foi desenhada.
+    if (hand[0][h] !== code || !actionsFor(h).length) return false;
+    fecharMenuCarta();
+    startDrag(h, el);
+    return true;
+  },
+  fim: endDrag,
+});
+
+/** O meu monstro no dedo, na Battle Phase: soltar em cima do alvo declara o ataque. */
+const arrastarAtacante = (el, cell, atk) => arrastoDoDedo(el, cell.code, {
+  pegar() {
+    if (question?.kind !== 'battle' || question.player !== 0) return false;
+    atacando = { index: atk.act.index, seq: atk.seq, code: cell.code, direct: atk.act.canDirect };
+    $('opp-field').replaceChildren(fieldRows(1, false));
+    return true;
+  },
+  fim() { atacando = null; render(); },
+});
+
 function startDrag(h, el) {
   dragging = { h, code: hand[0][h], kind: cardKind(hand[0][h]) };
   el.classList.add('dragging');
@@ -4872,7 +4991,10 @@ function startDrag(h, el) {
   // Só o campo precisa ser redesenhado (para acender as zonas válidas), e ainda
   // assim num setTimeout, já com o arrasto iniciado.
   setTimeout(() => {
-    if (dragging) $('you-field').replaceChildren(fieldRows(0, true));
+    if (!dragging) return;
+    $('you-field').replaceChildren(fieldRows(0, true));
+    // Em pé a minha zona de CAMPO mora na faixa do meio, e não na minha mesa.
+    if (retrato) desenharMeio();
   }, 0);
 }
 
@@ -5206,13 +5328,7 @@ function render() {
   // que é onde o Tag Force os põe e onde eles não dependem de para onde o
   // editor de campo arrastou esta caixa.
   if (retrato) {
-    // EM PÉ: o MEU Campo à esquerda, as seis fases e o turno, o Campo DELE à
-    // direita — cada um do lado em que fica o resto da mesa daquele jogador.
-    const meu = zonaDeCampo(0, true);
-    meu.classList.add('campo-meu');
-    const dele = zonaDeCampo(1, false);
-    dele.classList.add('campo-dele');
-    $('mid').replaceChildren(meu, fasesEmPe(), dele);
+    desenharMeio();
   } else {
     const midPhases = document.createElement('div');
     midPhases.className = 'mid-phases';
@@ -5267,12 +5383,16 @@ segurar: ver detalhes" alt="" draggable="false">`;
     c.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(code); };
     espiar(c, code);
 
-    if (actionsFor(h).length) {
-      c.classList.add('playable', 'draggable');
-      c.onclick = () => { if (segurou()) return; toggleSelect(h); };
+    const acoes = actionsFor(h);
+    if (acoes.length) {
+      c.classList.add('playable', 'draggable', acoes.some((a) => a.action === 'activate') ? 'brilho-efeito' : 'brilho-acao');
+      const arrastou = arrastarDaMao(c, h, code);
+      c.onclick = () => { const a = arrastou(); if (segurou() || a) return; toggleSelect(h); };
       // Arrastar é o caminho novo; o clique continua funcionando para quem
       // preferir a barra de ações.
-      c.draggable = true;
+      // Só no mouse: no Android o toque longo começaria o arrasto do NAVEGADOR,
+      // que tomaria o gesto do nosso.
+      c.draggable = !NO_DEDO.matches;
       c.addEventListener('dragstart', (e) => {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(code));  // exigido pelo Firefox
@@ -5431,7 +5551,7 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis 
   const d = document.createElement('div');
   const temArte = !!topo;
   d.className = 'pilezone' + (total ? ' has' : '') + (temArte ? ' comarte' : '')
-              + (ativaveis ? ' ativavel' : '');
+              + (ativaveis ? ' ativavel brilho-efeito' : '');
   d.dataset.anchor = `${player}:${zona}`;
   if (temArte) {
     const face = topo.virada
@@ -5483,7 +5603,7 @@ function gradeDaPilha(codigos, player, local) {
     if (!linhas.length) return t;
     const cel = document.createElement('div');
     cel.className = 'gv-cel';
-    t.classList.add('ativavel');
+    t.classList.add('ativavel', 'brilho-efeito');
     cel.append(t);
     for (const l of linhas) {
       const b = document.createElement('button');
@@ -5592,8 +5712,7 @@ function extraEl(player, isYou) {
     d.onclick = () => openExtra(player);
   }
   if (disponiveis.length) {
-    d.classList.add('has');
-    d.style.borderColor = 'var(--gold)';
+    d.classList.add('has', 'brilho-acao');
     d.onclick = () => {
       extraPicker = (extraPicker ? null : { acts: disponiveis });
       render(); renderSelection();
@@ -6070,6 +6189,21 @@ if (advNpc) {
 }
 
 await loadActiveBoard();   // antes do 1º render, senão pisca do padrão pro customizado
+// O campo EM PÉ. Quem tem IMAGEM de campo (o Weevil na Floresta) fica com ela,
+// por baixo do estilo; quem não tem ganha a COR do elemento dele (Água azul, Fogo
+// vermelho…). Só com NPC: no treino e contra gente fica a cor do próprio estilo.
+if (activeBoard?.background) {
+  document.body.style.setProperty('--fundo', `url("${activeBoard.background}")`);
+  document.body.classList.add('com-fundo');
+} else if (advNpc) {
+  const cor = corDoCampo({
+    quem: advNpc.id,
+    campo: boardDoNpc ? activeBoard?.fieldSpell : null,
+    cartas: [...(advDeck ?? []), ...(advExtra ?? [])],
+    capa: advCapa,
+  }, (id) => (id ? db?.brief(id) : null));
+  if (cor) document.body.dataset.cor = cor;
+}
 // Girar o celular troca de layout na hora. Registrado só AQUI, com o arquivo
 // inteiro já executado: o `render()` lê variáveis declaradas lá embaixo, e um
 // giro durante um `await` do boot cairia nelas antes de existirem.

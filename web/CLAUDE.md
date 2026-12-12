@@ -952,7 +952,7 @@ node web/js/retrato.test.mjs # 16 testes do DUELO EM PÉ (11/12/2026): o campo n
                              # sobrevive à batalha, e só um Chrome com motor de
                              # mentira mostrou a mesa escura até o turno
                              # seguinte. Aparência: `tools/bancada-retrato.mjs`
-node web/js/estilocampo.test.mjs # 9 testes do ESTILO DO CAMPO (12/12/2026), as
+node web/js/estilocampo.test.mjs # 10 testes do ESTILO DO CAMPO (12/12/2026), as
                              # roupas do duelo em pé que se trocam no ≡. Erra
                              # CALADO: duas roupas ao mesmo tempo; estilo na
                              # lista sem bloco no CSS (o botão acende e a mesa
@@ -960,6 +960,24 @@ node web/js/estilocampo.test.mjs # 9 testes do ESTILO DO CAMPO (12/12/2026), as
                              # viajou; letra da cor do fundo (o contraste é
                              # CALCULADO, com o dourado antigo de CONTROLE); e
                              # filtro no verso da carta, que a deixava cinza
+node web/js/corcampo.test.mjs # 6 testes da COR DO CAMPO de cada duelista, no
+                             # duelo em pé (12/12/2026): Água azul, Fogo
+                             # vermelho. A regra roda contra os DECKS de verdade
+                             # (`decks/npc/*.ydk`): vale a magia de campo do
+                             # tabuleiro dele (o Weevil é Floresta, e não a Terra
+                             # dos insetos), depois o atributo que domina o deck,
+                             # depois a cara do duelista e a capa. Quem tem
+                             # IMAGEM de campo fica com a imagem, sem cor
+node web/js/arrastar.test.mjs # 13 testes de ARRASTAR A CARTA COM O DEDO e dos
+                             # BRILHOS (12/12/2026). O arrasto do navegador
+                             # (`draggable`) não existe no toque. Erra CALADO: a
+                             # carta COLADA no dedo quando o sistema toma o
+                             # gesto; a tremida de um toque virando arrasto; o
+                             # navegador rolando a página; e a janela de detalhes
+                             # que abria ao segurar e FECHAVA ao levantar o dedo
+                             # (o clique de soltar caía nela). Cobra também o
+                             # dourado de EFEITO e o verde de AÇÃO nos quatro
+                             # lugares: mão, campo, Cemitério e banidas
 node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no
@@ -1652,9 +1670,19 @@ um módulo por assunto em `web/js/`.
 > (o padrão) ou **caixa de cartas**. Cada roupa redefine as variáveis do tema
 > (`--panel`, `--ink`, `--gold`…), e é isso que veste as janelas que abrem no
 > meio do duelo sem reescrevê-las. É preferência, guardada no navegador. Roupa
-> nova é uma linha em `ESTILOS` e um bloco no CSS; o teste cobra as peças. As
+> nova é uma linha em `ESTILOS` e um bloco no CSS; o teste cobra as peças. A COR
+> DO DUELISTA (`corcampo.js`) entra por cima, só com variáveis, sob
+> `[data-cor]`; quem tem imagem de campo fica com ela (`.com-fundo`). As
 > fontes são livres (OFL, em `web/fontes/`) e viajam com o jogo. O PC ainda não
 > tem estilo.
+>
+> **JOGAR COM O DEDO** (`arrastar.js`, 12/12/2026). Encostar e arrastar pega a
+> carta na hora; encostar e ficar parado abre os detalhes; tocar abre o menu. A
+> carta vai um pouco ACIMA do dedo, e quem acende é a zona embaixo da CARTA. As
+> zonas que valem são as que o `zoneEl` marcou com `aoSoltar`, a mesma regra do
+> mouse: alvo novo de arrasto marca os dois. Arrastar o monstro até o alvo, na
+> Battle Phase, declara o ataque. Os BRILHOS são duas classes: `brilho-efeito`
+> (dourado, tem efeito para ativar) e `brilho-acao` (verde, dá para agir).
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

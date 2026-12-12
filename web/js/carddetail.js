@@ -136,6 +136,17 @@ function build() {
     </div>
     <div class="foot"><button>fechar</button></div>`;
   dlg.querySelector('.foot button').onclick = () => dlg.close();
+  // O toque que ABRIU a janela não pode fechá-la: quem segura uma carta no celular
+  // ainda está com o dedo na tela quando ela aparece, e ao levantá-lo o navegador
+  // manda o clique para o que está embaixo, que agora é a janela. Só vale o clique
+  // que também COMEÇOU nela. O do teclado não tem ponteiro (`detail` 0) e passa.
+  let comecouAqui = false;
+  dlg.addEventListener('pointerdown', () => { comecouAqui = true; }, true);
+  dlg.addEventListener('click', (e) => {
+    const vale = comecouAqui || e.detail === 0;
+    comecouAqui = false;
+    if (!vale) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   // clicar fora fecha
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   document.body.append(dlg);

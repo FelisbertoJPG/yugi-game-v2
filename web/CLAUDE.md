@@ -981,6 +981,16 @@ node web/js/arrastar.test.mjs # 14 testes de ARRASTAR A CARTA COM O DEDO e dos
                              # ONDA do dourado: a duração no script e no CSS (se
                              # divergem, a onda dá tranco a cada jogada), e as
                              # caixas com `overflow: hidden`, que a recortariam
+node web/js/musicaduelo.test.mjs # 9 testes de QUAL MÚSICA COMBINA COM O
+                             # DUELO (12/12/2026): genérica, perdendo ou
+                             # ganhando, decidida no começo de cada turno. AINDA
+                             # NÃO está ligada no duel.html: as faixas escolhidas
+                             # são da trilha oficial do Tag Force, e este
+                             # repositório e o site são PÚBLICOS — nunca as
+                             # commite. Erra CALADO: somar os ataques toca
+                             # "perdendo" com a defesa segurando, e a carta
+                             # virada do adversário não pode ser entregue pela
+                             # música (conta como a aposta do NPC, lida do C#)
 node web/js/telacheia.test.mjs # 13 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no

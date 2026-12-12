@@ -1,0 +1,20 @@
+As músicas do jogo, iguais para todo mundo. O nome do arquivo diz quando toca:
+
+  main.mp3       em todas as telas, fora do duelo
+  normal.mp3     toca na maior parte do duelo
+  perdendo.mp3   quando o campo do adversário pode vencer
+  ganhando.mp3   quando o seu campo pode vencer
+
+Faltando perdendo ou ganhando, toca a normal. Não precisa cortar a faixa para o
+loop: o jogo acha sozinho o trecho que se repete (web/js/musicapropria.js).
+
+Esta pasta vai para o site e para o repositório, que são PÚBLICOS. Só entra música
+de uso livre (CC0, ou CC-BY com o crédito aqui embaixo). Trilha de outro jogo não
+entra: quem quiser ouvir a dela escolhe o arquivo no botão "som e música".
+
+De onde vieram (nome, autor, licença, endereço):
+
+  main.mp3       -
+  normal.mp3     -
+  perdendo.mp3   -
+  ganhando.mp3   -

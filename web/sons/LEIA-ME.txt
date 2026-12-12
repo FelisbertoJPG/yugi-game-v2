@@ -5,5 +5,4 @@ público (CC0), que não pede crédito. De onde vieram:
   37 hits/punches, Battle sound effects, Magic Spell SFX e Various Paper
   Sound Effects - opengameart.org
 
-Nada aqui vem de outro jogo. As músicas NÃO moram aqui: cada pessoa escolhe as
-dela no próprio aparelho (web/js/musicapropria.js).
+Nada aqui vem de outro jogo. As músicas moram em web/musicas/.

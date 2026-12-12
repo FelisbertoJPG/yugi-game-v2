@@ -1,11 +1,11 @@
 /**
- * A JANELA DE SOM do duelo: ligar e desligar os efeitos e a música, os volumes, e
- * as três músicas de quem joga (`musicapropria.js`).
+ * A JANELA DE SOM, no duelo e na home: ligar e desligar os efeitos e a música, os volumes, e
+ * trocar as músicas do jogo pelas de quem joga (`musicapropria.js`).
  */
 import { preferencias, mudarPreferencias, tocar, musica } from './sons.js';
-import { TEMAS, faixasGuardadas, guardarFaixa, tirarFaixa } from './musicapropria.js';
+import { TEMAS, faixasGuardadas, guardarFaixa, tirarFaixa, temDoJogo } from './musicapropria.js';
 
-const QUANDO = { normal: 'toca na maior parte do duelo', perdendo: 'quando o campo do adversário pode te vencer', ganhando: 'quando o teu campo pode vencer' };
+const QUANDO = { main: 'em todas as telas, fora do duelo', normal: 'toca na maior parte do duelo', perdendo: 'quando o campo do adversário pode te vencer', ganhando: 'quando o teu campo pode vencer' };
 
 let janela = null;
 export function abrirPainelDoSom() {
@@ -22,7 +22,7 @@ function montar() {
     <div class="som-linha"><button data-liga="sons"></button><label>volume <input type="range" data-vol="volSons" min="0" max="1" step=".01" aria-label="volume dos sons"></label></div>
     <div class="som-linha"><button data-liga="musica"></button><label>volume <input type="range" data-vol="volMusica" min="0" max="1" step=".01" aria-label="volume da música"></label></div>
     <h3>As tuas músicas</h3>
-    <p>Escolha um arquivo de música para cada situação. Eles ficam só neste aparelho.</p>
+    <p>Para ouvir uma música sua, escolha o arquivo. Ele fica só neste aparelho.</p>
     <div class="som-faixas">${Object.entries(TEMAS).map(([t, n]) => `<div class="som-faixa"><div><b>${n}</b><small>${QUANDO[t]}</small><span data-nome="${t}"></span></div>
       <label class="som-arq">escolher<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" data-tema="${t}"></label><button data-tira="${t}" aria-label="tirar a música ${n}">tirar</button></div>`).join('')}</div>
     <p class="som-aviso" role="status"></p>
@@ -65,7 +65,8 @@ async function pintar() {
   for (const k of ['volSons', 'volMusica']) janela.querySelector(`[data-vol="${k}"]`).value = p[k];
   const nomes = await faixasGuardadas();
   for (const t of Object.keys(TEMAS)) {
-    janela.querySelector(`[data-nome="${t}"]`).textContent = nomes[t] ?? (t === 'normal' ? 'nenhuma' : nomes.normal ? 'nenhuma, toca a genérica' : 'nenhuma');
     janela.querySelector(`[data-tira="${t}"]`).disabled = !nomes[t];
+    const generica = t !== 'main' && t !== 'normal' && (nomes.normal || await temDoJogo('normal'));
+    janela.querySelector(`[data-nome="${t}"]`).textContent = nomes[t] ?? (await temDoJogo(t) ? 'a do jogo' : generica ? 'nenhuma, toca a genérica' : 'nenhuma');
   }
 }

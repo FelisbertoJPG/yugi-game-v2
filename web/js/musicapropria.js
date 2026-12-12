@@ -1,8 +1,11 @@
 /**
- * AS MÚSICAS DE QUEM JOGA — três arquivos, um por situação do duelo (12/12/2026).
+ * AS MÚSICAS DO JOGO — uma por situação do duelo, e a `main`, que é a das outras
+ * telas (`musicadastelas.js`) (12/12/2026). Vêm de dois lugares:
  *
- * Eles ficam SÓ neste aparelho (IndexedDB): nada é enviado, e o repositório e o
- * site não carregam música nenhuma.
+ *   as do JOGO      `web/musicas/<tema>.mp3`, iguais para todo mundo. O repositório
+ *                   e o site são públicos: ali só entra música de uso livre.
+ *   as de QUEM JOGA os arquivos que a pessoa escolhe. Ficam SÓ neste aparelho
+ *                   (IndexedDB), nada é enviado, e vencem as do jogo.
  *
  * Trilha de jogo costuma vir gravada assim: o trecho toca duas vezes e some no fim.
  * Repetir o arquivo inteiro daria um silêncio a cada volta, então ao escolher a
@@ -10,7 +13,7 @@
  */
 import { contexto } from './sons.js';
 
-export const TEMAS = { normal: 'Genérica', perdendo: 'Perdendo', ganhando: 'Ganhando' };
+export const TEMAS = { main: 'Telas', normal: 'Genérica', perdendo: 'Perdendo', ganhando: 'Ganhando' };
 
 // ------------------------------------------------------------------ o ponto de loop
 
@@ -111,7 +114,7 @@ export async function faixasGuardadas() {
   try { for (const f of await banco('readonly', (s) => s.getAll())) if (f.tema in r) r[f.tema] = f.nome; } catch { /* sem IndexedDB */ }
   return r;
 }
-export async function tirarFaixa(tema) { prontas.delete(tema); await banco('readwrite', (s) => s.delete(tema)); }
+export async function tirarFaixa(tema) { prontas.delete(`minha:${tema}`); await banco('readwrite', (s) => s.delete(tema)); }
 
 /** Guarda um arquivo escolhido pela pessoa. Lança com uma frase que se pode mostrar. */
 export async function guardarFaixa(tema, arquivo) {
@@ -122,7 +125,7 @@ export async function guardarFaixa(tema, arquivo) {
   try { som = await ctx.decodeAudioData(dados.slice(0)); } catch { throw new Error('não consegui abrir este arquivo como música'); }
   const { de, ate } = acharLoop(umCanal(som), som.sampleRate);
   await banco('readwrite', (s) => s.put({ tema, nome: arquivo.name, dados, de, ate }));
-  prontas.delete(tema);
+  prontas.delete(`minha:${tema}`);
 }
 function umCanal(som) {
   const a = som.getChannelData(0), b = som.numberOfChannels > 1 ? som.getChannelData(1) : a, x = new Float32Array(a.length);
@@ -130,18 +133,76 @@ function umCanal(som) {
   return x;
 }
 
+// ------------------------------------------------------------------ a que toca
+
+/**
+ * Onde procurar a faixa de um tema, do preferido ao último. A situação vale mais
+ * que o dono: quem só escolheu a genérica ouve a "perdendo" do jogo, e não a
+ * genérica dele na hora do aperto. Música de duelo nunca toca nas telas.
+ */
+export function ordemDasFaixas(tema, minhas) {
+  return (tema === 'normal' || tema === 'main' ? [tema] : [tema, 'normal'])
+    .flatMap((t) => [...(minhas[t] ? [{ de: 'minha', tema: t }] : []), { de: 'jogo', tema: t }]);
+}
+
 const prontas = new Map();
-/** A faixa de um tema, pronta para tocar. Tema sem faixa usa a genérica. */
+/** A faixa de um tema, pronta para tocar; `null` se não há nenhuma. */
 export async function faixaPronta(tema) {
-  const nomes = await faixasGuardadas(), qual = nomes[tema] ? tema : nomes.normal ? 'normal' : null;
-  if (!qual) return null;
-  if (!prontas.has(qual)) {
-    const g = await banco('readonly', (s) => s.get(qual)), ctx = contexto(), som = await ctx.decodeAudioData(g.dados.slice(0));
-    // Só o pedaço que toca fica na memória: uma faixa inteira são 40 MB, e o celular sente.
-    const n = Math.min(som.length, Math.ceil((g.ate + 0.1) * som.sampleRate)), curto = ctx.createBuffer(som.numberOfChannels, n, som.sampleRate);
-    for (let c = 0; c < som.numberOfChannels; c++) curto.copyToChannel(som.getChannelData(c).subarray(0, n), c);
-    while (prontas.size > 1) prontas.delete(prontas.keys().next().value);
-    prontas.set(qual, { chave: `${qual}:${g.nome}`, som: curto, de: g.de, ate: Math.min(g.ate, n / som.sampleRate) });
+  for (const { de, tema: t } of ordemDasFaixas(tema, await faixasGuardadas())) {
+    const k = `${de}:${t}`;
+    if (!prontas.has(k)) {
+      const faixa = await (de === 'minha' ? abrirMinha(t) : abrirDoJogo(t));
+      if (!faixa) continue;
+      while (prontas.size > 1) prontas.delete(prontas.keys().next().value);
+      prontas.set(k, faixa);
+    }
+    return prontas.get(k);
   }
-  return prontas.get(qual);
+  return null;
+}
+
+async function abrirMinha(tema) {
+  const g = await banco('readonly', (s) => s.get(tema));
+  return soOTrecho(`minha:${tema}:${g.nome}`, await contexto().decodeAudioData(g.dados.slice(0)), g);
+}
+
+const noJogo = new Map();   // tema → o arquivo existe? Não pergunta de novo a cada turno pelo que não existe
+async function pedirDoJogo(tema, opcoes) {
+  if (noJogo.get(tema) === false) return null;
+  const r = await fetch(`musicas/${tema}.mp3`, opcoes).catch(() => null);   // pela PÁGINA, que mora sempre em `web/`
+  if (r?.ok || r?.status === 404) noJogo.set(tema, r.ok);   // sem rede não é resposta: tenta de novo depois
+  return r?.ok ? r : null;
+}
+/** O jogo traz uma faixa para este tema? Não a baixa. */
+export async function temDoJogo(tema) {
+  if (!noJogo.has(tema)) { const c = new AbortController(); await pedirDoJogo(tema, { signal: c.signal }); c.abort(); }
+  return noJogo.get(tema) === true;
+}
+async function abrirDoJogo(tema) {
+  const r = await pedirDoJogo(tema);
+  if (!r) return null;
+  const dados = await r.arrayBuffer(), id = `${r.headers.get('etag') ?? ''}:${dados.byteLength}`;
+  let som;
+  try { som = await contexto().decodeAudioData(dados); }
+  catch { noJogo.set(tema, false); console.warn(`[som] musicas/${tema}.mp3 não abre como música`); return null; }
+  return soOTrecho(`jogo:${tema}`, som, loopDoJogo(tema, id, som));
+}
+
+/** Achar o loop pesa no celular, e a faixa do jogo é sempre a mesma: a conta fica guardada. */
+function loopDoJogo(tema, id, som) {
+  const chave = `ygo:loop:${tema}`;
+  try {
+    const g = JSON.parse(localStorage.getItem(chave));
+    if (g?.id === id && g.de >= 0 && g.ate > g.de && g.ate <= som.duration + 0.1) return g;
+  } catch { /* nada guardado, ou torto */ }
+  const { de, ate } = acharLoop(umCanal(som), som.sampleRate);
+  try { localStorage.setItem(chave, JSON.stringify({ id, de, ate })); } catch { /* refaz na próxima */ }
+  return { de, ate };
+}
+
+/** Só o pedaço que toca fica na memória: uma faixa inteira são 40 MB, e o celular sente. */
+function soOTrecho(chave, som, { de, ate }) {
+  const n = Math.min(som.length, Math.ceil((ate + 0.1) * som.sampleRate)), curto = contexto().createBuffer(som.numberOfChannels, n, som.sampleRate);
+  for (let c = 0; c < som.numberOfChannels; c++) curto.copyToChannel(som.getChannelData(c).subarray(0, n), c);
+  return { chave, som: curto, de, ate: Math.min(ate, n / som.sampleRate) };
 }

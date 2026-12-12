@@ -388,6 +388,7 @@
 <!-- A cara do jogo no celular. DEPOIS do <style>: sobrepõe regras dele. -->
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/home-celular.css">
+<link rel="stylesheet" href="css/efeitos.css">
 </head>
 <body>
 <div class="home">
@@ -473,6 +474,7 @@
       <span class="online-agora frio" id="online-agora" hidden title="jogadores vistos nos últimos 2 minutos">
         <span class="vivo"></span> <b id="online-n">—</b> online
       </span>
+      <button class="test-link" id="btn-som">som e música</button>
       <button class="test-link" id="btn-logout">sair</button>
       <button class="test-link" id="btn-test" hidden>⚙ Área de Teste</button>
     </div>
@@ -714,6 +716,7 @@ document.addEventListener('click', (e) => {
 
 // ------------------------------------------------------------- navegação
 $('eu-nome').textContent = username;
+$('btn-som').onclick = async () => (await import('./js/painelsom.js')).abrirPainelDoSom();
 $('btn-logout').onclick = async () => { await logout(); location.href = 'login.html'; };
 
 $('btn-shop').onclick = () => (location.href = 'loja.html');
@@ -1337,6 +1340,7 @@ try {
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
 <script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
 <script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
 </body>
 </html>

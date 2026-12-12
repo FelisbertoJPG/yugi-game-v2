@@ -983,14 +983,24 @@ node web/js/arrastar.test.mjs # 14 testes de ARRASTAR A CARTA COM O DEDO e dos
                              # caixas com `overflow: hidden`, que a recortariam
 node web/js/musicaduelo.test.mjs # 9 testes de QUAL MÚSICA COMBINA COM O
                              # DUELO (12/12/2026): genérica, perdendo ou
-                             # ganhando, decidida no começo de cada turno. AINDA
-                             # NÃO está ligada no duel.html: as faixas escolhidas
-                             # são da trilha oficial do Tag Force, e este
-                             # repositório e o site são PÚBLICOS — nunca as
-                             # commite. Erra CALADO: somar os ataques toca
-                             # "perdendo" com a defesa segurando, e a carta
-                             # virada do adversário não pode ser entregue pela
-                             # música (conta como a aposta do NPC, lida do C#)
+                             # ganhando, decidida no começo de cada turno. Erra
+                             # CALADO: somar os ataques toca "perdendo" com a
+                             # defesa segurando, e a carta virada do adversário
+                             # não pode ser entregue pela música (conta como a
+                             # aposta do NPC, lida do C#)
+node web/js/musicapropria.test.mjs # 10 testes de DE ONDE VEM A MÚSICA
+                             # (12/12/2026): a que a pessoa escolheu (só no
+                             # aparelho dela), depois a do JOGO
+                             # (`web/musicas/<tema>.mp3`), depois a genérica. O
+                             # repositório e o site são PÚBLICOS: ali só entra
+                             # música de uso livre, nunca a trilha do Tag Force.
+                             # Erra CALADO: faltar o arquivo é um duelo mudo, e
+                             # não pode virar um pedido 404 a cada turno. E a
+                             # `main`, a das outras telas (`musicadastelas.js`):
+                             # trocar de página cala o som, então a tela que sai
+                             # guarda o segundo e a próxima continua dali. Página
+                             # nova precisa da linha do `ligarMusicaDasTelas`, e
+                             # o teste reprova quem a esquecer
 node web/js/telacheia.test.mjs # 13 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no

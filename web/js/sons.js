@@ -1,9 +1,9 @@
 /**
  * O SOM DO DUELO — os efeitos das cartas e a música (12/12/2026).
  *
- * Os efeitos são arquivos de uso livre, em `web/sons/` (ver o LEIA-ME de lá). A
- * música é de quem joga: cada um põe as faixas dele, e elas ficam só no aparelho
- * (`musicapropria.js`).
+ * Os efeitos são arquivos de uso livre, em `web/sons/`, e as músicas do jogo, em
+ * `web/musicas/` (ver o LEIA-ME de cada pasta). Quem joga pode pôr as faixas dele,
+ * que ficam só no aparelho (`musicapropria.js`).
  *
  * O navegador só libera som depois de um toque. Até lá tudo aqui fica calado, sem
  * erro e sem fila: um efeito atrasado soaria numa jogada que já passou. Nada neste
@@ -104,6 +104,17 @@ export async function tocar(nome, { volume = 1, vario = 0.05 } = {}) {
  * A música do duelo. `toca(tema)` com o mesmo tema não recomeça nada: ela segue em
  * loop até a situação mudar (a conta é de `musicaduelo.js`).
  */
+const LUGAR = 'ygo:musica:onde';
+/** Em que segundo da faixa se está depois de `s` segundos tocando, com as voltas do loop. */
+export const lugarNaFaixa = ({ de, ate }, s) => (s < ate ? s : de + (s - de) % (ate - de));
+function lugarGuardado(faixa) {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(LUGAR));
+    if (g?.chave === faixa.chave && g.s >= 0 && g.s < faixa.ate) return g.s;
+  } catch { /* nada guardado */ }
+  return 0;
+}
+
 export const musica = {
   faixaDe: async () => null,   // quem liga o duelo diz de onde vêm as faixas
   tema: null, no: null, tocando: null,
@@ -112,19 +123,28 @@ export const musica = {
     if (!tema || !preferencias().musica || contexto()?.state !== 'running') return;
     const faixa = await this.faixaDe(tema).catch(() => null);
     if (this.tema !== tema || this.tocando === (faixa?.chave ?? null)) return;
+    const havia = !!this.no;
     this.para(0.7);
     if (!faixa) return;
     this.tocando = faixa.chave;
-    const f = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + 0.35;
+    const f = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + (havia ? 0.35 : 0.02);
+    const s = tema === 'main' ? lugarGuardado(faixa) : 0;
     f.buffer = faixa.som; f.loop = true; f.loopStart = faixa.de; f.loopEnd = faixa.ate;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.12);
-    f.connect(g).connect(saidaMusica); f.start(t);
-    this.no = { f, g };
+    f.connect(g).connect(saidaMusica); f.start(t, s);
+    this.no = { f, g, t, s, faixa, tema };
+  },
+  /** A música das telas (`main`) atravessa as páginas: a próxima continua daqui. */
+  guardaLugar() {
+    if (this.no?.tema !== 'main') return;
+    const { faixa, t, s } = this.no;
+    try { sessionStorage.setItem(LUGAR, JSON.stringify({ chave: faixa.chave, s: lugarNaFaixa(faixa, s + Math.max(0, ctx.currentTime - t)) })); } catch { /* recomeça */ }
   },
   retoma() { if (this.tema && !this.tocando) this.toca(this.tema); },
   para(segundos = 1.2) {
     this.tocando = null;
     if (!this.no) return;
+    this.guardaLugar();
     const { f, g } = this.no, t = ctx.currentTime;
     this.no = null;
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + segundos);

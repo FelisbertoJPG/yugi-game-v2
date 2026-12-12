@@ -98,7 +98,7 @@
   /* zoom escala o cenário inteiro (cartas, zonas, mãos, midbar) de uma vez —
      inclusive os widths que o JS seta inline — mantendo tudo alinhado. +25%. */
   .arena { flex: 1; zoom: 1.25; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; min-height: 0; overflow: auto; }
-  .handrow { display: flex; gap: 4px; justify-content: center; align-items: center; align-content: center; flex-wrap: wrap; min-height: 62px; overflow: hidden; }
+  .handrow { display: flex; gap: 4px; justify-content: center; align-items: center; align-content: center; flex-wrap: wrap; min-height: 62px; overflow: clip; overflow-clip-margin: 12px; }
   .handrow.opp { opacity: .8; }
 
   /* `display:flex` tem especificidade maior que o `[hidden]{display:none}` da
@@ -161,19 +161,33 @@
      para ativar, VERDE quando dá para agir com ela (invocar, baixar, virar, mudar
      de posição). Valem na mão, no campo, no Cemitério e nas banidas. Com as duas
      coisas, o efeito manda: é ele que se perde se ninguém avisar.
-     O halo é FIXO e o que pulsa é só a opacidade dele: animar a sombra repintaria
-     a mesa inteira a cada quadro, e no celular isso é bateria. */
+     O efeito CHAMA: anéis nascem na carta e se abrem (a "Onda", escolhida pelo
+     dono entre seis). A ação só respira.
+     O halo é FIXO, e o que se mexe é opacidade e escala: animar a sombra
+     repintaria a mesa inteira a cada quadro, e no celular isso é bateria. */
   .brilho-efeito { --brilho: #ffc21f; --brilho-claro: #fff0b3; }
   .brilho-acao { --brilho: #1fe07f; --brilho-claro: #c4ffe0; }
   .brilho-efeito::before, .brilho-acao::before {
     content: ""; position: absolute; inset: -2px; z-index: 3; pointer-events: none;
     border: 2px solid var(--brilho-claro); border-radius: 5px;
     box-shadow: 0 0 5px 2px var(--brilho), 0 0 17px 5px var(--brilho), inset 0 0 9px var(--brilho);
-    animation: brilho 1.1s ease-in-out infinite alternate;
   }
+  .brilho-acao::before { animation: brilho 1.1s ease-in-out infinite alternate; }
   @keyframes brilho { from { opacity: .5; } to { opacity: 1; } }
+  .brilho-efeito::before { box-shadow: 0 0 10px 2px #ffb700b5; border-color: #ffe28a; }
+  /* Os dois anéis, meio compasso um do outro. São elementos (`brilhar`, no
+     script) porque o `::after` destas caixas já tem dono: a etiqueta da pilha, o
+     anel de segurar. */
+  .onda {
+    position: absolute; inset: -2px; z-index: 3; pointer-events: none;
+    border: 2.5px solid var(--brilho); border-radius: 6px; opacity: 0;
+    animation: onda 1.7s ease-out infinite; animation-delay: var(--compasso, 0ms);
+  }
+  .onda + .onda { animation-delay: calc(var(--compasso, 0ms) - 850ms); }
+  @keyframes onda { from { transform: scale(1); opacity: .95; } to { transform: scale(1.26, 1.18); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    .brilho-efeito::before, .brilho-acao::before { animation: none; }
+    .brilho-acao::before { animation: none; }
+    .onda { display: none; }
   }
 
   /* A carta no dedo. `touch-action`: sem isto o navegador tomaria o gesto para
@@ -650,7 +664,7 @@
 
   .gv-back { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #000b; padding: 20px; }
   .gv-back.show { display: flex; }
-  .gv { background: var(--panel); border: 2px solid var(--gold); padding: 12px; width: min(680px, 96vw); max-height: 88vh; overflow: auto; }
+  .gv { background: var(--panel); border: 2px solid var(--gold); padding: 12px; width: min(680px, 96vw); max-height: 88vh; overflow: hidden auto; }
   .gv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .gv-head b { color: var(--gold); flex: 1; }
   .gv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
@@ -660,6 +674,8 @@
      no Cemitério. Vem DEPOIS de `.comarte` de propósito: as duas regras têm a
      mesma especificidade e a borda marrom da pilha com arte venceria a dourada. */
   .gv-cel { display: flex; flex-direction: column; gap: 3px; }
+  /* Estas duas caixas recortam o que sai delas, e a onda nasceria invisível. */
+  .pilezone.brilho-efeito, .thumb.brilho-efeito { overflow: visible; }
   .gv-cel .thumb.ativavel { outline: 2px solid var(--gold); outline-offset: -2px; }
   .gv-ativar { font-size: 10px; padding: 2px 4px; }
   .gv-cel small { font-size: 9px; color: var(--dim); line-height: 1.2; }
@@ -4532,7 +4548,10 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     // ninguém descobre sem alguém contar.
     const virada = estaVirada(cell.pos);
     const podeVer = !!cell.code;   // a virada do OPONENTE chega com code 0
-    if (opts.length) z.classList.add('actionable', ativaveis.length ? 'brilho-efeito' : 'brilho-acao');
+    if (opts.length) {
+      z.classList.add('actionable');
+      brilhar(z, ativaveis.length > 0);
+    }
     // NUNCA por cima do clique de ATACAR. Na Battle Phase `acoesDeCampo` volta
     // vazio (ela só olha `idle`), então `opts` está vazio e só o "Detalhes"
     // chegaria aqui — e roubaria a declaração de ataque do monstro, que é a
@@ -4905,6 +4924,27 @@ function dropTargets(h) {
     s: kind === 's' && podeMagia,
     f: kind === 'f' && podeMagia,
   };
+}
+
+/** Uma volta da onda, em ms — a mesma do `.onda` no CSS. */
+const COMPASSO = 1700;
+
+/**
+ * Acende a carta: DOURADO com ondas quando ela tem efeito para ativar, VERDE
+ * quando dá para agir com ela. Chamar DEPOIS de montar o conteúdo da caixa — um
+ * `innerHTML` em seguida levaria os anéis embora.
+ *
+ * O `--compasso` entra no ponto da volta em que o relógio está: as cartas nascem
+ * de novo a cada jogada, e sem isso a onda recomeçaria do zero, aos trancos. De
+ * quebra, todas batem juntas.
+ */
+function brilhar(el, efeito) {
+  el.classList.add(efeito ? 'brilho-efeito' : 'brilho-acao');
+  if (!efeito) return;
+  el.style.setProperty('--compasso', `-${Math.round(performance.now() % COMPASSO)}ms`);
+  for (let i = 0; i < 2; i++) {
+    el.append(Object.assign(document.createElement('i'), { className: 'onda' }));
+  }
 }
 
 /** Quem toca com o dedo: nele o arrasto é o nosso, e não o do navegador. */
@@ -5386,7 +5426,8 @@ segurar: ver detalhes" alt="" draggable="false">`;
 
     const acoes = actionsFor(h);
     if (acoes.length) {
-      c.classList.add('playable', 'draggable', acoes.some((a) => a.action === 'activate') ? 'brilho-efeito' : 'brilho-acao');
+      c.classList.add('playable', 'draggable');
+      brilhar(c, acoes.some((a) => a.action === 'activate'));
       const arrastou = arrastarDaMao(c, h, code);
       c.onclick = () => { const a = arrastou(); if (segurou() || a) return; toggleSelect(h); };
       // Arrastar é o caminho novo; o clique continua funcionando para quem
@@ -5552,7 +5593,7 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis 
   const d = document.createElement('div');
   const temArte = !!topo;
   d.className = 'pilezone' + (total ? ' has' : '') + (temArte ? ' comarte' : '')
-              + (ativaveis ? ' ativavel brilho-efeito' : '');
+              + (ativaveis ? ' ativavel' : '');
   d.dataset.anchor = `${player}:${zona}`;
   if (temArte) {
     const face = topo.virada
@@ -5571,6 +5612,7 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis 
   // A pilha ACENDE quando o motor oferece efeito dali (o Stardust Synchron no
   // Cemitério). A oferta só existe dentro da janela da pilha, e ninguém abre o
   // Cemitério para conferir se, por acaso, alguma carta ficou ativável.
+  if (ativaveis) brilhar(d, true);
   if (ativaveis) d.title += `\n✨ ${ativaveis} efeito(s) para ativar daqui — clique`;
   if (total) d.onclick = aoAbrir;
   applyZonePosition(d, `p${player}:${zona}`);
@@ -5604,7 +5646,8 @@ function gradeDaPilha(codigos, player, local) {
     if (!linhas.length) return t;
     const cel = document.createElement('div');
     cel.className = 'gv-cel';
-    t.classList.add('ativavel', 'brilho-efeito');
+    t.classList.add('ativavel');
+    brilhar(t, true);
     cel.append(t);
     for (const l of linhas) {
       const b = document.createElement('button');
@@ -5713,7 +5756,8 @@ function extraEl(player, isYou) {
     d.onclick = () => openExtra(player);
   }
   if (disponiveis.length) {
-    d.classList.add('has', 'brilho-acao');
+    d.classList.add('has');
+    brilhar(d, false);
     d.onclick = () => {
       extraPicker = (extraPicker ? null : { acts: disponiveis });
       render(); renderSelection();

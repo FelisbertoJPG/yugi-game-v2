@@ -185,9 +185,12 @@ addEventListener('load', () => {
 <body class="retrato${fundo ? ' com-fundo' : ''} estilo-${estilo}${menu ? ' menu-aberto' : ''}${ataque ? ' em-ataque' : ''}"${cor ? ` data-cor="${cor}"` : ''}${fundo ? ` style="--fundo:url(${fundo})"` : ''}>${corpo}${script}${seta}</body></html>`;
 }
 
+/** Os anéis que o `brilhar` do jogo põe em quem tem efeito. */
+const comOndas = (html) => html.replace(/(<div class="[^"]*brilho-efeito[^"]*"[^>]*>)/g, '$1<i class="onda"></i><i class="onda"></i>');
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const celular = (titulo, w, h, html) => `<figure><figcaption>${titulo} — ${w}×${h}</figcaption>
-<iframe width="${w}" height="${h}" srcdoc="${esc(html)}"></iframe></figure>`;
+<iframe width="${w}" height="${h}" srcdoc="${esc(comOndas(html))}"></iframe></figure>`;
 
 const pagina = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Bancada — duelo em pé</title>
 <style>

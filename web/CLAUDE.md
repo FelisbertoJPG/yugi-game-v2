@@ -968,7 +968,7 @@ node web/js/corcampo.test.mjs # 6 testes da COR DO CAMPO de cada duelista, no
                              # dos insetos), depois o atributo que domina o deck,
                              # depois a cara do duelista e a capa. Quem tem
                              # IMAGEM de campo fica com a imagem, sem cor
-node web/js/arrastar.test.mjs # 13 testes de ARRASTAR A CARTA COM O DEDO e dos
+node web/js/arrastar.test.mjs # 14 testes de ARRASTAR A CARTA COM O DEDO e dos
                              # BRILHOS (12/12/2026). O arrasto do navegador
                              # (`draggable`) não existe no toque. Erra CALADO: a
                              # carta COLADA no dedo quando o sistema toma o
@@ -977,7 +977,10 @@ node web/js/arrastar.test.mjs # 13 testes de ARRASTAR A CARTA COM O DEDO e dos
                              # que abria ao segurar e FECHAVA ao levantar o dedo
                              # (o clique de soltar caía nela). Cobra também o
                              # dourado de EFEITO e o verde de AÇÃO nos quatro
-                             # lugares: mão, campo, Cemitério e banidas
+                             # lugares: mão, campo, Cemitério e banidas. E a
+                             # ONDA do dourado: a duração no script e no CSS (se
+                             # divergem, a onda dá tranco a cada jogada), e as
+                             # caixas com `overflow: hidden`, que a recortariam
 node web/js/telacheia.test.mjs # 11 testes do JOGO SEM AS BORDAS DO NAVEGADOR
                              # no celular (11/12/2026). Erra CALADO: a casca
                              # (`jogar.html`) entrando no PC, no `.exe`, no
@@ -1682,7 +1685,10 @@ um módulo por assunto em `web/js/`.
 > zonas que valem são as que o `zoneEl` marcou com `aoSoltar`, a mesma regra do
 > mouse: alvo novo de arrasto marca os dois. Arrastar o monstro até o alvo, na
 > Battle Phase, declara o ataque. Os BRILHOS são duas classes: `brilho-efeito`
-> (dourado, tem efeito para ativar) e `brilho-acao` (verde, dá para agir).
+> (dourado, tem efeito para ativar) e `brilho-acao` (verde, dá para agir). Quem
+> acende é sempre o `brilhar(el, efeito)`: o dourado leva dois anéis que se abrem
+> (a ONDA, escolhida pelo dono entre seis), e o compasso sai do relógio, porque a
+> carta nasce de novo a cada redesenho. Chame-o DEPOIS do `innerHTML`.
 >
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
 > `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com

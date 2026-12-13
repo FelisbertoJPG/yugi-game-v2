@@ -1518,8 +1518,8 @@ import { ESTILOS, estiloGuardado, vestir } from './js/estilocampo.js';
 import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
-import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas } from './js/efeitosduelo.js';
-import { comprar, invocar, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz } from './js/efeitostela.js';
+import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas, ondaDaInvocacao } from './js/efeitosduelo.js';
+import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz } from './js/efeitostela.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
 import { ESPADAS, ativacaoDasEspadas, correnteResolvida, passoDasEspadas, saiuDaZona, faltamDepoisDoFim, viradaDasEspadas } from './js/espadas.js';
@@ -4000,6 +4000,18 @@ function animateCoinFlip(results, player) {
 }
 
 /** Animação de UM evento, ANTES de mutar o estado (a origem ainda está na tela). */
+/**
+ * As cartas que SALTAM (ou chacoalham) quando um monstro de nível 5 ou mais bate
+ * na mesa: as das ZONAS — monstro, magia/armadilha e campo, dos dois lados —,
+ * menos a `destino`, onde a carta está chegando. A MÃO e as PILHAS (Deck,
+ * Cemitério, banidas, Extra) ficam paradas: pedido do dono na bancada. As pilhas
+ * são `.pilezone` e a mão é `.card`, então `.zone` já as deixa de fora; a zona
+ * vazia também fica (o rótulo `.zl` é filho dela, por isso a pergunta é pela
+ * CARTA: `img` aberta ou `.back` virada).
+ */
+const cartasQueSaltam = (destino) => [...document.querySelectorAll('#mesa3d .zone')]
+  .filter((z) => z.dataset.anchor !== destino && z.querySelector(':scope > img, :scope > .back'));
+
 async function animateEvent(ev, eventos = [], i = 0) {
   try {
     if (ev.type === 'move' && (espadasNaFila || espadasNaMesa.length)) await soltarEspadasDaCarta(ev);
@@ -4073,10 +4085,21 @@ async function animateEvent(ev, eventos = [], i = 0) {
             return;
           }
         }
-        await invocar($('fx'), {
-          de: from, para: to, arte, deitada: ev.loc === 4 && !!(ev.pos & 0xC), mesa: $('mesa3d'), aoTocar: som,
-          estilo: foiInvocado(ev) ? animacoes[ev.controller]?.invocacao : 'mesa',
-        });
+        const estilo = foiInvocado(ev) ? animacoes[ev.controller]?.invocacao : 'mesa', deitada = ev.loc === 4 && !!(ev.pos & 0xC);
+        // O MONSTRO aberto entra com a ONDA, o peso pelo nível (aprovada na bancada
+        // em 13/12/2026). Quem decide é `ondaDaInvocacao`: o virado e o estilo
+        // comprado na Loja seguem no `invocar` de sempre. A promessa só termina
+        // quando a última carta que saltou assentou — o `render` que vem depois
+        // troca os elementos da mesa, e cortaria o salto no meio.
+        const onda = ev.loc === 4 && arte ? ondaDaInvocacao(db?.brief(ev.code), { aberta, estilo }) : null;
+        if (onda) {
+          await invocarComOnda($('fx'), {
+            de: from, para: to, arte, deitada, mesa: $('mesa3d'), aoTocar: som, ...onda,
+            vizinhas: cartasQueSaltam(locAnchor(ev.controller, ev.loc, ev.seq)),
+          });
+          return;
+        }
+        await invocar($('fx'), { de: from, para: to, arte, deitada, mesa: $('mesa3d'), aoTocar: som, estilo });
         return;
       }
       // Indo pro cemitério (pilha pequena): encolhe na chegada pra "encaixar".

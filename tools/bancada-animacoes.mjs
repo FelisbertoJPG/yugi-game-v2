@@ -43,9 +43,9 @@ for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(
 // As listas: o que existe de invocação e de destruição (o jogo).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
 
-const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar,entrarNaMao,embaralharMao,espadasDaLuz')}`;
+const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,invocarComOnda,pousar,batida,PESOS,comprar,entrarNaMao,embaralharMao,espadasDaLuz')}`;
 // As propostas de `tools/animacoes-em-andamento.js`, pelo nome. Vazio quando não há nenhuma.
-const EM_ANDAMENTO = '';
+const EM_ANDAMENTO = 'mirar,reviverAlvo';
 const emAndamento = EM_ANDAMENTO ? modulo('tools/animacoes-em-andamento.js', EM_ANDAMENTO) : '';
 
 // A mesa do celular: o CSS e a marcação FATIADOS do duelo, como na bancada do retrato.
@@ -69,7 +69,8 @@ let html = le('tools/bancada-animacoes.html');
 for (const [marca, texto] of [
   ['/*CSS*/', le('web/css/efeitos.css')],
   ['/*BRILHOS*/', marcado('brilhos')],
-  ['/*MODULOS*/', aprovadas],
+  // As propostas entram também na página: os quadros dela rodam ali, fora do celular.
+  ['/*MODULOS*/', `${aprovadas}\n${emAndamento}`],
   ["/*TELA*/''", JSON.stringify(tela).replace(/<\//g, '<\\/')],
   ['/*MUSICA*/null', JSON.stringify(musica)],
   ['/*SONS*/{}', JSON.stringify(sons)],

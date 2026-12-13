@@ -87,6 +87,343 @@ export async function invocar(camada, { de, para, arte = null, estilo = 'mesa', 
   }
 }
 
+// ------------------------------------------------------------------ invocar com onda
+//
+// APROVADA na bancada em 13/12/2026 (era proposta em `tools/animacoes-em-andamento.js`).
+//
+// A ideia é do dono, vinda do jogo de Yu-Gi-Oh de um colega (um vídeo de tela,
+// medido quadro a quadro): quando a carta BATE na mesa, sai dela uma ONDA — um
+// anel de luz claro e translúcido, de bordas desfocadas e um véu fraco por
+// dentro, que se abre do tamanho da carta até mais ou menos o dobro e some em
+// pouco mais de meio segundo, com um segundo anel mais fraco logo atrás. O
+// círculo de runas e o facho de luz de lá são a cara do jogo dele e ficaram de
+// fora; os hologramas (a arte saindo da moldura) são outra ideia, para depois.
+//
+// O pouso é o da invocação de hoje (`invocar`, estilo `mesa`), um pouco mais
+// alto, para a batida ter de onde vir. A luz é do branco quente da paleta
+// grafite, nada de dourado.
+//
+// Os FEIXES vieram logo depois, do mesmo vídeo (lá eles sobem brancos): riscos
+// de luz que sobem de trás da carta na batida, na cor do ATRIBUTO do monstro.
+
+//
+// É a invocação PADRÃO do jogo (o estilo `mesa`): quem comprou outro estilo na
+// Loja continua com o dele (`invocar`). A carta que chega VIRADA também fica no
+// `invocar` de sempre — a onda na cor do atributo e o peso pelo nível contariam
+// ao adversário o que ela é.
+
+/** A onda BRANCA: o branco quente da paleta (`--ink` #ece7db), um pouco mais aceso. */
+const BRANCA = ['#fff6e0', '#fff6e0'];
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+/**
+ * As cores da onda: as do ATRIBUTO, as mesmas dos feixes e do ataque (pedido do
+ * dono, 13/12/2026), ou a branca. O miolo claro faz a borda; o meio, o véu e o
+ * brilho em volta dela.
+ */
+const coresDaOnda = (elemento, cor = 'atributo') => (cor === 'branca' ? BRANCA : (CORES[elemento] ?? CORES.luz));
+
+/**
+ * Um anel de luz centrado em `b`, que se abre de `de` até 1 (em fração de `D`)
+ * e apaga. O desenho é um degradê radial: vazio no meio, um véu fraco, a borda
+ * clara e fina, e o desfoque por cima. `achatar` < 1 deita o anel no plano da
+ * mesa. Entra ANTES da carta no documento: passa por baixo dela.
+ */
+function anelDaOnda(camada, b, D, { de = .34, forca = .95, atraso = 0, ms = 600, achatar = 1, k = 1, antes = null, cores = BRANCA }) {
+  const [miolo, meio] = cores;
+  const e = caixa(camada, `left:${b.x - D / 2}px;top:${b.y - D / 2}px;width:${D}px;height:${D}px;border-radius:50%;opacity:0;`
+    + `background:radial-gradient(closest-side,${rgba(meio, 0)} 58%,${rgba(meio, .12)} 78%,${rgba(meio, .6)} 90%,${rgba(miolo, .95)} 94.5%,${rgba(meio, .35)} 97.5%,${rgba(meio, 0)});`
+    + `filter:blur(${1.1 * k}px)`);
+  if (antes) camada.insertBefore(e, antes);
+  anda(e, [
+    { transform: `scale(${de},${de * achatar})`, opacity: forca },
+    { transform: `scale(${(de + 1) / 2},${(de + 1) / 2 * achatar})`, opacity: forca * .7, offset: .45 },
+    { transform: `scale(1,${achatar})`, opacity: 0 },
+  ], { duration: ms, delay: atraso, easing: 'cubic-bezier(.15,.6,.35,1)' }).then(() => e.remove());
+  return e;
+}
+
+/**
+ * O PESO da batida (pedido do dono, 13/12/2026): *"quando for uma invocação
+ * tributo, ou um monstro de nível 7 ou mais, os cards ao redor balançarem e darem
+ * uma leve chacoalhada, como se fosse um tremor no campo… carta de nível 4 ou
+ * menos pode não ter tanto impacto (só um pouquinho pra não ficar sem sal)"*.
+ *
+ * - `leve`: a queda com peso e a mesa tremendo de leve;
+ * - `tremor`: a mesma queda, e as cartas em volta chacoalham (`tremor`);
+ * - `pesado`: a carta sobe mais, paira mais e cai mais forte, com o baque da
+ *   Pancada e a onda abrindo maior; e as cartas da mesa SALTAM e caem de volta
+ *   (do vídeo de um Slifer que o dono mandou: *"os cards literalmente balançam e
+ *   levantam com o peso da summon"*). Só as das ZONAS: a mão e as pilhas (Deck,
+ *   Cemitério, banidas, Extra) ficam paradas — pedido do dono.
+ *
+ * Quem escolhe é o NÍVEL (`pesoDoNivel`, em `efeitosduelo.js`; decidido pelo dono
+ * na bancada, 13/12/2026): até 4 é `leve`, 5 e 6 é `tremor`, 7 ou mais é `pesado`.
+ */
+export const PESOS = {
+  leve: { sobe: 18, paira: 21, pairaMs: 120, quedaMs: 150, quique: .975, mesa: 2.5, cartas: 0, som: 'invocacao-mesa', onda: 1 },
+  tremor: { sobe: 18, paira: 21, pairaMs: 120, quedaMs: 150, quique: .97, mesa: 3.5, cartas: 1, salto: false, som: 'invocacao-mesa', onda: 1.1 },
+  pesado: { sobe: 32, paira: 37, pairaMs: 200, quedaMs: 175, quique: .95, mesa: 4, cartas: 1.5, salto: true, som: 'invocacao-pancada', onda: 1.25 },
+};
+/** Quanto do som passa até o baque, medido no arquivo (o `invocar` usa os mesmos). */
+const ATE_O_BAQUE = { 'invocacao-mesa': 85, 'invocacao-pancada': 75 };
+
+/**
+ * A INVOCAÇÃO COM ONDA. Mesmo contrato de `invocar` (a camada, de onde a carta
+ * sai, para onde vai, a arte, `aoTocar`), mais `onda`:
+ *
+ * - `uma`: um anel só;
+ * - `dupla`: um anel e outro mais fraco 110 ms atrás (como no jogo do colega);
+ * - `deitada`: os dois achatados no plano da mesa, com uma poça de luz que
+ *   acende embaixo da carta.
+ *
+ * `feixes` liga os riscos de luz na cor de `elemento` (o de `elementos.js`), e a
+ * onda tem a mesma cor (`corDaOnda`: `atributo` ou `branca`). Os DEUSES têm
+ * os deles: o aro de símbolos no lugar da onda, e os símbolos subindo no lugar
+ * dos feixes (`batida`).
+ *
+ * A carta tem PESO (pedido do dono, 13/12/2026: *"ele desce meio rápido, sem
+ * peso"*): sobe, paira um instante, cai acelerando com a sombra fechando embaixo
+ * dela, e a mesa treme na batida. `peso` é um de `PESOS`; no `tremor` e no
+ * `pesado` as cartas de `vizinhas` (os elementos delas na mesa) chacoalham.
+ *
+ * Na batida a carta acende um instante e a onda sai de baixo dela. A promessa
+ * termina quando a carta assenta; a onda e os feixes seguem sozinhos e se apagam.
+ */
+export async function invocarComOnda(camada, { de, para, arte = null, deitada = false, mesa = null, onda = 'dupla', feixes: comFeixes = false, elemento = 'luz', corDaOnda = 'atributo', peso = 'leve', vizinhas = [], aoTocar = () => {} }) {
+  const k = para.width / 84, P = PESOS[peso] ?? PESOS.leve, cores = coresDaOnda(elemento, corDaOnda);
+  const c = carta(camada, para, arte, { deitada });
+  const a = centro(de ?? para), b = centro(para), acima = (y) => `translateY(${-y * k}px) scale(${1 + y / 90})`;
+  try {
+    // sobe da mão devagar no fim, paira e CAI (`pousar`)
+    await anda(c, [{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px) scale(${de ? de.width / para.width : 1})` }, { transform: acima(P.sobe) }], { duration: 300 + P.sobe * 3, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    const { tremendo } = await pousar(camada, c, para, { acima, k, mesa, peso, vizinhas, aoTocar });
+    // a batida: o clarão na carta e a onda saindo de baixo dela
+    const clarao = caixa(c, `inset:0;border-radius:4px;background:${cores[0]};${deitada ? 'transform:rotate(90deg) scale(.82);' : ''}`);
+    anda(clarao, [{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], 260);
+    const D = para.height * 2.7 * P.onda, achatar = onda === 'deitada' ? .56 : 1;
+    if (onda === 'deitada') {
+      const poca = caixa(camada, `left:${b.x - para.height * .85}px;top:${b.y - para.height * .48}px;width:${para.height * 1.7}px;height:${para.height * .96}px;border-radius:50%;opacity:0;background:radial-gradient(closest-side,${rgba(cores[1], .6)},${rgba(cores[1], 0)})`);
+      camada.insertBefore(poca, c);
+      anda(poca, [{ opacity: 0 }, { opacity: .7, offset: .15 }, { opacity: 0 }], 520).then(() => poca.remove());
+    }
+    batida(camada, para, { elemento, corDaOnda, onda, comFeixes, D, achatar, antes: c, k });
+    await Promise.all([espera(260), tremendo]);   // a carta fica por cima enquanto o anel passa por ela, e a vez só volta quando a mesa assentou (ver `pousar`)
+  } finally {
+    c.remove();
+  }
+}
+
+/**
+ * O POUSO COM PESO: a carta `c` já está em `acima(sobe)`, acima da zona `para`
+ * (`acima(y)` é a transformação dela a `y` de altura). Ela PAIRA um instante
+ * (sobe mais um pouco, devagar) e CAI acelerando, como quem tem massa; a sombra
+ * embaixo dela começa larga e fraca e fecha escura na batida. Bate, assenta num
+ * quique curto, a mesa dá um tranco e, no `tremor` e no `pesado`, as `vizinhas`
+ * chacoalham. Devolve `{ tremendo }`, que só se cumpre quando a última vizinha
+ * assentou: quem chama ESPERA por ele antes de devolver a vez, porque a mesa é
+ * redesenhada depois da invocação e o redesenho troca os elementos — e com eles
+ * as animações. Foi o que fez o salto parecer um tremelique: ele era cortado
+ * 260 ms depois do pouso, e as cartas longe nem saíam do lugar. `fim` é a transformação dela já na zona (vazia quando a carta
+ * nasceu na própria zona). O som sai `ATE_O_BAQUE` antes do impacto.
+ */
+export async function pousar(camada, c, para, { acima, fim = '', k, mesa, peso = 'leve', vizinhas = [], aoTocar }) {
+  const P = PESOS[peso] ?? PESOS.leve, f = P.sobe / 18;
+  const sombra = caixa(camada, `${noLugar(para)}border-radius:6px;background:#000;filter:blur(${6 * k * f}px);opacity:0`);
+  camada.insertBefore(sombra, c);
+  const longe = `translate(${5 * k * f}px,${16 * k * f}px) scale(${1 + .14 * f})`, queda = 'cubic-bezier(.55,0,1,.45)', fraca = .3 / Math.sqrt(f);
+  anda(sombra, [{ opacity: 0, transform: longe }, { opacity: fraca, transform: longe }], P.pairaMs);
+  await anda(c, [{ transform: acima(P.sobe) }, { transform: acima(P.paira) }], { duration: P.pairaMs, easing: 'ease-in-out' });
+  const cai = anda(c, [{ transform: acima(P.paira) }, { transform: fim || 'none' }], { duration: P.quedaMs, easing: queda });
+  anda(sombra, [{ opacity: fraca, transform: longe }, { opacity: .62, transform: 'scale(.99)' }], { duration: P.quedaMs, easing: queda });
+  await espera(Math.max(0, P.quedaMs - (ATE_O_BAQUE[P.som] ?? 85)));
+  aoTocar(P.som);
+  await cai;
+  treme(mesa, P.mesa);
+  const tremendo = P.cartas ? tremor(centro(para), vizinhas, { forca: P.cartas, salto: P.salto, k }) : Promise.resolve();
+  anda(c, [{ transform: `${fim} scale(${P.quique})` }, { transform: `${fim} scale(${1 + (1 - P.quique) * .4})`, offset: .55 }, { transform: fim || 'none' }], { duration: 160 + (1 - P.quique) * 800, easing: 'ease-out' });
+  anda(sombra, [{ opacity: .62 }, { opacity: 0 }], { duration: 320, delay: 60 }).then(() => sombra.remove());
+  return { tremendo };
+}
+
+/**
+ * O TREMOR NO CAMPO: as cartas da mesa (`vizinhas`, os elementos delas)
+ * se mexem, e o abalo CORRE pela mesa junto com a onda: a mais perto do impacto
+ * `b` começa primeiro, mas TODAS se mexem (o dono: *"a ideia é balançar todos os
+ * cards em campo"*).
+ *
+ * Com `salto` é o abalo de uma PEDRA caindo na arena, e o que o faz pesado é o
+ * TEMPO, não a força (o dono, depois de conferir: *"elas se tremem muito rápido,
+ * não parece que caiu uma pedra"*): a carta é jogada para cima e um pouco para
+ * LONGE do impacto, quase não para no alto, toca a mesa perto de 0,4 s depois,
+ * dá um quique baixo e assenta inclinando devagar — 1,3 s no total. (Foi a
+ * 2,3 s e alto demais, depois a 1,6 s com 0,65 s no ar; o dono: *"foi até
+ * demais… eles podem cair um pouco mais rápido"*, e *"os cards flutuam muito
+ * tempo no ar"*.) Sem `salto` é o chacoalhar curto.
+ *
+ * Mexe só nas propriedades `rotate`, `translate` e `scale`, que se somam ao
+ * `transform` da carta: a deitada em defesa continua deitada, a da mão continua
+ * no leque, e nada precisa ser desfeito no fim. Devolve a promessa de quando a
+ * última assentou.
+ */
+function tremor(b, vizinhas, { forca = 1, salto = false, k = 1 }) {
+  const subida = 'cubic-bezier(.15,.75,.35,1)', flutua = 'ease-in-out', queda = 'cubic-bezier(.55,0,.85,.4)';
+  const fins = [];
+  for (const el of vizinhas) {
+    const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - b.x, dy = r.top + r.height / 2 - b.y, d = Math.hypot(dx, dy) || 1, espera0 = d / (1.5 * k);
+    const lado = Math.random() < .5 ? -1 : 1;
+    let quadros, duracao;
+    if (salto) {
+      const perto = Math.max(.75, 1 - d / (900 * k)), a = 4 * forca * perto * lado * acaso(.8, 1.2), y = 18 * forca * perto * k * acaso(.85, 1.15), s = 1 + .07 * perto;
+      const ex = dx / d * 5 * k * perto, ey = dy / d * 3 * k * perto;   // o empurrão, para longe do impacto
+      const em = (fx, fy, sobe) => `${(ex * fx).toFixed(1)}px ${(ey * fy - sobe).toFixed(1)}px`;
+      quadros = [
+        { rotate: '0deg', translate: '0 0', scale: '1', easing: subida },
+        { rotate: `${a * .7}deg`, translate: em(.8, .8, y * .9), scale: `${1 + (s - 1) * .9}`, offset: .11, easing: flutua },
+        { rotate: `${a}deg`, translate: em(1, 1, y), scale: `${s}`, offset: .17, easing: queda },
+        { rotate: `${-a * .35}deg`, translate: em(.7, .7, 0), scale: '1', offset: .3, easing: subida },
+        { rotate: `${-a * .4}deg`, translate: em(.55, .55, y * .18), scale: `${1 + (s - 1) * .2}`, offset: .38, easing: queda },
+        { rotate: `${a * .15}deg`, translate: em(.35, .35, 0), scale: '1', offset: .47, easing: flutua },
+        { rotate: `${-a * .05}deg`, translate: em(.1, .1, 0), scale: '1', offset: .72, easing: flutua },
+        { rotate: '0deg', translate: '0 0', scale: '1' },
+      ];
+      duracao = 1300 + acaso(-60, 60);
+    } else {
+      const perto = Math.max(.5, 1 - d / (560 * k)), a = 2.4 * forca * perto * lado * acaso(.75, 1.15), y = 2.6 * forca * perto * k;
+      quadros = [
+        { rotate: '0deg', translate: '0 0' },
+        { rotate: `${a}deg`, translate: `0 ${-y}px`, offset: .16 },
+        { rotate: `${-a * .7}deg`, translate: `0 ${y * .45}px`, offset: .38 },
+        { rotate: `${a * .4}deg`, translate: `0 ${-y * .25}px`, offset: .6 },
+        { rotate: `${-a * .15}deg`, translate: '0 0', offset: .8 },
+        { rotate: '0deg', translate: '0 0' },
+      ];
+      duracao = 480 + 100 * forca;
+    }
+    fins.push(el.animate(quadros, { duration: duracao, delay: espera0, easing: salto ? 'linear' : 'ease-out' }).finished.catch(() => {}));
+  }
+  return Promise.all(fins);
+}
+
+// ------------------------------------------------------------------ os Deuses
+// O segundo pedido do vídeo do Slifer: *"divinos, o aro pode ser arcos com
+// escrituras e símbolos egípcios; o mesmo vale pra aura que ele levanta (levantar
+// só os símbolos)"*. Vale para o atributo DIVINO (`elemento: 'divino'`).
+
+/**
+ * Os SÍMBOLOS, desenhados aqui em traço (o celular não tem a fonte dos
+ * hieróglifos, e uma fonte que falta vira quadradinho). Caixa de 20 × 24.
+ * São motivos do Egito antigo, de domínio comum: ankh, olho, djed, água, sol,
+ * pena, cetro, junco, anel shen, ave, serpente.
+ */
+const GLIFOS = [
+  'M10 2C6.5 2 6.5 9 10 10C13.5 9 13.5 2 10 2ZM10 10V22M4.5 12.5H15.5',
+  'M2 9Q10 3 18 9Q10 14 2 9ZM10 9.2m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 13L6 20M12.5 12.5Q15.5 17 18 15.5',
+  'M5 22H15M8 22V6M12 22V6M4.5 6H15.5M4.5 9H15.5M4.5 12H15.5',
+  'M1 13L4 10L7 13L10 10L13 13L16 10L19 13M1 18L4 15L7 18L10 15L13 18L16 15L19 18',
+  'M10 11m-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0M10 11m-1.2 0a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M3 21H17',
+  'M10 22V3Q15.5 6.5 13.5 14Q11.5 18.5 10 19.5',
+  'M9 22V6L12.5 3L14 5.5M9 22L6.5 19.5M9 22L11.5 19.5',
+  'M9 22V3Q14.5 5 12.5 10.5Q11 12.5 9 12M9 16L13 14.5',
+  'M10 10m-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0M3 19.5H17',
+  'M3 15Q7 6 13 8L18 6L16 10.5Q12.5 16.5 4.5 16.5ZM7.5 16.5V21M11 16V21',
+  'M2 17Q5 10.5 8 17T14 17Q17 17 18 13L16 11.5',
+];
+
+/** O ponto do círculo de raio `r` no ângulo `g` (graus, zero em cima, no sentido do relógio). */
+const noCirculo = (r, g) => [r * Math.sin(g * Math.PI / 180), -r * Math.cos(g * Math.PI / 180)];
+const arcoDoAro = (r, g0, g1) => { const [x0, y0] = noCirculo(r, g0), [x1, y1] = noCirculo(r, g1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${g1 - g0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+
+/**
+ * O ARO DOS DEUSES: no lugar do anel de luz, ARCOS com uma faixa de símbolos
+ * entre duas linhas finas. São três arcos, com três falhas entre eles, e o aro
+ * GIRA enquanto se abre e apaga. Mesmo tamanho e mesmo lugar do `anel`.
+ * `gira` é o sentido (o segundo aro gira ao contrário, mais por dentro).
+ */
+function aroDivino(camada, b, D, { k = 1, antes = null, cores = CORES.divino, atraso = 0, ms = 1150, forca = 1, gira = 1, simbolos = true }) {
+  const [miolo, meio] = cores, N = 18, passo = 360 / N, falhas = [4, 10, 16];
+  let tracos = '', faixa = '';
+  falhas.forEach((f, i) => {
+    const g0 = f * passo + passo / 2, g1 = falhas[(i + 1) % falhas.length] * passo - passo / 2 + (i === falhas.length - 1 ? 360 : 0);
+    tracos += `<path d="${arcoDoAro(97, g0, g1)}"/><path d="${arcoDoAro(77, g0, g1)}"/>`;
+  });
+  if (simbolos) {
+    for (let i = 0; i < N; i++) if (!falhas.includes(i)) faixa += `<g transform="rotate(${i * passo}) translate(0 -87) scale(.62) translate(-10 -12)"><path d="${GLIFOS[(i * 5) % GLIFOS.length]}"/></g>`;
+  } else {
+    tracos = `<circle r="90" stroke-dasharray="6 9"/>`;   // o aro de dentro: só um traço partido
+  }
+  const e = caixa(camada, `left:${b.x - D / 2}px;top:${b.y - D / 2}px;width:${D}px;height:${D}px;opacity:0;filter:drop-shadow(0 0 ${2.2 * k}px ${rgba(meio, .75)})`,
+    `<svg viewBox="-100 -100 200 200" width="100%" height="100%" fill="none" stroke="${miolo}" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="1.3">${tracos}</g><g stroke-width="2.4">${faixa}</g></svg>`);
+  if (antes) camada.insertBefore(e, antes);
+  anda(e, [
+    { transform: `scale(.3) rotate(0deg)`, opacity: 0 },
+    { transform: `scale(.5) rotate(${6 * gira}deg)`, opacity: forca, offset: .15 },
+    { transform: `scale(.82) rotate(${16 * gira}deg)`, opacity: forca * .85, offset: .55 },
+    { transform: `scale(1) rotate(${24 * gira}deg)`, opacity: 0 },
+  ], { duration: ms, delay: atraso, easing: 'cubic-bezier(.15,.6,.35,1)' }).then(() => e.remove());
+  return e;
+}
+
+/**
+ * A AURA DOS DEUSES: no lugar dos feixes, só os SÍMBOLOS sobem, de trás da carta,
+ * devagar, cada um no seu tempo, e somem no alto.
+ */
+function simbolosSobem(camada, r, { antes = null, cores = CORES.divino }) {
+  const [miolo, meio] = cores, k = r.width / 84, n = 10;
+  for (let i = 0; i < n; i++) {
+    const t = (i + acaso(-.4, .4)) / (n - 1), w = acaso(18, 24) * k, x = r.left + r.width * (.08 + .84 * Math.min(1, Math.max(0, t))), y = r.top + r.height * acaso(-.05, .25), H = r.height * acaso(.9, 1.7), dx = acaso(-7, 7) * k;
+    const e = caixa(camada, `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w * 1.2}px;opacity:0;filter:drop-shadow(0 0 ${1.8 * k}px ${rgba(meio, .8)})`,
+      `<svg viewBox="0 0 20 24" width="100%" height="100%" fill="none" stroke="${miolo}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${GLIFOS[(i * 3 + Math.floor(acaso(0, 3))) % GLIFOS.length]}"/></svg>`);
+    if (antes) camada.insertBefore(e, antes);
+    anda(e, [
+      { opacity: 0, transform: 'translate(0,0) scale(.75)' },
+      { opacity: .95, transform: `translate(${dx * .2}px,${-H * .18}px) scale(.95)`, offset: .2 },
+      { opacity: .8, transform: `translate(${dx * .6}px,${-H * .6}px) scale(1.02)`, offset: .62 },
+      { opacity: 0, transform: `translate(${dx}px,${-H}px) scale(1.06)` },
+    ], { duration: acaso(1500, 2100), delay: acaso(0, 420), easing: 'cubic-bezier(.25,.6,.35,1)' }).then(() => e.remove());
+  }
+}
+
+/** A onda e a aura da batida, para qualquer atributo: os Deuses têm as deles. */
+export function batida(camada, para, { elemento, corDaOnda, onda = 'dupla', comFeixes, D, achatar = 1, antes, k }) {
+  const b = centro(para), cores = coresDaOnda(elemento, corDaOnda);
+  if (elemento === 'divino') {
+    if (comFeixes) simbolosSobem(camada, para, { antes, cores });
+    aroDivino(camada, b, D * 1.05, { k, antes, cores });
+    if (onda !== 'uma') aroDivino(camada, b, D * .78, { k, antes, cores, atraso: 140, forca: .6, ms: 1050, gira: -1, simbolos: false });
+    return;
+  }
+  if (comFeixes) feixes(camada, para, { elemento, antes });
+  anelDaOnda(camada, b, D, { k, achatar, antes, cores });
+  if (onda !== 'uma') anelDaOnda(camada, b, D * .9, { k, achatar, antes, cores, atraso: 110, forca: .5, ms: 640 });
+}
+
+/**
+ * Os FEIXES: riscos de luz na cor do ATRIBUTO, que sobem de trás da carta na
+ * batida. As cores são as do ataque (`CORES`, em `elementos.js`): o verde do
+ * vento, o azul da água, o roxo das trevas. Ficam ATRÁS da carta (`antes`) e
+ * saem por cima dela, sem cobrir a arte; os do meio sobem mais alto. Duram
+ * mais de um segundo e sobem devagar (pedido do dono: *"um lifetime maior e um
+ * pouco mais lenta a movimentação"*). Um véu largo
+ * e fraco por trás deles é o que faz parecer luz, e não linhas.
+ */
+function feixes(camada, r, { elemento = 'luz', antes = null }) {
+  const [miolo, meio] = CORES[elemento] ?? CORES.luz, k = r.width / 84, base = r.top + r.height * .14, n = 7;
+  const poe = (css) => { const e = caixa(camada, `${css};transform-origin:50% 100%;opacity:0;mix-blend-mode:screen`); if (antes) camada.insertBefore(e, antes); return e; };
+  const veu = poe(`left:${r.left + r.width * .1}px;top:${base - r.height * 1.6}px;width:${r.width * .8}px;height:${r.height * 1.6}px;filter:blur(${7 * k}px);background:linear-gradient(to top,${meio}00,${meio}66 35%,${meio}00)`);
+  anda(veu, [{ opacity: 0, transform: 'scaleY(.3)' }, { opacity: .8, transform: 'scaleY(1)', offset: .22 }, { opacity: .55, transform: 'scaleY(1.05)', offset: .6 }, { opacity: 0, transform: 'scaleY(1.12)' }], 1500).then(() => veu.remove());
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(1, Math.max(0, (i + acaso(-.35, .35)) / (n - 1))), centro = 1 - Math.abs(t - .5) * 1.4;
+    const w = acaso(1.6, 3.6) * k * (.7 + centro * .5), H = r.height * acaso(.9, 1.3) * (.8 + centro * .9), x = r.left + r.width * (.1 + .8 * t);
+    const e = poe(`left:${x - w / 2}px;top:${base - H}px;width:${w}px;height:${H}px;border-radius:${w}px;filter:blur(${.5 * k}px);background:linear-gradient(to top,${meio}00,${meio} 18%,${miolo} 58%,${miolo}00)`);
+    anda(e, [
+      { opacity: 0, transform: 'translateY(0) scaleY(.08)' },
+      { opacity: .95, transform: `translateY(${-H * .04}px) scaleY(1)`, offset: .22 },
+      { opacity: .75, transform: `translateY(${-H * .14}px) scaleY(1.02)`, offset: .6 },
+      { opacity: 0, transform: `translateY(${-H * .3}px) scaleY(.75)` },
+    ], { duration: acaso(1100, 1500), delay: acaso(0, 260), easing: 'cubic-bezier(.25,.6,.35,1)' }).then(() => e.remove());
+  }
+}
+
 // ------------------------------------------------------------------ atacar
 
 /** Quanto tempo do som do golpe passa até o baque (medido no arquivo). */

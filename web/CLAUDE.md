@@ -558,6 +558,28 @@ node web/js/espadas.test.mjs # 27 testes das ESPADAS DA LUZ REVELADORA no duelo
                              # saía igual com o bug). A cola do `duel.html` roda
                              # FATIADA, com o desenho de mentira. Os cinco sons
                              # saem de `tools/sons-sintetizados.mjs`
+node web/js/invocacao.test.mjs # 17 testes da INVOCAÇÃO COM ONDA (13/12/2026,
+                             # aprovada na bancada): a invocação PADRÃO do
+                             # jogo. O monstro cai com peso e solta duas ondas e
+                             # os feixes na cor do atributo; os Deuses, um aro de
+                             # símbolos. O desenho é `invocarComOnda`
+                             # (efeitostela.js); aqui é o que erra CALADO. O PESO
+                             # pelo nível (`pesoDoNivel`, pedido do dono): até 4
+                             # leve, 5 e 6 as cartas das zonas chacoalham, 7+ elas
+                             # SALTAM — com as cartas LIDAS do índice. QUEM entra
+                             # com a onda (`ondaDaInvocacao`): o VIRADO não, a cor
+                             # e o peso contariam ao adversário o atributo e o
+                             # nível; o estilo comprado na Loja continua o dele.
+                             # QUEM salta (`cartasQueSaltam`, fatiada do
+                             # duel.html): as zonas com carta, nunca a de destino,
+                             # as pilhas ou a mão. E a ESPERA, que é o defeito que
+                             # a bancada pegou: o `render` depois da invocação
+                             # troca os elementos da mesa e corta as animações
+                             # deles. Devolvendo a vez 260 ms depois do pouso, o
+                             # salto virava um tremelique e as cartas longe nem
+                             # se mexiam; a função roda aqui com um DOM de
+                             # mentira e só pode terminar quando a última carta
+                             # assentou (CONTROLE: o leve não espera ninguém)
 node web/js/pacote.test.mjs  # 19 testes da CHANCE que a Loja promete em cada
                              # gaveta de um booster. Quem sorteia e' o banco
                              # (`abrir_pacote()`), e ele NAO renormaliza os

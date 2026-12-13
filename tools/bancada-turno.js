@@ -1,9 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
-// TURNO de exemplo e o adicionar à mão (aprovados), e as Espadas da Luz Reveladora
-// (em andamento). Rodam
+// TURNO de exemplo, o adicionar à mão e as Espadas da Luz Reveladora (aprovados),
+// e a invocação com onda e o alvo (em andamento). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -147,6 +147,105 @@ async function aoCemiterio(de, arte, gy) {
 }
 
 window.prepararBusca = () => { fx().replaceChildren(); S = antesDaBusca(); desenha(); };
+
+// ------------------------------------------------------------------ em andamento: a invocação com onda
+// Um monstro sai da mão para a zona do meio, com a invocação de hoje (`hoje`) ou
+// com uma das ondas da proposta (`invocarComOnda`), com ou sem os feixes. O
+// monstro é o de cada atributo (o mesmo do ataque), para ver a cor dos feixes.
+// A mesa tem cartas em volta da zona do meio, dos dois lados: é nelas que o
+// TREMOR aparece (`peso`: `tremor` e `pesado`).
+const antesDaOnda = () => ({ lp: [8000, 8000], vez: 0, fase: 4, turno: 3, mao: [MF, CG], dele: 4, deck: [30, 30], gy: [[MR], [SA]],
+  m: [[{ id: DM, atk: 2500, def: 2100 }, { id: EL, atk: 800, def: 2000, defesa: 1 }, null, { virada: 1, defesa: 1 }, null], [null, { virada: 1, defesa: 1 }, { id: SK, atk: 2500, def: 1200 }, null, { id: CG, atk: 1400, def: 1200 }]],
+  s: [[null, { virada: 1 }, null, { virada: 1 }, null], [{ virada: 1 }, null, { virada: 1 }, null, null]] });
+/** As cartas que se mexem: toda ZONA com carta, menos a de `destino`. A mão e as pilhas (Deck, Cemitério, banidas, Extra) ficam paradas — pedido do dono. */
+const vizinhasDe = (destino) => [...document.querySelectorAll('.zone')].filter((z) => z.dataset.z !== destino && z.children.length > 0);
+const OBELISCO = MONSTRO.divino[0];
+window.prepararOnda = ({ elemento = 'terra', sequencia = false, deus = false } = {}) => { fx().replaceChildren(); S = antesDaOnda(); S.mao = deus ? [MF, OBELISCO, KS] : sequencia ? [MF, CG, DM] : [MF, MONSTRO[elemento][0]]; desenha(); };
+/** Um monstro da mão para a zona do meio. */
+async function invocaNaOnda(id, atk, def, o) {
+  const z = 'h' + S.mao.indexOf(id), de = ret(z); some(z);
+  const base = { de, para: ret('m02'), arte: ART(id), mesa: mesa(), aoTocar: som() };
+  if (o.onda === 'hoje') await invocar(fx(), base); else await invocarComOnda(fx(), { ...base, ...o, vizinhas: vizinhasDe('m02') });
+  S.m[0][2] = { id, atk, def }; tira(id); desenha();
+}
+window.invocarOnda = async ({ elemento = 'terra', ...o }) => { const [id, atk, def] = MONSTRO[elemento]; await invocaNaOnda(id, atk, def, o); await pausa(900); };
+/** O nível 4 entra leve; depois ele é TRIBUTADO e o Mago Negro (nível 7) entra com o peso escolhido. */
+window.sequenciaTributo = async ({ peso, ...o }) => {
+  const diz = parent.passoOnda;
+  diz('leve'); await invocaNaOnda(CG, 1400, 1200, { ...o, elemento: 'terra', peso: 'leve' }); await pausa(900);
+  diz('tributo'); { const r = ret('m02'); S.m[0][2] = null; desenha(); await aoCemiterio(r, ART(CG), ret('g0')); S.gy[0].push(CG); desenha(); } await pausa(300);
+  diz('forte'); await invocaNaOnda(DM, 2500, 2100, { ...o, elemento: 'trevas', peso }); await pausa(900);
+  diz('');
+};
+/** Os três monstros da minha mesa são TRIBUTADOS e o Obelisco desce, com o peso escolhido e o aro dos Deuses. */
+window.sequenciaDeus = async ({ peso, ...o }) => {
+  const diz = parent.passoOnda;
+  diz('tributos');
+  for (const i of [0, 1, 3]) {
+    const r = ret('m0' + i), c = S.m[0][i]; S.m[0][i] = null; desenha();
+    await aoCemiterio(r, c.virada ? 'assets/back_card.png' : ART(c.id), ret('g0')); S.gy[0].push(c.id ?? CG); desenha(); await pausa(120);
+  }
+  await pausa(250);
+  diz('deus'); await invocaNaOnda(OBELISCO, 4000, 4000, { ...o, elemento: 'divino', peso }); await pausa(1200);
+  diz('');
+};
+
+// ------------------------------------------------------------------ em andamento: o alvo
+// O Monster Reborn toma como alvo um monstro dentro de um Cemitério (o meu ou o
+// dele), o alvo sai da pilha e se mostra aos dois, e renasce. O Dust Tornado toma
+// como alvo uma carta baixada do outro lado e a destrói. O alvo do Cemitério NÃO
+// é o do topo da pilha de propósito: a carta sai de dentro dela.
+const REBORN = MR, TORNADO = 60082869, BE = 89631139;
+const DO_CEMITERIO = { 0: [DM, 2500, 2100, 'trevas'], 1: [BE, 3000, 2500, 'luz'] };
+const antesDoAlvo = () => ({ lp: [6100, 5400], vez: 0, fase: 4, turno: 5, mao: [EL, REBORN, TORNADO, MF], dele: 4, deck: [27, 26], gy: [[DM, CG], [BE, SA]],
+  m: [[null, { id: CG, atk: 1400, def: 1200 }, null, null, null], [null, { virada: 1, defesa: 1 }, { id: SK, atk: 2500, def: 1200 }, null, null]],
+  s: [[null, null, null, { virada: 1 }, null], [null, { virada: 1 }, null, null, null]] });
+window.prepararAlvo = () => { fx().replaceChildren(); S = antesDoAlvo(); desenha(); };
+
+/** A carta da MÃO de `quem` ativa e fica na zona de magia `zona`. */
+async function ativaDaMao(minha, id, zona) {
+  const z = minha ? 'h' + S.mao.indexOf(id) : 'o1';
+  some(z);
+  await ativar(fx(), ret(z), { arte: ART(id), origem: 'mao', minha, segura: minha ? 380 : 160, para: ret(zona), aoTocar: som() });
+  if (minha) tira(id); else S.dele--;
+  S.s[minha ? 0 : 1][2] = { id }; desenha();
+}
+
+/** `quem`: 'eu' ou 'ele'; `de`: o Cemitério do alvo (0 o meu, 1 o dele); `como`: 'renascer' ou 'deck'. */
+window.alvoReborn = async ({ quem, de: gy, como, feixes, peso = 'tremor' }) => {
+  const minha = quem === 'eu', p = minha ? 0 : 1, diz = parent.passoAlvo, [id, atk, def, elemento] = DO_CEMITERIO[gy], zona = `s${p}2`;
+  diz('ativar');
+  await ativaDaMao(minha, REBORN, zona); await pausa(200);
+  diz('alvo');
+  const mira = await mirar(fx(), { de: ret(zona), alvo: ret('g' + gy), aoTocar: som() });
+  await pausa(380);
+  const pilha = ret('g' + gy), palco = uniao([$('#opp-field').getBoundingClientRect(), $('#you-field').getBoundingClientRect()]);
+  S.gy[gy].splice(S.gy[gy].indexOf(id), 1); desenha();
+  await reviverAlvo(fx(), { de: pilha, para: ret(minha ? 'm02' : 'm13'), palco, arte: ART(id), mira, como, feixes, elemento, peso, vizinhas: vizinhasDe(minha ? 'm02' : 'm13'), mesa: mesa(), aoTocar: som(), aoPasso: diz });
+  S.m[p][minha ? 2 : 3] = { id, atk, def }; desenha(); await pausa(350);
+  diz('cemiterio');
+  const r = ret(zona); S.s[p][2] = null; desenha();
+  await aoCemiterio(r, ART(REBORN), ret('g' + p)); S.gy[p].push(REBORN); desenha();
+  diz('');
+};
+
+/** O Dust Tornado de `quem` destrói a carta baixada do outro lado. */
+window.alvoTornado = async ({ quem }) => {
+  const minha = quem === 'eu', p = minha ? 0 : 1, o = 1 - p, diz = parent.passoAlvo, zona = `s${p}2`, alvo = minha ? 's11' : 's03';
+  diz('ativar');
+  await ativaDaMao(minha, TORNADO, zona); await pausa(200);
+  diz('alvo');
+  const mira = await mirar(fx(), { de: ret(zona), alvo: ret(alvo), aoTocar: som() });
+  await pausa(700);
+  diz('destruir');
+  const r = ret(alvo); mira.soltar(); some(alvo);
+  await destruir(fx(), r, { arte: null, estilo: 'rachada', gy: ret('g' + o), mesa: mesa(), aoTocar: som() });
+  S.s[o][minha ? 1 : 3] = null; S.gy[o].push(MF); desenha(); await pausa(250);
+  diz('cemiterio');
+  const z = ret(zona); S.s[p][2] = null; desenha();
+  await aoCemiterio(z, ART(TORNADO), ret('g' + p)); S.gy[p].push(TORNADO); desenha();
+  diz('');
+};
 
 /** A cena inteira. `quem`: 'eu' ou 'ele'. */
 window.buscar = async ({ quem }) => {

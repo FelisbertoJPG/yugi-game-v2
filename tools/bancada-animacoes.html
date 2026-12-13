@@ -70,7 +70,23 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <div class="parte andamento" id="andamento"><h2>Em andamento</h2>
 <p>Ainda não está no jogo. Escolha, comente o que mudar, e quando estiver bom ela muda para a parte de baixo.</p>
 
-<p class="vazio">Nada em andamento agora: a última proposta, as Espadas da Luz Reveladora, foi aprovada e está lá embaixo.</p>
+<section id="s-alvo"><h3>O alvo</h3>
+<p>Quando um efeito toma uma carta como alvo. Um fio sai da carta que ativou e corre até o alvo, e quatro cantos se fecham em volta dele, na cor da seta do ataque, que já quer dizer "isto vai em cima daquilo". O fio some e os cantos ficam até o efeito resolver.</p>
+<p>O alvo do <b>Monster Reborn</b> está dentro de um Cemitério, e quem está do outro lado não tem como saber qual é. Por isso, depois da mira, ele sai da pilha e se mostra no meio da mesa aos dois, com os cantos junto. Depois <b>renasce</b>: saiu do Cemitério sem cor, porque estava morto, e a cor volta quando ele bate na mesa, com a onda. Para comparar, ele também pode entrar com a invocação do deck. O <b>Dust Tornado</b> mostra a mira numa carta em campo: ela toma como alvo a carta baixada do outro lado e a destrói.</p>
+<div class="turno"><div class="cel"><iframe id="tela-alvo" title="o alvo do Monster Reborn e do Dust Tornado na mesa do celular"></iframe></div>
+<div><div class="esc" id="a-carta"><b>A carta</b></div><div class="esc" id="a-quem"><b>Quem usa</b></div><div class="esc" id="a-de"><b>O alvo</b></div><div class="esc" id="a-como"><b>Como entra</b></div><div class="esc" id="a-feixes"><b>Feixes</b></div><div class="esc" id="a-peso"><b>O peso</b></div>
+<div class="linha"><button id="alvo-rodar" class="vermelho">Ativar</button><button id="alvo-recomecar">Recomeçar</button></div>
+<ol class="passos" id="passos-alvo"></ol>
+<h4 class="sub">Decidido por ora (13/12/2026)</h4>
+<ul class="notas"><li>A mira como está, e o alvo do Cemitério se mostrando aos dois.</li>
+<li>O monstro que volta do Cemitério renasce sem cor e entra com as duas ondas e os feixes (a "aura"). A invocação do deck fica na lista só para comparar.</li>
+<li>Os dois alvos daqui são de nível 7 e 8, então renascem com o tremor e mais peso, como no jogo (nível 7 ou mais).</li>
+<li>Os sons novos (a mira travando e o renascer) são provisórios, feitos aqui: dá para ouvir cada um tocando no passo da lista.</li></ul>
+<h4 class="sub">O que falta para ir ao jogo</h4>
+<ul class="notas"><li>O motor avisa quem virou alvo (<code>MSG_BECOME_TARGET</code>, a mensagem 83), mas o <code>InteractiveDuel.cs</code> ainda não a lê nem a manda para a tela. Ler é uma mudança no C#, e por isso vai num Release.</li>
+<li>No duelo a carta que ativou está na zona dela, e o alvo vem com o lugar (mão, campo, Cemitério, banidas). A mira serve para todos; o "sair da pilha e se mostrar" vale para o alvo que está numa pilha (Cemitério e banidas).</li>
+<li>O renascer é o <code>move</code> do Cemitério para a zona de monstro, com <code>foiInvocado</code>; a tela já sabe de onde a carta veio.</li></ul>
+</div></div></section>
 
 
 </div>
@@ -99,6 +115,29 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <li>A contagem é a do Lua da carta: o fim de cada turno do adversário, três vezes. O motor não manda o contador; o duelo conta as End Phases dele desde a queda.</li>
 <li>A carta saindo do campo antes da hora: destruída, as espadas se partem; devolvida ou banida, somem.</li>
 <li>As espadas ficam no <code>#fx</code>, abaixo das janelas, e se recolocam quando a mesa anda (girar o celular, redimensionar).</li></ul>
+</div></div></section>
+<section id="s-onda"><h3>Invocação com onda</h3>
+<p>Ideia do dono, vinda do jogo de um colega: quando a carta bate na mesa, sai dela uma onda. É um anel de luz clara e translúcida, com as bordas desfocadas, que se abre do tamanho da carta até mais ou menos o dobro e some em pouco mais de meio segundo. Na batida a carta acende um instante. O pouso é o de hoje, um pouco mais alto. O círculo de runas e o facho de luz do jogo dele ficaram de fora: são a cara do jogo dele. <b>Aprovada em 13/12/2026, e é a invocação PADRÃO do jogo</b> (a "Na mesa"): todo monstro que chega ao campo com a face para cima entra com ela. Quem comprou a Pancada ou a Energia continua com a dele, e o monstro baixado virado entra como antes: a cor da onda diria o atributo, e o peso, o nível.</p>
+<div class="ops" id="ondas"></div>
+<h4 class="sub">O peso pelo nível</h4>
+<p>Decidido pelo dono (13/12/2026): <b>nível 4 ou menos é leve</b> (cai com peso, um pouquinho só, para não ficar sem sal), <b>5 e 6 é o tremor</b> e <b>7 ou mais é o tremor com mais peso</b>. O nível do Xyz é o rank, e o do Link é o número dele.</p>
+<ul class="notas"><li><b>Tremor</b> (nível 5 e 6): a mesma queda, e as cartas em volta chacoalham, dos dois lados. O tremor corre pela mesa junto com a onda: a carta mais perto começa primeiro e balança mais.</li>
+<li><b>Tremor e mais peso</b> (nível 7 ou mais): a carta sobe mais alto, paira mais tempo e cai mais forte, com o baque da Pancada; a onda abre maior e a mesa treme mais. E as cartas SALTAM, como se uma pedra tivesse caído na arena: todas as das zonas, dos dois lados; a mão e as pilhas (Deck, Cemitério, banidas, Extra) ficam paradas. Cada uma é jogada para cima e um pouco para longe do impacto, quase não para no alto, toca a mesa perto de 0,4 s depois, dá um quique baixo e assenta inclinando devagar — 1,3 s no total, sem tremelique. A mesa só dá um tranco; as zonas vazias ficam paradas (o dono, conferindo: <i>"tremer menos o campo e mais as cartas"</i>, <i>"não parece que caiu uma pedra na arena"</i>, e depois <i>"foi até demais, a mão não precisa mexer… eles podem cair um pouco mais rápido de volta no campo"</i>, <i>"deck e cemitério não se movem, nem banimento nem extra deck… os cards flutuam muito tempo no ar"</i>). A invocação só devolve a vez quando a última carta assentou: o jogo redesenha a mesa depois dela, e o redesenho cortava o salto no meio (do vídeo do Slifer que o dono mandou: <i>"os cards literalmente balançam e levantam com o peso da summon"</i>).</li></ul>
+<h4 class="sub">Os Deuses</h4>
+<p>Do mesmo vídeo: no monstro DIVINO a onda vira ARCOS com uma faixa de escrita e símbolos egípcios entre duas linhas finas, três arcos com três falhas, girando enquanto se abrem, e um segundo aro partido por dentro, girando ao contrário. A aura não tem feixes: só os SÍMBOLOS sobem de trás da carta, devagar, e somem no alto. Os símbolos são desenhados aqui, em traço (ankh, olho, djed, água, sol, pena, cetro, junco, anel shen, ave, serpente): o celular não tem a fonte dos hieróglifos. [Três tributos e o Obelisco] tributa os três monstros da minha mesa e o Obelisco desce com o peso escolhido. O quadro "Divino", logo abaixo, mostra só o aro e os símbolos.</p>
+<p>Na mesa do celular, [Nível 4, e depois um tributo] invoca o Celtic Guardian leve, o tributa e invoca o Mago Negro com o peso escolhido. A onda agora tem a cor do atributo, como os feixes; a branca fica para comparar.</p>
+<h4 class="sub">Com os feixes, na cor do atributo</h4>
+<p>No jogo do colega sobem feixes brancos na invocação. Aqui eles saem de trás da carta na cor do ATRIBUTO do monstro, as mesmas cores do ataque: o verde do vento, o azul da água, o laranja do fogo, o marrom da terra, o amarelo da luz, o roxo das trevas e o dourado dos Deuses. Os do meio sobem mais alto. Todos com as duas ondas, que agora também têm a cor do atributo. Depois da primeira olhada (13/12/2026) eles ficam mais de um segundo e sobem devagar, nascendo da borda de cima da carta, e a carta ganhou PESO: sobe, paira um instante, cai acelerando com a sombra fechando embaixo dela, e a mesa treme de leve na batida.</p>
+<div class="ops" id="feixes"></div>
+<div class="turno"><div class="cel"><iframe id="tela-onda" title="a invocação com onda na mesa do celular"></iframe></div>
+<div><div class="esc" id="o-onda"><b>A onda</b></div><div class="esc" id="o-cor"><b>Cor da onda</b></div><div class="esc" id="o-feixes"><b>Feixes</b></div><div class="esc" id="o-monstro"><b>O monstro</b></div><div class="esc" id="o-peso"><b>O peso</b></div>
+<div class="linha"><button id="onda-rodar" class="vermelho">Invocar</button><button id="onda-tributo">Nível 4, e depois um tributo</button><button id="onda-deus">Três tributos e o Obelisco</button></div>
+<ol class="passos" id="passos-onda"></ol>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>Quem decide é <code>ondaDaInvocacao</code> (<code>efeitosduelo.js</code>): a onda dupla e os feixes na cor do atributo, e o peso pelo nível (<code>pesoDoNivel</code>). O desenho é <code>invocarComOnda</code> (<code>efeitostela.js</code>).</li>
+<li>As cartas que saltam são as das zonas, dos dois lados (<code>cartasQueSaltam</code>, no <code>duel.html</code>); a mão e as pilhas ficam paradas.</li>
+<li>A invocação só devolve a vez quando a última carta assentou: o duelo redesenha a mesa depois dela.</li>
+<li>Os controles daqui (uma onda, a deitada, a branca, sem feixes, o peso à mão) ficam para comparar; no jogo é sempre a dupla, na cor do atributo, com os feixes.</li></ul>
 </div></div></section>
 <section id="s-invocar"><h3>Invocação</h3><p>Como o deck põe o monstro na mesa. A primeira é a padrão, de graça para todos; as outras são itens da Loja, e o deck escolhe a dele no Deck Builder.</p><div class="ops" id="invocacoes"></div></section>
 <section id="s-atacar"><h3>Ataque, um por elemento</h3><p>A carta levanta, recua na diagonal enquanto o elemento se junta em volta, voa, bate e volta para o lugar.</p>
@@ -132,6 +171,10 @@ function tom(t,f,dur,g,ataque=.004,tipo='sine'){const o=ctx.createOscillator(),e
 function ruido(t,dur,corte,g){const n=Math.ceil(ctx.sampleRate*dur),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),e=ctx.createGain();s.buffer=b;f.type='highpass';f.frequency.value=corte;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(1e-4,t+dur);s.connect(f).connect(e).connect(geral);s.start(t);}
 function baque(t,g){const o=ctx.createOscillator(),e=ctx.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(1e-4,t+.24);o.connect(e).connect(geral);o.start(t);o.stop(t+.3);}
 const SINTESE={
+ // a mira travando: dois estalos curtos e secos, o segundo mais agudo
+ 'alvo':(t,v)=>{tom(t,1180,.07,.25*v,.002,'triangle');tom(t+.055,1570,.09,.22*v,.002,'triangle');ruido(t+.05,.03,4000,.2*v);},
+ // o renascer: uma quinta suave que cresce por baixo da batida
+ 'renascer':(t,v)=>{tom(t,330,.75,.07*v,.16);tom(t+.06,495,.7,.045*v,.18);tom(t+.12,660,.6,.025*v,.2);},
 };
 
 const ATAQUES=[
@@ -156,6 +199,57 @@ const ocupado=new Set();
 async function cena(p,faz){if(ocupado.has(p))return;ocupado.add(p);const base=p.innerHTML;p.querySelector('.toque').remove();try{await ligar();await faz(p);}finally{p.innerHTML=base;ocupado.delete(p);}}
 const palco=(attr,n,d,html,baixo)=>`<article><h4>${n}</h4><p>${d}</p><button class="palco${baixo?' baixo':''}" ${attr} aria-label="Ver: ${n}"><span class="mesa">${html}</span><span class="toque">toque para ver</span></button></article>`;
 const CG=91152256,DM=46986414,BE=89631139,MF=44095762,MR=83764718,SK=70781052;
+
+// ------------------------------------------------------------------ em andamento: a invocação com onda
+const ONDAS=[['hoje','Na mesa (hoje)','A invocação padrão de hoje, para comparar: a carta bate seca.'],['uma','Uma onda','Um anel de luz sai de baixo da carta e se abre pela mesa.'],['dupla','Duas ondas','Como no jogo do colega: um anel, e outro mais fraco logo atrás.'],['deitada','Deitada na mesa','As duas ondas achatadas no plano da mesa, e uma poça de luz que acende embaixo da carta.']];
+const invocaOnda=(onda,camada,o)=>onda==='hoje'?invocar(camada,o):invocarComOnda(camada,{...o,onda});
+const quadroDaMao=(id)=>`<span class="z" style="left:calc(50% - 39px);top:56px"><i class="c x"></i></span><i class="carta1 da-mao" style="${bg(id)};left:calc(50% - 37px);bottom:-46px"></i>`;
+const invocaNoQuadro=(p,id,o)=>cena(p,async()=>{const m=p.querySelector('.da-mao'),x=p.querySelector('.x'),de=ret(p,'.da-mao');m.classList.add('some');await o({de,para:ret(p,'.x'),arte:ART(id),mesa:p.querySelector('.mesa'),aoTocar:tocar});x.style.backgroundImage=`url('${ART(id)}')`;await pausa(900);});
+$('ondas').innerHTML=ONDAS.map(([id,n,d])=>palco(`data-on="${id}"`,n,d,quadroDaMao(BE),true)).join('');
+for(const p of document.querySelectorAll('[data-on]'))p.onclick=()=>invocaNoQuadro(p,BE,(o)=>invocaOnda(p.dataset.on,p,o));
+// os feixes: um quadro por atributo, com o monstro do ataque daquele elemento
+$('feixes').innerHTML=ATAQUES.map(([el,n,,id])=>palco(`data-fx="${el}"`,n,'Duas ondas e os feixes na cor do atributo.',quadroDaMao(id),true)).join('');
+for(const p of document.querySelectorAll('[data-fx]'))p.onclick=()=>{const [el,,,id]=ATAQUES.find(a=>a[0]===p.dataset.fx);invocaNoQuadro(p,id,(o)=>invocarComOnda(p,{...o,onda:'dupla',feixes:true,elemento:el}));};
+let ondaEscolhida='dupla',feixesNaOnda=true,monstroDaOnda='terra',pesoDaOnda='pesado',corDaOnda='atributo',ondando=false;
+const escolhas=(id,ops,atual,muda)=>{$(id).insertAdjacentHTML('beforeend',ops.map(([v,n])=>`<button data-o="${v}" aria-pressed="${v===atual}">${n}</button>`).join(''));$(id).onclick=(e)=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;for(const x of $(id).querySelectorAll('[data-o]'))x.setAttribute('aria-pressed',x===b);muda(b.dataset.o);};};
+const prepOnda=(sequencia=false,deus=false)=>{$('tela-onda').contentWindow.prepararOnda({elemento:monstroDaOnda,sequencia,deus});passoOnda('');};
+const PESOS_ONDA=[['leve','Leve (nível 4 ou menos)'],['tremor','Tremor (tributo ou nível 7+)'],['pesado','Tremor e mais peso']];
+const PASSOS_ONDA=[['leve','O Celtic Guardian (nível 4) entra leve','invocacao-mesa'],['tributo','É tributado',null],['forte','O Mago Negro (nível 7) entra com o peso escolhido',null],['tributos','Ou: três monstros são tributados',null],['deus','E o Obelisco desce com o aro dos Deuses',null]];
+$('passos-onda').innerHTML=PASSOS_ONDA.map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');
+$('passos-onda').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const p=PASSOS_ONDA.find(x=>x[0]===b.dataset.k);const s=p[0]==='forte'||p[0]==='deus'?(pesoDaOnda==='pesado'?'invocacao-pancada':'invocacao-mesa'):p[2];if(s)tocar(s);};
+window.passoOnda=(k)=>{for(const b of $('passos-onda').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+escolhas('o-onda',ONDAS.map(([v,n])=>[v,n]),ondaEscolhida,(v)=>{if(ondando)return;ondaEscolhida=v;prepOnda();});
+escolhas('o-feixes',[['sim','Com'],['nao','Sem']],'sim',(v)=>{feixesNaOnda=v==='sim';});
+escolhas('o-monstro',ATAQUES.map(([el,n])=>[el,n]),monstroDaOnda,(v)=>{if(ondando)return;monstroDaOnda=v;prepOnda();});
+escolhas('o-peso',PESOS_ONDA,pesoDaOnda,(v)=>{pesoDaOnda=v;});
+escolhas('o-cor',[['atributo','Do atributo'],['branca','Branca']],corDaOnda,(v)=>{corDaOnda=v;});
+const opcoesDaOnda=()=>({onda:ondaEscolhida,feixes:feixesNaOnda,corDaOnda,peso:pesoDaOnda});
+const travaOnda=(v)=>{$('onda-rodar').disabled=$('onda-tributo').disabled=$('onda-deus').disabled=v;};
+$('onda-deus').onclick=async()=>{if(ondando)return;ondando=true;travaOnda(true);try{await ligar();const w=$('tela-onda').contentWindow;prepOnda(false,true);await pausa(350);await w.sequenciaDeus(opcoesDaOnda());}catch(e){console.error(e);}finally{ondando=false;travaOnda(false);passoOnda('');}};
+$('onda-tributo').onclick=async()=>{if(ondando)return;ondando=true;travaOnda(true);try{await ligar();const w=$('tela-onda').contentWindow;prepOnda(true);await pausa(350);await w.sequenciaTributo(opcoesDaOnda());}catch(e){console.error(e);}finally{ondando=false;travaOnda(false);passoOnda('');}};
+$('onda-rodar').onclick=async()=>{if(ondando)return;ondando=true;travaOnda(true);try{await ligar();const w=$('tela-onda').contentWindow;prepOnda();await pausa(350);await w.invocarOnda({...opcoesDaOnda(),elemento:monstroDaOnda});}catch(e){console.error(e);}finally{ondando=false;travaOnda(false);}};
+
+// ------------------------------------------------------------------ em andamento: o alvo
+const PASSOS_ALVO={
+ reborn:[['ativar','O Monster Reborn ativa da mão','ativar'],['alvo','Toma como alvo um monstro dentro do Cemitério','alvo'],['revelar','O alvo sai da pilha e se mostra aos dois','levantar'],['entrar','Renasce na zona','renascer'],['cemiterio','O Monster Reborn vai para o Cemitério',null]],
+ tornado:[['ativar','O Dust Tornado ativa da mão','ativar'],['alvo','Toma como alvo a carta baixada do outro lado','alvo'],['destruir','Ela é destruída','destruicao-rachada'],['cemiterio','O Dust Tornado vai para o Cemitério',null]],
+};
+const alvo={carta:'reborn',quem:'eu',de:'1',como:'renascer',feixes:true,peso:'pesado'};let mirando=false;
+const telaA=()=>$('tela-alvo').contentWindow;
+const desenhaPassosAlvo=()=>{$('passos-alvo').innerHTML=PASSOS_ALVO[alvo.carta].map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');for(const id of ['a-de','a-como','a-feixes','a-peso'])for(const b of $(id).querySelectorAll('button'))b.disabled=alvo.carta!=='reborn';};
+$('passos-alvo').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=PASSOS_ALVO[alvo.carta].find(x=>x[0]===b.dataset.k)[2];if(s)tocar(s);};
+window.passoAlvo=(k)=>{for(const b of $('passos-alvo').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+const prepAlvo=()=>{telaA().prepararAlvo();passoAlvo('');};
+escolhas('a-carta',[['reborn','Monster Reborn'],['tornado','Dust Tornado']],alvo.carta,(v)=>{if(mirando)return;alvo.carta=v;desenhaPassosAlvo();prepAlvo();});
+escolhas('a-quem',[['eu','Eu'],['ele','O adversário']],alvo.quem,(v)=>{alvo.quem=v;});
+escolhas('a-de',[['1','No Cemitério dele'],['0','No meu Cemitério']],alvo.de,(v)=>{alvo.de=v;});
+escolhas('a-como',[['renascer','Renasce (a cor volta)'],['deck','Invocação do deck']],alvo.como,(v)=>{alvo.como=v;});
+escolhas('a-feixes',[['sim','Com'],['nao','Sem']],'sim',(v)=>{alvo.feixes=v==='sim';});
+escolhas('a-peso',PESOS_ONDA.slice(1),alvo.peso,(v)=>{alvo.peso=v;});
+desenhaPassosAlvo();
+const travaAlvo=(v)=>{$('alvo-rodar').disabled=$('alvo-recomecar').disabled=v;};
+$('alvo-rodar').onclick=async()=>{if(mirando)return;mirando=true;travaAlvo(true);try{await ligar();prepAlvo();await pausa(300);if(alvo.carta==='reborn')await telaA().alvoReborn({quem:alvo.quem,de:Number(alvo.de),como:alvo.como,feixes:alvo.feixes,peso:alvo.peso});else await telaA().alvoTornado({quem:alvo.quem});}catch(e){console.error(e);}finally{mirando=false;travaAlvo(false);passoAlvo('');}};
+$('alvo-recomecar').onclick=()=>{if(!mirando)prepAlvo();};
 
 // ------------------------------------------------------------------ aprovado: as Espadas da Luz Reveladora
 const PASSOS_ESPADAS=[['ativar','A carta abre e ativa','aprovado','ativar'],['virar','Os virados dele abrem, um de cada vez, com o som de papel','aprovado','comprar'],['surgir','O arco de luz da carta se abre acima do campo dele','aprovado','espadas-surgem'],['cair','Dele sai uma espada para cada zona de monstro, uma de cada vez','aprovado','espada-crava'],['ficar','Elas ficam, queimando','aprovado',null],['turno','Turno do adversário','aprovado','fase'],['batalha','Na Batalha dele, elas vibram e a chama sobe','aprovado','espadas-lembram'],['fim','Fim do turno dele','aprovado','fase'],['racha','As espadas racham e a chama cai: é a contagem','aprovado','espadas-racham'],['quebrar','No terceiro, elas se partem e a carta vai para o Cemitério','aprovado','espadas-quebram']];
@@ -201,7 +295,8 @@ const REGISTRO=[
  ['Comprar','#s-comprar','A carta sai do monte e chega na mão; a minha vira no caminho. 12/12/2026.','<code>efeitostela.js</code> → <code>comprar</code>'],
  ['Adicionar à mão','#s-busca','Toda entrada na mão que não é compra (deck, Cemitério, banidas, campo): a carta se mostra no meio da mesa, desce para a mão e a mão embaralha, uma vez por fila de entradas. A do adversário volta de costas; a setada que volta do campo não se mostra. Escolhida entre mostrar no meio ou na mão, juntar ou trocar de lugar, e três sons. 13/12/2026.','<code>efeitostela.js</code> → <code>entrarNaMao</code> e <code>embaralharMao</code>; <code>mao.js</code>; no <code>duel.html</code>, <code>mostrarEntradaNaMao</code>; som <code>web/sons/embaralhar.mp3</code>'],
  ['Espadas da Luz Reveladora','#s-espadas','A carta ativa, os virados dele abrem um de cada vez com o som de papel, o arco de luz da arte se abre acima do campo dele e solta uma espada para cada zona de monstro, uma de cada vez, com impacto. Cada espada é luz: miolo branco e chama verde-clara viva, como na arte. Racham no fim de cada turno dele e se partem no terceiro. Quatro versões: a primeira tinha cara de IA, a segunda era de aço, a terceira ganhou o impacto, a quarta saiu da arte. 13/12/2026.','<code>efeitostela.js</code> → <code>espadasDaLuz</code>; <code>espadas.js</code>; no <code>duel.html</code>, <code>cairEspadas</code> e <code>acompanharEspadas</code>; sons <code>espada-crava</code>, <code>espadas-surgem</code>, <code>espadas-lembram</code>, <code>espadas-racham</code> e <code>espadas-quebram</code> em <code>web/sons/</code>, feitos por <code>tools/sons-sintetizados.mjs</code>'],
- ['Invocação','#s-invocar',`${CATALOGO.invocacao.length} estilos: ${nomes('invocacao')}. A primeira é de graça; as outras se compram, e o deck escolhe a dele (<code>#invocacao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>invocar</code>; a lista em <code>efeitosduelo.js</code>'],
+ ['Invocação com onda','#s-onda','A invocação padrão (13/12/2026): a carta cai com peso e solta duas ondas e os feixes na cor do atributo. Nível 4 ou menos é leve; 5 e 6, as cartas das zonas chacoalham; 7 ou mais, elas saltam como se uma pedra caísse na arena (a mão e as pilhas ficam paradas). Os Deuses têm um aro de símbolos egípcios e os símbolos subindo no lugar dos feixes. O monstro virado e o estilo comprado ficam como antes.','<code>efeitostela.js</code> → <code>invocarComOnda</code>; <code>efeitosduelo.js</code> → <code>ondaDaInvocacao</code>, <code>pesoDoNivel</code>; <code>duel.html</code> → <code>cartasQueSaltam</code>'],
+ ['Invocação','#s-invocar',`${CATALOGO.invocacao.length} estilos: ${nomes('invocacao')}. A primeira é de graça e, desde 13/12/2026, é a onda; as outras se compram, e o deck escolhe a dele (<code>#invocacao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>invocar</code>; a lista em <code>efeitosduelo.js</code>'],
  ['Ataque','#s-atacar','Um golpe por elemento, sete ao todo; o Divino só para os Deuses. 12/12/2026.','<code>efeitostela.js</code> → <code>golpear</code>; <code>elementos.js</code>'],
  ['Destruição','#s-destruir',`${CATALOGO.destruicao.length} estilos: ${nomes('destruicao')}. A primeira é de graça; as outras se compram (<code>#destruicao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>destruir</code>; a lista em <code>efeitosduelo.js</code>'],
  ['Ativar efeito','#s-ativar','Levanta do lugar com o brilho dourado; da mão, se mostra ao adversário. Seis origens. 12/12/2026.','<code>efeitostela.js</code> → <code>ativar</code>; <code>.efx-halo</code> em <code>css/efeitos.css</code>'],
@@ -221,7 +316,7 @@ for(const p of document.querySelectorAll('[data-cp]'))p.onclick=()=>cena(p,async
 
 // ------------------------------------------------------------------ invocação
 $('invocacoes').innerHTML=CATALOGO.invocacao.map((a,i)=>palco(`data-iv="${i}"`,a.nome+(i?'':' (padrão)'),a.diz,`<span class="z" style="left:calc(50% - 39px);top:56px"><i class="c x"></i></span><i class="carta1 da-mao" style="${bg(BE)};left:calc(50% - 37px);bottom:-46px"></i>`,true)).join('');
-for(const p of document.querySelectorAll('[data-iv]'))p.onclick=()=>cena(p,async()=>{const m=p.querySelector('.da-mao'),x=p.querySelector('.x'),de=ret(p,'.da-mao');m.classList.add('some');await invocar(p,{de,para:ret(p,'.x'),arte:ART(BE),estilo:CATALOGO.invocacao[p.dataset.iv].id,mesa:p.querySelector('.mesa'),aoTocar:tocar});x.style.backgroundImage=`url('${ART(BE)}')`;await pausa(800);});
+for(const p of document.querySelectorAll('[data-iv]'))p.onclick=()=>cena(p,async()=>{const m=p.querySelector('.da-mao'),x=p.querySelector('.x'),de=ret(p,'.da-mao');m.classList.add('some');const estilo=CATALOGO.invocacao[p.dataset.iv].id,base={de,para:ret(p,'.x'),arte:ART(BE),mesa:p.querySelector('.mesa'),aoTocar:tocar};if(estilo==='mesa')await invocarComOnda(p,{...base,onda:'dupla',feixes:true,elemento:'luz',peso:'pesado'});else await invocar(p,{...base,estilo});x.style.backgroundImage=`url('${ART(BE)}')`;await pausa(800);});
 
 // ------------------------------------------------------------------ ataque
 $('ataques').innerHTML=ATAQUES.map(([el,n,d,eu,ele],i)=>palco(`data-a="${i}"`,n,d,`<span class="z" style="left:calc(50% - ${i%2?70:8}px);top:34px"><i class="c alvo" ${fundo(ele)}></i></span><span class="z" style="left:calc(50% - ${i%2?8:70}px);bottom:74px"><i class="c meu" ${fundo(eu)}></i></span>
@@ -277,11 +372,15 @@ async function musicaDeFundo(liga=jogando){if(!MUSICA||!ctx)return;if(!liga||!tu
  if(fonte)return;const b=await(prontos.musica??=ctx.decodeAudioData(Uint8Array.from(atob(MUSICA.b64),c=>c.charCodeAt(0)).buffer));gMus=ctx.createGain();gMus.gain.value=.26;gMus.connect(geral);fonte=ctx.createBufferSource();fonte.buffer=b;fonte.loop=true;fonte.loopStart=MUSICA.de;fonte.loopEnd=MUSICA.ate;fonte.connect(gMus);fonte.start();}
 let jogando=false;
 $('jogar').onclick=async()=>{if(jogando)return;jogando=true;$('jogar').hidden=true;await ligar();musicaDeFundo(true);try{await $('tela').contentWindow.jogar();}finally{jogando=false;passo('');musicaDeFundo(false);$('jogar').textContent='Jogar de novo';$('jogar').hidden=false;}};
-// as três mesas do celular são a MESMA página: a das Espadas e a da busca só arrumam outra mesa ao carregar
+// as mesas do celular são a MESMA página: cada uma só arruma outra mesa ao carregar
 $('tela').srcdoc=TELA;
 $('tela-espadas').onload=()=>telaE().prepararEspadas();
 $('tela-espadas').srcdoc=TELA;
 $('tela-busca').onload=()=>preparaB();
 $('tela-busca').srcdoc=TELA;
+$('tela-onda').onload=()=>prepOnda();
+$('tela-onda').srcdoc=TELA;
+$('tela-alvo').onload=()=>prepAlvo();
+$('tela-alvo').srcdoc=TELA;
 for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR,SK]))new Image().src=ART(id);
 </script></body></html>

@@ -12,9 +12,11 @@
  * `<tipo>-<animação>` (migration 0064), e quem tira do deck a que a conta não tem
  * é o banco, ao salvar.
  */
+import { elementoDe } from './elementos.js';
+
 export const ANIMACOES = {
   invocacao: [
-    { id: 'mesa', nome: 'Na mesa', diz: 'A carta bate na mesa, seca e sem efeito.' },
+    { id: 'mesa', nome: 'Na mesa', diz: 'A carta cai com peso e solta uma onda na cor do atributo; quanto maior o nível, mais a mesa sente.' },
     { id: 'pancada', nome: 'Pancada', diz: 'Cai do alto com um baque e levanta poeira.' },
     { id: 'energia', nome: 'Energia', diz: 'A pancada, com anéis de luz se abrindo.' },
   ],
@@ -80,4 +82,35 @@ export function caemJuntas(eventos, i) {
     else if (eventos[k].type !== 'stats') break;
   }
   return juntas;
+}
+
+// ------------------------------------------------------------------ a invocação com onda
+
+/**
+ * O PESO da invocação pelo NÍVEL (decidido pelo dono na bancada, 13/12/2026):
+ * *"[leve] [tremor — vai ser pra nível 5 e 6] [tremor pesado que levanta os
+ * cards pra 7+]"*. Até 4 a carta só cai com peso; 5 e 6 fazem as cartas do campo
+ * chacoalharem; 7 ou mais as fazem SALTAR. O `lv` do índice é o nível, o rank do
+ * Xyz e o número do Link, e conta igual. Sem nível (carta que o índice não
+ * conhece) é `leve`: na dúvida, nada de tremor.
+ */
+export const pesoDoNivel = (nivel) => (nivel >= 7 ? 'pesado' : nivel >= 5 ? 'tremor' : 'leve');
+
+/**
+ * Como a carta entra com a ONDA (`invocarComOnda`, em `efeitostela.js`), ou
+ * `null` quando ela não entra com a onda. `carta` é a entrada do índice
+ * (`db.brief`), `aberta` diz se ela chega com a face para cima, e `estilo` é a
+ * animação de invocação do deck de quem a pôs.
+ *
+ * - **Estilo comprado** (`pancada`, `energia`): fica com o dele. A onda é a
+ *   PADRÃO, e quem pagou por outra não a perde.
+ * - **Virada** (o monstro baixado): `null`, e quem chama usa a invocação de
+ *   sempre. A cor da onda diz o atributo e o peso diz o nível — desenhá-los
+ *   contaria ao adversário o que é a carta que ele não pode ver.
+ * - **Aberta**: a onda dupla e os feixes na cor do atributo, e o peso pelo nível.
+ *   O atributo DIVINO ganha o aro e os símbolos dos Deuses (`batida`).
+ */
+export function ondaDaInvocacao(carta, { aberta = false, estilo = 'mesa' } = {}) {
+  if ((estilo ?? 'mesa') !== 'mesa' || !aberta) return null;
+  return { onda: 'dupla', feixes: true, corDaOnda: 'atributo', elemento: elementoDe(carta?.at), peso: pesoDoNivel(Number(carta?.lv) || 0) };
 }

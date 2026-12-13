@@ -40,12 +40,13 @@ const mp3s = (pasta) => fs.readdirSync(path.join(raiz, pasta)).filter((f) => f.e
 const sons = Object.fromEntries(mp3s('web/sons'));
 for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(`tools/sons-propostos/${nome}.mp3 tem o nome de um som do jogo`); sons[nome] = b64; }
 
-// As listas: o que existe de invocação e de destruição (o jogo) e as maneiras de cair das Espadas (a proposta).
+// As listas: o que existe de invocação e de destruição (o jogo).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
-const { VARIANTES_DAS_ESPADAS } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
 
-const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar,entrarNaMao,embaralharMao')}`;
-const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz');
+const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar,entrarNaMao,embaralharMao,espadasDaLuz')}`;
+// As propostas de `tools/animacoes-em-andamento.js`, pelo nome. Vazio quando não há nenhuma.
+const EM_ANDAMENTO = '';
+const emAndamento = EM_ANDAMENTO ? modulo('tools/animacoes-em-andamento.js', EM_ANDAMENTO) : '';
 
 // A mesa do celular: o CSS e a marcação FATIADOS do duelo, como na bancada do retrato.
 const duelo = le('web/duel.html');
@@ -73,7 +74,6 @@ for (const [marca, texto] of [
   ['/*MUSICA*/null', JSON.stringify(musica)],
   ['/*SONS*/{}', JSON.stringify(sons)],
   ['/*CATALOGO*/{}', JSON.stringify(ANIMACOES)],
-  ['/*VARIANTES*/[]', JSON.stringify(VARIANTES_DAS_ESPADAS)],
 ]) {
   if (html.split(marca).length !== 2) falha(`o marcador ${marca} sumiu`);
   html = html.replace(marca, () => texto);

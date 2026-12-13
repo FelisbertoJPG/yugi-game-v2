@@ -15,9 +15,15 @@
  * ficaram os de antes. O código delas, e a seção da bancada que comparava cada
  * proposta com o som de hoje, estão no commit 9da76206, para quando voltar.
  *
- * Refazer o mp3 (o ruído tem semente, então sai igual toda vez; pede ffmpeg):
+ * Desde a mesma data, também os cinco das ESPADAS DA LUZ REVELADORA (cravar,
+ * o arco surgindo, a Batalha, rachar e partir). Esses nasceram na bancada,
+ * tocados pelo Web Audio da página, e foi ASSIM que o dono os ouviu e aprovou:
+ * aqui é a mesma conta feita em número (`webAudio`, abaixo).
  *
- *     node tools/sons-sintetizados.mjs
+ * Refazer os mp3 (o ruído tem semente, então sai igual toda vez; pede ffmpeg).
+ * Com nomes, refaz só aqueles:
+ *
+ *     node tools/sons-sintetizados.mjs [espada-crava espadas-surgem …]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -133,9 +139,92 @@ export function estouro({ dur = 0.75, corte = 6000, faiscas = 12, r = semente(9)
   return acaba(sala(y, 0.12), { pico: -6, corte });
 }
 
+// ------------------------------------------------------------------ as Espadas da Luz Reveladora
+
+/**
+ * O MESMO desenho que a página da bancada toca pelo Web Audio, feito em número.
+ * As três peças de lá, com a semântica do navegador: o `tom` sobe em linha
+ * reta até o pico e cai exponencial até 1e-4; o `ruido` passa pelo passa-alta
+ * do `BiquadFilter` (Q de 1 dB, que o navegador lê em decibéis) e cai
+ * exponencial; o `baque` desce de 150 a 42 Hz. Os ganhos são os de lá e NADA é
+ * normalizado: lá os sons sintetizados e os arquivos saíam pelo mesmo volume
+ * geral, então o número que ficou é o volume que o dono ouviu ao lado dos outros.
+ */
+function webAudio(dur) {
+  const y = vazio(dur);
+  const desce = (g, t0, t1, t) => g * (1e-4 / g) ** Math.min(1, (t - t0) / (t1 - t0));
+  return {
+    y,
+    tom(t, f, d, g, ataque = 0.004, tipo = 'sine') {
+      let ph = 0;
+      for (let i = Math.round(t * SR); i < Math.min(y.length, Math.round((t + d + 0.05) * SR)); i++) {
+        const u = i / SR, a = u < t + ataque ? g * (u - t) / ataque : desce(g, t + ataque, t + d, u);
+        ph += f / SR;
+        const fr = ph % 1, onda = tipo === 'triangle' ? 1 - 4 * Math.abs(fr - 0.5) : Math.sin(2 * Math.PI * ph);
+        y[i] += onda * a;
+      }
+    },
+    ruido(t, d, corte, g, r) {
+      const x = filtro(ruido(d, r), 'hp', corte, 10 ** (1 / 20));
+      for (let i = 0; i < x.length; i++) { const o = Math.round(t * SR) + i; if (o < y.length) y[o] += x[i] * desce(g, 0, d, i / SR); }
+    },
+    baque(t, g) {
+      let ph = 0;
+      for (let i = Math.round(t * SR); i < Math.min(y.length, Math.round((t + 0.3) * SR)); i++) {
+        const u = i / SR - t;
+        ph += 150 * (42 / 150) ** Math.min(1, u / 0.14) / SR;
+        y[i] += Math.sin(2 * Math.PI * ph) * desce(g, 0, 0.24, u);
+      }
+    },
+  };
+}
+
+/** Só apaga o fim (12 ms): o resto é o que soou na bancada. */
+const ate = (s) => { const fim = Math.round(0.012 * SR); for (let i = 0; i < s.y.length; i++) s.y[i] *= Math.min(1, (s.y.length - i) / fim); return s.y; };
+
+/** A lâmina entra na mesa: um acorde metálico que fica, um estalo e o baque. */
+export function espadaCrava(r = semente(21)) {
+  const s = webAudio(1);
+  [2150, 3240, 4710, 6180].forEach((f, i) => s.tom(0, f, 0.9 - i * 0.15, 0.06 / (i + 1)));
+  s.ruido(0, 0.06, 3500, 0.15, r); s.baque(0, 0.3);
+  return ate(s);
+}
+/** O arco de luz se abre: cinco sinos subindo, um atrás do outro, sobre um sopro. */
+export function espadasSurgem(r = semente(22)) {
+  const s = webAudio(1.8);
+  [880, 1320, 1760, 2640, 3520].forEach((f, i) => s.tom(i * 0.045, f, 1.5, 0.045, 0.14));
+  s.ruido(0, 0.7, 5000, 0.04, r);
+  return ate(s);
+}
+/** A rachadura: um estalo seco e dois tiques agudos. */
+export function espadasRacham(r = semente(23)) {
+  const s = webAudio(0.2);
+  s.ruido(0, 0.05, 2800, 0.12, r);
+  s.tom(0, 3100, 0.09, 0.03, 0.002, 'triangle'); s.tom(0.035, 4300, 0.07, 0.02, 0.002, 'triangle');
+  return ate(s);
+}
+/** A Batalha dele: as espadas lembram que estão ali, num sino curto. */
+export function espadasLembram() {
+  const s = webAudio(0.9);
+  s.tom(0, 1760, 0.8, 0.08); s.tom(0, 2637, 0.7, 0.045); s.tom(0.09, 1760, 0.6, 0.04);
+  return ate(s);
+}
+/** Elas se partem: dezesseis cacos de vidro e um chiado. */
+export function espadasQuebram(r = semente(24)) {
+  const s = webAudio(0.8);
+  for (let i = 0; i < 16; i++) s.tom(r() * 0.32, 2400 + r() * 5200, 0.18 + r() * 0.2, 0.05, 0.002, 'triangle');
+  s.ruido(0, 0.45, 3800, 0.24, r);
+  return ate(s);
+}
+
 /** O que está no jogo: o arquivo de `web/sons/` e quem o faz. */
 export const SONS_SINTETIZADOS = [
   { arquivo: 'destruicao-rachada', nome: 'Estouro', aprovado: '13/12/2026', gerar: () => estouro() },
+  { arquivo: 'espada-crava', nome: 'Espadas: cravar', aprovado: '13/12/2026', gerar: () => espadaCrava() },
+  { arquivo: 'espadas-surgem', nome: 'Espadas: o arco de luz', aprovado: '13/12/2026', gerar: () => espadasSurgem() },
+  { arquivo: 'espadas-racham', nome: 'Espadas: rachar', aprovado: '13/12/2026', gerar: () => espadasRacham() },
+  { arquivo: 'espadas-lembram', nome: 'Espadas: a Batalha dele', aprovado: '13/12/2026', gerar: () => espadasLembram() },
+  { arquivo: 'espadas-quebram', nome: 'Espadas: partir', aprovado: '13/12/2026', gerar: () => espadasQuebram() },
 ];
 
 /** WAV mono de 16 bits. */
@@ -150,7 +239,8 @@ export function wav(x) {
 // ------------------------------------------------------------------ refazer os mp3
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  for (const s of SONS_SINTETIZADOS) {
+  const pedidos = process.argv.slice(2);
+  for (const s of SONS_SINTETIZADOS.filter((x) => !pedidos.length || pedidos.includes(x.arquivo))) {
     const x = s.gerar(), saida = path.join(raiz, 'web/sons', `${s.arquivo}.mp3`), tmp = `${saida}.wav`;
     fs.writeFileSync(tmp, wav(x));
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', tmp, '-ac', '1', '-ar', String(SR), '-b:a', '128k', saida]);

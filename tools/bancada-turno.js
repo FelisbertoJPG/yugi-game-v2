@@ -83,19 +83,28 @@ async function virarNaMesa(z, id, deitada) {
 
 window.prepararEspadas = () => { espadas?.apagar(); espadas = null; turnosDasEspadas = 0; fx().replaceChildren(); S = antesDasEspadas(); desenha(); };
 
-window.ativarEspadas = async (variante) => {
+/**
+ * A ordem do dono (13/12/2026): a carta ativa, os virados dele abrem UM DE CADA
+ * VEZ, da esquerda para a direita, cada um com o som de papel da entrada na mão
+ * (`comprar`), e só então o arco de luz se abre e as espadas caem. A virada é a
+ * do jogo; o arco e a queda avisam o passo por `aoPasso`.
+ */
+window.ativarEspadas = async () => {
   const diz = parent.passoEspadas;
   diz('ativar'); some('s02'); await ativar(fx(), ret('s02'), { arte: ART(SW), virada: true, aoTocar: som() });
-  S.s[0][2] = { id: SW }; desenha();
-  diz('cair');
-  const zonas = [0, 1, 2, 3, 4].map((i) => ret('m1' + i)), campo = uniao([...zonas, ...[0, 1, 2, 3, 4].map((i) => ret('s1' + i))]);
-  espadas = await espadasDaLuz(fx(), { zonas, campo, carta: ret('s02'), variante, mesa: mesa(), aoTocar: som() });
-  diz('revelar');
-  const viradas = S.m[1].map((c, i) => (c?.virada ? i : -1)).filter((i) => i >= 0);
-  const fantasmas = await Promise.all(viradas.map(async (i, n) => { await pausa(n * 110); return virarNaMesa('m1' + i, S.m[1][i].id, true); }));
-  for (const i of viradas) { const { id, atk, def } = S.m[1][i]; S.m[1][i] = { id, atk, def, defesa: 1 }; }
-  desenha(); setTimeout(() => fantasmas.forEach((g) => g.remove()), 80);
-  diz('ficar'); turnosDasEspadas = 3; await espadas.contar(3);
+  S.s[0][2] = { id: SW }; desenha(); await pausa(200);
+  diz('virar');
+  for (const i of S.m[1].map((c, j) => (c?.virada ? j : -1)).filter((j) => j >= 0)) {
+    som()('comprar');
+    const g = await virarNaMesa('m1' + i, S.m[1][i].id, true);
+    const { id, atk, def } = S.m[1][i];
+    S.m[1][i] = { id, atk, def, defesa: 1 }; desenha();
+    setTimeout(() => g.remove(), 80);
+    await pausa(90);
+  }
+  await pausa(260);
+  espadas = await espadasDaLuz(fx(), { zonas: [0, 1, 2, 3, 4].map((i) => ret('m1' + i)), cartas: [0, 1, 2, 3, 4].map((i) => el('m1' + i)), mesa: mesa(), aoTocar: som(), aoPasso: diz });
+  diz('ficar'); turnosDasEspadas = 3;
 };
 
 /** Um turno inteiro do adversário com as Espadas em campo. Devolve quantos faltam. */
@@ -106,7 +115,7 @@ window.turnoDoAdversario = async () => {
   S.fase = 8; desenha(); diz('batalha'); await faixa('Batalha'); await espadas.lembrar(); await pausa(350);
   S.fase = 0x200; desenha(); diz('fim'); await faixa('Fim do turno', true);
   turnosDasEspadas--;
-  if (turnosDasEspadas > 0) await espadas.contar(turnosDasEspadas);
+  if (turnosDasEspadas > 0) { diz('racha'); await espadas.contar(turnosDasEspadas); }
   else {
     diz('quebrar'); await espadas.quebrar(); espadas = null;
     const r = ret('s02'); some('s02');

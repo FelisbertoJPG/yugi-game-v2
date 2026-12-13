@@ -70,25 +70,7 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <div class="parte andamento" id="andamento"><h2>Em andamento</h2>
 <p>Ainda não está no jogo. Escolha, comente o que mudar, e quando estiver bom ela muda para a parte de baixo.</p>
 
-<section><h3>Espadas da Luz Reveladora</h3>
-<p>A magia que trava o adversário por três turnos dele. As espadas de luz caem e cravam no campo dele, uma luz varre o campo e as cartas viradas abrem, e elas ficam ali até a contagem acabar. A ativação é a dourada que já está aprovada; o que é novo está marcado na lista.</p>
-<div class="turno"><div class="cel"><iframe id="tela-espadas" title="as Espadas da Luz Reveladora na mesa do celular"></iframe></div>
-<div><div class="esc" id="e-variante"><b>Como caem</b></div><p class="diz" id="variante-diz"></p>
-<div class="linha"><button id="esp-ativar" class="vermelho">Ativar as Espadas</button><button id="esp-turno" disabled>Passar um turno do adversário</button><button id="esp-recomecar">Recomeçar</button></div>
-<ol class="passos" id="passos-espadas"></ol>
-<h4 class="sub">Para decidir</h4>
-<ul class="notas"><li>Qual das três maneiras de cair.</li>
-<li>O número dourado na carta, que conta os turnos dele que faltam: fica, ou basta a luz das espadas ir diminuindo?</li>
-<li>Na Batalha dele as espadas acendem, para lembrar que ele não pode atacar. Fica, ou é demais?</li></ul>
-<h4 class="sub">O que falta para ir ao jogo</h4>
-<ul class="notas"><li>Chamar a animação no <code>duel.html</code> quando a cadeia das Espadas resolve, antes das viradas que o motor manda.</li>
-<li>As viradas chegam do motor uma por mensagem. Para abrirem juntas como aqui, o duelo precisa juntá-las, como já faz com as destruições (<code>caemJuntas</code>).</li>
-<li>A contagem mora no Lua da carta (<code>SetTurnCounter</code>). Ver se o motor a manda para o cliente; se não, contar os turnos do adversário desde a ativação.</li>
-<li>As espadas que ficam estão em pixels no <code>#fx</code>, por cima de tudo. No jogo elas precisam acompanhar a mesa (girar o celular, a mão crescer) e ficar abaixo das janelas: morar dentro do <code>#mesa3d</code> ou se recolocar a cada desenho.</li>
-<li>Sumir junto com a carta quando ela sai do campo por outro caminho (destruída, devolvida, negada): <code>apagar()</code>.</li>
-<li>O som. O daqui é sintetizado só nesta página; o do jogo sai de uma gravação CC0, como os de <code>web/sons/</code>.</li></ul>
-<p class="diz">O código da proposta está em <code>tools/animacoes-em-andamento.js</code>, fora do Release. Aprovada, a função vai para <code>web/js/efeitostela.js</code> sem ser reescrita.</p>
-</div></div></section>
+<p class="vazio">Nada em andamento agora: a última proposta, as Espadas da Luz Reveladora, foi aprovada e está lá embaixo.</p>
 
 
 </div>
@@ -107,6 +89,17 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <div><div class="esc" id="b-carta"><b>A carta</b></div><div class="esc" id="b-quem"><b>Quem usa</b></div><p class="diz" id="busca-diz"></p>
 <div class="linha"><button id="busca-rodar" class="vermelho">O Rei do Pântano busca a Polimerização</button><button id="busca-recomecar">Recomeçar</button></div>
 <ol class="passos" id="passos-busca"></ol></div></div></section>
+<section id="s-espadas"><h3>Espadas da Luz Reveladora</h3>
+<p>A magia que trava o adversário por três turnos dele, feita a partir da arte da carta. A carta ativa, os monstros virados dele abrem um de cada vez com o som de papel, e o arco de luz da arte (a estrela branca com os anéis lilás) se abre acima do campo dele. Dele sai uma espada para cada zona de monstro, uma de cada vez: uma forma só de luz, com o miolo branco e a borda em chama verde-clara que vive como fogo sagrado. Na batida a espada para seca e a chama sobe, a carta da zona afunda, a poeira espirra e a mesa treme. Na Batalha dele elas vibram; no fim de cada turno dele racham e a chama cai; no terceiro se partem e a carta vai para o Cemitério.</p>
+<div class="turno"><div class="cel"><iframe id="tela-espadas" title="as Espadas da Luz Reveladora na mesa do celular"></iframe></div>
+<div><div class="linha"><button id="esp-ativar" class="vermelho">Ativar as Espadas</button><button id="esp-turno" disabled>Passar um turno do adversário</button><button id="esp-recomecar">Recomeçar</button></div>
+<ol class="passos" id="passos-espadas"></ol>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>A queda vem quando a corrente das Espadas resolve, depois das viradas. O motor não avisa o fim da corrente: quem diz é a pergunta seguinte (<code>correnteResolvida</code>, em <code>espadas.js</code>).</li>
+<li>A contagem é a do Lua da carta: o fim de cada turno do adversário, três vezes. O motor não manda o contador; o duelo conta as End Phases dele desde a queda.</li>
+<li>A carta saindo do campo antes da hora: destruída, as espadas se partem; devolvida ou banida, somem.</li>
+<li>As espadas ficam no <code>#fx</code>, abaixo das janelas, e se recolocam quando a mesa anda (girar o celular, redimensionar).</li></ul>
+</div></div></section>
 <section id="s-invocar"><h3>Invocação</h3><p>Como o deck põe o monstro na mesa. A primeira é a padrão, de graça para todos; as outras são itens da Loja, e o deck escolhe a dele no Deck Builder.</p><div class="ops" id="invocacoes"></div></section>
 <section id="s-atacar"><h3>Ataque, um por elemento</h3><p>A carta levanta, recua na diagonal enquanto o elemento se junta em volta, voa, bate e volta para o lugar.</p>
 <div class="linha" id="quebras"><span>O monstro atacado sai com:</span></div><div class="ops" id="ataques"></div></section>
@@ -120,7 +113,7 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <script>
 /*MODULOS*/
 const SONS=/*SONS*/{};
-const CATALOGO=/*CATALOGO*/{},VARIANTES=/*VARIANTES*/[];
+const CATALOGO=/*CATALOGO*/{};
 const $=(id)=>document.getElementById(id),ART=(id)=>`https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 let ctx,geral;const prontos={};
 async function ligar(){if(!ctx){ctx=new AudioContext();geral=ctx.createGain();geral.connect(ctx.destination);vol();}if(ctx.state!=='running')await ctx.resume();}
@@ -139,10 +132,6 @@ function tom(t,f,dur,g,ataque=.004,tipo='sine'){const o=ctx.createOscillator(),e
 function ruido(t,dur,corte,g){const n=Math.ceil(ctx.sampleRate*dur),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),e=ctx.createGain();s.buffer=b;f.type='highpass';f.frequency.value=corte;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(1e-4,t+dur);s.connect(f).connect(e).connect(geral);s.start(t);}
 function baque(t,g){const o=ctx.createOscillator(),e=ctx.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(1e-4,t+.24);o.connect(e).connect(geral);o.start(t);o.stop(t+.3);}
 const SINTESE={
- 'espada-crava':(t,v)=>{const x=1+(Math.random()-.5)*.06;[2150,3240,4710,6180].forEach((f,i)=>tom(t,f*x,.9-i*.15,.06*v/(i+1)));ruido(t,.06,3500,.15*v);baque(t,.3*v);},
- 'espadas-revelam':(t,v)=>{[880,1320,1760,2640,3520].forEach((f,i)=>tom(t+i*.045,f,1.5,.045*v,.14));ruido(t,.7,5000,.04*v);},
- 'espadas-lembram':(t,v)=>{tom(t,1760,.8,.08*v);tom(t,2637,.7,.045*v);tom(t+.09,1760,.6,.04*v);},
- 'espadas-quebram':(t,v)=>{for(let i=0;i<16;i++)tom(t+Math.random()*.32,2400+Math.random()*5200,.18+Math.random()*.2,.05*v,.002,'triangle');ruido(t,.45,3800,.24*v);},
 };
 
 const ATAQUES=[
@@ -168,19 +157,16 @@ async function cena(p,faz){if(ocupado.has(p))return;ocupado.add(p);const base=p.
 const palco=(attr,n,d,html,baixo)=>`<article><h4>${n}</h4><p>${d}</p><button class="palco${baixo?' baixo':''}" ${attr} aria-label="Ver: ${n}"><span class="mesa">${html}</span><span class="toque">toque para ver</span></button></article>`;
 const CG=91152256,DM=46986414,BE=89631139,MF=44095762,MR=83764718,SK=70781052;
 
-// ------------------------------------------------------------------ em andamento: as Espadas da Luz Reveladora
-const PASSOS_ESPADAS=[['ativar','A carta abre e ativa','aprovado','ativar'],['cair','As espadas caem e cravam no campo dele','novo','espada-crava'],['revelar','A luz varre o campo e as viradas abrem','novo','espadas-revelam'],['ficar','Elas ficam, e a carta conta 3','novo',null],['turno','Turno do adversário','aprovado','fase'],['batalha','Na Batalha dele, as espadas acendem','novo','espadas-lembram'],['fim','No fim do turno dele, a contagem desce','novo','fase'],['quebrar','No terceiro, elas se partem e a carta vai para o Cemitério','novo','espadas-quebram']];
+// ------------------------------------------------------------------ aprovado: as Espadas da Luz Reveladora
+const PASSOS_ESPADAS=[['ativar','A carta abre e ativa','aprovado','ativar'],['virar','Os virados dele abrem, um de cada vez, com o som de papel','aprovado','comprar'],['surgir','O arco de luz da carta se abre acima do campo dele','aprovado','espadas-surgem'],['cair','Dele sai uma espada para cada zona de monstro, uma de cada vez','aprovado','espada-crava'],['ficar','Elas ficam, queimando','aprovado',null],['turno','Turno do adversário','aprovado','fase'],['batalha','Na Batalha dele, elas vibram e a chama sobe','aprovado','espadas-lembram'],['fim','Fim do turno dele','aprovado','fase'],['racha','As espadas racham e a chama cai: é a contagem','aprovado','espadas-racham'],['quebrar','No terceiro, elas se partem e a carta vai para o Cemitério','aprovado','espadas-quebram']];
 $('passos-espadas').innerHTML=PASSOS_ESPADAS.map(([k,n,s])=>`<li><button data-k="${k}"><span>${n}</span><small class="${s}">${s}</small></button></li>`).join('');
 $('passos-espadas').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=PASSOS_ESPADAS.find(x=>x[0]===b.dataset.k)[3];if(s)tocar(s);};
 window.passoEspadas=(k)=>{for(const b of $('passos-espadas').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
-let variante=VARIANTES[0].id,rodando=false;
+let rodando=false;
 const telaE=()=>$('tela-espadas').contentWindow;
-$('e-variante').insertAdjacentHTML('beforeend',VARIANTES.map((v,i)=>`<button data-v="${v.id}" aria-pressed="${v.id===variante}">${v.nome}${i?'':' (sugerida)'}</button>`).join(''));
-const dizVariante=()=>{$('variante-diz').textContent=VARIANTES.find(v=>v.id===variante).diz;};dizVariante();
 function estado(s){$('esp-ativar').disabled=s==='rodando';$('esp-recomecar').disabled=s==='rodando';$('esp-turno').disabled=s!=='ativas';$('esp-ativar').textContent=s==='ativas'?'Ativar de novo':'Ativar as Espadas';}
 async function rodar(faz,depois){if(rodando)return;rodando=true;estado('rodando');try{await ligar();depois(await faz());}catch(e){console.error(e);estado('pronto');}finally{rodando=false;}}
-$('e-variante').onclick=(e)=>{const b=e.target.closest('[data-v]');if(!b||rodando)return;variante=b.dataset.v;for(const x of $('e-variante').querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);dizVariante();telaE().prepararEspadas();passoEspadas('');estado('pronto');};
-$('esp-ativar').onclick=()=>rodar(async()=>{telaE().prepararEspadas();passoEspadas('');await pausa(300);await telaE().ativarEspadas(variante);},()=>estado('ativas'));
+$('esp-ativar').onclick=()=>rodar(async()=>{telaE().prepararEspadas();passoEspadas('');await pausa(300);await telaE().ativarEspadas();},()=>estado('ativas'));
 $('esp-turno').onclick=()=>rodar(()=>telaE().turnoDoAdversario(),(n)=>{estado(n>0?'ativas':'pronto');if(!n)setTimeout(()=>passoEspadas(''),1200);});
 $('esp-recomecar').onclick=()=>{if(rodando)return;telaE().prepararEspadas();passoEspadas('');estado('pronto');};
 
@@ -214,6 +200,7 @@ const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');
 const REGISTRO=[
  ['Comprar','#s-comprar','A carta sai do monte e chega na mão; a minha vira no caminho. 12/12/2026.','<code>efeitostela.js</code> → <code>comprar</code>'],
  ['Adicionar à mão','#s-busca','Toda entrada na mão que não é compra (deck, Cemitério, banidas, campo): a carta se mostra no meio da mesa, desce para a mão e a mão embaralha, uma vez por fila de entradas. A do adversário volta de costas; a setada que volta do campo não se mostra. Escolhida entre mostrar no meio ou na mão, juntar ou trocar de lugar, e três sons. 13/12/2026.','<code>efeitostela.js</code> → <code>entrarNaMao</code> e <code>embaralharMao</code>; <code>mao.js</code>; no <code>duel.html</code>, <code>mostrarEntradaNaMao</code>; som <code>web/sons/embaralhar.mp3</code>'],
+ ['Espadas da Luz Reveladora','#s-espadas','A carta ativa, os virados dele abrem um de cada vez com o som de papel, o arco de luz da arte se abre acima do campo dele e solta uma espada para cada zona de monstro, uma de cada vez, com impacto. Cada espada é luz: miolo branco e chama verde-clara viva, como na arte. Racham no fim de cada turno dele e se partem no terceiro. Quatro versões: a primeira tinha cara de IA, a segunda era de aço, a terceira ganhou o impacto, a quarta saiu da arte. 13/12/2026.','<code>efeitostela.js</code> → <code>espadasDaLuz</code>; <code>espadas.js</code>; no <code>duel.html</code>, <code>cairEspadas</code> e <code>acompanharEspadas</code>; sons <code>espada-crava</code>, <code>espadas-surgem</code>, <code>espadas-lembram</code>, <code>espadas-racham</code> e <code>espadas-quebram</code> em <code>web/sons/</code>, feitos por <code>tools/sons-sintetizados.mjs</code>'],
  ['Invocação','#s-invocar',`${CATALOGO.invocacao.length} estilos: ${nomes('invocacao')}. A primeira é de graça; as outras se compram, e o deck escolhe a dele (<code>#invocacao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>invocar</code>; a lista em <code>efeitosduelo.js</code>'],
  ['Ataque','#s-atacar','Um golpe por elemento, sete ao todo; o Divino só para os Deuses. 12/12/2026.','<code>efeitostela.js</code> → <code>golpear</code>; <code>elementos.js</code>'],
  ['Destruição','#s-destruir',`${CATALOGO.destruicao.length} estilos: ${nomes('destruicao')}. A primeira é de graça; as outras se compram (<code>#destruicao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>destruir</code>; a lista em <code>efeitosduelo.js</code>'],

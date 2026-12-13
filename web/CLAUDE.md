@@ -540,6 +540,24 @@ node web/js/mao.test.mjs     # 16 testes da CARTA QUE ENTRA NA MÃO sem ser
                              # reordenar duas vezes (`aoFim` e `catch`); nenhuma
                              # carta fica `no-ar` depois (a mão com um buraco);
                              # e a SETADA devolvida do campo não se mostra
+node web/js/espadas.test.mjs # 27 testes das ESPADAS DA LUZ REVELADORA no duelo
+                             # (13/12/2026, aprovadas na bancada). O desenho é
+                             # `espadasDaLuz` (efeitostela.js); aqui é o QUANDO
+                             # (`espadas.js`), que erra calado dos dois lados.
+                             # O motor não avisa o fim da corrente: quem diz é a
+                             # PERGUNTA seguinte, e no multiplayer a corrente do
+                             # adversário chega para mim como `null` — o mesmo
+                             # `null` de "acabou" —, então a minha só cai quando
+                             # a decisão volta para mim. E o motor não manda o
+                             # contador da carta: a tela conta o que o Lua conta
+                             # (o fim de cada turno do ADVERSÁRIO, três vezes), e
+                             # o teste LÊ o script e o `constant.lua` em vez de
+                             # copiar os números. Contar duas vezes o mesmo fim
+                             # racha um turno antes (a lista de chamadas tem os
+                             # marcos de turno por isso: sem eles a lista final
+                             # saía igual com o bug). A cola do `duel.html` roda
+                             # FATIADA, com o desenho de mentira. Os cinco sons
+                             # saem de `tools/sons-sintetizados.mjs`
 node web/js/pacote.test.mjs  # 19 testes da CHANCE que a Loja promete em cada
                              # gaveta de um booster. Quem sorteia e' o banco
                              # (`abrir_pacote()`), e ele NAO renormaliza os

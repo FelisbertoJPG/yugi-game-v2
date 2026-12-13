@@ -81,3 +81,17 @@ dialog.animacoes p { margin: 0 0 10px; font-size: 14px; color: var(--dim); }
 .an-opcao .an-usar[aria-pressed="true"] { background: var(--gold); color: #10131c; border-color: var(--gold); }
 .an-ver { height: 150px; width: 100%; padding: 0; border: 0; cursor: pointer; }
 .an-fechar { width: 100%; min-height: 42px; margin-top: 14px; font-size: 15px; }
+
+/* As ESPADAS DA LUZ REVELADORA (`espadasDaLuz`, efeitostela.js — 13/12/2026).
+   A máscara corta a espada em 90% da altura, o `PONTA` de lá: abaixo disso a
+   lâmina está DENTRO da mesa. A chama parada em .72 é o `CHAMA`. Os números
+   andam juntos com os de lá. */
+.esp { position: absolute; pointer-events: none; }
+.esp svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  -webkit-mask: linear-gradient(#000 90%, #0000 90.5%); mask: linear-gradient(#000 90%, #0000 90.5%);
+}
+.esp .esp-chama { opacity: .72; transform-origin: 50% 55%; }
+.esp .racha1, .esp .racha2 { opacity: 0; }
+.esp-chao { position: absolute; pointer-events: none; border-radius: 50%; }
+.esp-arco { position: absolute; pointer-events: none; z-index: 5; }

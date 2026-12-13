@@ -1519,9 +1519,10 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas } from './js/efeitosduelo.js';
-import { comprar, invocar, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao } from './js/efeitostela.js';
+import { comprar, invocar, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz } from './js/efeitostela.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
+import { ESPADAS, ativacaoDasEspadas, correnteResolvida, passoDasEspadas, saiuDaZona, faltamDepoisDoFim, viradaDasEspadas } from './js/espadas.js';
 import { elementoDe } from './js/elementos.js';
 import { ligarSom, tocar, musica } from './js/sons.js';
 import { faixaPronta } from './js/musicapropria.js';
@@ -1600,7 +1601,8 @@ baterPonto();
 
 // O som espera o primeiro toque (regra do navegador) e nunca segura o duelo.
 musica.faixaDe = faixaPronta;
-ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar']);
+ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar',
+          'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram']);
 
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
@@ -2263,6 +2265,7 @@ async function start() {
   // Aborta qualquer animação em curso — a seta de ataque inclusive: duelo
   // novo com a seta do anterior pendurada apontaria para zonas vazias.
   busy = false; $('fx').replaceChildren(); ataquePendente = ataqueAtual = null; limparSeta();
+  espadasNaFila = null; espadasNaMesa = [];   // as espadas do duelo anterior saíram com o #fx
   const deck = chosenDeck();
   const ids = deck ? deck.main : [];
   const extraIds = deck?.extra ?? [];
@@ -2424,6 +2427,7 @@ async function start() {
  */
 async function startMultiplayer() {
   busy = false; $('fx').replaceChildren(); ataquePendente = ataqueAtual = null; limparSeta();
+  espadasNaFila = null; espadasNaMesa = [];   // as espadas do duelo anterior saíram com o #fx
 
   const meu = idsDoYdk(sala.meuYdk);
   const dele = idsDoYdk(sala.ydkAdversario);
@@ -3471,6 +3475,7 @@ function desenharSeta(a = ataquePendente) {
 // elas estavam. Repintar é barato e não tem estado: as coordenadas saem do
 // documento de agora.
 window.addEventListener('resize', () => {
+  if (espadasNaMesa.length) recolocarEspadas();
   if (ataquePendente) desenharSeta();
   else if (mira) desenharMira();   // a mira mede zonas: elas acabaram de andar
 });
@@ -3687,6 +3692,70 @@ let jaSeMostrou = null;            // a magia que saiu da mão se mostrando não
 let entradaNaMao = null;
 const maosParaEmbaralhar = new Set();   // as mãos que embaralham quando a fila de entradas acabar
 let entradasNaFila = 0;
+
+// As ESPADAS DA LUZ REVELADORA (13/12/2026, aprovadas na bancada): `espadas.js`
+// diz QUANDO, `espadasDaLuz` (efeitostela.js) desenha. A ativação fica NA FILA
+// até a corrente resolver — o motor não avisa o fim da corrente, quem diz é a
+// pergunta seguinte —, e as que caíram ficam na mesa até a carta sair da zona.
+let espadasNaFila = null;
+let espadasNaMesa = [];
+
+/** As zonas de monstro de `lado` na tela, da esquerda para a direita (as dele são espelhadas). */
+function zonasDasEspadas(lado) {
+  const zs = [0, 1, 2, 3, 4].map((i) => { const a = `${lado}:4:${i}`; return { r: anchorRect(a), el: elDaAncora(a) }; }).filter((z) => z.r);
+  return zs.sort((a, b) => a.r.left - b.r.left);
+}
+
+/** Chamada no fim de cada `apply`: se a corrente das Espadas resolveu, elas caem no campo do adversário de quem as ativou. */
+async function cairEspadas() {
+  const a = espadasNaFila;
+  if (!a || ended || !correnteResolvida(question, a.dono)) return;
+  espadasNaFila = null;
+  const c = cartaNaZona(a.dono, 8, a.seq);
+  if (c?.code !== ESPADAS || estaVirada(c.pos)) return;   // negada, ou já saiu do campo
+  const zonas = zonasDasEspadas(1 - a.dono);
+  if (!zonas.length) return;
+  if (!prefersReduced) await sleep(260);                 // a última virada assenta antes do arco
+  const fx = await espadasDaLuz($('fx'), { zonas: zonas.map((z) => z.r), cartas: zonas.map((z) => z.el), mesa: $('mesa3d'), aoTocar: tocar }).catch(() => null);
+  if (fx) espadasNaMesa.push({ ...a, fx, n: zonas.length });
+}
+
+/** Depois de cada evento: a ativação entra na fila, e as que estão na mesa acompanham o turno dele (uma vez por turno cada passo). */
+async function acompanharEspadas(ev) {
+  const nova = ativacaoDasEspadas(ev);
+  if (nova) { espadasNaFila = nova; return; }
+  for (const e of espadasNaMesa) {
+    const passo = passoDasEspadas(ev, e, turn);
+    if (passo === 'fim' && e.ultimoFim !== turnNo) {
+      e.ultimoFim = turnNo; e.fins++;
+      const n = faltamDepoisDoFim(e);
+      if (n > 0) await e.fx.contar(n).catch(() => {});
+    } else if (passo === 'batalha' && e.ultimaBatalha !== turnNo) {
+      e.ultimaBatalha = turnNo;
+      await e.fx.lembrar().catch(() => {});
+    }
+  }
+}
+
+/** A carta das Espadas saindo da zona, ANTES da animação dela: destruída, as espadas se partem; por outro caminho, somem. */
+async function soltarEspadasDaCarta(ev) {
+  if (espadasNaFila && saiuDaZona(ev, espadasNaFila)) espadasNaFila = null;
+  for (const e of [...espadasNaMesa]) {
+    const passo = passoDasEspadas(ev, e, turn);
+    if (passo !== 'quebrar' && passo !== 'apagar') continue;
+    espadasNaMesa = espadasNaMesa.filter((x) => x !== e);
+    if (passo === 'quebrar') await e.fx.quebrar().catch(() => e.fx.apagar());
+    else e.fx.apagar();
+  }
+}
+
+/** A mesa andou (redesenho, girar o celular, redimensionar): as espadas voltam para as zonas delas. Nada muda quando nada andou. */
+function recolocarEspadas() {
+  for (const e of espadasNaMesa) {
+    const zs = zonasDasEspadas(1 - e.dono);
+    if (zs.length === e.n) e.fx.recolocar(zs.map((z) => z.r));
+  }
+}
 
 function erguer(ancora) { noAr.add(ancora); elDaAncora(ancora)?.classList.add('no-ar'); }
 function pousar(ancora) { noAr.delete(ancora); elDaAncora(ancora)?.classList.remove('no-ar'); }
@@ -3933,6 +4002,7 @@ function animateCoinFlip(results, player) {
 /** Animação de UM evento, ANTES de mutar o estado (a origem ainda está na tela). */
 async function animateEvent(ev, eventos = [], i = 0) {
   try {
+    if (ev.type === 'move' && (espadasNaFila || espadasNaMesa.length)) await soltarEspadasDaCarta(ev);
     if (ev.type === 'coin') {
       await animateCoinFlip(ev.results, ev.player);
       return;
@@ -4021,8 +4091,11 @@ async function animateEvent(ev, eventos = [], i = 0) {
     // recebida pronta: `animateEvent` roda ANTES de `handle`, entao o estado
     // ainda e' o de antes da virada — que e' exatamente o que se precisa saber.
     if (ev.type === 'pos') {
-      const antes = cartaNaZona(ev.controller, ev.loc, ev.seq)?.pos ?? 0;
-      await virarNaZona(viradaDaCarta(ev, antes));
+      const antes = cartaNaZona(ev.controller, ev.loc, ev.seq)?.pos ?? 0, v = viradaDaCarta(ev, antes);
+      // As Espadas abrem os virados dele um de cada vez, com o som de papel (o
+      // pedido do dono na bancada). Fora delas a virada continua muda.
+      if (v && viradaDasEspadas(ev, espadasNaFila)) tocar('comprar');
+      await virarNaZona(v);
       return;
     }
     // DECLARAÇÃO: só a seta, e ela fica. O golpe é na resolução, abaixo.
@@ -4100,6 +4173,7 @@ async function apply(j) {
       await handle(ev);         // muta o estado (o premio de vitoria vai ao servidor)
       if (ev.type === 'move') noAr.delete(locAnchor(ev.fromCtrl, ev.fromLoc, ev.fromSeq));
       render();                 // a carta "assenta" no lugar
+      await acompanharEspadas(ev).catch(() => {});   // a ativação delas entra na fila; as caídas contam o turno dele
       if (entradaNaMao) await mostrarEntradaNaMao(eventos, i).catch(soltarAMao);   // a vaga na mão já existe; animação nunca derruba o duelo
       renderBatalha();          // a faixa nomeia as cartas, e o `pos` acabou de abrir uma
       const brilho = brilhoDaEntrada(ev, viradaAntes);
@@ -4111,6 +4185,8 @@ async function apply(j) {
     }
     question = j.question || null;
     ended = !!j.ended;
+    // A corrente das Espadas resolveu? Só a pergunta nova diz (`correnteResolvida`).
+    await cairEspadas().catch(() => {});
     // O ataque só atravessa uma resposta quando a pergunta pendente É a janela
     // dele. Fora disso ele acabou — e a seta ficaria pendurada apontando para
     // uma carta que já foi para o cemitério.
@@ -5672,6 +5748,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
       : question && question.player === 0 && question.kind === 'announceattrib' ? 'Sua vez: declare um atributo.'
       : 'aguarde…'
   }));
+  if (espadasNaMesa.length) recolocarEspadas();   // a mesa foi refeita: as espadas acompanham
 }
 
 /**

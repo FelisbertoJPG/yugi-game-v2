@@ -90,6 +90,26 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <p class="diz">O código da proposta está em <code>tools/animacoes-em-andamento.js</code>, fora do Release. Aprovada, a função vai para <code>web/js/efeitostela.js</code> sem ser reescrita.</p>
 </div></div></section>
 
+<section id="s-busca"><h3>Adicionar à mão</h3>
+<p>Quando um efeito busca uma carta no deck, como o Rei do Pântano buscando a Polimerização. Hoje ela só voa do deck para a mão, seca. Na regra, a carta buscada é mostrada ao adversário e a mão é embaralhada depois: a proposta mostra as duas coisas. A ativação do Rei é a aprovada e o descarte é o de hoje; o que é novo está marcado na lista.</p>
+<div class="turno"><div class="cel"><iframe id="tela-busca" title="o Rei do Pântano buscando a Polimerização na mesa do celular"></iframe></div>
+<div><div class="esc" id="b-quem"><b>Quem busca</b></div><div class="esc" id="b-revelar"><b>Mostrar</b></div><div class="esc" id="b-embaralhar"><b>Embaralhar</b></div><div class="esc" id="b-som"><b>Som</b></div>
+<p class="diz" id="busca-diz"></p>
+<div class="linha"><button id="busca-rodar" class="vermelho">O Rei do Pântano busca a Polimerização</button><button id="busca-recomecar">Recomeçar</button></div>
+<ol class="passos" id="passos-busca"></ol>
+<h4 class="sub">Para decidir</h4>
+<ul class="notas"><li>Onde ela se mostra: no meio da mesa ou na própria mão.</li>
+<li>Como a mão embaralha: juntando num monte ou trocando de lugar.</li>
+<li>Qual dos três sons. São gravações CC0 do Casino Audio da Kenney, o mesmo pacote de sons que o jogo já usa, recortadas e um pouco abaixo do volume do som de comprar.</li>
+<li>Embaralhar também a MINHA mão, ou só a dele? Na regra as duas embaralham; na minha as cartas continuam abertas e só a ordem muda.</li></ul>
+<h4 class="sub">O que falta para ir ao jogo</h4>
+<ul class="notas"><li>O servidor repassar dois avisos do motor que hoje ele ignora: o 31 (<code>MSG_CONFIRM_CARDS</code>, "mostre estas cartas") e o 33 (<code>MSG_SHUFFLE_HAND</code>, "a mão foi embaralhada"). O <code>InteractiveDuel.cs</code> só manda o <code>move</code> do deck para a mão. O tamanho de cada um ainda não está decifrado no <code>DUEL-TRAINING-HANDOFF.md</code>: decifrar com o <code>--selfplay</code> antes, porque um tamanho errado desalinha o resto sem erro nenhum.</li>
+<li>Conferir num duelo de verdade se a carta que o ADVERSÁRIO busca chega com o código: o <code>Projetar</code> apaga o de carta virada de outro jogador. Se chegar apagada, só o 31 diz qual carta mostrar.</li>
+<li>No <code>duel.html</code>, o <code>move</code> do deck para a mão chama <code>revelarBusca</code> no lugar do <code>flyGhost</code>, e o 33 chama <code>embaralharMao</code> com a ordem nova da mão.</li>
+<li>O som escolhido sai de <code>tools/sons-propostos/</code> para <code>web/sons/</code> e entra no <code>ligarSom</code>.</li></ul>
+<p class="diz">O código está em <code>tools/animacoes-em-andamento.js</code> (<code>revelarBusca</code> e <code>embaralharMao</code>), no mesmo contrato das aprovadas.</p>
+</div></div></section>
+
 </div>
 
 <div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
@@ -178,6 +198,25 @@ $('esp-ativar').onclick=()=>rodar(async()=>{telaE().prepararEspadas();passoEspad
 $('esp-turno').onclick=()=>rodar(()=>telaE().turnoDoAdversario(),(n)=>{estado(n>0?'ativas':'pronto');if(!n)setTimeout(()=>passoEspadas(''),1200);});
 $('esp-recomecar').onclick=()=>{if(rodando)return;telaE().prepararEspadas();passoEspadas('');estado('pronto');};
 
+// ------------------------------------------------------------------ em andamento: adicionar à mão
+const BUSCA=/*VARIANTES_BUSCA*/{};
+const PASSOS_BUSCA=[['ativar','O Rei do Pântano ativa da mão','aprovado','ativar'],['descartar','É descartado para o Cemitério','hoje',null],['sair','A Polimerização sai do deck','novo','comprar'],['revelar','Ela se mostra','novo','levantar'],['entrar','Entra na mão','novo',null],['embaralhar','A mão embaralha','novo','som']];
+const escolhaBusca={quem:'eu',revelar:BUSCA.revelar[0].id,embaralhar:BUSCA.embaralhar[0].id,som:BUSCA.som[0].id};
+$('passos-busca').innerHTML=PASSOS_BUSCA.map(([k,n,s])=>`<li><button data-k="${k}"><span>${n}</span><small class="${s}">${s}</small></button></li>`).join('');
+$('passos-busca').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();let s=PASSOS_BUSCA.find(x=>x[0]===b.dataset.k)[3];if(s==='som')s=escolhaBusca.som;if(s)tocar(s);};
+window.passoBusca=(k)=>{for(const b of $('passos-busca').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+const telaB=()=>$('tela-busca').contentWindow;
+const LINHAS_BUSCA=[['b-quem','quem',[{id:'eu',nome:'Eu',diz:'Eu busco: a carta fica aberta para mim o tempo todo, e a minha mão embaralha com as cartas à vista.'},{id:'ele',nome:'O adversário',diz:'Ele busca: a carta aparece aberta para mim e volta de costas para a mão dele, que embaralha. É onde embaralhar faz diferença: eu perco qual é qual.'}]],['b-revelar','revelar',BUSCA.revelar],['b-embaralhar','embaralhar',BUSCA.embaralhar],['b-som','som',BUSCA.som]];
+for(const [id,chave,ops] of LINHAS_BUSCA){
+ $(id).insertAdjacentHTML('beforeend',ops.map((o,i)=>`<button data-o="${o.id}" aria-pressed="${o.id===escolhaBusca[chave]}">${o.nome}${i||chave==='quem'?'':' (sugerida)'}</button>`).join(''));
+ $(id).onclick=async(e)=>{const b=e.target.closest('[data-o]');if(!b)return;escolhaBusca[chave]=b.dataset.o;for(const x of $(id).querySelectorAll('[data-o]'))x.setAttribute('aria-pressed',x===b);$('busca-diz').textContent=ops.find(o=>o.id===b.dataset.o).diz;if(chave==='som'){await ligar();tocar(b.dataset.o);}};
+}
+$('busca-diz').textContent=BUSCA.revelar[0].diz;
+let buscando=false;
+const travaBusca=(s)=>{$('busca-rodar').disabled=$('busca-recomecar').disabled=s;};
+$('busca-rodar').onclick=async()=>{if(buscando)return;buscando=true;travaBusca(true);try{await ligar();telaB().prepararBusca();passoBusca('');await pausa(300);await telaB().buscar({...escolhaBusca});}catch(e){console.error(e);}finally{buscando=false;travaBusca(false);passoBusca('');}};
+$('busca-recomecar').onclick=()=>{if(buscando)return;telaB().prepararBusca();passoBusca('');};
+
 // ------------------------------------------------------------------ aprovado: o registro
 const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');
 const REGISTRO=[
@@ -258,9 +297,11 @@ async function musicaDeFundo(liga=jogando){if(!MUSICA||!ctx)return;if(!liga||!tu
  if(fonte)return;const b=await(prontos.musica??=ctx.decodeAudioData(Uint8Array.from(atob(MUSICA.b64),c=>c.charCodeAt(0)).buffer));gMus=ctx.createGain();gMus.gain.value=.26;gMus.connect(geral);fonte=ctx.createBufferSource();fonte.buffer=b;fonte.loop=true;fonte.loopStart=MUSICA.de;fonte.loopEnd=MUSICA.ate;fonte.connect(gMus);fonte.start();}
 let jogando=false;
 $('jogar').onclick=async()=>{if(jogando)return;jogando=true;$('jogar').hidden=true;await ligar();musicaDeFundo(true);try{await $('tela').contentWindow.jogar();}finally{jogando=false;passo('');musicaDeFundo(false);$('jogar').textContent='Jogar de novo';$('jogar').hidden=false;}};
-// as duas mesas do celular são a MESMA página: a das Espadas só arruma outra mesa ao carregar
+// as três mesas do celular são a MESMA página: a das Espadas e a da busca só arrumam outra mesa ao carregar
 $('tela').srcdoc=TELA;
 $('tela-espadas').onload=()=>telaE().prepararEspadas();
 $('tela-espadas').srcdoc=TELA;
+$('tela-busca').onload=()=>telaB().prepararBusca();
+$('tela-busca').srcdoc=TELA;
 for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR,SK]))new Image().src=ART(id);
 </script></body></html>

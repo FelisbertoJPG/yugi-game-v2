@@ -35,15 +35,17 @@ const le = (p) => fs.readFileSync(path.join(raiz, p), 'utf8').replace(/\r\n/g, '
 const falha = (msg) => { throw new Error(`bancada-animacoes: ${msg}`); };
 // Cada módulo fica na sua função: os dois têm ajudantes com o mesmo nome.
 const modulo = (p, nomes) => `const {${nomes}}=(()=>{${le(p).replace(/^export /gm, '').replace(/^import .*$/gm, '').replace("'assets/back_card.png'", "'web/assets/back_card.png'")}\nreturn {${nomes}};})();`;
-const sons = Object.fromEntries(fs.readdirSync(path.join(raiz, 'web/sons')).filter((f) => f.endsWith('.mp3'))
-  .map((f) => [f.slice(0, -4), fs.readFileSync(path.join(raiz, 'web/sons', f)).toString('base64')]));
+const mp3s = (pasta) => fs.readdirSync(path.join(raiz, pasta)).filter((f) => f.endsWith('.mp3')).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(raiz, pasta, f)).toString('base64')]);
+// Os do jogo e os PROPOSTOS (`tools/sons-propostos/`, fora do Release até a escolha), tocados pelo mesmo nome.
+const sons = Object.fromEntries(mp3s('web/sons'));
+for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(`tools/sons-propostos/${nome}.mp3 tem o nome de um som do jogo`); sons[nome] = b64; }
 
 // As listas: o que existe de invocação e de destruição (o jogo) e as maneiras de cair das Espadas (a proposta).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
-const { VARIANTES_DAS_ESPADAS } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
+const { VARIANTES_DAS_ESPADAS, VARIANTES_DA_BUSCA } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
 
 const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar')}`;
-const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz');
+const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz,revelarBusca,embaralharMao');
 
 // A mesa do celular: o CSS e a marcação FATIADOS do duelo, como na bancada do retrato.
 const duelo = le('web/duel.html');
@@ -72,6 +74,7 @@ for (const [marca, texto] of [
   ['/*SONS*/{}', JSON.stringify(sons)],
   ['/*CATALOGO*/{}', JSON.stringify(ANIMACOES)],
   ['/*VARIANTES*/[]', JSON.stringify(VARIANTES_DAS_ESPADAS)],
+  ['/*VARIANTES_BUSCA*/{}', JSON.stringify(VARIANTES_DA_BUSCA)],
 ]) {
   if (html.split(marca).length !== 2) falha(`o marcador ${marca} sumiu`);
   html = html.replace(marca, () => texto);

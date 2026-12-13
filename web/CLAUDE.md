@@ -1609,7 +1609,10 @@ node tools/bancada-animacoes.mjs [musica.mp3 de ate] # gera animacoes.html na
                              # BS.1770): igualar por RMS pos um acorde em 3 kHz
                              # ~11 dB acima de um baque de 100 Hz. Chrome sem
                              # janela TOCA no fone de quem esta na maquina: prova
-                             # automatizada desta pagina vai com `--mute-audio`
+                             # automatizada desta pagina vai com `--mute-audio`.
+                             # Som PROPOSTO mora em `tools/sons-propostos/` (fora
+                             # do Release; a pagina toca pelo nome, junto dos de
+                             # web/sons, e recusa nome repetido) ate a escolha
 
 node tools/sons-sintetizados.mjs # refaz os sons de web/sons/ que sao FEITOS
                              # aqui, em numero (hoje so o destruicao-rachada.mp3,

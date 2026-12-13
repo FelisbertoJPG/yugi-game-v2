@@ -1,8 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
-// TURNO de exemplo (aprovado) e as Espadas da Luz Reveladora (em andamento). Rodam
+// TURNO de exemplo (aprovado), as Espadas da Luz Reveladora e o adicionar à mão
+// (em andamento). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, espadasDaLuz */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, espadasDaLuz, revelarBusca, embaralharMao */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -23,10 +24,10 @@ function desenha() {
   }
   $('#mid').innerHTML = `<div class="zone fz campo-meu"></div><div class="fases-retrato"><span class="fr-turno">Turno ${S.turno}</span><span class="fr-fase">${nomeDaFase(S.fase)}</span></div><div class="zone fz campo-dele"></div>`;
   $('#hand-you').innerHTML = S.mao.map((id, i) => `<div class="card" data-z="h${i}" style="--a:${anguloDoLeque(i, S.mao.length)}deg;--z:${i}"><img src="${ART(id)}" alt=""></div>`).join('');
-  $('#hand-opp').innerHTML = Array.from({ length: S.dele }, (_, i) => `<div class="card" style="--a:${-anguloDoLeque(i, S.dele, LEQUE_DELE)}deg"><div class="back"></div></div>`).join('');
+  $('#hand-opp').innerHTML = Array.from({ length: S.dele }, (_, i) => `<div class="card" data-z="o${i}" style="--a:${-anguloDoLeque(i, S.dele, LEQUE_DELE)}deg"><div class="back"></div></div>`).join('');
 }
 const el = (z) => $(`[data-z="${z}"]`);
-const ret = (z) => { const e = el(z), r = e.getBoundingClientRect(); if (!z.startsWith('h')) return { left: r.left, top: r.top, width: r.width, height: r.height }; const w = e.offsetWidth, h = e.offsetHeight; return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h }; };
+const ret = (z) => { const e = el(z), r = e.getBoundingClientRect(); if (!/^[ho]\d/.test(z)) return { left: r.left, top: r.top, width: r.width, height: r.height }; const w = e.offsetWidth, h = e.offsetHeight; return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h }; };
 const some = (z) => el(z).classList.add('no-ar');
 async function faixa(texto, turno) { const s = document.createElement('span'); if (turno) s.className = 'turno'; s.style.setProperty('--fase-ms', '900ms'); s.textContent = texto; $('#phase-toast').replaceChildren(s); som()('fase'); await pausa(950); $('#phase-toast').replaceChildren(); }
 const tira = (id) => { const i = S.mao.indexOf(id); S.mao.splice(i, 1); return i; };
@@ -116,4 +117,65 @@ window.turnoDoAdversario = async () => {
   return turnosDasEspadas;
 };
 
-addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });
+// ------------------------------------------------------------------ em andamento: adicionar à mão
+// O Rei do Pântano é descartado e busca a Polimerização no deck, do meu lado ou
+// do dele. A ativação e o descarte são os de hoje; a busca e o embaralhar, a proposta.
+const KS = 79109599, POLY = 24094653;
+const antesDaBusca = () => ({ lp: [8000, 8000], vez: 0, fase: 4, turno: 3, mao: [EL, KS, CG, MF], dele: 4, deck: [30, 30], gy: [[], []],
+  m: [[null, null, { id: DM, atk: 2500, def: 2100 }, null, null], [null, null, { id: SK, atk: 2500, def: 1200 }, null, null]], s: [[null, null, null, null, null], [null, null, null, null, null]] });
+/** A vaga `i` da mão: o retângulo da carta sem o giro do leque, e o giro. */
+const vaga = (minha, i) => ({ r: ret((minha ? 'h' : 'o') + i), angulo: minha ? anguloDoLeque(i, S.mao.length) : -anguloDoLeque(i, S.dele, LEQUE_DELE) });
+/** O descarte de hoje: o `flyGhost` do duelo, 300 ms até o Cemitério, encolhendo para caber nele. */
+async function aoCemiterio(de, arte, gy) {
+  const g = document.createElement('div');
+  g.className = 'ghost';
+  g.style.cssText = `position:absolute;left:${de.left}px;top:${de.top}px;width:${de.width}px;height:${de.height}px`;
+  g.innerHTML = `<img src="${arte}" alt="">`;
+  fx().append(g);
+  const dx = gy.left + gy.width / 2 - (de.left + de.width / 2), dy = gy.top + gy.height / 2 - (de.top + de.height / 2);
+  await g.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(.55)` }], { duration: 300, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {});
+  g.remove();
+}
+/** Uma ordem nova em que a carta buscada (a última) não fica onde estava. */
+function ordemNova(n) {
+  const o = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  if (o[n - 1] === n - 1) { const j = Math.floor(Math.random() * (n - 1)); [o[n - 1], o[j]] = [o[j], o[n - 1]]; }
+  return o;
+}
+
+window.prepararBusca = () => { fx().replaceChildren(); S = antesDaBusca(); desenha(); };
+
+/** A cena inteira. `quem`: 'eu' ou 'ele'; `revelar`, `embaralhar` e `som`: as escolhas da página. */
+window.buscar = async ({ quem, revelar, embaralhar, som: somDeEmbaralhar }) => {
+  const minha = quem === 'eu', p = minha ? 0 : 1, pre = minha ? 'h' : 'o', diz = parent.passoBusca, toca = som(minha ? 1 : 0.6);
+  // 1. o Rei do Pântano ativa da mão e é descartado (os dois, como hoje)
+  diz('ativar');
+  const z = minha ? 'h' + S.mao.indexOf(KS) : 'o1', r = ret(z);
+  some(z);
+  await ativar(fx(), r, { arte: ART(KS), origem: 'mao', minha, segura: minha ? 380 : 160, aoTocar: som() });
+  diz('descartar');
+  if (minha) tira(KS); else S.dele--;
+  desenha();
+  await aoCemiterio(r, ART(KS), ret('g' + p));
+  S.gy[p].push(KS); desenha(); await pausa(250);
+  // 2. a busca: a vaga nova já existe na mão, escondida até a carta chegar
+  diz('sair');
+  if (minha) S.mao.push(POLY); else S.dele++;
+  S.deck[p]--; desenha();
+  const n = minha ? S.mao.length : S.dele, nova = pre + (n - 1), v = vaga(minha, n - 1);
+  some(nova);
+  const palco = uniao([$('#opp-field').getBoundingClientRect(), $('#you-field').getBoundingClientRect()]);
+  await revelarBusca(fx(), { de: ret('d' + p), para: v.r, angulo: v.angulo, palco, arte: ART(POLY), minha, variante: revelar,
+    aoTocar: (s) => { if (s === 'levantar') diz('revelar'); toca(s); }, aoFim: () => el(nova).classList.remove('no-ar') });
+  diz('entrar'); await pausa(280);
+  // 3. a mão embaralha
+  diz('embaralhar');
+  const vagas = [...Array(n).keys()].map((i) => ({ ...vaga(minha, i), arte: minha ? ART(S.mao[i]) : null })), ordem = ordemNova(n);
+  for (let i = 0; i < n; i++) some(pre + i);
+  await embaralharMao(fx(), { cartas: vagas, vagas, ordem, minha, variante: embaralhar, som: somDeEmbaralhar, aoTocar: toca,
+    aoFim: () => { if (minha) { const m = []; ordem.forEach((d, i) => { m[d] = S.mao[i]; }); S.mao = m; } desenha(); } });
+  diz('');
+};
+
+addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, KS, POLY, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });

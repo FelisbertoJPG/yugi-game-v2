@@ -170,4 +170,51 @@ window.buscar = async ({ quem }) => {
   diz('');
 };
 
-addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, KS, POLY, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });
+// ------------------------------------------------------------------ aprovado: duas cartas de uma vez
+// A Dark Factory of Mass Production traz DOIS Monstros Normais do Cemitério para
+// a mão. É o que o duelo faz com uma FILA de entradas (`mostrarEntradaNaMao`):
+// cada carta se mostra segurando menos (380 ms, contra 650 da carta sozinha), sem
+// pausa entre elas, e a mão embaralha UMA vez, depois da última. Só então a magia
+// vai para o Cemitério, que é o `move` seguinte e fecha a fila.
+const FAB = 90928333;
+const antesDaFabrica = () => ({ ...antesDaBusca(), mao: [EL, FAB, MF, KS], gy: [[CG, BSG], [SK, CG]] });
+
+window.prepararFabrica = () => { fx().replaceChildren(); S = antesDaFabrica(); desenha(); };
+
+/** A cena inteira. `quem`: 'eu' ou 'ele'. */
+window.fabrica = async ({ quem }) => {
+  const minha = quem === 'eu', p = minha ? 0 : 1, pre = minha ? 'h' : 'o', diz = parent.passoBusca, toca = som(minha ? 1 : 0.6);
+  // 1. a Dark Factory ativa da mão e fica na zona de magia enquanto resolve
+  diz('ativar');
+  const z = minha ? 'h' + S.mao.indexOf(FAB) : 'o1', zona = `s${p}2`;
+  some(z);
+  await ativar(fx(), ret(z), { arte: ART(FAB), origem: 'mao', minha, para: ret(zona), aoTocar: som() });
+  if (minha) tira(FAB); else S.dele--;
+  S.s[p][2] = { id: FAB }; desenha(); await pausa(350);
+  // 2. as duas saem do Cemitério, a de cima primeiro, uma atrás da outra
+  const palco = uniao([$('#opp-field').getBoundingClientRect(), $('#you-field').getBoundingClientRect()]);
+  for (let k = 1; k <= 2; k++) {
+    diz('carta' + k);
+    const de = ret('g' + p), id = S.gy[p].pop();
+    if (minha) S.mao.push(id); else S.dele++;
+    desenha();
+    const n = minha ? S.mao.length : S.dele, nova = pre + (n - 1), v = vaga(minha, n - 1);
+    some(nova);
+    await entrarNaMao(fx(), { de, para: v.r, angulo: v.angulo, palco, arte: ART(id), minha, segura: 380, aoTocar: toca,
+      aoFim: () => el(nova).classList.remove('no-ar') });
+  }
+  // 3. a mão embaralha, uma vez
+  diz('embaralhar');
+  const n = minha ? S.mao.length : S.dele, vagas = [...Array(n).keys()].map((i) => ({ ...vaga(minha, i), arte: minha ? ART(S.mao[i]) : null })), ordem = ordemNova(n);
+  for (let i = 0; i < n; i++) some(pre + i);
+  await embaralharMao(fx(), { cartas: vagas, ordem, minha, aoTocar: toca, aoFim: () => { if (minha) S.mao = reordenar(S.mao, ordem); desenha(); } });
+  // 4. a magia resolvida vai para o Cemitério
+  diz('cemiterio');
+  const r = ret(zona);
+  S.s[p][2] = null; desenha();
+  await aoCemiterio(r, ART(FAB), ret('g' + p));
+  S.gy[p].push(FAB); desenha();
+  diz('');
+};
+
+addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, KS, POLY, FAB, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });

@@ -1,6 +1,7 @@
 /**
  * AS ANIMAÇÕES DAS CARTAS — comprar, invocar, atacar, ativar e ser destruída
- * (12/12/2026, as que o dono escolheu em `sons.html`).
+ * (12/12/2026, as que o dono escolheu em `sons.html`), e entrar na mão e
+ * embaralhar (13/12/2026, aprovadas na bancada `animacoes.html`).
  *
  * Cada uma recebe a CAMADA onde desenhar (no duelo o `#fx`; na Loja e no Deck
  * Builder o palco da prévia), retângulos em pixels dessa camada e a arte. Nenhuma
@@ -312,5 +313,91 @@ export async function destruir(camada, r, { arte, estilo = 'rachada', deitada = 
       const e = solto(i * W / cols, j * H / lin, W / cols + .6, H / lin + .6, `background:url("${arte || VERSO}") ${-i * W / cols}px ${-j * H / lin}px/${W}px ${H}px`);
       return anda(e, [{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'scale(.9)', opacity: 1, filter: 'brightness(2.6) saturate(.4)', offset: .3 }, { transform: `translate(${d(acaso(-16, 16) * k, acaso(-85, -35) * k)}) scale(.15)`, opacity: 0, filter: 'brightness(3) saturate(.2)' }], { duration: acaso(420, 600), delay: (deitada ? i * 36 : (lin - j) * 25) + acaso(0, 80) });
     }));
+  }
+}
+
+// ------------------------------------------------------------------ a mão: entrar e embaralhar
+
+const vira = (c, de, para, ms) => c.firstChild.animate([{ transform: `rotateY(${de}deg)` }, { transform: `rotateY(${para}deg)` }], { duration: ms, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)' }).finished.catch(() => {});
+
+/**
+ * A carta que ENTRA NA MÃO sem ser compra: buscada no deck, recuperada do
+ * Cemitério ou das banidas, devolvida do campo (13/12/2026, aprovada na bancada
+ * como "Adicionar à mão"; o pedido do dono foi que valha para QUALQUER entrada).
+ * Ela vem para o meio da mesa, grande e aberta para os dois, com a mesa
+ * escurecendo um pouco por trás; segura e desce para a vaga dela. A do
+ * adversário volta a ficar de costas no caminho. Sem brilho nem faísca: o peso
+ * está no movimento e na sombra.
+ *
+ * `de`: onde ela estava (`virada` se estava de costas, como no deck); `para`: a
+ * vaga na mão, sem o giro do leque, e `angulo`, o giro (`vagaDaMao`, em
+ * `mao.js`); `palco`: a mesa. Sem `arte` (a carta dele que entra sem código) não
+ * há o que mostrar: ela só voa para a mão. `aoFim` roda um instante antes de a
+ * carta da animação sair: é onde a de verdade aparece, sem um quadro vazio.
+ */
+export async function entrarNaMao(camada, { de, para, angulo = 0, palco, arte = null, virada = false, minha = true, segura = 650, aoTocar = () => {}, aoFim = () => {} }) {
+  const w = para.width, h = para.height, a = centro(de), b = centro(para), s0 = de.width / w;
+  const no = (p, s = 1, g = 0) => `translate(${p.x - a.x}px,${p.y - a.y}px) rotate(${g}deg) scale(${s})`;
+  const naOrigem = { left: a.x - w / 2, top: a.y - h / 2, width: w, height: h };
+  const c = carta(camada, naOrigem, arte, { virada: virada || !arte });
+  c.style.zIndex = 6;
+  const lixo = [c];
+  try {
+    aoTocar('comprar');
+    if (!arte) {
+      await anda(c, [{ transform: no(a, s0) }, { transform: no(b, 1, angulo) }], { duration: 330, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      return;
+    }
+    const m = centro(palco), s = Math.min(1.9, palco.height * .62 / h);
+    const sombra = caixa(camada, `${noLugar(naOrigem)}z-index:5;border-radius:6px;background:#000;filter:blur(${w * .12}px);opacity:0`);
+    const veu = caixa(camada, 'inset:0;z-index:4;background:#05070a;opacity:0');
+    lixo.push(sombra, veu);
+    anda(veu, [{ opacity: 0 }, { opacity: .42 }], 360);
+    if (virada) vira(c, 180, 0, 380);
+    anda(sombra, [{ transform: no(a, s0), opacity: 0 }, { transform: `${no(m, s * .96)} translate(0px,${h * .08}px)`, opacity: .5 }], { duration: 420, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    await anda(c, [{ transform: no(a, s0) }, { transform: no(m, s) }], { duration: 420, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    aoTocar('levantar');
+    await espera(segura);
+    if (!minha) vira(c, 0, 180, 260);
+    anda(veu, [{ opacity: .42 }, { opacity: 0 }], 300);
+    anda(sombra, [{ opacity: .5 }, { opacity: 0 }], 200);
+    await anda(c, [{ transform: no(m, s) }, { transform: no(b, 1, angulo) }], { duration: 300, easing: 'cubic-bezier(.5,0,.75,.4)' });
+  } finally {
+    try { aoFim(); } finally { for (const e of lixo) e.remove(); }
+  }
+}
+
+/**
+ * A mão EMBARALHA: junta num monte, é cortada três vezes e abre de novo em outra
+ * ordem. `cartas`: cada carta da mão agora, `{ r, angulo, arte }` (as vagas de
+ * `vagaDaMao`; `arte` vazia = verso); `ordem[i]`: a vaga para onde vai a carta
+ * `i` (`ordemNova`, em `mao.js`). `minha`: o monte sobe da minha mão e desce da
+ * dele. O som toca no primeiro corte. `aoFim`: como em `entrarNaMao`, é onde a
+ * mão na ordem nova aparece.
+ */
+export async function embaralharMao(camada, { cartas, ordem, minha = true, aoTocar = () => {}, aoFim = () => {} }) {
+  const lado = minha ? -1 : 1, w = cartas[0].r.width, h = cartas[0].r.height;
+  const gs = cartas.map((k, i) => { const g = carta(camada, k.r, k.arte); g.style.zIndex = 6 + i; g.style.boxShadow = '-2px 2px 8px #0009'; g.style.transform = `rotate(${k.angulo}deg)`; return g; });
+  const base = (i) => centro(cartas[i].r);
+  const em = (i, p, g) => { const o = base(i); return `translate(${p.x - o.x}px,${p.y - o.y}px) rotate(${g}deg)`; };
+  const cs = cartas.map((_, i) => base(i)), monte = { x: cs.reduce((s, p) => s + p.x, 0) / cs.length, y: cs.reduce((s, p) => s + p.y, 0) / cs.length + lado * h * .42 };
+  const torto = cartas.map(() => ({ dx: acaso(-2, 2), g: acaso(-3, 3) }));
+  const noMonte = (i, dx = 0) => em(i, { x: monte.x + torto[i].dx + dx, y: monte.y - i * .6 }, torto[i].g);
+  try {
+    await Promise.all(gs.map((g, i) => anda(g, [{ transform: em(i, base(i), cartas[i].angulo) }, { transform: noMonte(i) }], { duration: 200, delay: i * 22, easing: 'cubic-bezier(.4,0,.2,1)' })));
+    aoTocar('embaralhar');
+    let pilha = gs.map((_, i) => i);
+    for (let corte = 0; corte < 3; corte++) {
+      const meio = Math.max(1, Math.floor(pilha.length / 2 + acaso(-1, 1))), cima = pilha.slice(meio), baixo = pilha.slice(0, meio);
+      const sai = w * (.55 + acaso(0, .1)) * (corte % 2 ? -1 : 1);
+      await Promise.all(cima.map((i) => anda(gs[i], [{ transform: noMonte(i) }, { transform: noMonte(i, sai) }], { duration: 80, easing: 'ease-out' })));
+      pilha = [...cima, ...baixo];
+      pilha.forEach((i, z) => { gs[i].style.zIndex = 6 + z; });
+      await Promise.all(cima.map((i) => anda(gs[i], [{ transform: noMonte(i, sai) }, { transform: noMonte(i) }], { duration: 80, easing: 'ease-in' })));
+    }
+    ordem.forEach((d, i) => { gs[i].style.zIndex = 6 + d; });
+    await Promise.all(gs.map((g, i) => anda(g, [{ transform: noMonte(i) }, { transform: em(i, centro(cartas[ordem[i]].r), cartas[ordem[i]].angulo) }], { duration: 240, delay: ordem[i] * 22, easing: 'cubic-bezier(.2,.8,.3,1)' })));
+  } finally {
+    try { aoFim(); } finally { for (const g of gs) g.remove(); }
   }
 }

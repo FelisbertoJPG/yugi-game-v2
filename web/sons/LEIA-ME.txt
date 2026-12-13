@@ -5,6 +5,11 @@ público (CC0), que não pede crédito. De onde vieram:
   37 hits/punches, Battle sound effects, Magic Spell SFX e Various Paper
   Sound Effects - opengameart.org
 
+O embaralhar.mp3 (a mão embaralhando, 13/12/2026) são três gestos do
+card-shuffle.ogg do Casino Audio, colados a cada 0,2 s (1,30-1,58 s, 1,81-2,05 s
+e 2,26-2,47 s do original), em mono e 1,3 dB abaixo do volume percebido do
+comprar.mp3.
+
 Um deles é FEITO aqui, sem gravação nenhuma: destruicao-rachada.mp3 (o
 "Estouro", 13/12/2026), sintetizado em número por tools/sons-sintetizados.mjs,
 que também o refaz. Ele lembra o som de destruição do Tag Force porque foi

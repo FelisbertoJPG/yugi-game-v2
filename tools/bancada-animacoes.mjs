@@ -42,10 +42,10 @@ for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(
 
 // As listas: o que existe de invocação e de destruição (o jogo) e as maneiras de cair das Espadas (a proposta).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
-const { VARIANTES_DAS_ESPADAS, VARIANTES_DA_BUSCA } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
+const { VARIANTES_DAS_ESPADAS } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
 
-const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar')}`;
-const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz,revelarBusca,embaralharMao');
+const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar,entrarNaMao,embaralharMao')}`;
+const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz');
 
 // A mesa do celular: o CSS e a marcação FATIADOS do duelo, como na bancada do retrato.
 const duelo = le('web/duel.html');
@@ -56,7 +56,7 @@ const marcado = (nome) => {
   if (i < 0 || j < i) falha(`os marcadores [animacoes:${nome}] sumiram do duel.html`);
   return duelo.slice(duelo.indexOf('*/', i) + 2, j);
 };
-const telaJs = `${aprovadas.replaceAll("'web/assets/", "'assets/")}\n${emAndamento}\n${le('web/js/retrato.js').replace(/^export /gm, '')}\n${le('tools/bancada-turno.js')}`;
+const telaJs = `${aprovadas.replaceAll("'web/assets/", "'assets/")}\n${modulo('web/js/mao.js', 'entraNaMao,ordemNova,reordenar,vagaDaMao')}\n${emAndamento}\n${le('web/js/retrato.js').replace(/^export /gm, '')}\n${le('tools/bancada-turno.js')}`;
 const tela = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="web/">
 <link rel="stylesheet" href="css/ui.css"><style>${fatia('<style>', '</style>')}</style><link rel="stylesheet" href="css/fontes.css"><link rel="stylesheet" href="css/estilo-campo.css"><link rel="stylesheet" href="css/efeitos.css"></head>
 <body class="retrato estilo-grafite"><div class="topbar">${fatia('<div class="topbar">', '<div class="gv-back"').replace('id="prompt">—', 'id="prompt">')}
@@ -74,7 +74,6 @@ for (const [marca, texto] of [
   ['/*SONS*/{}', JSON.stringify(sons)],
   ['/*CATALOGO*/{}', JSON.stringify(ANIMACOES)],
   ['/*VARIANTES*/[]', JSON.stringify(VARIANTES_DAS_ESPADAS)],
-  ['/*VARIANTES_BUSCA*/{}', JSON.stringify(VARIANTES_DA_BUSCA)],
 ]) {
   if (html.split(marca).length !== 2) falha(`o marcador ${marca} sumiu`);
   html = html.replace(marca, () => texto);

@@ -123,9 +123,10 @@ const fatia = (texto, inicio) => {
   return texto.slice(i, texto.indexOf('\n}', i));
 };
 
-t('a porta tem os DOIS botões, e cada um cai na tela dele', () => {
-  const portas = [...HTML.matchAll(/<a class="porta"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(portas.length, 2);
+t('a porta tem um botão por seção, e cada um cai na tela dele', () => {
+  // `porta larga` (a das animações) também é porta: a classe pode vir acompanhada
+  const portas = [...HTML.matchAll(/<a class="porta(?: [^"]*)?"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(portas.length, SECOES.length);
   // o href é lido pela MESMA função da tela: um link que ela não reconhece
   // levaria de volta à porta, calado
   assert.deepEqual(portas.map((h) => secaoDaUrl(h.slice(h.indexOf('?')))), [...SECOES]);

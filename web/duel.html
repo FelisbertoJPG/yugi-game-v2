@@ -1519,7 +1519,9 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas } from './js/efeitosduelo.js';
-import { comprar, invocar, golpear, ativar, destruir, espera } from './js/efeitostela.js';
+import { comprar, invocar, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao } from './js/efeitostela.js';
+// A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
+import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
 import { elementoDe } from './js/elementos.js';
 import { ligarSom, tocar, musica } from './js/sons.js';
 import { faixaPronta } from './js/musicapropria.js';
@@ -1598,7 +1600,7 @@ baterPonto();
 
 // O som espera o primeiro toque (regra do navegador) e nunca segura o duelo.
 musica.faixaDe = faixaPronta;
-ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada']);
+ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar']);
 
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
@@ -3678,6 +3680,13 @@ const noAr = new Set();            // zonas com a carta voando: sobrevivem ao re
 const quebrando = new WeakSet();   // destruições que já estão na tela
 let animacoes = { 0: animacoesDe(null), 1: animacoesDe(null) };
 let jaSeMostrou = null;            // a magia que saiu da mão se mostrando não levanta de novo
+// A carta que ENTRA NA MÃO sem ser compra (`entraNaMao`): busca no deck, volta do
+// Cemitério ou das banidas, devolução do campo. Ela se mostra DEPOIS do redesenho,
+// quando a vaga dela na mão já existe: `animateEvent` só guarda de onde ela saiu,
+// e `apply` chama `mostrarEntradaNaMao` logo depois do `render`.
+let entradaNaMao = null;
+const maosParaEmbaralhar = new Set();   // as mãos que embaralham quando a fila de entradas acabar
+let entradasNaFila = 0;
 
 function erguer(ancora) { noAr.add(ancora); elDaAncora(ancora)?.classList.add('no-ar'); }
 function pousar(ancora) { noAr.delete(ancora); elDaAncora(ancora)?.classList.remove('no-ar'); }
@@ -3694,6 +3703,67 @@ async function quebrar(ev, comSom = true) {
     gy: rectDoLugar(lugarDaCarta(ev.controller, ev.loc, ev.seq), r),
     mesa: $('mesa3d'), aoTocar: comSom ? tocar : undefined,
   }).catch(() => {});
+}
+
+/** A mesa inteira, os dois campos: onde a carta que entra na mão se mostra. */
+function palcoDaMesa() {
+  const a = $('opp-field')?.getBoundingClientRect(), b = $('you-field')?.getBoundingClientRect();
+  if (!a?.width || !b?.width) return null;
+  const l = Math.min(a.left, b.left), t = Math.min(a.top, b.top);
+  return { left: l, top: t, width: Math.max(a.right, b.right) - l, height: Math.max(a.bottom, b.bottom) - t };
+}
+
+/**
+ * A carta que entrou na mão (o `move` que `animateEvent` guardou) se MOSTRA no
+ * meio da mesa e desce para a vaga dela — já desenhada, e escondida até ela
+ * chegar. Quando a fila de entradas acaba (o próximo evento não é outra), cada
+ * mão que recebeu carta embaralha UMA vez, e não uma vez por carta. Nunca em
+ * silêncio: sem onde desenhar, a carta ainda soa e a mão ainda embaralha.
+ */
+async function mostrarEntradaNaMao(eventos, i) {
+  const { ev, de, virada, mostra } = entradaNaMao;
+  entradaNaMao = null;
+  const p = ev.controller, minha = p === 0, ancora = `${p}:hand:${(minha ? hand[0].length : hand[1]) - 1}`;
+  const el = elDaAncora(ancora), palco = palcoDaMesa(), emFila = entraNaMao(eventos[i + 1]);
+  const som = (s) => tocar(s, { volume: minha ? 1 : 0.6 });
+  maosParaEmbaralhar.add(p); entradasNaFila++;
+  if (el && palco && !prefersReduced) {
+    const vaga = vagaDaMao(el), m = { x: palco.left + palco.width / 2, y: palco.top + palco.height / 2 };
+    // sem lugar de origem na tela (um material de baixo de um Xyz, por exemplo), ela nasce no meio da mesa
+    const origem = de || { left: m.x - vaga.r.width / 4, top: m.y - vaga.r.height / 4, width: vaga.r.width / 2, height: vaga.r.height / 2 };
+    erguer(ancora);
+    await entrarNaMao($('fx'), { de: origem, para: vaga.r, angulo: vaga.angulo, palco, arte: mostra && ev.code && !ev.hidden ? ART(ev.code) : null, virada, minha,
+      segura: emFila || entradasNaFila > 1 ? 380 : 650, aoTocar: som, aoFim: () => pousar(ancora) }).catch(() => pousar(ancora));
+  } else som('comprar');
+  if (emFila) return;
+  const maos = [...maosParaEmbaralhar];
+  maosParaEmbaralhar.clear(); entradasNaFila = 0;
+  await Promise.all(maos.map(embaralharNaTela));
+}
+
+/** Se a entrada na mão ou o embaralhar falharem no meio: a mão volta inteira à vista, e a fila zera. */
+function soltarAMao() {
+  entradaNaMao = null; maosParaEmbaralhar.clear(); entradasNaFila = 0;
+  for (const a of [...noAr]) if (a.includes(':hand:')) noAr.delete(a);
+  render();
+}
+
+/**
+ * A mão de `p` EMBARALHA. A minha muda de ordem de verdade na tela (`hand[0]`):
+ * as ações do motor seguem a carta pelo código, não pela posição, então nenhum
+ * "Invocar" troca de carta. A dele é só a contagem: embaralha o verso.
+ */
+async function embaralharNaTela(p) {
+  const minha = p === 0, n = minha ? hand[0].length : hand[1];
+  if (n < 2) return;
+  const som = (s) => tocar(s, { volume: minha ? 1 : 0.6 }), ordem = ordemNova(n);
+  const ancoras = Array.from({ length: n }, (_, k) => `${p}:hand:${k}`), els = ancoras.map(elDaAncora);
+  let feito = false;   // `aoFim` e o `catch` podem chamar os dois: a mão reordena UMA vez
+  const fim = () => { if (feito) return; feito = true; if (minha) { hand[0] = reordenar(hand[0], ordem); selectedHand = null; } for (const a of ancoras) noAr.delete(a); render(); };
+  if (prefersReduced || els.some((e) => !e)) { som('embaralhar'); fim(); return; }
+  const cartas = els.map((e, k) => ({ ...vagaDaMao(e), arte: minha ? ART(hand[0][k]) : null }));
+  ancoras.forEach(erguer);
+  await embaralharMao($('fx'), { cartas, ordem, minha, aoTocar: som, aoFim: fim }).catch(fim);
 }
 
 /** O retângulo de uma carta da MÃO sem a inclinação do leque. */
@@ -3901,6 +3971,16 @@ async function animateEvent(ev, eventos = [], i = 0) {
       // vale o meio da fileira, como em qualquer outro movimento.
       const from = anchorRect(fromAnchor)
         || rectDoLugar(lugarDaCarta(ev.fromCtrl, ev.fromLoc, ev.fromSeq));
+      // ENTRANDO NA MÃO (sem ser compra): não voa daqui. Guarda de onde saiu e se
+      // estava de costas; quem desenha é `mostrarEntradaNaMao`, depois do `render`.
+      if (entraNaMao(ev)) {
+        const c = (ev.fromLoc === LOCAL.MZONE || ev.fromLoc === LOCAL.SZONE) ? cartaNaZona(ev.fromCtrl, ev.fromLoc, ev.fromSeq) : null;
+        // Virada no CAMPO e devolvida (o Giant Trunade com as setadas) não se mostra, na
+        // regra: vem de costas. Do deck (a busca), do Cemitério e das banidas, mostra.
+        const setada = !!c && estaVirada(c.pos);
+        entradaNaMao = { ev, de: from, virada: setada || ev.fromLoc === LOCAL.DECK || ev.fromLoc === 0x40, mostra: !setada };
+        return;
+      }
       // **PARA ONDE ELA VAI** — inclusive quando o destino é a MÃO, que não é
       // uma zona e por isso não tinha âncora nenhuma. Sem isto, `flyGhost`
       // desistia calado e a carta sumia da mesa entre dois quadros de vídeo:
@@ -4020,6 +4100,7 @@ async function apply(j) {
       await handle(ev);         // muta o estado (o premio de vitoria vai ao servidor)
       if (ev.type === 'move') noAr.delete(locAnchor(ev.fromCtrl, ev.fromLoc, ev.fromSeq));
       render();                 // a carta "assenta" no lugar
+      if (entradaNaMao) await mostrarEntradaNaMao(eventos, i).catch(soltarAMao);   // a vaga na mão já existe; animação nunca derruba o duelo
       renderBatalha();          // a faixa nomeia as cartas, e o `pos` acabou de abrir uma
       const brilho = brilhoDaEntrada(ev, viradaAntes);
       // O alvo abrindo DENTRO da etapa de dano é o momento em que se descobre
@@ -5498,6 +5579,7 @@ function render() {
   // mão do oponente (verso — ou a arte, com o raio-x de admin ligado)
   $('hand-opp').replaceChildren(...Array.from({length: hand[1]}, (_, i) => {
     const c = document.createElement('div'); c.className = 'card'; c.dataset.anchor = '1:hand:' + i;
+    if (noAr.has(c.dataset.anchor)) c.classList.add('no-ar');   // chegando ou embaralhando
     // O leque (só o CSS do modo em pé o lê). Pendurada do topo, a carta gira
     // ao contrário: o pivô fica ACIMA dela.
     c.style.setProperty('--a', -anguloDoLeque(i, hand[1], LEQUE_DELE) + 'deg');
@@ -5524,6 +5606,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
   if (selectedHand != null && actionsFor(selectedHand).length === 0) selectedHand = null;
   $('hand-you').replaceChildren(...hand[0].map((code, h) => {
     const c = document.createElement('div'); c.className = 'card'; c.dataset.anchor = '0:hand:' + h;
+    if (noAr.has(c.dataset.anchor)) c.classList.add('no-ar');   // chegando ou embaralhando
     c.innerHTML = `<img src="${ART(code)}" title="${nameOf(code)}\nsegurar: ver detalhes" alt="" draggable="false">`;
     scaleCard(c, 0);
     // O leque da mão (só o CSS do modo em pé o lê): o ângulo e a ordem de

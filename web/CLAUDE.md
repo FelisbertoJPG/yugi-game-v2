@@ -522,6 +522,24 @@ node web/js/movimento.test.mjs # 9 testes de PARA ONDE A CARTA FOI. O relato:
                              # `flyGhost` continua desistindo sem destino, que
                              # e' o que protege do NaN no transform, entao quem
                              # fecha o buraco e' o `else sumirGhost`
+node web/js/mao.test.mjs     # 16 testes da CARTA QUE ENTRA NA MÃO sem ser
+                             # compra (13/12/2026, aprovada na bancada como
+                             # "Adicionar à mão"): busca no deck, volta do
+                             # Cemitério ou das banidas, devolução do campo. Ela
+                             # se mostra no meio da mesa e a mão EMBARALHA. O
+                             # pedido foi que valha para QUALQUER entrada — um
+                             # caminho de fora volta a chegar seco, calado, e a
+                             # COMPRA de dentro mostraria cada carta comprada ao
+                             # adversário. Embaralhar a minha mão na tela é
+                             # seguro porque as ações do motor seguem a carta
+                             # pelo CÓDIGO (`mapList`, `ofertasPorMao`). A cola
+                             # do `duel.html` roda FATIADA, com o desenho de
+                             # mentira, e guarda o que erra calado: a fila de
+                             # entradas (o Monster Reborn de três cartas) tem de
+                             # embaralhar cada mão UMA vez, no fim; a mão não pode
+                             # reordenar duas vezes (`aoFim` e `catch`); nenhuma
+                             # carta fica `no-ar` depois (a mão com um buraco);
+                             # e a SETADA devolvida do campo não se mostra
 node web/js/pacote.test.mjs  # 19 testes da CHANCE que a Loja promete em cada
                              # gaveta de um booster. Quem sorteia e' o banco
                              # (`abrir_pacote()`), e ele NAO renormaliza os

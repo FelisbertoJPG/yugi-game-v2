@@ -5,4 +5,10 @@ público (CC0), que não pede crédito. De onde vieram:
   37 hits/punches, Battle sound effects, Magic Spell SFX e Various Paper
   Sound Effects - opengameart.org
 
+Um deles é FEITO aqui, sem gravação nenhuma: destruicao-rachada.mp3 (o
+"Estouro", 13/12/2026), sintetizado em número por tools/sons-sintetizados.mjs,
+que também o refaz. Ele lembra o som de destruição do Tag Force porque foi
+desenhado a partir das MEDIDAS dele (duração, brilho, para onde o som anda),
+mas não tem amostra nenhuma dele.
+
 Nada aqui vem de outro jogo. As músicas moram em web/musicas/.

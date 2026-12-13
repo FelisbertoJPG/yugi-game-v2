@@ -1602,15 +1602,19 @@ node tools/bancada-animacoes.mjs [musica.mp3 de ate] # gera animacoes.html na
                              # contrato: camada, retangulos, `aoTocar`) e a cena
                              # desce para "Aprovado". O gerador COMPILA o JS
                              # colado antes de gravar: um nome repetido entre os
-                             # modulos abriria a pagina preta e muda. Os SONS
-                             # propostos sao sintetizados por
-                             # `tools/sons-em-andamento.mjs` (nada de outro jogo
-                             # entra) e tocam no VOLUME PERCEBIDO do som que
-                             # trocam, nunca acima (`volumePercebido`, filtro K da
+                             # modulos abriria a pagina preta e muda. Som novo
+                             # entra no VOLUME PERCEBIDO do que ele troca, nunca
+                             # acima (`volumePercebido` em
+                             # `tools/sons-sintetizados.mjs`, filtro K da
                              # BS.1770): igualar por RMS pos um acorde em 3 kHz
                              # ~11 dB acima de um baque de 100 Hz. Chrome sem
                              # janela TOCA no fone de quem esta na maquina: prova
                              # automatizada desta pagina vai com `--mute-audio`
+
+node tools/sons-sintetizados.mjs # refaz os sons de web/sons/ que sao FEITOS
+                             # aqui, em numero (hoje so o destruicao-rachada.mp3,
+                             # o "Estouro", 13/12/2026). O ruido tem semente: sai
+                             # igual toda vez. Pede ffmpeg
 
 node tools/bancada-trilha.mjs # gera bancada-trilha.html na raiz: a SERPENTINA da
                              # Trilha de Duelos com treze adversarios de

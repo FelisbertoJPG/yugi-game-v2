@@ -157,6 +157,7 @@
   .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .card.playable { cursor: pointer; }
 
+  /* [animacoes:brilhos] --- inicio --- (a bancada das animações fatia daqui) */
   /* OS BRILHOS (pedido do dono, 12/12/2026): DOURADO quando a carta tem efeito
      para ativar, VERDE quando dá para agir com ela (invocar, baixar, virar, mudar
      de posição). Valem na mão, no campo, no Cemitério e nas banidas. Com as duas
@@ -189,6 +190,7 @@
     .brilho-acao::before { animation: none; }
     .onda { display: none; }
   }
+  /* [animacoes:brilhos] --- fim --- */
 
   /* A carta no dedo. `touch-action`: sem isto o navegador tomaria o gesto para
      rolar a página e o arrasto morreria no primeiro centímetro. */

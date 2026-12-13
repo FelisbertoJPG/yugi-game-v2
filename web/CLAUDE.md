@@ -1585,6 +1585,25 @@ node tools/bancada-revelacao.mjs # gera bancada-revelacao.html na raiz: as carta
                              # isso no jogo custava um duelo vencido ou 1000 DP
                              # num [abrir 10]
 
+node tools/bancada-animacoes.mjs [musica.mp3 de ate] # gera animacoes.html na
+                             # raiz: o UNICO arquivo das animacoes das cartas
+                             # (pedido do dono, 13/12/2026 — antes eram tres:
+                             # brilhos.html, sons.html e este). Em cima, EM
+                             # ANDAMENTO: as propostas, cujo codigo mora em
+                             # `tools/animacoes-em-andamento.js` (fora do
+                             # Release), rodando na mesa do celular. Embaixo,
+                             # APROVADO: o registro do que foi decidido e onde
+                             # mora, e um quadro de cada animacao do jogo
+                             # (`efeitostela.js`, `elementos.js`, as listas de
+                             # `efeitosduelo.js`, o brilho fatiado do duel.html
+                             # por `[animacoes:brilhos]`). Proposta nova entra em
+                             # cima, nunca num HTML a parte; aprovada, a funcao
+                             # muda para `efeitostela.js` sem ser reescrita (mesmo
+                             # contrato: camada, retangulos, `aoTocar`) e a cena
+                             # desce para "Aprovado". O gerador COMPILA o JS
+                             # colado antes de gravar: um nome repetido entre os
+                             # modulos abriria a pagina preta e muda
+
 node tools/bancada-trilha.mjs # gera bancada-trilha.html na raiz: a SERPENTINA da
                              # Trilha de Duelos com treze adversarios de
                              # mentira, sem servidor e sem login — dois cliques

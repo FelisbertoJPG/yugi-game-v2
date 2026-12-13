@@ -1,7 +1,8 @@
-// O turno de exemplo da bancada das animações: roda dentro do celular de
-// `animacoes.html`, com o CSS, a marcação e as funções de animação do duelo. As
+// As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
+// TURNO de exemplo (aprovado) e as Espadas da Luz Reveladora (em andamento). Rodam
+// dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, espadasDaLuz */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -55,4 +56,64 @@ async function jogar() {
   diz('fase3'); S.fase = 0x200; desenha(); await faixa('Fim do turno', true); await pausa(400);
 }
 window.jogar = jogar;
-addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });
+
+// ------------------------------------------------------------------ em andamento: as Espadas da Luz Reveladora
+// A mesa de antes: dois monstros dele virados em defesa, um de cada lado do
+// Summoned Skull, e as Espadas baixadas no meio da minha fileira de magias.
+const SW = 72302403, DM = 46986414, MEB = 54652250, BSG = 65240384;
+const antesDasEspadas = () => ({ lp: [8000, 8000], vez: 0, fase: 4, turno: 3, mao: [CG, MF, EL], dele: 5, deck: [32, 31], gy: [[], []],
+  m: [[null, null, { id: DM, atk: 2500, def: 2100 }, null, null], [null, { virada: 1, defesa: 1, id: MEB, atk: 450, def: 600 }, { id: SK, atk: 2500, def: 1200 }, { virada: 1, defesa: 1, id: BSG, atk: 100, def: 2600 }, null]],
+  s: [[null, null, { virada: 1 }, null, null], [null, { virada: 1 }, null, null, null]] });
+let espadas = null, turnosDasEspadas = 0;
+const uniao = (rs) => { const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)); return { left: l, top: t, width: Math.max(...rs.map((r) => r.left + r.width)) - l, height: Math.max(...rs.map((r) => r.top + r.height)) - t }; };
+
+/** A virada do jogo (`virarNaZona`, no duel.html): a mesma marcação `.virar`, que o CSS fatiado do duelo gira. */
+async function virarNaMesa(z, id, deitada) {
+  const r = ret(z), g = document.createElement('div'), D = 'rotate(90deg) scale(.82)';
+  g.className = 'virar';
+  g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--vira-ms:${parent.ehLento() ? 1600 : 560}ms`;
+  g.innerHTML = `<div class="deita" style="transform:${deitada ? D : 'none'}"><div class="giro"><div class="face verso"><div class="back"></div></div><div class="face frente"><img src="${ART(id)}" alt=""></div></div></div>`;
+  fx().append(g); some(z);
+  await new Promise((pronto) => requestAnimationFrame(() => requestAnimationFrame(pronto)));
+  g.classList.add('aberta');
+  await pausa(600);
+  return g;
+}
+
+window.prepararEspadas = () => { espadas?.apagar(); espadas = null; turnosDasEspadas = 0; fx().replaceChildren(); S = antesDasEspadas(); desenha(); };
+
+window.ativarEspadas = async (variante) => {
+  const diz = parent.passoEspadas;
+  diz('ativar'); some('s02'); await ativar(fx(), ret('s02'), { arte: ART(SW), virada: true, aoTocar: som() });
+  S.s[0][2] = { id: SW }; desenha();
+  diz('cair');
+  const zonas = [0, 1, 2, 3, 4].map((i) => ret('m1' + i)), campo = uniao([...zonas, ...[0, 1, 2, 3, 4].map((i) => ret('s1' + i))]);
+  espadas = await espadasDaLuz(fx(), { zonas, campo, carta: ret('s02'), variante, mesa: mesa(), aoTocar: som() });
+  diz('revelar');
+  const viradas = S.m[1].map((c, i) => (c?.virada ? i : -1)).filter((i) => i >= 0);
+  const fantasmas = await Promise.all(viradas.map(async (i, n) => { await pausa(n * 110); return virarNaMesa('m1' + i, S.m[1][i].id, true); }));
+  for (const i of viradas) { const { id, atk, def } = S.m[1][i]; S.m[1][i] = { id, atk, def, defesa: 1 }; }
+  desenha(); setTimeout(() => fantasmas.forEach((g) => g.remove()), 80);
+  diz('ficar'); turnosDasEspadas = 3; await espadas.contar(3);
+};
+
+/** Um turno inteiro do adversário com as Espadas em campo. Devolve quantos faltam. */
+window.turnoDoAdversario = async () => {
+  if (!espadas) return 0;
+  const diz = parent.passoEspadas;
+  S.vez = 1; S.turno++; S.fase = 1; desenha(); diz('turno'); await faixa('Turno do adversário', true);
+  S.fase = 8; desenha(); diz('batalha'); await faixa('Batalha'); await espadas.lembrar(); await pausa(350);
+  S.fase = 0x200; desenha(); diz('fim'); await faixa('Fim do turno', true);
+  turnosDasEspadas--;
+  if (turnosDasEspadas > 0) await espadas.contar(turnosDasEspadas);
+  else {
+    diz('quebrar'); await espadas.quebrar(); espadas = null;
+    const r = ret('s02'); some('s02');
+    await destruir(fx(), r, { arte: ART(SW), estilo: 'rachada', gy: ret('g0'), mesa: mesa(), aoTocar: som() });
+    S.s[0][2] = null; S.gy[0].push(SW);
+  }
+  S.vez = 0; S.turno++; S.fase = 4; desenha();
+  return turnosDasEspadas;
+};
+
+addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });

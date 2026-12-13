@@ -302,6 +302,14 @@ invocável; sem a condição "sem monstros" a cópia da mão entra com ela em ca
 com o bônus em "1 outro monstro" o efeito nem aparece. As trocas passam por
 `Trocar`, que FALHA se o trecho sumiu do script: um controle que rodasse o script
 original não provaria nada),
+`--test-alvo-tela` (o que a TELA precisa para a mira do alvo e para a carta
+contínua agindo, 13/12/2026: o MSG_BECOME_TARGET (83) virou o evento `alvo` —
+count(4) + `loc_info` de 10 bytes —, o MSG_CHAIN_END (74) virou `fimcorrente`, e
+o `lp` leva `como` (dano/cura/custo) e `por` (a carta cujo elo resolvia). Mede a
+ORDEM: `chaining` → `alvo` → o movimento do alvo → `fimcorrente`, no Monster
+Reborn e no Dust Tornado, com o alvo no mesmo lugar de onde a carta sai; e a Rain
+of Mercy com a Bad Reaction to Simochi aberta, em que a cura dele chega como DANO
+`por` ela, com o CONTROLE sem a Simochi),
 `--test-dust` (Dust Tornado/remoção de magia-armadilha), `--test-synchro`
 (Invocação-Sincro pelo Extra Deck + negação do Stardust Dragon via corrente),
 `--test-cerebro-sincro` (o **CÉREBRO DE SINCRO**, 09/12/2026 — o primeiro

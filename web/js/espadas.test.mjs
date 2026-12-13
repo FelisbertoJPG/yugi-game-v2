@@ -133,7 +133,10 @@ console.log('\n— os sons e a ligação —');
 
 const DUEL = le('web/duel.html');
 const EFEITOS = le('web/js/efeitostela.js');
-const blocoEspadas = EFEITOS.slice(EFEITOS.indexOf('ESPADAS DA LUZ REVELADORA (72302403)'));
+// O bloco vai do título dele até o da seção seguinte (o alvo, aprovado depois): os
+// sons das outras animações não são das Espadas.
+const iEsp = EFEITOS.indexOf('ESPADAS DA LUZ REVELADORA (72302403)'), fimEsp = EFEITOS.indexOf('// O ALVO —', iEsp);
+const blocoEspadas = EFEITOS.slice(iEsp, fimEsp > 0 ? fimEsp : undefined);
 const SONS = [...new Set([...blocoEspadas.matchAll(/aoTocar\('([a-z-]+)'\)/g)].map((m) => m[1]))].sort();
 
 t('cada som que o desenho toca existe em web/sons e o duelo o deixa pronto', () => {

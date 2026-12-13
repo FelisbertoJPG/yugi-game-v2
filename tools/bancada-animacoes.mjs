@@ -43,9 +43,9 @@ for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(
 // As listas: o que existe de invocação e de destruição (o jogo).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
 
-const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,invocarComOnda,pousar,batida,PESOS,comprar,entrarNaMao,embaralharMao,espadasDaLuz')}`;
+const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,invocarComOnda,pousar,batida,PESOS,mirar,reviverAlvo,numeroQueVira,comprar,entrarNaMao,embaralharMao,espadasDaLuz')}`;
 // As propostas de `tools/animacoes-em-andamento.js`, pelo nome. Vazio quando não há nenhuma.
-const EM_ANDAMENTO = 'mirar,reviverAlvo';
+const EM_ANDAMENTO = '';
 const emAndamento = EM_ANDAMENTO ? modulo('tools/animacoes-em-andamento.js', EM_ANDAMENTO) : '';
 
 // A mesa do celular: o CSS e a marcação FATIADOS do duelo, como na bancada do retrato.
@@ -57,7 +57,9 @@ const marcado = (nome) => {
   if (i < 0 || j < i) falha(`os marcadores [animacoes:${nome}] sumiram do duel.html`);
   return duelo.slice(duelo.indexOf('*/', i) + 2, j);
 };
-const telaJs = `${aprovadas.replaceAll("'web/assets/", "'assets/")}\n${modulo('web/js/mao.js', 'entraNaMao,ordemNova,reordenar,vagaDaMao')}\n${emAndamento}\n${le('web/js/retrato.js').replace(/^export /gm, '')}\n${le('tools/bancada-turno.js')}`;
+// O número de vida do duelo (`voarNumeroLp`, `pulsarLp`), FATIADO, com o `$` por id, o `sleep` e o `nextFrame` de lá.
+const vidaJs = `const {voarNumeroLp,pulsarLp}=(()=>{const $=(id)=>document.getElementById(id),sleep=(ms)=>new Promise((r)=>setTimeout(r,ms)),nextFrame=()=>new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(r))),prefersReduced=false;\nasync function voarNumeroLp(${fatia('async function voarNumeroLp(', '\n\nfunction flashZone(')}\nfunction pulsarLp(${fatia('function pulsarLp(', '\n\nfunction render() {')}\nreturn {voarNumeroLp,pulsarLp};})();`;
+const telaJs = `${aprovadas.replaceAll("'web/assets/", "'assets/")}\n${modulo('web/js/mao.js', 'entraNaMao,ordemNova,reordenar,vagaDaMao')}\n${vidaJs}\n${emAndamento}\n${le('web/js/retrato.js').replace(/^export /gm, '')}\n${le('tools/bancada-turno.js')}`;
 const tela = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="web/">
 <link rel="stylesheet" href="css/ui.css"><style>${fatia('<style>', '</style>')}</style><link rel="stylesheet" href="css/fontes.css"><link rel="stylesheet" href="css/estilo-campo.css"><link rel="stylesheet" href="css/efeitos.css"></head>
 <body class="retrato estilo-grafite"><div class="topbar">${fatia('<div class="topbar">', '<div class="gv-back"').replace('id="prompt">—', 'id="prompt">')}

@@ -355,6 +355,9 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-card-builder") >= 0)
                 return TestCardBuilder.Run(streamingAssets);
 
+            if (Array.IndexOf(args, "--test-alvo-tela") >= 0)
+                return TestAlvoNaTela.Run(streamingAssets);
+
             if (Array.IndexOf(args, "--test-dust") >= 0)
                 return TestDust.Run(streamingAssets);
 

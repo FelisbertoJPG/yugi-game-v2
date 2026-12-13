@@ -1519,7 +1519,8 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas, ondaDaInvocacao } from './js/efeitosduelo.js';
-import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz } from './js/efeitostela.js';
+import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira } from './js/efeitostela.js';
+import { quemInverteuACura } from './js/continuas.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
 import { ESPADAS, ativacaoDasEspadas, correnteResolvida, passoDasEspadas, saiuDaZona, faltamDepoisDoFim, viradaDasEspadas } from './js/espadas.js';
@@ -1602,7 +1603,7 @@ baterPonto();
 // O som espera o primeiro toque (regra do navegador) e nunca segura o duelo.
 musica.faixaDe = faixaPronta;
 ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar',
-          'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram']);
+          'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram', 'alvo', 'renascer']);
 
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
@@ -4012,8 +4013,63 @@ function animateCoinFlip(results, player) {
 const cartasQueSaltam = (destino) => [...document.querySelectorAll('#mesa3d .zone')]
   .filter((z) => z.dataset.anchor !== destino && z.querySelector(':scope > img, :scope > .back'));
 
+// ------------------------------------------------------------------ o alvo (13/12/2026)
+// A MIRA aprovada na bancada: um fio sai da carta que ativou e quatro cantos se
+// fecham sobre o alvo. Quem virou alvo vem do motor (`alvo`, o MSG_BECOME_TARGET),
+// e quem mira é o último `chaining` — medido em `--test-alvo-tela`: o alvo chega
+// logo DEPOIS dele. Os cantos ficam até o alvo sair do lugar (quem sai do
+// Cemitério leva a mira junto, em `reviverAlvo`) ou até a corrente acabar.
+let ultimaAtivada = null;
+const miras = new Map();   // âncora do alvo → o que `mirar` devolveu
+function soltarMiras() { for (const m of miras.values()) m.soltar(); miras.clear(); }
+/** A mira presa na origem deste movimento, tirada do mapa (quem a pega a solta). */
+function miraDaOrigem(ev) {
+  if (!miras.size) return null;
+  const k = ancoraDaCarta(ev.fromCtrl, ev.fromLoc, ev.fromSeq), m = miras.get(k) ?? null;
+  miras.delete(k);
+  return m;
+}
+async function mirarAlvos(ev) {
+  const a = ultimaAtivada;
+  const de = a && (a.controller === 0 || a.controller === 1) && a.loc ? anchorRect(ancoraDaCarta(a.controller, a.loc, a.seq)) : null;
+  if (!de || prefersReduced) return;
+  for (const t of ev.alvos || []) {
+    const ancora = ancoraDaCarta(t.controller, t.loc, t.seq), r = ancora && anchorRect(ancora);
+    if (!r || miras.has(ancora)) continue;
+    miras.set(ancora, await mirar($('fx'), { de, alvo: r, aoTocar: tocar }));
+  }
+}
+
+// ------------------------------------------------------------------ a carta contínua agindo (13/12/2026)
+// A Bad Reaction to Simochi: a cura que nasce verde VIRA dano quando ela acende
+// (`numeroQueVira`, aprovado na bancada). Quem decide se foi ela é
+// `quemInverteuACura` (continuas.js), com o `como`/`por` do `lp`.
+const abertasNoCampo = () => [0, 1].flatMap((p) => {
+  const f = field[p];
+  if (!f) return [];
+  const zonas = [...(f.m || []).map((c, seq) => [c, 4, seq]), ...(f.s || []).map((c, seq) => [c, 8, seq]), [f.f, 8, 5]];
+  return zonas.filter(([c]) => c?.code && !estaVirada(c.pos)).map(([c, loc, seq]) => ({ code: c.code, controller: p, loc, seq }));
+});
+async function curaQueViraDano(ev, quem) {
+  const para = document.getElementById(`hud-p${ev.player}`)?.getBoundingClientRect();
+  if (!para || prefersReduced) { await voarNumeroLp(ev.player, ev.delta); return; }
+  log(`⛓ ${nameOf(quem.code)} transformou a cura em dano`, true);
+  const n = numeroQueVira($('fx'), { valor: -ev.delta, para });
+  await n.aparece; await sleep(150);
+  const carta = levantarAtivada(quem);
+  await sleep(300); await n.virar();
+  await carta; await n.voar();
+}
+
 async function animateEvent(ev, eventos = [], i = 0) {
   try {
+    if (ev.type === 'chaining') ultimaAtivada = ev;
+    if (ev.type === 'alvo') { await mirarAlvos(ev); return; }
+    if (ev.type === 'fimcorrente' || ev.type === 'turn') { soltarMiras(); return; }
+    // O alvo que SAI do lugar leva a mira: quem renasce do Cemitério a leva junto
+    // (`reviverAlvo`); qualquer outro movimento a solta antes de andar.
+    const mira = ev.type === 'move' ? miraDaOrigem(ev) : null;
+    if (mira && !(ev.fromLoc === 0x10 && ev.loc === 4)) mira.soltar();
     if (ev.type === 'move' && (espadasNaFila || espadasNaMesa.length)) await soltarEspadasDaCarta(ev);
     if (ev.type === 'coin') {
       await animateCoinFlip(ev.results, ev.player);
@@ -4092,6 +4148,17 @@ async function animateEvent(ev, eventos = [], i = 0) {
         // quando a última carta que saltou assentou — o `render` que vem depois
         // troca os elementos da mesa, e cortaria o salto no meio.
         const onda = ev.loc === 4 && arte ? ondaDaInvocacao(db?.brief(ev.code), { aberta, estilo }) : null;
+        // DO CEMITÉRIO: renasce (aprovado na bancada em 13/12/2026). Sai da pilha
+        // sem cor, se mostra aos dois no meio da mesa, e a cor volta na batida.
+        if (onda && ev.fromLoc === 0x10 && foiInvocado(ev) && !deitada && from) {
+          await reviverAlvo($('fx'), {
+            de: from, para: to, palco: $('mesa3d').getBoundingClientRect(), arte, mira, como: 'renascer',
+            feixes: onda.feixes, elemento: onda.elemento, corDaOnda: onda.corDaOnda, peso: onda.peso,
+            mesa: $('mesa3d'), aoTocar: som, vizinhas: cartasQueSaltam(locAnchor(ev.controller, ev.loc, ev.seq)),
+          });
+          return;
+        }
+        mira?.soltar();
         if (onda) {
           await invocarComOnda($('fx'), {
             de: from, para: to, arte, deitada, mesa: $('mesa3d'), aoTocar: som, ...onda,
@@ -4171,6 +4238,8 @@ async function animateEvent(ev, eventos = [], i = 0) {
       // Ataque direto sem cálculo na tela (motor antigo, sem os eventos da
       // etapa de dano): o golpe vem antes do número — é ele que causa o dano.
       if (ataquePendente?.direct && ev.delta < 0) await resolverInvestida(eventos, i);
+      const quem = quemInverteuACura(ev, { abertas: abertasNoCampo(), categoriaDe: (c) => db?.brief(c)?.c });
+      if (quem) { await curaQueViraDano(ev, quem); return; }
       await voarNumeroLp(ev.player, ev.delta);
       return;
     }

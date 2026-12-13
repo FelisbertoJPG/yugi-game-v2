@@ -217,6 +217,20 @@ export function espadasQuebram(r = semente(24)) {
   return ate(s);
 }
 
+/** A mira travando no alvo: dois estalos curtos e secos, o segundo mais agudo. */
+export function alvo(r = semente(25)) {
+  const s = webAudio(0.25);
+  s.tom(0, 1180, 0.07, 0.25, 0.002, 'triangle'); s.tom(0.055, 1570, 0.09, 0.22, 0.002, 'triangle');
+  s.ruido(0.05, 0.03, 4000, 0.2, r);
+  return ate(s);
+}
+/** O monstro que volta do Cemitério renasce: uma quinta suave que cresce por baixo da batida. */
+export function renascer() {
+  const s = webAudio(0.95);
+  s.tom(0, 330, 0.75, 0.07, 0.16); s.tom(0.06, 495, 0.7, 0.045, 0.18); s.tom(0.12, 660, 0.6, 0.025, 0.2);
+  return ate(s);
+}
+
 /** O que está no jogo: o arquivo de `web/sons/` e quem o faz. */
 export const SONS_SINTETIZADOS = [
   { arquivo: 'destruicao-rachada', nome: 'Estouro', aprovado: '13/12/2026', gerar: () => estouro() },
@@ -225,6 +239,8 @@ export const SONS_SINTETIZADOS = [
   { arquivo: 'espadas-racham', nome: 'Espadas: rachar', aprovado: '13/12/2026', gerar: () => espadasRacham() },
   { arquivo: 'espadas-lembram', nome: 'Espadas: a Batalha dele', aprovado: '13/12/2026', gerar: () => espadasLembram() },
   { arquivo: 'espadas-quebram', nome: 'Espadas: partir', aprovado: '13/12/2026', gerar: () => espadasQuebram() },
+  { arquivo: 'alvo', nome: 'O alvo: a mira travando', aprovado: '13/12/2026', gerar: () => alvo() },
+  { arquivo: 'renascer', nome: 'O renascer', aprovado: '13/12/2026', gerar: () => renascer() },
 ];
 
 /** WAV mono de 16 bits. */

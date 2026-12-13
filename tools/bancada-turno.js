@@ -1,9 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
 // TURNO de exemplo, o adicionar à mão e as Espadas da Luz Reveladora (aprovados),
-// e a invocação com onda e o alvo (em andamento). Rodam
+// a invocação com onda (aprovada), e o alvo e a carta contínua agindo (em andamento). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -326,3 +326,43 @@ window.fabrica = async ({ quem }) => {
 };
 
 addEventListener('load', () => { S = comeco(); desenha(); for (const id of [CG, MR, MF, EL, SK, SA, SW, DM, MEB, BSG, KS, POLY, FAB, ...Object.values(MONSTRO).map((m) => m[0])]) new Image().src = ART(id); });
+
+// ------------------------------------------------------------------ a carta contínua agindo (em andamento)
+// Eu ativo a Rain of Mercy (os dois ganham 1000) com a Bad Reaction to Simochi
+// aberta. O ganho de quem está do outro lado da Simochi vira dano, e ela acende.
+// A ordem é a do script da Rain of Mercy: `Recover(tp)` primeiro, depois
+// `Recover(1-tp)` — o meu ganho, depois o dele.
+const RAIN = 66719324, SIMOCHI = 40633297;
+const antesDaSimochi = (dono) => ({ lp: [6100, 5400], vez: 0, fase: 4, turno: 5, mao: [EL, RAIN, MF], dele: 4, deck: [27, 26], gy: [[CG], [SA]],
+  m: [[null, { id: CG, atk: 1400, def: 1200 }, null, null, null], [null, null, { id: SK, atk: 2500, def: 1200 }, null, null]],
+  s: [[null, null, null, dono === 'eu' ? { id: SIMOCHI } : null, null], [null, dono === 'ele' ? { id: SIMOCHI } : null, null, null, null]] });
+window.prepararSimochi = ({ dono = 'eu' } = {}) => { fx().replaceChildren(); S = antesDaSimochi(dono); desenha(); };
+const caixaDosLp = (p) => $('#hud-p' + p).getBoundingClientRect();
+const mudaLp = (p, d) => { S.lp[p] += d; desenha(); pulsarLp(p, d); };
+
+/** `dono`: de quem é a Simochi ('eu' ou 'ele'); `numero`: 'vira' (a cura vira dano) ou 'direto' (o dano chega pronto). */
+window.simochi = async ({ dono = 'eu', numero = 'vira' }) => {
+  const diz = parent.passoSimochi, zs = dono === 'eu' ? 's03' : 's11', afetado = dono === 'eu' ? 1 : 0;
+  diz('ativar');
+  await ativaDaMao(true, RAIN, 's02'); await pausa(300);
+  for (const p of [0, 1]) {
+    if (p !== afetado) { diz('cura'); await voarNumeroLp(p, 1000); mudaLp(p, 1000); await pausa(300); continue; }
+    diz('simochi');
+    const r = ret(zs), acende = () => { some(zs); return ativar(fx(), r, { arte: ART(SIMOCHI), origem: 'campo', minha: dono === 'eu', aoTocar: som() }).finally(() => el(zs).classList.remove('no-ar')); };
+    if (numero === 'vira') {
+      const n = numeroQueVira(fx(), { valor: 1000, para: caixaDosLp(p) });
+      await n.aparece; await pausa(150);
+      const carta = acende();
+      await pausa(300); await n.virar();
+      await carta; await n.voar();
+    } else {
+      await acende();
+      await voarNumeroLp(p, -1000);
+    }
+    mudaLp(p, -1000); await pausa(300);
+  }
+  diz('cemiterio');
+  const z = ret('s02'); S.s[0][2] = null; desenha();
+  await aoCemiterio(z, ART(RAIN), ret('g0')); S.gy[0].push(RAIN); desenha();
+  diz('');
+};

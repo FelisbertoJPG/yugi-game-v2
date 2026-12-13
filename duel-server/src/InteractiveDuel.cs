@@ -1414,11 +1414,34 @@ namespace DuelServer
                 case 62: ev.Add(new { type = "spsummoning", code = BitConverter.ToUInt32(d, o + 1) & 0x7FFFFFFF });
                     MarcaGatilho("summon", d, o); break; // MSG_SPSUMMONING (Sincro/Xyz)
                 // MSG_SUMMONED (61) / MSG_SPSUMMONED (63): a invocação passou —
-                // não há mais nada a negar. MSG_CHAIN_END (74): a corrente
-                // resolveu. Nenhuma das duas gera evento para a tela: existem só
+                // não há mais nada a negar. Não gera evento para a tela: existe só
                 // para o NPC saber a QUE está respondendo (ver Question.chainTrigger*).
                 case 61: case 63: LimpaGatilho(); break;
-                case 74: LimpaGatilho(); _elos.Clear(); _resolvendo = 0; break;
+                // MSG_CHAIN_END (74): a corrente resolveu. Vira evento de tela
+                // desde 13/12/2026: é o que solta a MIRA dos alvos (o `alvo`,
+                // abaixo) quando o efeito não chegou a mexer no alvo — negado,
+                // ou um efeito que só olha a carta. Sem ele os cantos ficariam
+                // em volta da carta até o turno acabar.
+                case 74: LimpaGatilho(); _elos.Clear(); _resolvendo = 0; ev.Add(new { type = "fimcorrente" }); break;
+                // MSG_BECOME_TARGET (83): estas cartas ACABARAM de virar alvo de
+                // um efeito (o `Duel.SetTargetCard` do Lua). Layout: count(4) +
+                // `loc_info` de 10 bytes por carta — ctrl(1) loc(1) seq(4) pos(4),
+                // o mesmo do MSG_MOVE. Medido em `--test-alvo-tela`, que confere
+                // também o TAMANHO da mensagem: um layout diferente desalinha o
+                // resto do buffer sem erro nenhum.
+                //
+                // Vai só o LUGAR, nunca o código: o alvo é público (na mesa todo
+                // mundo vê para onde o dedo aponta), a carta virada não. Quem
+                // mira é o último `chaining`, que a tela já conhece.
+                case 83:
+                {
+                    int n = mlen >= 5 ? BitConverter.ToInt32(d, o + 1) : 0;
+                    var alvos = new List<object>();
+                    for (int i = 0, p = o + 5; i < n && p + 10 <= o + mlen; i++, p += 10)
+                        alvos.Add(new { controller = d[p], loc = d[p + 1], seq = BitConverter.ToInt32(d, p + 2), pos = BitConverter.ToInt32(d, p + 6) });
+                    if (alvos.Count > 0) ev.Add(new { type = "alvo", alvos });
+                    break;
+                }
                 // MSG_CHAIN_SOLVING (72): o elo `ct` (1 = o primeiro ativado)
                 // comecou a resolver. Um byte so'; tamanho diferente e' layout que
                 // nao conheco, e ai' "nao sei quem pergunta" (0) e' a resposta
@@ -1654,9 +1677,9 @@ namespace DuelServer
                     });
                     break;
                 }
-                case 91: LpChange(d, o, -1, ev); break; // MSG_DAMAGE: perde LP
-                case 92: LpChange(d, o, +1, ev); break; // MSG_RECOVER: ganha LP
-                case 100: LpChange(d, o, -1, ev); break; // MSG_PAY_LPCOST: paga LP
+                case 91: LpChange(d, o, -1, ev, "dano"); break; // MSG_DAMAGE: perde LP
+                case 92: LpChange(d, o, +1, ev, "cura"); break; // MSG_RECOVER: ganha LP
+                case 100: LpChange(d, o, -1, ev, "custo"); break; // MSG_PAY_LPCOST: paga LP
                 case 115: // MSG_TOSS_COIN: player(1) count(1) res(count)
                 {
                     byte player = d[o + 1];
@@ -2386,13 +2409,20 @@ namespace DuelServer
         }
 
         // MSG_DAMAGE/RECOVER/PAY_LPCOST: player(1) + amount(4). sign -1 perde, +1 ganha.
-        void LpChange(byte[] d, int o, int sign, List<object> ev)
+        //
+        // `como` diz QUAL das três foi, e `por` o código da carta cujo elo da
+        // corrente estava resolvendo (0 fora de corrente: a batalha, por exemplo).
+        // Os dois existem para a tela achar a carta CONTÍNUA que age sem ativar
+        // (13/12/2026): a Bad Reaction to Simochi transforma a cura do outro em
+        // dano e o motor manda só o MSG_DAMAGE, sem dizer por quê. Um dano durante
+        // a resolução de uma carta de CURA, com a Simochi aberta, foi ela.
+        void LpChange(byte[] d, int o, int sign, List<object> ev, string como)
         {
             byte player = d[o + 1];
             if (player > 1) return;
             int amount = BitConverter.ToInt32(d, o + 2);
             _lp[player] = Math.Max(0, _lp[player] + sign * amount);
-            ev.Add(new { type = "lp", player, lp = _lp[player], delta = sign * amount });
+            ev.Add(new { type = "lp", player, lp = _lp[player], delta = sign * amount, como, por = _resolvendo });
         }
 
         /// <summary>

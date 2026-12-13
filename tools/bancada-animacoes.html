@@ -68,8 +68,17 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <main>
 
 <div class="parte andamento" id="andamento"><h2>Em andamento</h2>
+<p class="nada">Nada em andamento agora: tudo o que estava aqui foi aprovado e está no jogo.</p>
 <p>Ainda não está no jogo. Escolha, comente o que mudar, e quando estiver bom ela muda para a parte de baixo.</p>
 
+
+
+
+
+
+</div>
+
+<div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
 <section id="s-alvo"><h3>O alvo</h3>
 <p>Quando um efeito toma uma carta como alvo. Um fio sai da carta que ativou e corre até o alvo, e quatro cantos se fecham em volta dele, na cor da seta do ataque, que já quer dizer "isto vai em cima daquilo". O fio some e os cantos ficam até o efeito resolver.</p>
 <p>O alvo do <b>Monster Reborn</b> está dentro de um Cemitério, e quem está do outro lado não tem como saber qual é. Por isso, depois da mira, ele sai da pilha e se mostra no meio da mesa aos dois, com os cantos junto. Depois <b>renasce</b>: saiu do Cemitério sem cor, porque estava morto, e a cor volta quando ele bate na mesa, com a onda. Para comparar, ele também pode entrar com a invocação do deck. O <b>Dust Tornado</b> mostra a mira numa carta em campo: ela toma como alvo a carta baixada do outro lado e a destrói.</p>
@@ -82,16 +91,26 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <li>O monstro que volta do Cemitério renasce sem cor e entra com as duas ondas e os feixes (a "aura"). A invocação do deck fica na lista só para comparar.</li>
 <li>Os dois alvos daqui são de nível 7 e 8, então renascem com o tremor e mais peso, como no jogo (nível 7 ou mais).</li>
 <li>Os sons novos (a mira travando e o renascer) são provisórios, feitos aqui: dá para ouvir cada um tocando no passo da lista.</li></ul>
-<h4 class="sub">O que falta para ir ao jogo</h4>
-<ul class="notas"><li>O motor avisa quem virou alvo (<code>MSG_BECOME_TARGET</code>, a mensagem 83), mas o <code>InteractiveDuel.cs</code> ainda não a lê nem a manda para a tela. Ler é uma mudança no C#, e por isso vai num Release.</li>
-<li>No duelo a carta que ativou está na zona dela, e o alvo vem com o lugar (mão, campo, Cemitério, banidas). A mira serve para todos; o "sair da pilha e se mostrar" vale para o alvo que está numa pilha (Cemitério e banidas).</li>
-<li>O renascer é o <code>move</code> do Cemitério para a zona de monstro, com <code>foiInvocado</code>; a tela já sabe de onde a carta veio.</li></ul>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>O motor avisa quem virou alvo (o evento <code>alvo</code>, da mensagem 83), logo depois da carta que ativou: a mira sai dela. Medido em <code>--test-alvo-tela</code>.</li>
+<li>Os cantos ficam até o alvo sair do lugar ou a corrente acabar (<code>fimcorrente</code>).</li>
+<li>Todo monstro que volta do Cemitério para a mesa, aberto, renasce assim, com a mira junto quando foi alvo. O peso é o do nível, como na invocação.</li>
+<li>Os sons da mira e do renascer estão em <code>web/sons/</code> (<code>alvo.mp3</code>, <code>renascer.mp3</code>, feitos por <code>tools/sons-sintetizados.mjs</code>).</li></ul>
 </div></div></section>
-
-
-</div>
-
-<div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
+<section id="s-continua"><h3>A carta contínua agindo</h3>
+<p>Relato de um amigo do dono, com a <b>Bad Reaction to Simochi</b>: <i>"era pra tá transformando meu aumento de vida em dano, e ficou só lá parada"</i>. A carta faz o que diz: transforma em dano o ganho de vida do <b>adversário</b> de quem a controla. As curas do deck dele eram quase todas dele mesmo, e essas ela não toca. Mas, mesmo quando ela age, a tela não mostrava nada: depois de aberta, a contínua não ativa mais nada. O efeito dela age sozinho, e o motor só manda a perda de vida. O pedido do dono: <i>"quando uma trap contínua ativa efeito, ela tem que ter aquela animação de card sendo ativado"</i>.</p>
+<p>Aqui eu ativo a <b>Rain of Mercy</b>, em que os dois ganham 1000. O ganho de quem está do outro lado da Simochi vira 1000 de dano: a Simochi levanta com o brilho dourado, a mesma animação de ativar que já está no jogo, e o número sai. Primeiro o meu ganho, depois o dele, que é a ordem do script da Rain of Mercy.</p>
+<div class="turno"><div class="cel"><iframe id="tela-simochi" title="a Bad Reaction to Simochi agindo na mesa do celular"></iframe></div>
+<div><div class="esc" id="c-dono"><b>De quem é a Simochi</b></div><div class="esc" id="c-numero"><b>O número</b></div>
+<div class="linha"><button id="simochi-rodar" class="vermelho">Ativar a Rain of Mercy</button><button id="simochi-recomecar">Recomeçar</button></div>
+<ol class="passos" id="passos-simochi"></ol>
+<h4 class="sub">Decidido (13/12/2026)</h4>
+<ul class="notas"><li>A cura nasce verde e VIRA dano quando a Simochi acende. Sem som próprio na virada: soa o de ativar dela.</li></ul>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>O motor manda, em cada mudança de vida, se foi dano, cura ou custo e qual carta resolvia (<code>como</code> e <code>por</code>). Um dano durante uma carta de cura, com uma carta aberta que inverte a cura de quem sofreu, foi ela (<code>web/js/continuas.js</code>).</li>
+<li>Quais cartas invertem a cura sai dos scripts: <code>continuas.test.mjs</code> lê todos e confere a lista (hoje a Simochi e a Darklord Nurse Reficule).</li>
+<li>As outras contínuas que agem sem ativar têm, cada família, um sinal diferente; entram uma a uma.</li></ul>
+</div></div></section>
 <p>Já está no jogo. Cada quadro roda o código do próprio jogo (<code>web/js/efeitostela.js</code>, <code>elementos.js</code>, <code>css/efeitos.css</code> e o CSS do <code>duel.html</code>), lido na hora de gerar esta página: mudou lá, muda aqui.</p>
 <table class="registro"><thead><tr><th>Animação</th><th>O que ficou decidido</th><th>Onde mora no jogo</th></tr></thead><tbody id="registro"></tbody></table>
 
@@ -251,6 +270,20 @@ const travaAlvo=(v)=>{$('alvo-rodar').disabled=$('alvo-recomecar').disabled=v;};
 $('alvo-rodar').onclick=async()=>{if(mirando)return;mirando=true;travaAlvo(true);try{await ligar();prepAlvo();await pausa(300);if(alvo.carta==='reborn')await telaA().alvoReborn({quem:alvo.quem,de:Number(alvo.de),como:alvo.como,feixes:alvo.feixes,peso:alvo.peso});else await telaA().alvoTornado({quem:alvo.quem});}catch(e){console.error(e);}finally{mirando=false;travaAlvo(false);passoAlvo('');}};
 $('alvo-recomecar').onclick=()=>{if(!mirando)prepAlvo();};
 
+// ------------------------------------------------------------------ em andamento: a carta contínua agindo
+const PASSOS_SIMOCHI=[['ativar','Ativo a Rain of Mercy da mão','ativar'],['cura','Quem não está do outro lado da Simochi ganha 1000',null],['simochi','A Simochi acende e o ganho do outro vira dano','ativar'],['cemiterio','A Rain of Mercy vai para o Cemitério',null]];
+const continua={dono:'eu',numero:'vira'};let agindo=false;
+const telaC=()=>$('tela-simochi').contentWindow;
+$('passos-simochi').innerHTML=PASSOS_SIMOCHI.map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');
+$('passos-simochi').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=PASSOS_SIMOCHI.find(x=>x[0]===b.dataset.k)[2];if(s)tocar(s);};
+window.passoSimochi=(k)=>{for(const b of $('passos-simochi').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+const prepSimochi=()=>{telaC().prepararSimochi({dono:continua.dono});passoSimochi('');};
+escolhas('c-dono',[['eu','Minha (o dano vai nele)'],['ele','Dele (o dano vem em mim)']],continua.dono,(v)=>{if(agindo)return;continua.dono=v;prepSimochi();});
+escolhas('c-numero',[['vira','A cura vira dano'],['direto','O dano chega pronto']],continua.numero,(v)=>{continua.numero=v;});
+const travaSimochi=(v)=>{$('simochi-rodar').disabled=$('simochi-recomecar').disabled=v;};
+$('simochi-rodar').onclick=async()=>{if(agindo)return;agindo=true;travaSimochi(true);try{await ligar();prepSimochi();await pausa(300);await telaC().simochi({dono:continua.dono,numero:continua.numero});}catch(e){console.error(e);}finally{agindo=false;travaSimochi(false);passoSimochi('');}};
+$('simochi-recomecar').onclick=()=>{if(!agindo)prepSimochi();};
+
 // ------------------------------------------------------------------ aprovado: as Espadas da Luz Reveladora
 const PASSOS_ESPADAS=[['ativar','A carta abre e ativa','aprovado','ativar'],['virar','Os virados dele abrem, um de cada vez, com o som de papel','aprovado','comprar'],['surgir','O arco de luz da carta se abre acima do campo dele','aprovado','espadas-surgem'],['cair','Dele sai uma espada para cada zona de monstro, uma de cada vez','aprovado','espada-crava'],['ficar','Elas ficam, queimando','aprovado',null],['turno','Turno do adversário','aprovado','fase'],['batalha','Na Batalha dele, elas vibram e a chama sobe','aprovado','espadas-lembram'],['fim','Fim do turno dele','aprovado','fase'],['racha','As espadas racham e a chama cai: é a contagem','aprovado','espadas-racham'],['quebrar','No terceiro, elas se partem e a carta vai para o Cemitério','aprovado','espadas-quebram']];
 $('passos-espadas').innerHTML=PASSOS_ESPADAS.map(([k,n,s])=>`<li><button data-k="${k}"><span>${n}</span><small class="${s}">${s}</small></button></li>`).join('');
@@ -295,6 +328,8 @@ const REGISTRO=[
  ['Comprar','#s-comprar','A carta sai do monte e chega na mão; a minha vira no caminho. 12/12/2026.','<code>efeitostela.js</code> → <code>comprar</code>'],
  ['Adicionar à mão','#s-busca','Toda entrada na mão que não é compra (deck, Cemitério, banidas, campo): a carta se mostra no meio da mesa, desce para a mão e a mão embaralha, uma vez por fila de entradas. A do adversário volta de costas; a setada que volta do campo não se mostra. Escolhida entre mostrar no meio ou na mão, juntar ou trocar de lugar, e três sons. 13/12/2026.','<code>efeitostela.js</code> → <code>entrarNaMao</code> e <code>embaralharMao</code>; <code>mao.js</code>; no <code>duel.html</code>, <code>mostrarEntradaNaMao</code>; som <code>web/sons/embaralhar.mp3</code>'],
  ['Espadas da Luz Reveladora','#s-espadas','A carta ativa, os virados dele abrem um de cada vez com o som de papel, o arco de luz da arte se abre acima do campo dele e solta uma espada para cada zona de monstro, uma de cada vez, com impacto. Cada espada é luz: miolo branco e chama verde-clara viva, como na arte. Racham no fim de cada turno dele e se partem no terceiro. Quatro versões: a primeira tinha cara de IA, a segunda era de aço, a terceira ganhou o impacto, a quarta saiu da arte. 13/12/2026.','<code>efeitostela.js</code> → <code>espadasDaLuz</code>; <code>espadas.js</code>; no <code>duel.html</code>, <code>cairEspadas</code> e <code>acompanharEspadas</code>; sons <code>espada-crava</code>, <code>espadas-surgem</code>, <code>espadas-lembram</code>, <code>espadas-racham</code> e <code>espadas-quebram</code> em <code>web/sons/</code>, feitos por <code>tools/sons-sintetizados.mjs</code>'],
+ ['O alvo e o renascer','#s-alvo','A mira (13/12/2026): um fio sai da carta que ativou e quatro cantos se fecham sobre o alvo, na cor da seta do ataque. O monstro que volta do Cemitério sai sem cor, se mostra aos dois e a cor volta na batida, com a onda.','web/js/efeitostela.js (mirar, reviverAlvo) · duel.html (alvo, fimcorrente) · InteractiveDuel.cs (msg 83 e 74)'],
+ ['A carta contínua agindo','#s-continua','A Bad Reaction to Simochi (13/12/2026): a cura nasce verde e vira dano quando ela acende com a animação de ativar.','web/js/efeitostela.js (numeroQueVira) · web/js/continuas.js · InteractiveDuel.cs (o como/por do lp)'],
  ['Invocação com onda','#s-onda','A invocação padrão (13/12/2026): a carta cai com peso e solta duas ondas e os feixes na cor do atributo. Nível 4 ou menos é leve; 5 e 6, as cartas das zonas chacoalham; 7 ou mais, elas saltam como se uma pedra caísse na arena (a mão e as pilhas ficam paradas). Os Deuses têm um aro de símbolos egípcios e os símbolos subindo no lugar dos feixes. O monstro virado e o estilo comprado ficam como antes.','<code>efeitostela.js</code> → <code>invocarComOnda</code>; <code>efeitosduelo.js</code> → <code>ondaDaInvocacao</code>, <code>pesoDoNivel</code>; <code>duel.html</code> → <code>cartasQueSaltam</code>'],
  ['Invocação','#s-invocar',`${CATALOGO.invocacao.length} estilos: ${nomes('invocacao')}. A primeira é de graça e, desde 13/12/2026, é a onda; as outras se compram, e o deck escolhe a dele (<code>#invocacao</code> no .ydk). 12/12/2026.`,'<code>efeitostela.js</code> → <code>invocar</code>; a lista em <code>efeitosduelo.js</code>'],
  ['Ataque','#s-atacar','Um golpe por elemento, sete ao todo; o Divino só para os Deuses. 12/12/2026.','<code>efeitostela.js</code> → <code>golpear</code>; <code>elementos.js</code>'],
@@ -382,5 +417,7 @@ $('tela-onda').onload=()=>prepOnda();
 $('tela-onda').srcdoc=TELA;
 $('tela-alvo').onload=()=>prepAlvo();
 $('tela-alvo').srcdoc=TELA;
-for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR,SK]))new Image().src=ART(id);
+$('tela-simochi').onload=()=>prepSimochi();
+$('tela-simochi').srcdoc=TELA;
+for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR,SK,66719324,40633297]))new Image().src=ART(id);
 </script></body></html>

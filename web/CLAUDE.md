@@ -580,6 +580,21 @@ node web/js/invocacao.test.mjs # 17 testes da INVOCAÇÃO COM ONDA (13/12/2026,
                              # se mexiam; a função roda aqui com um DOM de
                              # mentira e só pode terminar quando a última carta
                              # assentou (CONTROLE: o leve não espera ninguém)
+node web/js/continuas.test.mjs # 16 testes da CARTA CONTÍNUA QUE AGE SEM
+                             # ATIVAR (13/12/2026). O relato: a Bad Reaction to
+                             # Simochi *"ficou só lá parada"*. O motor manda só a
+                             # perda de vida; o `lp` leva `como` e `por` (a carta
+                             # que resolvia) e `quemInverteuACura` deduz: dano
+                             # durante uma carta de CURA, com uma carta aberta que
+                             # inverte a cura de quem sofreu. A lista dessas
+                             # cartas é LIDA dos scripts (`EFFECT_REVERSE_RECOVER`
+                             # com `SetRange`), nunca copiada. Cada caso tem
+                             # CONTROLE: batalha, custo, carta de dano, a carta que
+                             # cura E causa dano (na dúvida, nada acende) e o motor
+                             # antigo sem os campos. Cobra também a MIRA do alvo e o
+                             # renascer ligados no duel.html (`alvo`, `fimcorrente`,
+                             # `reviverAlvo`); o contrato do motor é
+                             # `--test-alvo-tela`
 node web/js/pacote.test.mjs  # 19 testes da CHANCE que a Loja promete em cada
                              # gaveta de um booster. Quem sorteia e' o banco
                              # (`abrir_pacote()`), e ele NAO renormaliza os

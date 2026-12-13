@@ -89,6 +89,26 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <li>O som. O daqui é sintetizado só nesta página; o do jogo sai de uma gravação CC0, como os de <code>web/sons/</code>.</li></ul>
 <p class="diz">O código da proposta está em <code>tools/animacoes-em-andamento.js</code>, fora do Release. Aprovada, a função vai para <code>web/js/efeitostela.js</code> sem ser reescrita.</p>
 </div></div></section>
+
+<section id="s-sons-tf"><h3>Sons no clima do Tag Force</h3>
+<p>Para quem jogou o clássico se sentir em casa. Os sons dele foram medidos, não copiados: os daqui são feitos do zero com o mesmo jeito de soar, e nada do jogo entra no nosso. Os três do clássico são mono, duram de 0,7 a 1 segundo, têm o agudo cortado em 13,5 kHz, e nenhum é um toque seco: todos seguram um corpo.</p>
+<table class="registro"><thead><tr><th>Momento</th><th>Como soa no clássico</th><th>Como soa o nosso hoje</th></tr></thead><tbody>
+<tr><td>Invocação</td><td>1 segundo, de sintetizador. Nasce grave, sobe em 180 ms, segura um acorde agudo e brilhante com um zumbido por baixo, e desce no fim.</td><td>Uma carta de verdade batendo na mesa: 90 ms, só grave.</td></tr>
+<tr><td>Destruição</td><td>Estoura na hora e segura o ruído uns 250 ms. O grave morre primeiro e sobra um chiado que vai ficando agudo. 0,75 s.</td><td>Papel rasgando (a Rachada), com o pico em 380 ms.</td></tr>
+<tr><td>Ativar</td><td>0,7 s. Uma faixa média, com sopro, que sobe e alarga até uns 2,2 kHz.</td><td>0,9 s. Um tom limpo que sobe de 580 a 1.600 Hz. Dos nossos três, é o que mais lembra o clássico.</td></tr>
+</tbody></table>
+<p class="diz">Cada proposta toca no volume que o ouvido sente no som de hoje, e nunca acima dele: o que muda é o som, não quem grita mais.</p>
+<div class="ops" id="sons-tf"></div>
+<h4 class="sub">Para decidir</h4>
+<ul class="notas"><li>Uma proposta para cada momento, ou ficar com o de hoje.</li>
+<li>A invocação: trocar só a padrão (Na mesa), ou também fazer as da Loja (Pancada, Energia) no mesmo clima?</li>
+<li>A destruição: o mesmo para as seis, ou só para a Rachada, que é a padrão?</li></ul>
+<h4 class="sub">O que falta para ir ao jogo</h4>
+<ul class="notas"><li>Exportar a escolhida para <code>web/sons/</code> com <code>node tools/sons-em-andamento.mjs &lt;id&gt; web/sons/&lt;nome&gt;.mp3</code>. Ela sai no volume percebido do som de hoje, nunca acima, como a página toca.</li>
+<li>O Holograma e o Holograma + carta têm subida própria e tocam quando a carta COMEÇA a subir; hoje o som da invocação toca na chegada. O <code>invocar</code> de <code>efeitostela.js</code> precisa chamar o som mais cedo para elas.</li>
+<li>Escrever no <code>web/sons/LEIA-ME.txt</code> que estes são sintetizados aqui (de onde vêm e como refazer).</li></ul>
+<p class="diz">O código está em <code>tools/sons-em-andamento.mjs</code>, fora do Release.</p>
+</section>
 </div>
 
 <div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
@@ -118,7 +138,9 @@ const $=(id)=>document.getElementById(id),ART=(id)=>`https://images.ygoprodeck.c
 let ctx,geral;const prontos={};
 async function ligar(){if(!ctx){ctx=new AudioContext();geral=ctx.createGain();geral.connect(ctx.destination);vol();}if(ctx.state!=='running')await ctx.resume();}
 const vol=()=>{if(geral)geral.gain.value=$('vol').value**1.6*1.6;};$('vol').oninput=vol;
-async function tocar(n,volume=1){if(!ctx)return;if(!SONS[n]){if(SINTESE[n]){SINTESE[n](ctx.currentTime+.005,volume);(window.TOCOU??=[]).push(n);}return;}const b=await(prontos[n]??=ctx.decodeAudioData(Uint8Array.from(atob(SONS[n]),c=>c.charCodeAt(0)).buffer));const f=ctx.createBufferSource();f.buffer=b;f.playbackRate.value=(1+(Math.random()-.5)*.06)*(lento?.45:1);const g=ctx.createGain();g.gain.value=volume;f.connect(g).connect(geral);f.start();(window.TOCOU??=[]).push(n);}
+const buffer=(chave,b64)=>prontos[chave]??=ctx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);
+function solta(b,volume){const f=ctx.createBufferSource();f.buffer=b;f.playbackRate.value=(1+(Math.random()-.5)*.06)*(lento?.45:1);const g=ctx.createGain();g.gain.value=volume;f.connect(g).connect(geral);f.start();}
+async function tocar(n,volume=1){if(!ctx)return;if(!SONS[n]){if(SINTESE[n]){SINTESE[n](ctx.currentTime+.005,volume);(window.TOCOU??=[]).push(n);}return;}solta(await buffer(n,SONS[n]),volume);(window.TOCOU??=[]).push(n);}
 let lento=false;$('lento').onclick=()=>{lento=!lento;$('lento').setAttribute('aria-pressed',lento);};
 // câmera lenta: todas as animações e as esperas no mesmo passo
 const anima0=Element.prototype.animate;Element.prototype.animate=function(q,o){const a=anima0.call(this,q,o);if(lento)a.playbackRate=.35;return a;};
@@ -174,6 +196,38 @@ $('e-variante').onclick=(e)=>{const b=e.target.closest('[data-v]');if(!b||rodand
 $('esp-ativar').onclick=()=>rodar(async()=>{telaE().prepararEspadas();passoEspadas('');await pausa(300);await telaE().ativarEspadas(variante);},()=>estado('ativas'));
 $('esp-turno').onclick=()=>rodar(()=>telaE().turnoDoAdversario(),(n)=>{estado(n>0?'ativas':'pronto');if(!n)setTimeout(()=>passoEspadas(''),1200);});
 $('esp-recomecar').onclick=()=>{if(rodando)return;telaE().prepararEspadas();passoEspadas('');estado('pronto');};
+
+// ------------------------------------------------------------------ em andamento: os sons no clima do Tag Force
+const PROPOSTAS_DE_SOM=/*PROPOSTAS_DE_SOM*/[],SONS_PROPOSTOS=/*SONS_PROPOSTOS*/{};
+const MOMENTOS=[['invocacao','Invocação','invocacao-mesa'],['destruicao','Destruição','destruicao-rachada'],['ativar','Ativar efeito','ativar']];
+const escolhaSom={},iguala={};
+/*VOLUME*/
+/** Toca a proposta no volume PERCEBIDO do som que ela trocaria, e nunca acima dele, com o que ela soma por cima (`mais`) na mesma proporção. */
+async function tocarProposta(p){if(!ctx)return;const b=await buffer('p:'+p.id,SONS_PROPOSTOS[p.id]),mais=[];for(const [n,t,k] of p.mais??[])mais.push([await buffer(n,SONS[n]),t,k]);
+ if(iguala[p.id]==null){const sr=ctx.sampleRate,x=new Float32Array(Math.max(b.length,...mais.map(([m,t])=>m.length+Math.round(t*sr))));x.set(b.getChannelData(0));
+  for(const [m,t,k] of mais){const d=m.getChannelData(0),o=Math.round(t*sr);for(let i=0;i<d.length;i++)x[o+i]+=d[i]*k;}
+  iguala[p.id]=Math.min(1,10**((volumePercebido((await buffer(p.substitui,SONS[p.substitui])).getChannelData(0),sr)-volumePercebido(x,sr))/20));}
+ const g=iguala[p.id];
+ for(const [x,t,k] of mais)setTimeout(()=>solta(x,k*g),t*1000/(lento?.45:1));solta(b,g);(window.TOCOU??=[]).push(p.id);}
+const somDe=(m)=>PROPOSTAS_DE_SOM.find(p=>p.id===escolhaSom[m]);
+// troca o som do momento pelo escolhido: no começo da animação (gatilho 'inicio') ou onde o de hoje toca
+const comSom=(m,prefixo)=>{const p=somDe(m);if(!p)return{antes:async()=>{},aoTocar:tocar};return{antes:async()=>{if(p.gatilho==='inicio')await tocarProposta(p);},aoTocar:(n)=>{if(!n.startsWith(prefixo))return tocar(n);if(p.gatilho!=='inicio')tocarProposta(p);}};};
+const PALCO_SOM={
+ invocacao:`<span class="z" style="left:calc(50% - 39px);top:56px"><i class="c x"></i></span><i class="carta1 da-mao" style="${bg(BE)};left:calc(50% - 37px);bottom:-46px"></i>`,
+ destruicao:`<span class="z" style="left:calc(50% - 39px);top:70px"><i class="c x" ${fundo(SK)}></i></span><span class="p gy" style="right:16px;top:16px"><small>Cemitério</small></span>`,
+ ativar:`<span class="z" style="left:calc(50% - 39px);top:70px"><i class="c x" ${fundo(0)}></i></span>`,
+};
+const CENA_SOM={
+ invocacao:async(p)=>{const s=comSom('invocacao','invocacao-'),x=p.querySelector('.x'),de=ret(p,'.da-mao');p.querySelector('.da-mao').classList.add('some');await s.antes();await invocar(p,{de,para:ret(p,'.x'),arte:ART(BE),estilo:'mesa',mesa:p.querySelector('.mesa'),aoTocar:s.aoTocar});x.style.backgroundImage=`url('${ART(BE)}')`;await pausa(1000);},
+ destruicao:async(p)=>{const s=comSom('destruicao','destruicao-'),x=p.querySelector('.x'),r=ret(p,'.x');x.classList.add('some');await s.antes();await destruir(p,r,{arte:ART(SK),estilo:'rachada',gy:ret(p,'.gy'),mesa:p.querySelector('.mesa'),aoTocar:s.aoTocar});p.querySelector('.gy').insertAdjacentHTML('afterbegin',`<i class="c" ${fundo(SK)}></i>`);await pausa(800);},
+ ativar:async(p)=>{const s=comSom('ativar','ativar'),x=p.querySelector('.x'),r=ret(p,'.x');x.classList.add('some');await s.antes();await ativar(p,r,{arte:ART(MF),virada:true,aoTocar:s.aoTocar});x.style.backgroundImage=`url('${ART(MF)}')`;x.classList.remove('some');await pausa(800);},
+};
+$('sons-tf').innerHTML=MOMENTOS.map(([m,nome])=>{escolhaSom[m]='hoje';const ops=[['hoje','Hoje'],...PROPOSTAS_DE_SOM.filter(p=>p.momento===m).map(p=>[p.id,p.nome])];
+ return `<article data-m="${m}"><h4>${nome}</h4><div class="esc">${ops.map(([i,n])=>`<button data-s="${i}" aria-pressed="${i==='hoje'}">${n}</button>`).join('')}</div><p class="diz"></p><button class="palco baixo" aria-label="Ver ${nome} com o som escolhido"><span class="mesa">${PALCO_SOM[m]}</span><span class="toque">toque para ver com a animação</span></button></article>`;}).join('');
+for(const a of document.querySelectorAll('#sons-tf article')){const m=a.dataset.m,hoje=MOMENTOS.find(x=>x[0]===m)[2],diz=a.querySelector('.diz'),pal=a.querySelector('.palco');
+ const mostra=()=>{diz.textContent=somDe(m)?.diz??`O som de hoje (web/sons/${hoje}.mp3). Toque num nome para ouvir.`;};mostra();
+ a.querySelector('.esc').onclick=async(e)=>{const b=e.target.closest('[data-s]');if(!b)return;escolhaSom[m]=b.dataset.s;for(const x of a.querySelectorAll('[data-s]'))x.setAttribute('aria-pressed',x===b);mostra();await ligar();const p=somDe(m);if(p)tocarProposta(p);else tocar(hoje);};
+ pal.onclick=()=>cena(pal,CENA_SOM[m]);}
 
 // ------------------------------------------------------------------ aprovado: o registro
 const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');

@@ -5,7 +5,8 @@
  *
  * - **Em andamento**: as propostas para decidir, que NÃO estão no jogo. O código
  *   delas mora em `tools/animacoes-em-andamento.js` (fora do Release) e roda na
- *   mesa do celular, ao lado das aprovadas.
+ *   mesa do celular, ao lado das aprovadas. Os sons propostos são SINTETIZADOS por
+ *   `tools/sons-em-andamento.mjs` na hora de gerar, e entram aqui em WAV.
  * - **Aprovado**: o que já está no jogo — o turno completo, comprar, invocar,
  *   atacar, destruir, ativar e o brilho de efeito, com o registro do que foi
  *   decidido e onde mora.
@@ -41,6 +42,11 @@ const sons = Object.fromEntries(fs.readdirSync(path.join(raiz, 'web/sons')).filt
 // As listas: o que existe de invocação e de destruição (o jogo) e as maneiras de cair das Espadas (a proposta).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
 const { VARIANTES_DAS_ESPADAS } = await import(pathToFileURL(path.join(raiz, 'tools/animacoes-em-andamento.js')));
+const { PROPOSTAS_DE_SOM, wav, volumePercebido } = await import(pathToFileURL(path.join(raiz, 'tools/sons-em-andamento.mjs')));
+const sonsPropostos = Object.fromEntries(PROPOSTAS_DE_SOM.map((p) => {
+  for (const [n] of [[p.substitui], ...(p.mais ?? [])]) if (!sons[n]) falha(`a proposta ${p.id} usa web/sons/${n}.mp3, que não existe`);
+  return [p.id, wav(p.gerar()).toString('base64')];
+}));
 
 const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,comprar')}`;
 const emAndamento = modulo('tools/animacoes-em-andamento.js', 'espadasDaLuz');
@@ -72,6 +78,9 @@ for (const [marca, texto] of [
   ['/*SONS*/{}', JSON.stringify(sons)],
   ['/*CATALOGO*/{}', JSON.stringify(ANIMACOES)],
   ['/*VARIANTES*/[]', JSON.stringify(VARIANTES_DAS_ESPADAS)],
+  ['/*PROPOSTAS_DE_SOM*/[]', JSON.stringify(PROPOSTAS_DE_SOM)],
+  ['/*SONS_PROPOSTOS*/{}', JSON.stringify(sonsPropostos)],
+  ['/*VOLUME*/', volumePercebido.toString()],
 ]) {
   if (html.split(marca).length !== 2) falha(`o marcador ${marca} sumiu`);
   html = html.replace(marca, () => texto);

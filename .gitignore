@@ -214,3 +214,9 @@ ygocarder-main/
 # O SITE do GitHub Pages montado na mao (`node tools/pages/montar-site.mjs`).
 # Quem publica e' a Action, que monta o dela; esta copia e' so' para conferir.
 /_site/
+
+# Arquivos de trabalho do Claude: nunca vao para o repositorio (regra do dono,
+# 14/12/2026). Ficam so na maquina; o .claude/ acima ja estava fora.
+CLAUDE.md
+AGENTES.md
+memory_claude/

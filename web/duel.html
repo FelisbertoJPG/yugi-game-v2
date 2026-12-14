@@ -971,6 +971,14 @@
   .end-box.lose h2 { color: var(--red); }
   .end-acts { display: flex; gap: 10px; justify-content: center; }
   .end-acts button { padding: 9px 16px; font-size: 13px; }
+  /* A pergunta de desistir: a mesma caixa, por cima de tudo (`perguntarDesistir`). */
+  #desistir-overlay {
+    position: fixed; inset: 0; background: #000d; z-index: 96;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #desistir-overlay[hidden] { display: none; }
+  #desistir-emoji { font-size: 44px; line-height: 1; margin-bottom: 6px; }
+  #desistir-sub { font-size: 12px; color: var(--dim); margin-bottom: 18px; }
 
   /* ---------- o drop: cartas viradas que você revela ---------- */
   /* O prêmio já está na Coleção quando isto aparece — quem sorteia e credita é
@@ -1433,6 +1441,19 @@
     <div class="end-acts">
       <button id="end-home" class="btn-primary">voltar para a home</button>
       <button id="end-again">novo duelo</button>
+    </div>
+  </div>
+</div>
+
+<!-- A pergunta de desistir (`perguntarDesistir`): era o `confirm()` do navegador. -->
+<div id="desistir-overlay" hidden>
+  <div class="end-box lose" role="dialog" aria-modal="true" aria-labelledby="desistir-titulo">
+    <div id="desistir-emoji">🏳️</div>
+    <h2 id="desistir-titulo">Desistir do duelo?</h2>
+    <div id="desistir-sub"></div>
+    <div class="end-acts">
+      <button id="desistir-nao" class="btn-primary">continuar duelando</button>
+      <button id="desistir-sim">desistir</button>
     </div>
   </div>
 </div>
@@ -6480,9 +6501,33 @@ function mostrarIconeGanho(icone) {
  * na tela de fim, que é quem oferece [novo duelo] ou [voltar para a home].
  * Uma saída só, e ela sempre fecha o que abriu.
  */
+/**
+ * A pergunta de DESISTIR com a cara do jogo (pedido do dono, 14/12/2026): era o
+ * `confirm()` do navegador. É a caixa da tela de fim (`.end-box`), que já se
+ * veste em todo estilo do campo. [continuar], o Esc e o clique fora dizem "não".
+ */
+function perguntarDesistir() {
+  return new Promise((responde) => {
+    const ov = $('desistir-overlay');
+    $('desistir-sub').textContent = ehMultiplayer() ? 'Seu adversário vence.' : 'O duelo acaba aqui.';
+    const fim = (sim) => {
+      ov.hidden = true; ov.onclick = null;
+      document.removeEventListener('keydown', esc, true);
+      responde(sim);
+    };
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fim(false); } };
+    $('desistir-sim').onclick = () => fim(true);
+    $('desistir-nao').onclick = () => fim(false);
+    ov.onclick = (e) => { if (e.target === ov) fim(false); };
+    document.addEventListener('keydown', esc, true);
+    ov.hidden = false;
+    $('desistir-nao').focus();
+  });
+}
+
 $('btn-desistir').onclick = async () => {
   if (ended) return;
-  if (!confirm('Desistir do duelo?' + (ehMultiplayer() ? '\n\nSeu adversário vence.' : ''))) return;
+  if (!(await perguntarDesistir()) || ended) return;
   $('btn-desistir').disabled = true;
   try {
     if (ehMultiplayer() && sala) {
@@ -6496,6 +6541,7 @@ $('btn-desistir').onclick = async () => {
       encerrarDueloNoServidor();             // solta o motor; sem prêmio, é derrota
     }
     ended = true;
+    musica.fim();   // desistir não passa pelo `end` do motor, que é quem a parava
     log('=== você desistiu do duelo ===', true);
     render();
     mostrarFimDuelo(false, false, null,
@@ -6541,6 +6587,7 @@ async function fimPelaSala(info) {
   // deste lado — segurando o `cards.cdb` e barrando a atualização. Só o
   // anfitrião tem motor: no convidado não haveria o que soltar.
   if (ponte?.souAnfitriao) encerrarDueloNoServidor();
+  musica.fim();   // o fim do multiplayer também chega sem o `end` do motor
   // O lance de 'fim' é endereçado ao OUTRO: quem desiste nunca recebe o próprio
   // aviso (e já mostrou a tela dele, no botão). Então "desistência" aqui é
   // sempre a do adversário.

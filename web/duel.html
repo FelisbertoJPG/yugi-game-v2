@@ -1544,7 +1544,7 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas, ondaDaInvocacao } from './js/efeitosduelo.js';
-import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta } from './js/efeitostela.js';
+import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta, escolhasNaCarta } from './js/efeitostela.js';
 import { quemInverteuACura } from './js/continuas.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
@@ -5500,11 +5500,13 @@ function abrirPopupPosicao(h, acts, type = null, index = null, ancora = null) {
   const code = hand[0][h];
   // O vocabulário é o do jogo, não o do protocolo: "Posicionar" é o Set (a
   // carta baixa virada), e vale igual para monstro e para magia/armadilha.
+  // `curto`/`bola`: o rótulo e o ícone dos botões redondos do modo em pé
+  // (`abrirEscolhasNaCarta`), os que o dono aprovou na bancada.
   const ITEM = {
-    summon:     { texto: 'Invocar',    icone: '⚔️', primaria: true },
-    activate:   { texto: 'Ativar',     icone: '✨', primaria: true },
-    setmonster: { texto: 'Posicionar', icone: '▤' },
-    setspell:   { texto: 'Posicionar', icone: '▤' },
+    summon:     { texto: 'Invocar',    icone: '⚔️', primaria: true, bola: '⚔' },
+    activate:   { texto: 'Ativar',     icone: '✨', primaria: true, bola: '✦' },
+    setmonster: { texto: 'Posicionar', icone: '▤', curto: 'Baixar', bola: '▼' },
+    setspell:   { texto: 'Posicionar', icone: '▤', curto: 'Baixar', bola: '▼' },
   };
   const zonaTxt = type === 'f' ? 'Zona de Campo'
     : type === 'm' ? `Zona de Monstro ${index + 1}`
@@ -5530,14 +5532,64 @@ function abrirPopupPosicao(h, acts, type = null, index = null, ancora = null) {
   });
   // Ver a carta é desistir da jogada: a zona escolhida no arrasto some junto,
   // senão a próxima ação herdaria um destino que ninguém mais está vendo.
-  itens.push({ texto: 'Detalhes', icone: '🔍', acao: () => { desfazer(); showCardDetail(code); } });
+  itens.push({ texto: 'Detalhes', icone: '🔍', detalhes: true, acao: () => { desfazer(); showCardDetail(code); } });
 
+  if (retrato) { abrirEscolhasNaCarta(h, code, itens, desfazer, ancora ?? elDaAncora(`0:hand:${h}`), !!type); return; }
   abrirMenuCarta(
     ancora ?? elDaAncora(`0:hand:${h}`),
     nameOf(code) + (zonaTxt ? ` → ${zonaTxt}` : ''),
     itens,
     desfazer,
   );
+}
+
+/**
+ * O menu da carta da MÃO no modo em pé: as escolhas ao lado da carta
+ * (`escolhasNaCarta`, aprovadas na bancada em 14/12/2026 a partir do Duel
+ * Links). Solta numa zona (`naZona`), a carta assenta ali; só tocada, ela se
+ * ergue da mão. Os botões são os MESMOS `itens` do menu de antes — quem decide
+ * quais existem continua sendo o motor —, mas o [Detalhes] não desfaz a
+ * jogada: abre a carta grande por cima, e as escolhas esperam embaixo.
+ * Desistir (tocar fora, Esc) passa pelo `fecharMenuCarta`, como no menu.
+ */
+// `var`, e não `let`: o `render` da mão a lê, e ele pode rodar antes desta
+// linha enquanto o módulo está suspenso num `await` de topo (a zona morta do
+// `let` — o mesmo tropeço do `inspecionada`).
+var escolhasAbertas = null;
+function abrirEscolhasNaCarta(h, code, itens, aoCancelar, ancora, naZona) {
+  escolhasAbertas?.fechar();
+  menuCancelar = aoCancelar;
+  const r = ancora?.getBoundingClientRect?.();
+  const larg = r?.width ? r.width * (naZona ? 1.15 : 1.2) : 110, alto = larg * 86 / 59;
+  const cx = r?.width ? r.left + r.width / 2 : innerWidth / 2;
+  const topo = !r?.width ? innerHeight / 2 - alto / 2
+    : naZona ? r.top + r.height / 2 - alto / 2
+    : r.top - alto - 10;
+  escolhasAbertas = Object.assign(escolhasNaCarta(document.body, {
+    carta: { left: cx - larg / 2, top: Math.max(8, topo), width: larg, height: alto },
+    arte: ART(code),
+    detalhe: detalheDaCarta(code),
+    acoes: itens.map((it) => it.detalhes
+      ? { rotulo: 'Detalhes', icone: '🔍', fica: true, faz: () => showCardDetail(code) }
+      : { rotulo: it.curto ?? it.texto, icone: it.bola ?? it.icone, sub: it.sub,
+          faz: () => { menuCancelar = null; fecharMenuCarta(); it.acao(); } }),
+    aoFechar: () => fecharMenuCarta(),
+  }), { h });
+  // A carta está na zona (ou erguida): a da mão some até a escolha acabar.
+  const naMao = elDaAncora(`0:hand:${h}`);
+  if (naMao) naMao.style.visibility = 'hidden';
+}
+
+/** O nome, a linha de tipo e o texto da carta, para a faixa do alto das escolhas. */
+function detalheDaCarta(code) {
+  const c = dbFull?.get(code);
+  if (!c) return { nome: nameOf(code), linha: db?.brief(code)?.tl ?? '', texto: textoCustom.get(Number(code)) ?? '' };
+  const n = (v) => (v === -2 ? '?' : v ?? '?');
+  const nivel = !c.level ? '' : c.levelLabel === 'Link' ? `LINK-${c.level}` : c.levelLabel === 'Rank' ? `Rank ${c.level}` : `★${c.level}`;
+  const linha = c.cardType === 'Monster'
+    ? [nivel, c.attribute, c.race, `ATK ${n(c.atk)}` + (c.def == null ? '' : ` / DEF ${n(c.def)}`)].filter(Boolean).join(' · ')
+    : c.typeLabel;
+  return { nome: c.name, linha, texto: c.desc };
 }
 
 /** Fecha as DUAS janelas de escolha: o menu colado na carta e o modal da
@@ -5654,6 +5706,8 @@ function abrirMenuCarta(ancora, titulo, itens, aoCancelar = null) {
 function fecharMenuCarta() {
   $('cardmenu').classList.remove('show');
   $('cardmenu-fundo').classList.remove('show');
+  escolhasAbertas?.fechar();   // as escolhas ao lado da carta (modo em pé)
+  escolhasAbertas = null;
   const cancelar = menuCancelar;
   menuCancelar = null;
   if (cancelar) cancelar();
@@ -5827,6 +5881,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
   $('hand-you').replaceChildren(...hand[0].map((code, h) => {
     const c = document.createElement('div'); c.className = 'card'; c.dataset.anchor = '0:hand:' + h;
     if (noAr.has(c.dataset.anchor)) c.classList.add('no-ar');   // chegando ou embaralhando
+    if (escolhasAbertas?.h === h) c.style.visibility = 'hidden';  // está na zona, escolhendo
     c.innerHTML = `<img src="${ART(code)}" title="${nameOf(code)}\nsegurar: ver detalhes" alt="" draggable="false">`;
     scaleCard(c, 0);
     // O leque da mão (só o CSS do modo em pé o lê): o ângulo e a ordem de

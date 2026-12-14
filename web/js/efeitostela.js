@@ -1740,3 +1740,69 @@ export async function virarCarta(zona, { antes, depois, arte, verso = VERSO, est
     throw e;
   }
 }
+
+// ------------------------------------------------------------------ as escolhas ao lado da carta
+
+/**
+ * AS ESCOLHAS AO LADO DA CARTA (aprovadas na bancada em 14/12/2026, a partir de
+ * um vídeo do Duel Links que o dono mandou). O menu da carta da mão abria preso
+ * a um canto e, para a magia de campo, longe dela. Aqui os botões são redondos
+ * e nascem COLADOS na carta (embaixo; em cima se não couber), o texto da carta
+ * sobe sozinho numa faixa no alto, o [Detalhes] abre a carta grande sem
+ * desfazer a escolha, e tocar fora (ou o Esc) desiste.
+ *
+ * `carta`: o retângulo onde a carta fica enquanto se escolhe. `arte`: se vier,
+ * a carta é desenhada ali, assentada. `acoes`: `[{ rotulo, icone, sub, faz,
+ * fica }]` — `sub` é a segunda linha (o que o efeito faz, na frase do motor: é
+ * ela que separa dois "Ativar"), `fica` não fecha as escolhas ao tocar (o
+ * [Detalhes]). `detalhe`: `{ nome, linha, texto }`. Devolve `{ fechar }`, que
+ * some com tudo SEM chamar o `aoFechar`.
+ */
+export function escolhasNaCarta(camada, { carta, arte = null, acoes, detalhe = null, aoFechar = () => {} }) {
+  const doc = camada.ownerDocument ?? camada, W = doc.documentElement.clientWidth, H = doc.documentElement.clientHeight;
+  const raiz = doc.createElement('div');
+  raiz.style.cssText = 'position:fixed;inset:0;z-index:80;touch-action:none;user-select:none;-webkit-user-select:none';
+  const esc = (e) => { if (e.key !== 'Escape' || !raiz.isConnected) return; e.stopPropagation(); fechar(); aoFechar(); };
+  const fechar = () => { raiz.remove(); doc.removeEventListener('keydown', esc, true); };
+  // Tocar FORA desiste, e o toque é engolido: não pode cair numa carta por baixo.
+  raiz.addEventListener('pointerdown', (e) => { if (e.target !== raiz) return; e.preventDefault(); e.stopPropagation(); fechar(); aoFechar(); });
+  raiz.addEventListener('contextmenu', (e) => e.preventDefault());
+  doc.addEventListener('keydown', esc, true);
+  const el = (tag, css, texto) => { const x = doc.createElement(tag); x.style.cssText = css; if (texto != null) x.textContent = texto; return x; };
+
+  if (arte) {
+    const img = el('img', `position:absolute;left:${carta.left}px;top:${carta.top}px;width:${carta.width}px;height:${carta.height}px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 2px #ffd36e,0 0 18px #ffd36e99,0 10px 26px #000c;pointer-events:none`);
+    img.src = arte; img.alt = '';
+    raiz.append(img);
+    img.animate([{ transform: 'scale(.9)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  }
+
+  if (detalhe) {
+    const faixa = el('div', 'position:absolute;left:10px;right:10px;top:10px;max-height:34vh;overflow:auto;touch-action:pan-y;padding:10px 12px;border:1px solid #5fd0c8aa;border-radius:6px;background:#0b171bee;box-shadow:0 10px 28px #000b;color:#e6f0f0;font:14px/1.35 "Barlow",system-ui,sans-serif;text-align:left');
+    faixa.append(el('b', 'display:block;font-size:17px;color:#fff', detalhe.nome));
+    if (detalhe.linha) faixa.append(el('div', 'color:#8fe3da;margin-top:2px', detalhe.linha));
+    if (detalhe.texto) faixa.append(el('div', 'margin-top:5px;color:#c6d3d3;white-space:pre-line', detalhe.texto));
+    raiz.append(faixa);
+    faixa.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  }
+
+  const B = 56, comSub = acoes.some((a) => a.sub), PASSO = comSub ? 108 : B + 16, n = acoes.length;
+  const largura = (n - 1) * PASSO + B;
+  const x0 = Math.min(Math.max(8, carta.left + carta.width / 2 - largura / 2), W - largura - 8);
+  let y = carta.top + carta.height + 10;
+  if (y + B + (comSub ? 52 : 22) > H - 6) y = carta.top - B - (comSub ? 60 : 30);   // não coube embaixo: vai para cima
+  acoes.forEach((a, i) => {
+    const bt = el('button', `position:absolute;left:${x0 + i * PASSO}px;top:${y}px;width:${B}px;height:${B}px;padding:0;border-radius:50%;border:2px solid #8fe3da;background:radial-gradient(circle at 50% 35%,#2a6f74,#0d2a2f);box-shadow:0 0 14px #5fd0c880,0 4px 10px #000a;color:#fff;font-size:24px;line-height:1;cursor:pointer;clip-path:none`);
+    bt.type = 'button';
+    bt.append(el('span', '', a.icone));
+    const rot = el('span', `position:absolute;left:50%;top:${B + 3}px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:${Math.max(B, PASSO - 6)}px;font:700 13px/1 "Barlow",system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none`);
+    rot.append(el('span', 'white-space:nowrap', a.rotulo));
+    if (a.sub) rot.append(el('span', 'font-weight:400;font-size:11px;line-height:1.15;color:#c6d3d3;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden', a.sub));
+    bt.append(rot);
+    bt.addEventListener('click', (e) => { e.stopPropagation(); if (!a.fica) fechar(); a.faz(); });
+    raiz.append(bt);
+    bt.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 200, delay: i * 50, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' });
+  });
+  doc.body.append(raiz);
+  return { fechar };
+}

@@ -15,8 +15,9 @@
  * É lá que se decide, e duas listas divergiriam.
  */
 
-// Nada em andamento agora. O pacote, o drop e a carta virando (`virarCarta`)
-// foram aprovados em 14/12/2026 e moram em `web/js/efeitostela.js`. Proposta
-// nova entra aqui, com o import do que precisar de lá.
+// Nada em andamento agora. O pacote, o drop, a carta virando (`virarCarta`) e
+// as escolhas ao lado da carta (`escolhasNaCarta`) foram aprovados em
+// 14/12/2026 e moram em `web/js/efeitostela.js`. Proposta nova entra aqui,
+// com o import do que precisar de lá.
 
 export {};

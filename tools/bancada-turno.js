@@ -1,9 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
 // TURNO de exemplo, o adicionar à mão e as Espadas da Luz Reveladora (aprovados),
-// a invocação com onda, o alvo e a carta contínua agindo (aprovados), o drop do NPC e a carta virando (aprovados). Rodam
+// a invocação com onda, o alvo e a carta contínua agindo (aprovados), o drop do NPC, a carta virando e as escolhas ao lado da carta (aprovados). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp, montarRevelacao, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp, montarRevelacao, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta, escolhasNaCarta */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -22,7 +22,7 @@ function desenha() {
     $(p ? '#opp-field' : '#you-field').innerHTML = p ? r + s + m : m + s + r;
     $('#hud-lp' + p).textContent = S.lp[p]; $('#hud-p' + p).style.setProperty('--vida', S.lp[p] / 80 + '%'); $('#hud-p' + p).classList.toggle('on', S.vez === p);
   }
-  $('#mid').innerHTML = `<div class="zone fz campo-meu"></div><div class="fases-retrato"><span class="fr-turno">Turno ${S.turno}</span><span class="fr-fase">${nomeDaFase(S.fase)}</span></div><div class="zone fz campo-dele"></div>`;
+  $('#mid').innerHTML = `<div class="zone fz campo-meu" data-z="f0">${S.campo ? `<img src="${S.campoVirado ? 'assets/back_card.png' : ART(S.campo)}" alt="">` : ''}</div><div class="fases-retrato"><span class="fr-turno">Turno ${S.turno}</span><span class="fr-fase">${nomeDaFase(S.fase)}</span></div><div class="zone fz campo-dele"></div>`;
   $('#hand-you').innerHTML = S.mao.map((id, i) => `<div class="card" data-z="h${i}" style="--a:${anguloDoLeque(i, S.mao.length)}deg;--z:${i}"><img src="${ART(id)}" alt=""></div>`).join('');
   $('#hand-opp').innerHTML = Array.from({ length: S.dele }, (_, i) => `<div class="card" data-z="o${i}" style="--a:${-anguloDoLeque(i, S.dele, LEQUE_DELE)}deg"><div class="back"></div></div>`).join('');
 }
@@ -479,3 +479,113 @@ window.virada = async ({ caso = 'flip', estilo = 'levanta' }) => {
   if (vez !== rodadaDaVirada) return;
   S.m[c.p][c.i] = c.depois; desenha();
 };
+
+// ------------------------------------------------------------------ aprovado: jogar a carta com as escolhas ao lado dela
+// Arrastar uma carta da mão até a zona (ou só tocar nela) e escolher ali mesmo,
+// com `escolhasNaCarta` (`web/js/efeitostela.js`). As cartas e o que
+// cada uma pode fazer são de mentira; quem diz isso no jogo é o motor.
+const FOREST = 87430998;
+const NA_MAO = {
+  [CG]: { tipo: 'monstro', atk: 1400, def: 1200, nome: 'Celtic Guardian', linha: '★4 · Guerreiro · ATK 1400 / DEF 1200', texto: 'Um elfo que domina a espada e protege os seus.' },
+  [EL]: { tipo: 'monstro', atk: 800, def: 2000, nome: 'Mystical Elf', linha: '★4 · Mago · ATK 800 / DEF 2000', texto: 'Uma elfa delicada que guarda o campo com orações.' },
+  [MF]: { tipo: 'armadilha', nome: 'Mirror Force', linha: 'Armadilha Normal', texto: 'Quando um monstro do adversário declarar um ataque: destrua todos os monstros dele em Posição de Ataque.' },
+  [FOREST]: { tipo: 'campo', nome: 'Forest', linha: 'Magia de Campo', texto: 'Todos os monstros Inseto, Besta, Planta e Besta-Guerreira ganham 200 de ATK/DEF.' },
+};
+const ACOES = { monstro: [['Invocar', '⚔', 'invocar'], ['Baixar', '▼', 'baixar']], armadilha: [['Baixar', '▼', 'baixar']], campo: [['Ativar', '✦', 'ativar'], ['Baixar', '▼', 'baixar']] };
+const vagasDe = (tipo) => (tipo === 'campo' ? (S.campo ? [] : ['f0']) : [0, 1, 2, 3, 4].filter((i) => !(tipo === 'monstro' ? S.m : S.s)[0][i]).map((i) => `${tipo === 'monstro' ? 'm' : 's'}0${i}`));
+let jogando = null, maoLigada = false;
+
+window.prepararJogar = () => {
+  jogando?.desfaz(); jogando = null;
+  fx().replaceChildren();
+  S = comeco(); S.mao = [CG, MF, EL, FOREST]; S.campo = 0;
+  desenha();
+  parent.passoJogar?.('');
+  if (maoLigada) return;
+  maoLigada = true;
+  const mao = $('#hand-you');
+  mao.style.touchAction = 'none';
+  mao.addEventListener('contextmenu', (e) => e.preventDefault());
+  mao.addEventListener('pointerdown', (e) => {
+    const cartaEl = e.target.closest('.card'); if (!cartaEl || jogando) return;
+    e.preventDefault();
+    pegar(cartaEl, e);
+  });
+};
+
+/** Uma carta pega da mão: o fantasma segue o dedo (um pouco ACIMA dele), as vagas acendem. */
+function pegar(cartaEl, e0) {
+  const i = Number(cartaEl.dataset.z.slice(1)), id = S.mao[i], info = NA_MAO[id], vagas = vagasDe(info.tipo);
+  const rz = ret('m00'), w = rz.width * 1.15, h = rz.height * 1.15, rm = cartaEl.getBoundingClientRect();
+  const fantasma = document.createElement('div');
+  fantasma.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;z-index:75;pointer-events:none;border-radius:3px;box-shadow:0 10px 26px #000c;background:url('${ART(id)}') center/cover`;
+  const poe = (cx, cy, esc = 1) => { fantasma.style.transform = `translate(${cx - w / 2}px,${cy - h / 2}px) scale(${esc})`; };
+  poe(rm.left + rm.width / 2, rm.top + rm.height / 2);
+  document.body.append(fantasma);
+  const acende = (z, forte) => { const zEl = el(z); if (zEl) zEl.style.boxShadow = forte ? '0 0 0 3px #ffd36e, 0 0 18px #ffd36e' : 'inset 0 0 0 2px #5fd0c8'; };
+  const apaga = () => vagas.forEach((z) => { const zEl = el(z); if (zEl) zEl.style.boxShadow = ''; });
+  let alvo = null, andou = false;
+  const desfaz = () => { apaga(); fantasma.remove(); cartaEl.style.visibility = ''; jogando = null; };
+  jogando = { desfaz };
+  const zonaSob = (x, y) => document.elementsFromPoint(x, y).map((n) => n.closest?.('[data-z]')?.dataset.z).find((z) => vagas.includes(z)) ?? null;
+  const move = (e) => {
+    if (!andou && Math.hypot(e.clientX - e0.clientX, e.clientY - e0.clientY) < 8) return;   // a tremida de um toque
+    if (!andou) { andou = true; cartaEl.style.visibility = 'hidden'; vagas.forEach((z) => acende(z)); parent.passoJogar?.('arrasta'); }
+    const cy = e.clientY - h * 0.55;   // a carta vai acima do dedo, e quem acende é a zona embaixo da CARTA
+    poe(e.clientX, cy, 1);
+    const z = zonaSob(e.clientX, cy);
+    if (z !== alvo) { if (alvo) acende(alvo); alvo = z; if (z) acende(z, true); }
+  };
+  const solta = (e) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta);
+    const subiu = e0.clientY - e.clientY > 70;
+    // Soltou em cima de uma vaga: a carta assenta nela. Subiu para o campo sem
+    // vaga embaixo: fica flutuando ali (como no vídeo). Só tocou: ergue-se da mão.
+    const z = andou ? alvo : null;
+    let r;
+    if (z) { const rv = ret(z); r = { left: rv.left + rv.width / 2 - w / 2, top: rv.top + rv.height / 2 - h / 2, width: w, height: h }; }
+    else if (andou && subiu) { const rv = ret('m02'); r = { left: rv.left + rv.width / 2 - w / 2, top: rv.top + rv.height + 6, width: w, height: h }; }
+    else if (!andou) { cartaEl.style.visibility = 'hidden'; r = { left: rm.left + rm.width / 2 - w * 0.65, top: rm.top - h * 1.3 - 10, width: w * 1.3, height: h * 1.3 }; }
+    else { desfaz(); parent.passoJogar?.(''); return; }   // soltou de volta na mão
+    const esc = r.width / w;
+    poe(r.left + r.width / 2, r.top + r.height / 2, esc);
+    fantasma.style.transition = 'transform .16s ease-out';
+    if (alvo) { apaga(); acende(z || alvo, true); }
+    parent.passoJogar?.('escolhe');
+    escolhasNaCarta(fx(), {
+      carta: r,
+      detalhe: info,
+      acoes: [...ACOES[info.tipo].map(([rotulo, icone, modo]) => ({ rotulo, icone, faz: () => jogar(i, id, info, modo, z ?? vagas[0], desfaz) })),
+        { rotulo: 'Detalhes', icone: '🔍', fica: true, faz: () => verDetalhes(id, info) }],
+      aoFechar: () => { desfaz(); parent.passoJogar?.(''); },
+    });
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', solta); addEventListener('pointercancel', solta);
+}
+
+/** [Detalhes]: a carta grande e o texto por cima de tudo; tocar em qualquer lugar fecha e volta às escolhas. No jogo é a janela de detalhes de sempre (`carddetail.js`). */
+function verDetalhes(id, info) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;background:#000d';
+  const img = document.createElement('img'); img.src = ART(id); img.alt = ''; img.style.cssText = 'width:min(70vw,300px);border-radius:6px;box-shadow:0 12px 34px #000';
+  const txt = document.createElement('div'); txt.style.cssText = 'max-width:340px;color:#e6f0f0;font:15px/1.4 "Barlow",system-ui,sans-serif;text-align:center';
+  for (const [t, css] of [[info.nome, 'font-weight:700;font-size:19px;color:#fff'], [info.linha, 'color:#8fe3da'], [info.texto, 'margin-top:4px']]) { const d = document.createElement('div'); d.style.cssText = css; d.textContent = t; txt.append(d); }
+  ov.append(img, txt);
+  ov.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ov.remove(); });
+  document.body.append(ov);
+  ov.animate([{ opacity: 0 }, { opacity: 1 }], 160);
+}
+
+/** A escolha feita: a carta vai para a zona, e a mesa redesenha. */
+async function jogar(i, id, info, modo, z, desfaz) {
+  if (!z) { desfaz(); return; }
+  const n = Number(z.slice(2));
+  if (info.tipo === 'monstro') {
+    S.m[0][n] = modo === 'invocar' ? { id, atk: info.atk, def: info.def } : { id, virada: 1, defesa: 1 };
+    som()(modo === 'invocar' ? 'invocacao-pancada' : 'comprar');
+  } else if (info.tipo === 'campo') { S.campo = id; S.campoVirado = modo === 'baixar'; som()(modo === 'baixar' ? 'comprar' : 'ativar'); }
+  else { S.s[0][n] = { id, virada: 1 }; som()('comprar'); }
+  S.mao.splice(i, 1);
+  desfaz(); desenha();
+  parent.passoJogar?.('joga');
+}

@@ -75,6 +75,18 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 </div>
 
 <div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
+<section id="s-jogar"><h3>Jogar a carta com as escolhas ao lado dela</h3>
+<p>Antes tocar numa carta da mão abria o menu [invocar][baixar][detalhes][fechar] preso num canto, e para a magia de campo ele abria longe dela. Hoje, como no vídeo do Duel Links: <b>arraste a carta da mão até a zona</b> (as vagas acendem em verde, a de baixo da carta em dourado) e solte; os botões redondos nascem colados nela, e o texto da carta sobe sozinho numa faixa no alto. O [Detalhes] abre a carta grande por cima, e fechá-la volta às escolhas. Também dá para só <b>tocar</b> na carta (ela se ergue da mão com os botões) ou soltá-la no meio do campo. Tocar fora devolve a carta à mão.</p>
+<div class="turno"><div class="cel"><iframe id="tela-jogar" title="jogar a carta arrastando, na mesa do celular"></iframe></div>
+<div><div class="linha"><button id="jogar-recomecar">Recomeçar a mão</button></div>
+<p class="diz" id="jogar-diz">Na mão: Celtic Guardian e Mystical Elf (monstros: Invocar ou Baixar), Mirror Force (armadilha: só Baixar) e Forest (magia de campo: Ativar ou Baixar, na zona de campo do meio).</p>
+<ol class="passos" id="passos-jogar"></ol>
+<h4 class="sub">Decidido (14/12/2026)</h4>
+<ul class="notas"><li>Botões redondos colados na carta (embaixo; em cima se não couber), o texto da carta numa faixa no alto, e um [Detalhes] que abre a carta grande sem desfazer a escolha. Sem [fechar]: tocar fora (ou o Esc) devolve a carta à mão.</li>
+<li>A magia de campo também pode ser <b>baixada</b>, não só ativada (pedido do dono).</li></ul>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>No modo em pé, o menu da carta da mão (<code>abrirPopupPosicao</code>, <code>duel.html</code>) chama o <code>escolhasNaCarta</code> (<code>efeitostela.js</code>) com a lista de ações que o MOTOR ofereceu: o [Baixar] da magia de campo aparece quando ele o oferece. Soltar a carta numa zona a assenta ali; só tocar a ergue da mão. Deitado (computador), segue o menu de antes.</li></ul>
+</div></div></section>
 <section id="s-virada"><h3>A carta virando e mudando de posição</h3>
 <p>Antes só a carta que ABRIA tinha um giro, reto e numa camada chapada por cima da mesa; deitar, levantar e voltar a ficar virada trocavam de uma vez. Hoje é um gesto só para os quatro, e ele acontece DENTRO da zona, no plano da mesa inclinada: a carta vira (ou deita) e bate na mesa com um anel. Abrindo, o anel é dourado e o som é o papel; só mudando de posição, o anel é branco.</p>
 <div class="turno"><div class="cel"><iframe id="tela-virada" title="a carta virando e mudando de posição na mesa do celular"></iframe></div>
@@ -328,6 +340,13 @@ const travaSimochi=(v)=>{$('simochi-rodar').disabled=$('simochi-recomecar').disa
 $('simochi-rodar').onclick=async()=>{if(agindo)return;agindo=true;travaSimochi(true);try{await ligar();prepSimochi();await pausa(300);await telaC().simochi({dono:continua.dono,numero:continua.numero});}catch(e){console.error(e);}finally{agindo=false;travaSimochi(false);passoSimochi('');}};
 $('simochi-recomecar').onclick=()=>{if(!agindo)prepSimochi();};
 
+// ------------------------------------------------------------------ aprovado: jogar a carta com as escolhas ao lado
+const PASSOS_JOGAR=[['arrasta','A carta sai da mão; as vagas acendem'],['escolhe','Ela assenta; os botões nascem ao lado e o texto sobe'],['joga','A escolha feita: a carta vai para a zona']];
+$('passos-jogar').innerHTML=PASSOS_JOGAR.map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');
+window.passoJogar=(k)=>{for(const b of $('passos-jogar').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+const telaJ=()=>$('tela-jogar').contentWindow;
+$('jogar-recomecar').onclick=async()=>{await ligar();telaJ().prepararJogar();};
+
 // ------------------------------------------------------------------ aprovado: a carta virando
 const passosDaVirada=()=>[['vira','A carta vira (ou deita), no plano da mesa','comprar'],['bate','Ela bate na mesa, com o anel','drop-pousa']];
 const virada={caso:'flip',estilo:'levanta'};let virando=false;
@@ -410,6 +429,7 @@ $('busca-recomecar').onclick=()=>{if(buscando)return;preparaB();};
 // ------------------------------------------------------------------ aprovado: o registro
 const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');
 const REGISTRO=[
+ ['Jogar a carta com as escolhas ao lado dela','#s-jogar','Arrastar a carta até a zona (ou só tocar nela) e escolher ali mesmo: botões redondos colados na carta, o texto numa faixa no alto, [Detalhes] sem desfazer a escolha; tocar fora devolve. 14/12/2026.','<code>efeitostela.js</code> → <code>escolhasNaCarta</code>; <code>duel.html</code> → <code>abrirEscolhasNaCarta</code>'],
  ['A carta virando e mudando de posição','#s-virada','Todo monstro que abre, deita, levanta ou volta a ficar virado vira DENTRO da zona, no plano da mesa: sobe, vira no ar e bate com um anel (dourado quando abre). 14/12/2026.','<code>efeitostela.js</code> → <code>virarCarta</code>; <code>duel.html</code> → <code>mudancaDoMonstro</code>'],
  ['Abrir o booster','#s-pacote','O pacote sai da capa, treme com a luz da melhor carta e você o abre puxando o lacre (um toque também abre); as cartas voam viradas para a grade. A UR e a SR brilham pelo verso, toda carta que vira soa, a rara se anuncia, e o [fechar] só fecha com tudo virado. 14/12/2026.','<code>efeitostela.js</code> → <code>rasgarPacote</code>, <code>viradasComSom</code>, <code>marcarVersoRaro</code>; <code>loja.js</code> → <code>entrarComOPacote</code>'],
  ['O drop do NPC','#s-drop','A tela de vitória entra e as cartas saem do rosto do adversário, girando até a grade; cada uma pousa com um anel na cor da raridade. A mesma virada com som do pacote. 14/12/2026.','<code>efeitostela.js</code> → <code>chegarDrop</code>, <code>anunciarRaridade</code>; <code>duel.html</code> → <code>chegadaDoDrop</code>'],
@@ -507,6 +527,8 @@ $('tela-alvo').onload=()=>prepAlvo();
 $('tela-alvo').srcdoc=TELA;
 $('tela-virada').onload=()=>prepVirada();
 $('tela-virada').srcdoc=TELA;
+$('tela-jogar').onload=()=>telaJ().prepararJogar();
+$('tela-jogar').srcdoc=TELA;
 $('tela-simochi').onload=()=>prepSimochi();
 $('tela-simochi').srcdoc=TELA;
 $('tela-drop').onload=()=>telaD().prepararDrop();

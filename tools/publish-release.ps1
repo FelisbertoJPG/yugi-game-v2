@@ -295,8 +295,8 @@ Copiar (Join-Path $root 'web')          (Join-Path $g 'web')
 # execucao (as mencoes em `web/js/*.js` sao comentario, nao `fetch`), entao no
 # jogo instalado eles sao ~55 KB comprimidos que todo mundo baixa a cada
 # atualizacao para nunca abrir. Sai daqui e nao da raiz do repositorio: e' no
-# ESTAGIO que se decide o que viaja, e o `web/CLAUDE.md` precisa continuar em
-# `web/` para o Claude Code carrega-lo sozinho ao mexer na pasta.
+# ESTAGIO que se decide o que viaja. (Desde 14/12/2026 o detalhe do front mora em
+# `memory_claude/frontend.md`; o `web/CLAUDE.md` virou um ponteiro curto.)
 $docsFora = @(Get-ChildItem (Join-Path $g 'web') -Recurse -Filter *.md -File)
 if ($docsFora) {
   $kb = [math]::Round((($docsFora | Measure-Object Length -Sum).Sum / 1KB), 1)

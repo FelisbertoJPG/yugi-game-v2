@@ -16,13 +16,18 @@ agente.
 
 ---
 
-## Os três agentes
+## Os agentes (leve e forte por área, 14/12/2026)
 
-| agente | especialidade | pastas | lê antes de editar |
+| agente | especialidade | pastas | lê (por Grep, nunca inteira) |
 |---|---|---|---|
-| **`frontend`** | as telas e o que se desenha | `web/` | `web/CLAUDE.md` |
-| **`backend`** | o motor, o banco e a distribuição | `duel-server/`, `supabase/migrations/`, `tools/`, `ygo-data/` | `duel-server/CLAUDE.md` (+ `DUEL-TRAINING-HANDOFF.md`, `INSTALADOR.md`) |
-| **`arquiteto`** | onde uma verdade mora | as três, e a documentação | os três CLAUDE.md |
+| **`frontend`** (leve, `/agent_frontend`) · **`frontend-forte`** (`/agent_frontend_forte`) | as telas e o que se desenha | `web/` | `memory_claude/frontend.md` |
+| **`backend`** (leve, `/agent_backend`) · **`backend-forte`** (`/agent_backend_forte`) | o motor, o banco e a distribuição | `duel-server/`, `supabase/migrations/`, `tools/`, `ygo-data/` | `memory_claude/backend.md` (+ `DUEL-TRAINING-HANDOFF.md`, `INSTALADOR.md`) |
+| **`arquiteto`** | onde uma verdade mora | as três, e a documentação | a raiz e as duas bases |
+| **`revisor`** (`/revisar`, só quando o dono pede) | ler o diff com olhos de fora, nunca editar | o que o diff tocou | a base da área do diff |
+
+O LEVE lê só o trecho da base que o pedido toca, faz direto e confere a sintaxe;
+o FORTE investiga e valida com os testes, a bancada e uma foto. A regra de
+quando usar cada um está em "Gasto proporcional ao pedido", no `CLAUDE.md`.
 
 ### `frontend` — o front
 

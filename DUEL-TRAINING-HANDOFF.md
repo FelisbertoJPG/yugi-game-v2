@@ -447,7 +447,7 @@ foi o núcleo genérico, e um deck de Sincro não tem essas cartas.
 > (compra, remoção, trava, campo) continua valendo para o deck do Yusei.
 
 Teste: `duel-server.exe --test-cerebro-sincro` — 35 checagens; detalhes no
-`duel-server/CLAUDE.md`.
+`memory_claude/backend.md`.
 
 ## 2. Como rodar
 

@@ -3,22 +3,68 @@
 > Documentação e comentários do projeto são em **português**. Siga a língua do
 > arquivo que você está editando.
 
-Este arquivo é o **genérico**: o que vale para o projeto inteiro. O detalhe de
-cada camada mora em dois arquivos irmãos, carregados sozinhos quando você mexe
-na pasta de cada um.
+**Este arquivo é o ÍNDICE**, e tem de ficar bem abaixo de 40 mil caracteres:
+regra curta que vale para o projeto todo. O detalhe de cada camada mora na
+**BASE DE CONHECIMENTO** dela, em `memory_claude/` — que NADA carrega sozinho.
+**Nunca leia uma base inteira**: Grep pelos termos do pedido e leia só os
+parágrafos que a tarefa toca. (Até 14/12/2026 o detalhe morava em
+`web/CLAUDE.md` e `duel-server/CLAUDE.md`, e o Claude Code os carregava INTEIROS
+— 420 KB — a cada arquivo mexido naquelas pastas. Hoje os dois são ponteiros de
+meia página.)
 
-| você vai mexer em | leia |
-|---|---|
-| `web/` — telas, módulos ESM, CSS, os testes em Node, as bancadas visuais | **`web/CLAUDE.md`** |
-| `duel-server/`, `supabase/migrations/`, `tools/`, `ygo-data/` | **`duel-server/CLAUDE.md`** |
-| qualquer coisa | este arquivo, sempre carregado |
+| você vai mexer em | base (Grep, não leia inteira) | leve | forte |
+|---|---|---|---|
+| `web/` — telas, módulos ESM, CSS, os testes em Node, as bancadas visuais | **`memory_claude/frontend.md`** | `/agent_frontend` | `/agent_frontend_forte` |
+| `duel-server/`, `supabase/migrations/`, `tools/`, `ygo-data/` | **`memory_claude/backend.md`** | `/agent_backend` | `/agent_backend_forte` |
+| as duas camadas, ou a pergunta é de projeto | as duas, por Grep | — | `arquiteto` |
+| lentidão nova a investigar medindo | — | — | `/agent_otimizador` |
+| qualquer área, com pressa | — | `/agent_rapido` | — |
+| revisar o que mudou (só quando o dono pede) | a da área do diff | `/revisar` | — |
+
+## GASTO PROPORCIONAL AO PEDIDO (regra do dono, 14/12/2026)
+
+Copiada do projeto MMO dele (`Desktop/ds`), onde derrubou o consumo de tokens.
+Aqui ela veio depois de uma animação aprovada custar 92% do limite dele, com
+rodadas de medição que ninguém pediu e o push segurado à espera de uma segunda
+aprovação.
+
+- **Cada área tem dois agentes.** O **LEVE** (`/agent_<x>`) lê só o trecho da
+  base que o pedido toca, faz direto e confere a SINTAXE (`node --check`): é
+  barato. O **FORTE** (`/agent_<x>_forte`) lê a base que precisar, investiga e
+  valida de verdade, com as suítes, a bancada e as fotos: é caro.
+- **Ajuste pequeno ou pontual: faça direto, lendo o trecho da base.** Não
+  pergunte. Em tarefa grande ou delicada, sugira o agente da área e pergunte
+  (AskUserQuestion) como seguir: ler a base e fazer aqui, o leve, ou o forte. Não
+  pergunte se o pedido já veio por um `/agent_…` ou se o dono já disse como
+  prefere.
+- **O forte é exceção**: só para o que mexe em conta/banco/protocolo de muita
+  gente, ou para o bug que o leve não achou. Coisa visual pontual (uma cor, um
+  tempo de animação, um som) é ler a base e fazer.
+- **Pedido com várias partes: entregue TODAS**, sem adiar a principal.
+- **Validação MÍNIMA**: o teste do assunto e, se for visual, UMA foto do caso
+  pedido. Nada de medir o que não mudou nem repetir medição que já passou.
+  Teste a mais só se o dono pedir.
+- **O que o dono já aprovou, sobe.** Ajuste pedido em algo aprovado não volta
+  para nova rodada de aprovação: faz, testa e sobe na mesma resposta.
+- **Todo agente vai com TETO no prompt** (o que entregar e a validação mínima).
+  Numa tarefa pequena, passou de ~100 mil tokens: pare, entregue o que tem e
+  diga por quê. **No fim, diga o custo** (tokens e tempo do agente).
+- **Não afirme o que não conferiu.** Antes de dizer "tem um botão em X" ou
+  "aparece em Y", confira no código o caminho até onde ELE vai olhar. O que não
+  foi conferido se diz "não conferido".
+- **Erro já anotado não se repete**: antes de agir, Grep na base da área e nas
+  memórias de feedback pelo assunto. Errou, o porquê vai para a base no mesmo
+  commit do conserto.
+- Documentação nova vai na base da área, no tópico certo. Área nova = a base +
+  os dois agentes (`.claude/agents/`) + os dois comandos (`.claude/commands/`) +
+  a linha na tabela acima.
 
 > **`supabase/` e `tools/` não têm CLAUDE.md próprio, de propósito.** A verdade
 > deles — a RLS, as migrations, o que entra num Release — é indivisível do
 > servidor: `salvar_deck` e `premiar_vitoria` são o outro lado de `drops.js` e
 > de `deck.js`, e `publish-release.ps1` é o outro lado do `UpdateEngine`. Dois
 > arquivos sobre a mesma verdade divergiriam calados. Mexeu ali, leia
-> **`duel-server/CLAUDE.md`**.
+> **`memory_claude/backend.md`**.
 
 ## As três camadas
 
@@ -56,9 +102,9 @@ o duelo requer .NET 8 e **Windows x64** (`ocgcore.dll`/`sqlite3.dll` são nativa
 em `duel-server/native/`). O app mobile (`mobile/`) requer o Flutter SDK.
 
 O catálogo completo de comandos está dividido como o resto: os testes em Node e
-as bancadas visuais em **`web/CLAUDE.md`**; as suítes do motor (`--test-*`), os
+as bancadas visuais em **`memory_claude/frontend.md`**; as suítes do motor (`--test-*`), os
 conferidores (`data:check`, `conteudo:check`, `boosters:check`), o
-empacotamento e a publicação em **`duel-server/CLAUDE.md`**.
+empacotamento e a publicação em **`memory_claude/backend.md`**.
 
 ## Dados e persistência
 
@@ -168,10 +214,10 @@ nenhuma conta nova herda esses dados automaticamente.
 
 ## Onde ler antes de mexer
 
-- **`web/CLAUDE.md`** — obrigatório antes de tocar em `web/`. Traz o catálogo
+- **`memory_claude/frontend.md`** — a base do front, por Grep antes de tocar em `web/`. Traz o catálogo
   dos testes em Node (cada um documentando o bug real que o originou), a
   arquitetura das telas, e as armadilhas de CSS/DOM que erram **caladas**.
-- **`duel-server/CLAUDE.md`** — obrigatório antes de tocar em `duel-server/`,
+- **`memory_claude/backend.md`** — a base do servidor, por Grep antes de tocar em `duel-server/`,
   `supabase/migrations/` ou `tools/`. Traz as suítes do motor, as regras do
   `NpcBrain`, o instalador/updater e o ritual de publicar.
 - **`DUEL-TRAINING-HANDOFF.md`** — obrigatório para qualquer trabalho no duelo.
@@ -243,10 +289,13 @@ nenhuma conta nova herda esses dados automaticamente.
 
 ## Agentes
 
-Três agentes em `.claude/agents/` (`frontend`, `backend`, `arquiteto`) — cada um
-já sabe qual CLAUDE.md ler e o que não pode fazer. Quem faz o quê, quando NÃO
-chamar cada um, os dois modos (`/agent1`, `/bug`) e como acrescentar um:
-**`AGENTES.md`**.
+Cada área tem o agente LEVE e o FORTE em `.claude/agents/` (`frontend` e
+`frontend-forte`, `backend` e `backend-forte`), chamados por `/agent_frontend`,
+`/agent_frontend_forte`, `/agent_backend` e `/agent_backend_forte` (a regra em
+"Gasto proporcional ao pedido", no topo). Há ainda o `arquiteto` (o que
+atravessa as camadas) e o `revisor` (`/revisar`: lê o diff com olhos de fora e
+nunca edita). Os dois modos (`/agent1`, `/bug`), quando NÃO chamar cada um e
+como acrescentar um: **`AGENTES.md`**.
 
 ## Commits
 

@@ -75,6 +75,18 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 </div>
 
 <div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
+<section id="s-virada"><h3>A carta virando e mudando de posição</h3>
+<p>Antes só a carta que ABRIA tinha um giro, reto e numa camada chapada por cima da mesa; deitar, levantar e voltar a ficar virada trocavam de uma vez. Hoje é um gesto só para os quatro, e ele acontece DENTRO da zona, no plano da mesa inclinada: a carta vira (ou deita) e bate na mesa com um anel. Abrindo, o anel é dourado e o som é o papel; só mudando de posição, o anel é branco.</p>
+<div class="turno"><div class="cel"><iframe id="tela-virada" title="a carta virando e mudando de posição na mesa do celular"></iframe></div>
+<div><div class="esc" id="v-caso"><b>O caso</b></div><div class="esc" id="v-estilo"><b>Como vira</b></div>
+<div class="linha"><button id="virada-rodar" class="vermelho">Virar</button><button id="virada-recomecar">Recomeçar</button></div>
+<p class="diz" id="virada-diz"></p>
+<ol class="passos" id="passos-virada"></ol>
+<h4 class="sub">Decidido (14/12/2026)</h4>
+<ul class="notas"><li>O mesmo gesto para os quatro casos, dentro da zona e no plano da mesa: "levanta e bate" é o do jogo. O "no lugar" fica aqui só para comparar.</li></ul>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li>Todo <code>pos</code> de MONSTRO em campo passa pelo <code>mudancaDoMonstro</code> (<code>duel.html</code>) e chama o <code>virarCarta</code> (<code>efeitostela.js</code>) antes do <code>render</code>. Magia, armadilha e campo seguem no giro de antes (<code>virarNaZona</code>).</li></ul>
+</div></div></section>
 <section id="s-pacote"><h3>Abrir o booster</h3>
 <p>Tocar em [abrir] fecha o popup e o <b>pacote</b> sai da capa, vem para o meio e treme com a luz escapando pelo lacre, na cor da melhor carta. Quem abre é você: arraste o dedo (aqui, o mouse) pela costura de cima; passando de 70% o resto rasga sozinho, e um toque também abre. As cartas sobem de dentro dele e voam, viradas, para a grade. A UR e a SR brilham pelo verso; toda carta que vira soa, e a rara se anuncia.</p>
 <p>Esta é a Loja de verdade no celular (o CSS e a marcação lidos de <code>web/loja.html</code>), com as funções do jogo. Os boosters e as cartas são de mentira.</p>
@@ -316,6 +328,19 @@ const travaSimochi=(v)=>{$('simochi-rodar').disabled=$('simochi-recomecar').disa
 $('simochi-rodar').onclick=async()=>{if(agindo)return;agindo=true;travaSimochi(true);try{await ligar();prepSimochi();await pausa(300);await telaC().simochi({dono:continua.dono,numero:continua.numero});}catch(e){console.error(e);}finally{agindo=false;travaSimochi(false);passoSimochi('');}};
 $('simochi-recomecar').onclick=()=>{if(!agindo)prepSimochi();};
 
+// ------------------------------------------------------------------ aprovado: a carta virando
+const passosDaVirada=()=>[['vira','A carta vira (ou deita), no plano da mesa','comprar'],['bate','Ela bate na mesa, com o anel','drop-pousa']];
+const virada={caso:'flip',estilo:'levanta'};let virando=false;
+const telaV=()=>$('tela-virada').contentWindow;
+$('passos-virada').innerHTML=passosDaVirada().map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');
+$('passos-virada').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();tocar(passosDaVirada().find(x=>x[0]===b.dataset.k)[2]);};
+const DIZ_VIRADA={flip:'Invocação-flip: o meu Mystical Elf, virado em defesa, abre e levanta em ataque.',atacada:'O Kuriboh dele, virado em defesa, é atacado: abre e continua deitado.',defesa:'O meu Celtic Guardian muda para defesa: deita, de face para cima.',ataque:'O meu Celtic Guardian, em defesa, levanta em ataque.',baixo:'O Livro da Lua: o meu Celtic Guardian volta a ficar virado, em defesa.'};
+const prepVirada=()=>{telaV().prepararVirada(virada.caso);$('virada-diz').textContent=DIZ_VIRADA[virada.caso];};
+escolhas('v-caso',[['flip','Invocação-flip'],['atacada','O virado atacado'],['defesa','Para defesa'],['ataque','Para ataque'],['baixo','Voltar a ficar virada']],virada.caso,(v)=>{if(virando)return;virada.caso=v;prepVirada();});
+escolhas('v-estilo',[['levanta','Levanta e bate'],['lugar','No lugar']],virada.estilo,(v)=>{virada.estilo=v;});
+$('virada-rodar').onclick=async()=>{if(virando)return;virando=true;$('virada-rodar').disabled=true;try{await ligar();await telaV().virada({caso:virada.caso,estilo:virada.estilo});}catch(e){console.error(e);}finally{virando=false;$('virada-rodar').disabled=false;}};
+$('virada-recomecar').onclick=()=>{virando=false;$('virada-rodar').disabled=false;prepVirada();};
+
 // ------------------------------------------------------------------ aprovado: abrir o booster
 // A cena roda na Loja do celular (`tools/bancada-loja.js`); o desenho é `rasgarPacote`.
 const passosDoPacote=()=>[['chega','O pacote sai da capa e vem para o meio','levantar'],['treme','Ele treme, e a luz escapa pelo lacre','pacote-luz'],['rasga','Você puxa o lacre com o dedo','pacote-rasga'],['saem','As cartas sobem de dentro dele',null],['voam','Viradas, vão para o lugar delas','comprar'],['vira','Você vira cada uma: o papel soa, e a rara se anuncia','rara-ur']];
@@ -385,6 +410,7 @@ $('busca-recomecar').onclick=()=>{if(buscando)return;preparaB();};
 // ------------------------------------------------------------------ aprovado: o registro
 const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');
 const REGISTRO=[
+ ['A carta virando e mudando de posição','#s-virada','Todo monstro que abre, deita, levanta ou volta a ficar virado vira DENTRO da zona, no plano da mesa: sobe, vira no ar e bate com um anel (dourado quando abre). 14/12/2026.','<code>efeitostela.js</code> → <code>virarCarta</code>; <code>duel.html</code> → <code>mudancaDoMonstro</code>'],
  ['Abrir o booster','#s-pacote','O pacote sai da capa, treme com a luz da melhor carta e você o abre puxando o lacre (um toque também abre); as cartas voam viradas para a grade. A UR e a SR brilham pelo verso, toda carta que vira soa, a rara se anuncia, e o [fechar] só fecha com tudo virado. 14/12/2026.','<code>efeitostela.js</code> → <code>rasgarPacote</code>, <code>viradasComSom</code>, <code>marcarVersoRaro</code>; <code>loja.js</code> → <code>entrarComOPacote</code>'],
  ['O drop do NPC','#s-drop','A tela de vitória entra e as cartas saem do rosto do adversário, girando até a grade; cada uma pousa com um anel na cor da raridade. A mesma virada com som do pacote. 14/12/2026.','<code>efeitostela.js</code> → <code>chegarDrop</code>, <code>anunciarRaridade</code>; <code>duel.html</code> → <code>chegadaDoDrop</code>'],
  ['Comprar','#s-comprar','A carta sai do monte e chega na mão; a minha vira no caminho. 12/12/2026.','<code>efeitostela.js</code> → <code>comprar</code>'],
@@ -479,6 +505,8 @@ $('tela-onda').onload=()=>prepOnda();
 $('tela-onda').srcdoc=TELA;
 $('tela-alvo').onload=()=>prepAlvo();
 $('tela-alvo').srcdoc=TELA;
+$('tela-virada').onload=()=>prepVirada();
+$('tela-virada').srcdoc=TELA;
 $('tela-simochi').onload=()=>prepSimochi();
 $('tela-simochi').srcdoc=TELA;
 $('tela-drop').onload=()=>telaD().prepararDrop();

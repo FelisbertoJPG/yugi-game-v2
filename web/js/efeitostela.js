@@ -1665,3 +1665,78 @@ export function viradasComSom(camada, { botoes, raridades, aoTocar = () => {} })
     },
   };
 }
+
+// ------------------------------------------------------------------ a carta virando e mudando de posição
+
+/**
+ * A CARTA VIRANDO E MUDANDO DE POSIÇÃO NA MESA (aprovada na bancada em 14/12/2026). Um gesto
+ * só para os quatro casos: abrir (invocação-flip, o virado atacado), deitar em
+ * defesa, levantar em ataque e voltar a ficar virada (o Livro da Lua). Quem
+ * anda é uma carta de mentira DENTRO da zona, então o giro acontece no plano da
+ * mesa inclinada, e não numa camada chapada por cima dela (é o que o
+ * `virarNaZona` do duelo faz hoje). O conteúdo da zona fica escondido enquanto
+ * isso; quem chama redesenha a zona no fim.
+ *
+ * `antes`/`depois`: `{ virada, deitada }`. `estilo`: 'levanta' (a carta sobe
+ * na direção de quem olha, vira no ar e bate na mesa) ou 'lugar' (vira e deita
+ * ali mesmo, sem sair da zona).
+ */
+export async function virarCarta(zona, { antes, depois, arte, verso = VERSO, estilo = 'levanta', aoTocar = () => {} }) {
+  if (!zona) return;
+  const DEITADA = 'rotate(90deg) scale(.82)';
+  const abre = antes.virada && !depois.virada, fecha = !antes.virada && depois.virada;
+  const gira = abre || fecha, deita = antes.deitada !== depois.deitada;
+  const ladoY = (virada) => (virada ? 'rotateY(0deg)' : 'rotateY(180deg)');
+  const caixa = document.createElement('div');
+  caixa.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;perspective:520px';
+  const corpo = document.createElement('div');
+  corpo.style.cssText = `position:absolute;inset:0;transform:${antes.deitada ? DEITADA : 'none'}`;
+  const giro = document.createElement('div');
+  giro.style.cssText = `position:absolute;inset:0;transform-style:preserve-3d;transform:${ladoY(antes.virada)}`;
+  const face = (css) => { const f = document.createElement('div'); f.style.cssText = `position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px;overflow:hidden;${css}`; return f; };
+  const costas = face(`background:#3a2410 url('${verso}') center/cover`);
+  const frente = face('transform:rotateY(180deg)');
+  frente.innerHTML = `<img src="${arte}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  giro.append(costas, frente);
+  corpo.append(giro);
+  caixa.append(corpo);
+  const escondidos = [...zona.children];
+  for (const f of escondidos) f.style.visibility = 'hidden';
+  zona.append(caixa);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  try {
+    const sobe = estilo === 'levanta';
+    const T = sobe ? 520 : 420;
+    if (gira) aoTocar('comprar');
+    else if (sobe) aoTocar('levantar');
+    // A carta sobe (só no 'levanta'), vira e deita AO MESMO TEMPO, e bate.
+    const alto = sobe ? 'translateZ(46px) scale(1.06)' : 'translateZ(0) scale(1)';
+    const anda = [
+      corpo.animate([
+        { transform: antes.deitada ? DEITADA : 'none' },
+        { transform: depois.deitada ? DEITADA : 'none' },
+      ], { duration: deita ? T : 1, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' }),
+      giro.animate([
+        { transform: `translateZ(0) ${ladoY(antes.virada)}` },
+        { transform: `${alto} ${gira ? 'rotateY(90deg)' : ladoY(antes.virada)}`, offset: 0.5 },
+        { transform: `translateZ(0) ${ladoY(depois.virada)}` },
+      ], { duration: T, easing: 'cubic-bezier(.4,0,.25,1)', fill: 'forwards' }),
+    ];
+    await Promise.all(anda.map((a) => a.finished));
+    // O pouso: um tranco curto e um anel que corre pela mesa.
+    aoTocar('drop-pousa');
+    const anel = document.createElement('div');
+    anel.style.cssText = `position:absolute;inset:-6%;border:2px solid ${abre ? '#ffd36e' : '#ffffffaa'};border-radius:6px;pointer-events:none;transform:${depois.deitada ? DEITADA : 'none'}`;
+    caixa.append(anel);
+    anel.animate([{ opacity: 0.9, scale: '1' }, { opacity: 0, scale: '1.35' }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+    await corpo.animate([{ scale: '1' }, { scale: sobe ? '.94' : '.97' }, { scale: '1' }], { duration: sobe ? 200 : 150, easing: 'ease-out' }).finished;
+    await new Promise((r) => setTimeout(r, 120));
+  } catch (e) {
+    // Deu errado no meio: a zona volta como estava. Deu certo, a carta de
+    // mentira FICA, já no estado novo, até quem chamou redesenhar a zona —
+    // devolver a antiga aqui piscaria a carta velha por um quadro.
+    caixa.remove();
+    for (const f of escondidos) f.style.visibility = '';
+    throw e;
+  }
+}

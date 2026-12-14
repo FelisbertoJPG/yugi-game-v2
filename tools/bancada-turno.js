@@ -1,9 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
 // TURNO de exemplo, o adicionar à mão e as Espadas da Luz Reveladora (aprovados),
-// a invocação com onda, o alvo e a carta contínua agindo (aprovados), e o drop do NPC (aprovado). Rodam
+// a invocação com onda, o alvo e a carta contínua agindo (aprovados), o drop do NPC e a carta virando (aprovados). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp, montarRevelacao, chegarDrop, viradasComSom, marcarVersoRaro */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp, montarRevelacao, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -443,4 +443,39 @@ window.drop = async ({ veio = 'ur' }) => {
   if (!vale()) return;
   if (!rev.todasAbertas()) pular.hidden = false;
   diz('vira');
+};
+
+// ------------------------------------------------------------------ aprovado: a carta virando e mudando de posição
+// `virarCarta`, de `web/js/efeitostela.js`, na zona de verdade da mesa.
+// Cada caso começa da mesma mesa: o meu Celtic Guardian em ataque, o meu Mystical
+// Elf virado em defesa, e do lado dele o Kuriboh virado e o Summoned Skull.
+const KURIBOH = 40640057;
+const CASOS_VIRADA = {
+  flip: { z: 'm02', p: 0, i: 2, depois: { id: EL, atk: 800, def: 2000 } },
+  atacada: { z: 'm11', p: 1, i: 1, depois: { id: KURIBOH, atk: 300, def: 200, defesa: 1 } },
+  defesa: { z: 'm00', p: 0, i: 0, depois: { id: CG, atk: 1400, def: 1200, defesa: 1 } },
+  ataque: { z: 'm00', p: 0, i: 0, antes: { id: CG, atk: 1400, def: 1200, defesa: 1 }, depois: { id: CG, atk: 1400, def: 1200 } },
+  baixo: { z: 'm00', p: 0, i: 0, depois: { id: CG, virada: 1, defesa: 1 } },
+};
+let rodadaDaVirada = 0;
+window.prepararVirada = (caso = 'flip') => {
+  rodadaDaVirada++;
+  fx().replaceChildren();
+  S = comeco();
+  S.m = [[{ id: CG, atk: 1400, def: 1200 }, null, { id: EL, virada: 1, defesa: 1 }, null, null], [null, { id: KURIBOH, virada: 1, defesa: 1 }, { id: SK, atk: 2500, def: 1200 }, null, null]];
+  const c = CASOS_VIRADA[caso];
+  if (c?.antes) S.m[c.p][c.i] = c.antes;
+  desenha();
+};
+window.virada = async ({ caso = 'flip', estilo = 'levanta' }) => {
+  window.prepararVirada(caso);
+  const vez = rodadaDaVirada, c = CASOS_VIRADA[caso], antes = S.m[c.p][c.i];
+  await pausa(450); if (vez !== rodadaDaVirada) return;
+  await virarCarta(el(c.z), {
+    antes: { virada: !!antes.virada, deitada: !!antes.defesa },
+    depois: { virada: !!c.depois.virada, deitada: !!c.depois.defesa },
+    arte: ART(c.depois.id), estilo, aoTocar: som(),
+  });
+  if (vez !== rodadaDaVirada) return;
+  S.m[c.p][c.i] = c.depois; desenha();
 };

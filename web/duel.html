@@ -1523,7 +1523,7 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas, ondaDaInvocacao } from './js/efeitosduelo.js';
-import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira, chegarDrop, viradasComSom, marcarVersoRaro } from './js/efeitostela.js';
+import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira, chegarDrop, viradasComSom, marcarVersoRaro, virarCarta } from './js/efeitostela.js';
 import { quemInverteuACura } from './js/continuas.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
@@ -4186,7 +4186,18 @@ async function animateEvent(ev, eventos = [], i = 0) {
     // recebida pronta: `animateEvent` roda ANTES de `handle`, entao o estado
     // ainda e' o de antes da virada — que e' exatamente o que se precisa saber.
     if (ev.type === 'pos') {
-      const antes = cartaNaZona(ev.controller, ev.loc, ev.seq)?.pos ?? 0, v = viradaDaCarta(ev, antes);
+      const naZona = cartaNaZona(ev.controller, ev.loc, ev.seq), antes = naZona?.pos ?? 0;
+      // O MONSTRO em campo: todo `pos` (abrir, deitar, levantar, voltar a ficar
+      // virado) é o gesto aprovado na bancada em 14/12/2026 (`virarCarta`), com
+      // som próprio, dentro da zona. A carta de mentira fica nela até o `render`
+      // que vem depois. Magia, armadilha e campo seguem no giro de antes.
+      const m = mudancaDoMonstro(ev, antes, naZona?.code);
+      if (m) {
+        const zona = document.querySelector(`[data-anchor="${m.anchor}"]`);
+        if (zona && !prefersReduced) await virarCarta(zona, { antes: m.antes, depois: m.depois, arte: ART(m.code), aoTocar: tocar });
+        return;
+      }
+      const v = viradaDaCarta(ev, antes);
       // As Espadas abrem os virados dele um de cada vez, com o som de papel (o
       // pedido do dono na bancada). Fora delas a virada continua muda.
       if (v && viradaDasEspadas(ev, espadasNaFila)) tocar('comprar');
@@ -4410,6 +4421,21 @@ function cartaNaZona(ctrl, loc, seq) {
   if (loc === 8) return (seq === 5 ? f.f : f.s?.[seq]) ?? null;
   if (loc === 0x100) return f.f ?? null;
   return null;
+}
+
+/**
+ * A mudança de um MONSTRO em campo, para o `virarCarta`: abrir, deitar,
+ * levantar ou voltar a ficar virado. `null` quando nada muda à vista, quando
+ * não é zona de monstro, ou quando falta a arte da face que vai aparecer.
+ */
+function mudancaDoMonstro(ev, posAntes, codeAntes) {
+  if (ev.type !== 'pos' || ev.loc !== 4 || !posAntes) return null;
+  const antes = { virada: estaVirada(posAntes), deitada: (posAntes & 0xc) !== 0 };
+  const depois = { virada: estaVirada(ev.pos), deitada: (ev.pos & 0xc) !== 0 };
+  if (antes.virada === depois.virada && antes.deitada === depois.deitada) return null;
+  const code = ev.code || codeAntes;
+  if (!code && !(antes.virada && depois.virada)) return null;
+  return { anchor: locAnchor(ev.controller, ev.loc, ev.seq), antes, depois, code };
 }
 
 /**

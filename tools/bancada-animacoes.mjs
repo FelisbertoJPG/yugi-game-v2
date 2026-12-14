@@ -47,7 +47,7 @@ for (const [nome, b64] of mp3s('tools/sons-propostos')) { if (sons[nome]) falha(
 // As listas: o que existe de invocação e de destruição (o jogo).
 const { ANIMACOES } = await import(pathToFileURL(path.join(raiz, 'web/js/efeitosduelo.js')));
 
-const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,invocarComOnda,pousar,batida,PESOS,mirar,reviverAlvo,numeroQueVira,comprar,entrarNaMao,embaralharMao,espadasDaLuz,rasgarPacote,chegarDrop,anunciarRaridade,marcarVersoRaro,viradasComSom,LUZ_DA_RARIDADE,melhorRaridade')}`;
+const aprovadas = `${modulo('web/js/elementos.js', 'acender,CORES')}\n${modulo('web/js/efeitostela.js', 'golpear,ativar,destruir,invocar,invocarComOnda,pousar,batida,PESOS,mirar,reviverAlvo,numeroQueVira,comprar,entrarNaMao,embaralharMao,espadasDaLuz,rasgarPacote,chegarDrop,anunciarRaridade,marcarVersoRaro,viradasComSom,LUZ_DA_RARIDADE,melhorRaridade,virarCarta')}`;
 // As propostas de `tools/animacoes-em-andamento.js`, pelo nome. Vazio quando não há nenhuma.
 const EM_ANDAMENTO = '';
 const emAndamento = EM_ANDAMENTO ? modulo('tools/animacoes-em-andamento.js', EM_ANDAMENTO) : '';

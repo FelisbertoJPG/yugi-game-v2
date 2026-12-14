@@ -1453,6 +1453,7 @@ const filtro = montarFiltro({
   aoMudar: () => applyFilters(),
   aoLimpar: () => {
     for (const id of FILTER_IDS) $(id).value = '';
+    $('f-sort').value = 'raridade';   // a ordem PADRÃO desta tela (pedido do dono, 14/12/2026)
     $('f-lista1').checked = false;
     $('f-custom').checked = false;
     renderDeck();   // a Lista 1 muda o status do deck (ver o comentário do listener)
@@ -1724,9 +1725,60 @@ $('btn-home').onclick = () => {
 // esconde é o CSS (`.col-pool:not(.filtros-abertos)`); no PC o botão nem
 // aparece e a barra fica sempre à vista.
 $('btn-filtros').onclick = () => {
+  if (arrastouODivisor) { arrastouODivisor = false; return; }
   const aberta = $('col-pool').classList.toggle('filtros-abertos');
   $('btn-filtros').setAttribute('aria-expanded', String(aberta));
 };
+
+// No CELULAR o mesmo [BUSCA E FILTROS] é a ALÇA do painel de baixo (pedido do
+// dono, 14/12/2026): arrastar para CIMA mostra mais cartas do pool (o deck
+// encolhe), para BAIXO esconde as cartas do pool e deixa o deck à vista. Um
+// toque sem arrastar continua abrindo o dropdown — por isso o clique que vem
+// depois de um arrasto é engolido. A altura do deck vai em `--altura-deck`, que
+// só o CSS do celular (`grafite-telas.css`) lê, e fica no aparelho: é
+// preferência, não dado.
+let arrastouODivisor = false;
+(() => {
+  const alca = $('btn-filtros'), ws = document.querySelector('.workspace');
+  const deckEl = document.querySelector('.deck-scroll'), poolEl = $('pool-zone');
+  if (!alca || !ws || !deckEl || !poolEl) return;
+  const CHAVE = 'deck-builder:altura-deck';
+  const aplicar = (px) => {
+    ws.style.setProperty('--altura-deck', `${Math.round(px)}px`);
+    ws.classList.add('deck-medido');
+    ws.classList.toggle('deck-recolhido', px < 24);
+  };
+  const salvo = localStorage.getItem(CHAVE);
+  // Guardada noutra orientação, a altura podia empurrar o pool para fora da tela.
+  if (salvo !== null && NO_CELULAR.matches && !npcMode) aplicar(Math.min(Math.max(0, Number(salvo) || 0), innerHeight * 0.7));
+  let ini = null;
+  alca.addEventListener('pointerdown', (e) => {
+    if (!NO_CELULAR.matches || npcMode || e.button > 0) return;
+    ini = { y: e.clientY, deck: deckEl.getBoundingClientRect().height, max: deckEl.getBoundingClientRect().height + poolEl.getBoundingClientRect().height, movendo: false };
+  });
+  alca.addEventListener('pointermove', (e) => {
+    if (!ini) return;
+    const dy = e.clientY - ini.y;
+    if (!ini.movendo) {
+      if (Math.abs(dy) < 8) return;   // a tremida de um toque não é arrasto
+      ini.movendo = true;
+      alca.setPointerCapture?.(e.pointerId);
+    }
+    e.preventDefault();
+    aplicar(Math.min(ini.max, Math.max(0, ini.deck + dy)));
+  });
+  const soltar = () => {
+    if (!ini) return;
+    if (ini.movendo) {
+      arrastouODivisor = true;
+      setTimeout(() => { arrastouODivisor = false; }, 400);   // o clique de soltar, se vier
+      localStorage.setItem(CHAVE, String(Math.round(deckEl.getBoundingClientRect().height)));
+    }
+    ini = null;
+  };
+  alca.addEventListener('pointerup', soltar);
+  alca.addEventListener('pointercancel', soltar);
+})();
 
 // Limpar deck: tira todas as cartas (Main + Extra), mas mantém o deck aberto.
 $('btn-clear').onclick = () => {

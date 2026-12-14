@@ -380,6 +380,16 @@
   .grafite:not(.modo-npc) .deck-scroll { flex: 0 1 auto; max-height: 38dvh; overflow-y: auto; padding: 8px 14px 12px; }
   .grafite:not(.modo-npc) .col-pool { flex: 1; min-height: 0; border-top: 2px solid #ffffff14; }
   .grafite:not(.modo-npc) .pool-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 14px 20px; }
+  /* A divisão entre os dois se ARRASTA pelo [BUSCA E FILTROS] (`builder.js`):
+     arrastada, o deck tem a altura que o dedo deixou, de 0 até o pool mostrar só
+     a busca. A faixinha no alto do botão diz que ele se pega. */
+  .grafite:not(.modo-npc) .workspace.deck-medido .deck-scroll { flex: none; height: var(--altura-deck); max-height: none; }
+  .grafite:not(.modo-npc) .workspace.deck-recolhido .deck-scroll { padding-block: 0; }
+  .grafite:not(.modo-npc) .filtros-toggle { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .grafite:not(.modo-npc) .filtros-toggle::before {
+    content: ''; position: absolute; top: 4px; left: 50%; width: 44px; height: 4px; margin-left: -22px;
+    border-radius: 2px; background: #ffffff38;
+  }
 
   .grafite:not(.modo-npc) .topbar input.deck-name {
     padding: 4px 2px; border: 0; border-bottom: 2px solid #42474e; background: none;

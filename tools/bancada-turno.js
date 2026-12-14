@@ -1,9 +1,9 @@
 // As cenas da mesa do celular da bancada das animações (`animacoes.html`): o
 // TURNO de exemplo, o adicionar à mão e as Espadas da Luz Reveladora (aprovados),
-// a invocação com onda (aprovada), e o alvo e a carta contínua agindo (em andamento). Rodam
+// a invocação com onda, o alvo e a carta contínua agindo (aprovados), e o drop do NPC (aprovado). Rodam
 // dentro do celular, com o CSS, a marcação e as funções de animação do duelo. As
 // cartas e a ordem das jogadas são de mentira; o resto é o jogo.
-/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp */
+/* global anguloDoLeque, LEQUE_DELE, ordemDasPilhas, nomeDaFase, golpear, ativar, destruir, invocar, comprar, entrarNaMao, embaralharMao, vagaDaMao, ordemNova, reordenar, espadasDaLuz, invocarComOnda, mirar, reviverAlvo, numeroQueVira, voarNumeroLp, pulsarLp, montarRevelacao, chegarDrop, viradasComSom, marcarVersoRaro */
 const $ = (s) => document.querySelector(s), ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const CG = 91152256, MR = 83764718, MF = 44095762, EL = 15025844, SK = 70781052, SA = 56120475;
 const MONSTRO = { vento: [76812113, 1300, 1400], agua: [3643300, 1850, 1600], fogo: [45231177, 1800, 1600], terra: [6368038, 2300, 2100], luz: [89631139, 3000, 2500], trevas: [46986414, 2500, 2100], divino: [10000000, 4000, 4000] };
@@ -365,4 +365,82 @@ window.simochi = async ({ dono = 'eu', numero = 'vira' }) => {
   const z = ret('s02'); S.s[0][2] = null; desenha();
   await aoCemiterio(z, ART(RAIN), ret('g0')); S.gy[0].push(RAIN); desenha();
   diz('');
+};
+
+// ------------------------------------------------------------------ o drop do NPC (aprovado)
+// Eu venço com um ataque direto do Mago Negro, a tela de vitória abre e as cartas
+// do drop CHEGAM viradas (`chegarDrop`, de `web/js/efeitostela.js`) na grade de
+// verdade do fim de duelo (`montarRevelacao` em `#end-drops`, com a
+// `revelacao.css`). O texto da caixa imita o `mostrarFimDuelo`; a chegada e a
+// virada com som imitam `renderDrops` e `chegadaDoDrop` (duel.html).
+const MAGO = 46986414;
+const DROPS = {
+  ur: [[91152256, 'N'], [83764718, 'R'], [89631139, 'UR', true], [40640057, 'N', true]],
+  comum: [[15025844, 'N'], [32274490, 'N', true], [55144522, 'R']],
+};
+const NOMES_DO_DROP = { 91152256: 'Celtic Guardian', 83764718: 'Monster Reborn', 89631139: 'Blue-Eyes White Dragon', 40640057: 'Kuriboh', 15025844: 'Mystical Elf', 32274490: 'Skull Servant', 55144522: 'Pot of Greed' };
+const antesDoDrop = () => ({ lp: [3100, 900], vez: 0, fase: 8, turno: 9, mao: [MF, EL], dele: 3, deck: [21, 19], gy: [[CG], [SK]],
+  m: [[null, null, { id: MAGO, atk: 2500, def: 2100 }, null, null], [null, null, null, null, null]],
+  s: [[null, null, null, null, null], [null, null, null, null, null]] });
+let camadaDoDrop = null, rodadaDoDrop = 0;
+window.prepararDrop = () => {
+  rodadaDoDrop++;
+  if (!camadaDoDrop) {
+    camadaDoDrop = document.createElement('div');
+    camadaDoDrop.style.cssText = 'position:fixed;inset:0;z-index:95;pointer-events:none;overflow:hidden';
+    document.body.append(camadaDoDrop);
+  }
+  camadaDoDrop.replaceChildren(); fx().replaceChildren();
+  $('#end-overlay').hidden = true; $('#end-overlay').getAnimations().forEach((a) => a.cancel());
+  $('#end-drops').replaceChildren(); $('#end-pular').hidden = true;
+  S = antesDoDrop(); desenha();
+};
+
+/** `veio`: 'ur' (4 cartas, com uma UR) ou 'comum' (3, nada raro). */
+window.drop = async ({ veio = 'ur' }) => {
+  window.prepararDrop();
+  const vez = rodadaDoDrop, diz = parent.passoDrop, vale = () => vez === rodadaDoDrop;
+  await pausa(300); if (!vale()) return;
+  diz('vence');
+  { const de = ret('m02'), r = caixaDosLp(1); some('m02');
+    await golpear(fx(), { de, alvo: { left: r.left, top: r.top, width: r.width, height: r.height }, arte: ART(MAGO), elemento: 'trevas', mesa: mesa(), aoTocar: som() });
+    el('m02')?.classList.remove('no-ar'); }
+  if (!vale()) return;
+  await voarNumeroLp(1, -2500); S.lp[1] = 0; desenha(); pulsarLp(1, -2500);
+  await pausa(800); if (!vale()) return;
+
+  diz('fim');
+  const itens = DROPS[veio].map(([id, raridade, nova]) => ({ id, raridade, nova: !!nova }));
+  const novas = itens.filter((x) => x.nova).length;
+  document.querySelector('#end-overlay .end-box').classList.remove('lose');
+  $('#end-emoji').textContent = '🏆'; $('#end-title').textContent = 'Você venceu!';
+  $('#end-sub').innerHTML = `LP — você ${S.lp[0]} · oponente 0<br><b style="color:var(--gold)">+100 DP</b> e <b style="color:var(--gold)">${itens.length} carta(s)</b> na Coleção`
+    + (novas ? ` <b style="color:#ff8a7a">(${novas} nova(s))</b>` : '') + ' — vire para ver:';
+  $('#end-icone').hidden = true; $('#end-again').hidden = false;
+  const caixa = $('#end-drops'), pular = $('#end-pular'), saidas = (v) => { $('#end-home').disabled = $('#end-again').disabled = !v; };
+  const raridades = itens.map((x) => x.raridade);
+  const virada = viradasComSom(camadaDoDrop, { botoes: () => rev.botoes, raridades, aoTocar: som() });
+  const rev = montarRevelacao(caixa, itens, {
+    nomeDe: (id) => NOMES_DO_DROP[id] ?? String(id), arte: ART, colunas: 7,
+    aoAbrir: (i) => virada.aoAbrir(i),
+    aoTerminar: () => { pular.hidden = true; saidas(true); },
+  });
+  const botoes = rev.botoes, mostrar = (b, sim) => { b.style.opacity = sim ? '' : '0'; b.style.pointerEvents = sim ? '' : 'none'; };
+  botoes.forEach((b, i) => { mostrar(b, false); marcarVersoRaro(b, raridades[i]); });
+  pular.hidden = true; saidas(false);
+  pular.onclick = () => virada.emLote(() => rev.revelarTudo());
+  $('#end-overlay').hidden = false;
+  $('#end-overlay').animate([{ opacity: 0 }, { opacity: 1 }], 320);
+  await pausa(350); if (!vale()) return;
+
+  diz('saem');
+  await chegarDrop(camadaDoDrop, {
+    de: $('#hud-p1').getBoundingClientRect(),
+    vagas: botoes.map((b) => b.getBoundingClientRect()),
+    raridades, aoTocar: som(),
+    aoPousar: (i) => { if (vale()) mostrar(botoes[i], true); },
+  });
+  if (!vale()) return;
+  if (!rev.todasAbertas()) pular.hidden = false;
+  diz('vira');
 };

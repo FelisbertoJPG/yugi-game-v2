@@ -10,7 +10,8 @@ card-shuffle.ogg do Casino Audio, colados a cada 0,2 s (1,30-1,58 s, 1,81-2,05 s
 e 2,26-2,47 s do original), em mono e 1,3 dB abaixo do volume percebido do
 comprar.mp3.
 
-Seis são FEITOS aqui, sem gravação nenhuma, por tools/sons-sintetizados.mjs,
+Treze são FEITOS aqui (a lista que vale é a SONS_SINTETIZADOS, que também tem
+o alvo.mp3 e o renascer.mp3), sem gravação nenhuma, por tools/sons-sintetizados.mjs,
 que também os refaz:
 
   destruicao-rachada.mp3 (o "Estouro", 13/12/2026). Lembra o som de destruição
@@ -23,5 +24,9 @@ que também os refaz:
   arquivo é a mesma conta feita em número, no mesmo volume (conferido contra o
   Web Audio do Chrome: até 0,2 dB de diferença). Todos ficam abaixo do volume
   percebido do ativar.mp3 e da destruição.
+
+  pacote-luz, pacote-rasga, drop-pousa, rara-sr e rara-ur (o pacote abrindo
+  na Loja, o drop chegando no fim do duelo e a rara virando, 14/12/2026).
+  Mesmo caminho das Espadas: nasceram na bancada e foram ouvidos ali.
 
 Nada aqui vem de outro jogo. As músicas moram em web/musicas/.

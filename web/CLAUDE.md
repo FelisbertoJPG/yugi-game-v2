@@ -973,7 +973,7 @@ node web/js/meusdecks.test.mjs # 20 testes de MEUS DECKS e do DECK BUILDER NO
                              # vazando para o modo NPC — toda regra do bloco
                              # passa por `body:not(.modo-npc)`, conferida regra a
                              # regra
-node web/js/vitrineloja.test.mjs # 17 testes da LOJA COMO VITRINE (11/12/2026):
+node web/js/vitrineloja.test.mjs # 20 testes da LOJA COMO VITRINE (11/12/2026):
                              # a porta [Booster Packs][Decks Estruturais], uma
                              # tela para cada um (`loja.html?secao=…`) com a grade
                              # de caixas de Meus Decks, e o popup — [ver lista de
@@ -1303,7 +1303,7 @@ node web/js/atalhos.test.mjs # varre TODA página de web/ e todo módulo de
                              # arquivo. Em troca, zero falso positivo — varredura
                              # que grita à toa deixa de ser lida. Prova também
                              # que RECONHECE o caso ruim
-node web/js/fimduelo.test.mjs # 11 testes da TELA DE FIM DE DUELO, a menos
+node web/js/fimduelo.test.mjs # 15 testes da TELA DE FIM DE DUELO, a menos
                              # exercitada do jogo: só aparece quando o duelo
                              # acaba, e a parte com prêmio só quando você VENCE
                              # alguém com pool de drop. As funções são FATIADAS

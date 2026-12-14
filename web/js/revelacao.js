@@ -56,7 +56,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => (
  *   • `aoAbrir(i)` — cada abertura, para quem quiser som/log.
  *
  * Devolve `{ revelarTudo, todasAbertas, quantasAbertas, ordenar,
- * agrupadoPorRaridade }`. `revelarTudo` é o que o botão [revelar rápido] chama
+ * agrupadoPorRaridade, botoes }`. `revelarTudo` é o que o botão [revelar rápido] chama
  * — e ele NÃO é um atalho para `aoTerminar`: as cartas abrem de verdade, uma
  * por uma, para a tela ficar no mesmo estado dos cliques. `ordenar(true)` é o
  * [organizar por raridade] da Loja (ver o comentário dele lá embaixo).
@@ -212,5 +212,9 @@ export function montarRevelacao(alvo, itens, {
     quantasAbertas: () => abertas.size,
     ordenar,
     agrupadoPorRaridade: () => agrupado,
+    // As cartas (os <button>) NA ORDEM DOS ITENS, que é a do `aoAbrir(i)`. A ordem
+    // da TELA muda no [organizar]; ler `.rev-carta` do documento depois dele daria
+    // a carta errada para o índice.
+    botoes: celulas.map((c) => c.botao),
   };
 }

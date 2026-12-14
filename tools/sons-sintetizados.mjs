@@ -176,6 +176,17 @@ function webAudio(dur) {
         y[i] += Math.sin(2 * Math.PI * ph) * desce(g, 0, 0.24, u);
       }
     },
+    // O tom que DESLIZA para cima (`sobe` da bancada): a frequência anda em
+    // exponencial de f0 a f1, e o volume sobe reto até 60% da duração e cai.
+    sobe(t, f0, f1, d, g) {
+      let ph = 0;
+      for (let i = Math.round(t * SR); i < Math.min(y.length, Math.round((t + d + 0.05) * SR)); i++) {
+        const u = i / SR - t;
+        ph += f0 * (f1 / f0) ** Math.min(1, u / d) / SR;
+        const a = u < d * 0.6 ? 1e-4 + (g - 1e-4) * u / (d * 0.6) : desce(g, d * 0.6, d, u);
+        y[i] += Math.sin(2 * Math.PI * ph) * a;
+      }
+    },
   };
 }
 
@@ -231,6 +242,40 @@ export function renascer() {
   return ate(s);
 }
 
+// O pacote abrindo e o drop chegando (14/12/2026, aprovados ouvidos na bancada).
+
+/** A luz escapando pelo lacre: dois tons que sobem e um chiado claro. */
+export function pacoteLuz(r = semente(26)) {
+  const s = webAudio(0.7);
+  s.sobe(0, 520, 1040, 0.55, 0.06); s.sobe(0.05, 780, 1560, 0.5, 0.035); s.ruido(0.1, 0.45, 7000, 0.04, r);
+  return ate(s);
+}
+/** O lacre rasgando: papel, em dezesseis grãos curtos que sobem de tom. */
+export function pacoteRasga(r = semente(27)) {
+  const s = webAudio(0.36);
+  for (let i = 0; i < 16; i++) s.ruido(i * 0.016 + r() * 0.006, 0.03, 1800 + i * 140, 0.06 + 0.1 * Math.sin(i / 15 * Math.PI), r);
+  return ate(s);
+}
+/** A carta do drop pousando: um tapa de papel e um baque leve. */
+export function dropPousa(r = semente(28)) {
+  const s = webAudio(0.32);
+  s.baque(0, 0.14); s.ruido(0, 0.035, 2400, 0.1, r);
+  return ate(s);
+}
+/** A SR virando: duas notas. */
+export function raraSr() {
+  const s = webAudio(0.76);
+  s.tom(0, 988, 0.45, 0.08, 0.004, 'triangle'); s.tom(0.09, 1480, 0.6, 0.07, 0.004, 'triangle');
+  return ate(s);
+}
+/** A UR virando: um arpejo que sobe, um grave por baixo e um brilho. */
+export function raraUr(r = semente(29)) {
+  const s = webAudio(1.12);
+  [784, 988, 1175, 1568, 1976].forEach((f, i) => s.tom(i * 0.065, f, 0.75 - i * 0.06, 0.07, 0.004, 'triangle'));
+  s.tom(0, 196, 1, 0.06, 0.05); s.ruido(0.1, 0.8, 6500, 0.035, r);
+  return ate(s);
+}
+
 /** O que está no jogo: o arquivo de `web/sons/` e quem o faz. */
 export const SONS_SINTETIZADOS = [
   { arquivo: 'destruicao-rachada', nome: 'Estouro', aprovado: '13/12/2026', gerar: () => estouro() },
@@ -241,6 +286,11 @@ export const SONS_SINTETIZADOS = [
   { arquivo: 'espadas-quebram', nome: 'Espadas: partir', aprovado: '13/12/2026', gerar: () => espadasQuebram() },
   { arquivo: 'alvo', nome: 'O alvo: a mira travando', aprovado: '13/12/2026', gerar: () => alvo() },
   { arquivo: 'renascer', nome: 'O renascer', aprovado: '13/12/2026', gerar: () => renascer() },
+  { arquivo: 'pacote-luz', nome: 'O pacote: a luz no lacre', aprovado: '14/12/2026', gerar: () => pacoteLuz() },
+  { arquivo: 'pacote-rasga', nome: 'O pacote: o lacre rasgando', aprovado: '14/12/2026', gerar: () => pacoteRasga() },
+  { arquivo: 'drop-pousa', nome: 'O drop: a carta pousando', aprovado: '14/12/2026', gerar: () => dropPousa() },
+  { arquivo: 'rara-sr', nome: 'A SR virando', aprovado: '14/12/2026', gerar: () => raraSr() },
+  { arquivo: 'rara-ur', nome: 'A UR virando', aprovado: '14/12/2026', gerar: () => raraUr() },
 ];
 
 /** WAV mono de 16 bits. */

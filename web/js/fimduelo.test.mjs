@@ -36,6 +36,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { montarRevelacao } from './revelacao.js';
+import { viradasComSom, marcarVersoRaro } from './efeitostela.js';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DUEL = readFileSync(join(RAIZ, 'duel.html'), 'utf8');
@@ -65,6 +66,11 @@ function elemento(tag) {
     replaceChildren(...f) { el.filhos = f; },
     addEventListener() {},
     querySelector() { return elemento('img'); },
+    // O anúncio da rara mede a carta e anima peças na camada; aqui ele roda de
+    // verdade, só sem tela.
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 96, height: 140 }),
+    animate: () => ({ finished: Promise.resolve() }),
+    remove() {},
   };
   el.classList = {
     add: (...c) => c.forEach((x) => el.classes.add(x)),
@@ -103,21 +109,30 @@ const cartas = (caixa) => (caixa.filhos[0]?.filhos ?? [])
 function montarTela({ nameOf = (id) => `carta ${id}` } = {}) {
   const { $ } = tela();
   const fonte = [
-    fatia('function renderDrops(drops) {', '  pular.onclick = () => rev.revelarTudo();\n}', 'renderDrops'),
+    fatia('function renderDrops(drops) {', '  return () => chegadaDoDrop(rev, raridades);\n}', 'renderDrops'),
     fatia('function liberarSaidaDoFim(pode) {', "$('end-again').disabled = !pode;\n}", 'liberarSaidaDoFim'),
-    fatia('function mostrarFimDuelo(venci, empate, premio, opcoes = {}) {', "$('end-overlay').hidden = false;\n}", 'mostrarFimDuelo'),
+    fatia('function mostrarFimDuelo(venci, empate, premio, opcoes = {}) {', '  chegar?.();\n}', 'mostrarFimDuelo'),
     fatia('function mostrarIconeGanho(icone) {', "caixa.querySelector('.nome').textContent = icone.nome;\n}", 'mostrarIconeGanho'),
   ].join('\n\n');
 
+  // O som e a CHEGADA (a animação, que mede a tela) são espionados: o que se
+  // prova aqui é QUANDO cada um acontece, não o desenho.
+  const sons = [];
+  const chegadas = [];
+  const chegadaDoDrop = (rev, raridades) => {
+    chegadas.push({ overlayAberto: $('end-overlay').hidden === false, raridades, cartas: rev.botoes.length });
+  };
+
   const fabrica = new Function(
     '$', 'nameOf', 'ART', 'montarRevelacao', 'showCardDetail', 'wireLongPress',
-    'HOLD_MS', 'caminhoDoIcone', 'lp',
+    'HOLD_MS', 'caminhoDoIcone', 'lp', 'viradasComSom', 'marcarVersoRaro', 'tocar', 'chegadaDoDrop',
     `${fonte}\nreturn { renderDrops, mostrarFimDuelo, liberarSaidaDoFim };`);
 
   const api = fabrica(
     $, nameOf, (id) => `arte/${id}.jpg`, montarRevelacao, () => {}, () => () => false,
-    400, (i) => i.imagem ?? '', { 0: 8000, 1: 0 });
-  return { ...api, $ };
+    400, (i) => i.imagem ?? '', { 0: 8000, 1: 0 },
+    viradasComSom, marcarVersoRaro, (nome) => sons.push(nome), chegadaDoDrop);
+  return { ...api, $, sons, chegadas };
 }
 
 // --------------------------------------------------------------- o caso do bug
@@ -199,6 +214,61 @@ t('o icone ganho aparece; sem icone, a caixa some', () => {
   const sem = montarTela();
   sem.mostrarFimDuelo(true, false, { dp: 50, drops: [] });
   assert.equal(sem.$('end-icone').hidden, true, 'sem icone a caixa tem de sumir');
+});
+
+// ------------------------------------- o drop CHEGANDO e a virada com som
+// (14/12/2026, aprovados na bancada). O desenho é `chegarDrop` e
+// `viradasComSom` (efeitostela.js); aqui é o QUANDO, que erra calado.
+
+const DROP_UR = [{ id: 46986414, raridade: 'UR', nova: true }, { id: 5053103, raridade: 'N' }, { id: 83764718, raridade: 'R' }];
+
+t('toda carta que vira SOA — uma vez por carta (pedido do dono)', () => {
+  // O relato: *"dar um som pra cada carta que for virada"*. A virada era muda; a
+  // UR soava o anúncio dela, e a N não soava nada.
+  const { renderDrops, $, sons } = montarTela();
+  renderDrops(DROP_UR);
+  const grade = cartas($('end-drops'));
+  grade[1].onclick();
+  assert.deepEqual(sons, ['comprar'], 'a N virou muda');
+  grade[0].onclick();
+  assert.deepEqual(sons, ['comprar', 'comprar', 'rara-ur'], 'a UR vira com o papel E o anúncio');
+  grade[0].onclick();
+  assert.equal(sons.length, 3, 'a carta já aberta não pode soar de novo');
+});
+
+t('o [pular] soa UMA vez, e so a MELHOR se anuncia', () => {
+  // Três papéis e três estouros no mesmo instante são ruído. CONTROLE: o pular
+  // de novo, com tudo aberto, não soa nada.
+  const { renderDrops, $, sons } = montarTela();
+  renderDrops(DROP_UR);
+  $('end-pular').onclick();
+  assert.deepEqual(sons, ['comprar', 'rara-ur']);
+  $('end-pular').onclick();
+  assert.deepEqual(sons, ['comprar', 'rara-ur'], 'sem carta para virar, o pular tem de ficar calado');
+});
+
+t('a UR e a SR brilham pelo verso; a R e a N nao', () => {
+  const { renderDrops, $ } = montarTela();
+  renderDrops([...DROP_UR, { id: 15025844, raridade: 'SR' }]);
+  const marcas = cartas($('end-drops')).map((b) => [...b.classes].filter((c) => c.startsWith('efx-verso')).join());
+  assert.deepEqual(marcas, ['efx-verso-UR', '', '', 'efx-verso-SR']);
+});
+
+t('a CHEGADA comeca depois de a tela de fim aparecer, e so com drop', () => {
+  // Antes de o overlay aparecer as vagas não têm tamanho: a animação mediria
+  // zeros e mandaria as cartas para o canto da tela. CONTROLE: sem drop
+  // (derrota, NPC sem pool), nenhuma chegada.
+  const vitoria = montarTela();
+  vitoria.mostrarFimDuelo(true, false, { dp: 100, drops: DROP_UR });
+  assert.equal(vitoria.chegadas.length, 1, 'o drop nao chegou');
+  assert.equal(vitoria.chegadas[0].overlayAberto, true, 'a chegada comecou com a tela de fim ainda escondida');
+  assert.deepEqual(vitoria.chegadas[0].raridades, ['UR', 'N', 'R']);
+
+  const derrota = montarTela();
+  derrota.mostrarFimDuelo(false, false, null);
+  const semPool = montarTela();
+  semPool.mostrarFimDuelo(true, false, { dp: 100, drops: [] });
+  assert.equal(derrota.chegadas.length + semPool.chegadas.length, 0, 'sem drop nao ha o que chegar');
 });
 
 // ------------------------------------------------- o fim no MULTIPLAYER

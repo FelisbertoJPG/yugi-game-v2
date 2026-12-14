@@ -95,3 +95,58 @@ dialog.animacoes p { margin: 0 0 10px; font-size: 14px; color: var(--dim); }
 .esp .racha1, .esp .racha2 { opacity: 0; }
 .esp-chao { position: absolute; pointer-events: none; border-radius: 50%; }
 .esp-arco { position: absolute; pointer-events: none; z-index: 5; }
+
+/* O PACOTE ABRINDO, O DROP CHEGANDO E A RARA SE ANUNCIANDO (`rasgarPacote`,
+   `chegarDrop`, `anunciarRaridade`, 14/12/2026). O pacote é UM desenho recortado
+   em dois (a tampa e o corpo), com a arte seguindo inteira de um para o outro. */
+.efx-pc {
+  filter: drop-shadow(0 14px 18px #000b);
+  /* Segurar o pacote para puxar NÃO pode selecionar o nome nem abrir o menu da
+     página (relato do dono, 14/12/2026). */
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.efx-pc.puxar { pointer-events: auto; touch-action: none; cursor: grab; }
+.efx-pc > i, .efx-pc > span, .efx-pc i i, .efx-pc i b, .efx-pc i span { position: absolute; display: block; }
+.efx-pc .corpo, .efx-pc .tampa, .efx-pc .atras { inset: 0; background: #17191c var(--arte) 50% 30% / cover no-repeat; }
+.efx-pc .atras { clip-path: var(--serrilha); filter: brightness(.42); }
+.efx-pc .a1 { transform: translate(7px, -7px); }
+.efx-pc .a2 { transform: translate(14px, -14px); filter: brightness(.28); }
+.efx-pc .tampa { transform-origin: 100% var(--y); }
+.efx-pc .lacre { left: 0; right: 0; height: 8%; background: repeating-linear-gradient(90deg, #b9bdc2 0 2px, #5d6268 2px 4px); }
+.efx-pc .lacre.cima { top: 0; }
+.efx-pc .lacre.baixo { bottom: 0; }
+.efx-pc .rotulo { left: 0; right: 0; bottom: 8%; padding: 26px 8px 9px; background: linear-gradient(#0c0d0f00, #0c0d0fe8 55%);
+  font: 700 23px/1 "Saira Extra Condensed", sans-serif; color: #ece7db; text-align: center; text-transform: uppercase; letter-spacing: .5px; }
+.efx-pc .rotulo b { position: static; margin-top: 4px; font: 500 14px/1 Barlow, sans-serif; text-transform: none; letter-spacing: 0; color: #a9aeb4; }
+.efx-pc .brilho { inset: 0; background: linear-gradient(105deg, #fff0 30%, #ffffff50 46%, #fff0 62%); transform: translateX(-120%); }
+.efx-pc .costura { left: 0; right: 0; top: var(--y); height: 3px; margin-top: -1.5px; background: #fff;
+  box-shadow: 0 0 8px 2px var(--cor), 0 0 24px 6px var(--cor); transform-origin: 0 50%; transform: scaleX(0); }
+.efx-pc .dica { left: 0; right: 0; top: calc(var(--y) + 10px); height: 54px; }
+.efx-pc .dica i { top: 0; left: 6%; width: 26px; height: 26px; border: solid #fff; border-width: 4px 4px 0 0;
+  transform: rotate(45deg); filter: drop-shadow(0 0 6px var(--cor)); animation: efx-pc-dica 1.1s ease-in-out infinite; }
+.efx-pc .dica span { left: 0; right: 0; top: 32px; text-align: center; font: 700 19px/1 "Saira Extra Condensed", sans-serif; color: #ece7db; text-shadow: 0 2px 6px #000; }
+@keyframes efx-pc-dica { from { left: 6%; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { left: 78%; opacity: 0; } }
+.efx-pc-raios { border-radius: 50%; background: repeating-conic-gradient(var(--cor) 0deg 5deg, #0000 5deg 20deg);
+  -webkit-mask: radial-gradient(closest-side, #000 12%, #0000 100%); mask: radial-gradient(closest-side, #000 12%, #0000 100%); }
+.efx-pc-luz { border-radius: 50%; background: radial-gradient(closest-side, #fff 0, var(--cor) 38%, #0000 100%); }
+.efx-pc-carta { border-radius: 3px; background: #0c141d center / cover no-repeat; box-shadow: 0 6px 14px #000a; outline: 1px solid #2a1c08; }
+.efx-pc-papel { background: #c9ccce; }
+.efx-pc-anel { border-radius: 50%; border: 3px solid var(--cor); box-shadow: 0 0 14px var(--cor), inset 0 0 14px var(--cor); }
+.efx-pc-faisca { border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px var(--cor); }
+.efx-pc-brilho { border-radius: 4px; background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--cor) 60%, #0000) 60%, #0000); }
+
+/* A carta rara AINDA VIRADA (`marcarVersoRaro`): o verso pulsa e uma faixa de luz
+   cruza ele, na cor da raridade. Some na virada (`.aberta`). */
+.rev-carta.efx-verso-UR { --cor-verso: #e8c46a; }
+.rev-carta.efx-verso-SR { --cor-verso: #cbb7ff; }
+.rev-carta:is(.efx-verso-UR, .efx-verso-SR):not(.aberta) .rev-verso { animation: efx-verso-pulsa 1.4s ease-in-out infinite; }
+.rev-carta:is(.efx-verso-UR, .efx-verso-SR):not(.aberta) .rev-verso::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, #fff0 35%, color-mix(in srgb, var(--cor-verso) 70%, #fff0) 50%, #fff0 65%);
+  animation: efx-verso-corre 1.9s linear infinite; }
+@keyframes efx-verso-pulsa { 0%, 100% { box-shadow: 0 0 5px 0 var(--cor-verso); } 50% { box-shadow: 0 0 18px 4px var(--cor-verso); } }
+@keyframes efx-verso-corre { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) {
+  .rev-carta:is(.efx-verso-UR, .efx-verso-SR):not(.aberta) .rev-verso { animation: none; box-shadow: 0 0 12px 2px var(--cor-verso); }
+  .rev-carta:is(.efx-verso-UR, .efx-verso-SR):not(.aberta) .rev-verso::after { display: none; }
+}

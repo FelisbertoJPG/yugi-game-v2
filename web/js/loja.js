@@ -33,7 +33,8 @@ import {
 import { meusItens } from './itens.js';
 import { animacaoDoItem, TITULO } from './efeitosduelo.js';
 import { montarPrevia } from './previaefeito.js';
-import { ligarSom } from './sons.js';
+import { ligarSom, tocar } from './sons.js';
+import { rasgarPacote, viradasComSom, marcarVersoRaro } from './efeitostela.js';
 import { requireLogin } from './auth.js';
 import {
   listarEstruturais, jaComprados, comprarEstrutural,
@@ -354,7 +355,9 @@ async function comprarDoPopup(quantos) {
   const b = noPopup.b;
   $('pp-abrir').disabled = true;
   $('pp-abrir10').disabled = true;
-  const comprou = await buy(b, quantos).catch(() => false);
+  // O pacote que abre na tela sai da CAPA do popup (a que o jogador estava olhando).
+  const capa = $('pp-capa').getBoundingClientRect();
+  const comprou = await buy(b, quantos, capa.width ? capa : null).catch(() => false);
   if (!comprou) pintarPopup();
 }
 $('pp-abrir').onclick = () => comprarDoPopup(1);
@@ -392,7 +395,7 @@ $('fundo').addEventListener('click', (e) => { if (e.target === $('fundo')) fecha
  * chamasse a API na mão podia pular o `spendDP` e creditar as cartas do mesmo
  * jeito — o cliente era a única autoridade sobre o próprio saldo.
  */
-async function buy(booster, quantos = 1) {
+async function buy(booster, quantos = 1, de = null) {
   // **O que era NOVO tem de ser lido ANTES da compra.** `abrirPacote` já grava
   // a carteira de volta no cache, então depois dela toda carta do lote "já está
   // na Coleção" — a pergunta deixa de ter resposta. É a mesma razão pela qual o
@@ -444,7 +447,7 @@ async function buy(booster, quantos = 1) {
   fecharPopup();         // a revelação toma a tela; o popup não fica atrás dela
   renderDP();
   renderShop();          // o selo das caixas acompanha o saldo e as garantidas
-  showReveal(booster, pulls);
+  showReveal(booster, pulls, de);
   return true;
 }
 
@@ -539,11 +542,22 @@ function verEstrutural(d) {
  * **[abrir outro] fica desligado enquanto sobrar carta virada**, pelo mesmo
  * motivo dos botões de saída do fim de duelo: ele redesenha esta caixa por
  * cima, e um clique apressado apagaria o pacote antes de alguém ter visto o que
- * veio nele. O [fechar] NÃO é desligado — com 50 cartas de um [abrir 10] isso
- * prenderia o jogador numa tela até ele clicar 50 vezes, e o [revelar rápido]
- * está bem ali para quem não quer a cerimônia.
+ * veio nele.
+ *
+ * **O [fechar] também** (e o Esc, e o clique fora da caixa), desde 14/12/2026, a
+ * pedido do dono: "não deixar fechar sem revelar os cards primeiro". Antes ele
+ * ficava ligado porque 50 cartas de um [abrir 10] seriam 50 cliques — mas o
+ * [revelar rápido] abre todas num toque, e é a saída de quem não quer a
+ * cerimônia. Quem decide é `podeFecharRevelacao`, a MESMA pergunta nas três
+ * portas.
+ *
+ * Antes da grade aparecer, o PACOTE abre na tela (`entrarComOPacote`), saindo de
+ * `de` — a capa do popup, ou o [abrir outro] de onde veio o pedido.
  */
-function showReveal(booster, pulls) {
+let revelacaoAtual = null;
+const podeFecharRevelacao = () => !revelacaoAtual || revelacaoAtual.todasAbertas();
+
+function showReveal(booster, pulls, de = null) {
   $('reveal-title').textContent = `${booster.name} — pacote aberto!`;
   const lotes = new Set(pulls.map((p) => p.pacote ?? 1)).size;
   const novas = pulls.filter((p) => p.nova).length;
@@ -563,7 +577,12 @@ function showReveal(booster, pulls) {
     pular.hidden = true;
     $('reveal-again').disabled = getDP() < price;
     dez.disabled = getDP() < price * 10;
+    $('reveal-close').disabled = false;
   };
+  // Toda carta que vira soa, e a rara se anuncia (`viradasComSom`, a mesma do fim
+  // de duelo). `rev` ainda não existe aqui; as funções só rodam no clique.
+  const raridades = pulls.map((p) => p.rarity);
+  const virada = viradasComSom(camadaDoPacote(), { botoes: () => rev.botoes, raridades, aoTocar: tocar });
 
   // Os DOIS cantos de cima da carta revelada podem estar ocupados: a raridade
   // fica sempre à direita, e o `NEW!!` à esquerda **só quando a carta é
@@ -600,8 +619,14 @@ function showReveal(booster, pulls) {
     // senão o detalhe entregaria a carta e mataria a virada.
     aoAmpliar: ampliar,
     ligarGesto,
+    aoAbrir: (i) => virada.aoAbrir(i),
     aoTerminar: liberar,
   });
+  revelacaoAtual = rev;
+  // A UR e a SR, ainda viradas, brilham pelo verso.
+  rev.botoes.forEach((b, i) => marcarVersoRaro(b, raridades[i]));
+  $('reveal-close').disabled = true;
+  $('reveal-close').title = 'vire as cartas primeiro (o [revelar rápido] vira todas)';
 
   $('reveal-again').textContent = `abrir outro (${price} DP)`;
   $('reveal-again').disabled = true;
@@ -613,7 +638,7 @@ function showReveal(booster, pulls) {
   dez.textContent = `abrir +10 (${price * 10} DP)`;
   dez.disabled = true;
   pular.hidden = false;
-  pular.onclick = () => rev.revelarTudo();
+  pular.onclick = () => virada.emLote(() => rev.revelarTudo());
 
   // **[organizar por raridade]** — com 50 cartas de um [abrir 10] espalhadas na
   // ordem do sorteio, é este botão que responde a pergunta que se faz depois de
@@ -631,19 +656,80 @@ function showReveal(booster, pulls) {
       ? 'volta à ordem em que as cartas saíram'
       : 'agrupa UR → N (revela as que ainda estiverem viradas)';
   };
-  ordem.onclick = () => { rev.ordenar(!rev.agrupadoPorRaridade()); pintarOrdem(); };
+  ordem.onclick = () => { virada.emLote(() => rev.ordenar(!rev.agrupadoPorRaridade())); pintarOrdem(); };
   pintarOrdem();
 
   $('reveal-back').classList.add('show');
+  entrarComOPacote(booster, rev, { de, lotes, raridades });
+}
+
+/** A camada do pacote: por cima da revelação (`.reveal-back`, z 60) e sem pegar clique. */
+function camadaDoPacote() {
+  let c = $('fx-pacote');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = 'fx-pacote';
+    c.style.cssText = 'position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden';
+    document.body.append(c);
+  }
+  return c;
+}
+
+let entradas = 0;
+/**
+ * **O pacote abrindo** antes da revelação (`rasgarPacote`, aprovado na bancada em
+ * 14/12/2026). A grade já está montada, só que INVISÍVEL: a caixa e cada carta
+ * ficam transparentes e sem clique, o pacote mede as vagas e as acende quando as
+ * cartas pousam. Transparente, e não `visibility: hidden`: as vagas continuam
+ * pintadas e o acender é barato.
+ *
+ * Sem clique é a metade que não se vê: a caixa invisível continua na tela, e um
+ * toque fora do pacote cairia no [organizar por raridade] (que vira tudo, às
+ * escuras) ou numa carta.
+ *
+ * Quem pediu ao sistema menos movimento vê a grade direto. Uma revelação nova
+ * por cima desta (o [abrir outro] só religa com tudo virado, mas a regra não
+ * depende disso) faz a antiga parar de mexer na tela.
+ */
+async function entrarComOPacote(booster, rev, { de, lotes, raridades }) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const vez = ++entradas;
+  const box = document.querySelector('#reveal-back .reveal');
+  const pular = $('reveal-pular');
+  const cartas = rev.botoes;
+  const mostrar = (el, sim) => { el.style.opacity = sim ? '' : '0'; el.style.pointerEvents = sim ? '' : 'none'; };
+  cartas.forEach((c) => mostrar(c, false));
+  mostrar(box, false);
+  pular.hidden = true;
+  try {
+    await rasgarPacote(camadaDoPacote(), {
+      de, arte: booster.coverId ? ARTE_RECORTADA(booster.coverId) : '', nome: booster.name,
+      pacotes: lotes, raridades,
+      vagas: cartas.map((c) => c.getBoundingClientRect()),
+      recorte: $('reveal-cards').getBoundingClientRect(),
+      aoTocar: tocar,
+      aoPasso: (k) => { if (k === 'voam' && vez === entradas) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, fill: 'forwards' }); },
+      aoPousar: (i) => { if (vez === entradas) mostrar(cartas[i], true); },
+    });
+  } catch (e) {
+    console.warn('[pacote]', e);
+  }
+  if (vez !== entradas) return;
+  // Deu certo ou não, a grade aparece inteira: nenhuma falha de animação pode
+  // deixar a pessoa diante de uma caixa invisível sem saída.
+  cartas.forEach((c) => mostrar(c, true));
+  box.getAnimations().forEach((a) => a.cancel());
+  mostrar(box, true);
+  pular.hidden = rev.todasAbertas();
 }
 
 $('conteudo-fechar').onclick = () => $('conteudo-back').classList.remove('show');
 $('conteudo-back').addEventListener('click', (e) => {
   if (e.target === $('conteudo-back')) $('conteudo-back').classList.remove('show');
 });
-$('reveal-close').onclick = () => $('reveal-back').classList.remove('show');
+$('reveal-close').onclick = () => { if (podeFecharRevelacao()) $('reveal-back').classList.remove('show'); };
 $('reveal-back').addEventListener('click', (e) => {
-  if (e.target === $('reveal-back')) $('reveal-back').classList.remove('show');
+  if (e.target === $('reveal-back') && podeFecharRevelacao()) $('reveal-back').classList.remove('show');
 });
 /**
  * Abrir de novo sem sair da caixa. Os dois botões desligam **o par** enquanto a
@@ -659,7 +745,8 @@ async function abrirDeNovo(quantos) {
   // Deu certo? O `showReveal` desenhou uma caixa nova e é ELE quem religa os
   // botões, quando a última carta abrir. Deu errado? Não veio caixa nenhuma, e
   // religar aqui é a diferença entre "tente de novo" e uma tela morta.
-  const comprou = await buy(lastBought, quantos).catch(() => false);
+  // O pacote novo sai do botão que o pediu.
+  const comprou = await buy(lastBought, quantos, (quantos > 1 ? dez : um).getBoundingClientRect()).catch(() => false);
   if (comprou) return;
   const price = priceOf(lastBought);
   um.disabled = getDP() < price;
@@ -668,11 +755,14 @@ async function abrirDeNovo(quantos) {
 $('reveal-again').onclick = () => abrirDeNovo(1);
 $('reveal-again10').onclick = () => abrirDeNovo(10);
 
-// Esc fecha a camada de CIMA, uma por vez: a revelação, a lista, o popup.
+// Esc fecha a camada de CIMA, uma por vez: a revelação, a lista, o popup. A
+// revelação com carta virada não fecha — e o Esc para nela, sem fechar a de baixo.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   for (const id of ['reveal-back', 'conteudo-back']) {
-    if ($(id).classList.contains('show')) { $(id).classList.remove('show'); return; }
+    if (!$(id).classList.contains('show')) continue;
+    if (id !== 'reveal-back' || podeFecharRevelacao()) $(id).classList.remove('show');
+    return;
   }
   if ($('fundo').classList.contains('show')) fecharPopup();
 });
@@ -738,7 +828,9 @@ renderDP();
 // Em caixa baixa: no PC o CSS põe em caixa alta, no celular é a letra do jogo.
 $('titulo').textContent = { boosters: 'Booster Packs', estruturais: 'Decks Estruturais', animacoes: 'Animações' }[SECAO] ?? 'Loja';
 
-ligarSom();   // a prévia das animações tem som, depois do primeiro toque
+// A prévia das animações tem som, depois do primeiro toque; e o pacote abrindo
+// já deixa os dele prontos (um som que ainda carrega quando a cena pede é calado).
+ligarSom(['levantar', 'pacote-luz', 'pacote-rasga', 'comprar', 'embaralhar', 'rara-sr', 'rara-ur']);
 if (!SECAO) {
   await mostrarPorta();
 } else if (SECAO === 'animacoes') {

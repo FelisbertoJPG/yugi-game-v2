@@ -202,7 +202,11 @@ body.retrato[class*="estilo-"] .chain-opt img { width: 84px; }
 body.retrato[class*="estilo-"] .chain-opt .nome { font-family: var(--titulo); font-weight: var(--peso); font-size: 21px; line-height: 1.05; }
 body.retrato[class*="estilo-"] .chain-opt :is(.efeito, .carta) { font-size: 14px; }
 body.retrato[class*="estilo-"] .chain-box :is(.sub, .dica, .efeito-frase, .carta-frase) { font-size: 14px; }
-body.retrato[class*="estilo-"] :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button {
+/* `button:where(:not(.rev-carta))`, e nunca `button` solto: a carta do DROP (a
+   revelação dentro da `.end-box`) também é um <button>, e herdava o enchimento de
+   15px dos lados, o fundo e o corte — a carta saía encolhida dentro de uma moldura
+   cinza (relato do dono, 14/12/2026). O `:where` não soma especificidade. */
+body.retrato[class*="estilo-"] :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button:where(:not(.rev-carta)) {
   font-family: var(--titulo); font-weight: var(--peso); font-size: 19px; min-height: 44px; padding: 4px 15px; color: var(--ink);
   background: var(--panel2); border: 0;
 }
@@ -230,7 +234,7 @@ body.retrato[class*="estilo-"] #phase-toast span.rapida { font-size: 30px; }
 body.retrato.estilo-grafite :is(.btn-primary, .chain-mode button.on, .escolha button.on, .bat-passo.agora, #cardmenu .mi.prim) { background: var(--ink) !important; color: #0c0d0f !important; box-shadow: none; }
 body.retrato.estilo-caixa :is(.btn-primary, .chain-mode button.on, .escolha button.on, .bat-passo.agora, #cardmenu .mi.prim) { background: var(--sol) !important; color: var(--ink) !important; box-shadow: none; }
 body.retrato.estilo-grafite :is(.chain-box, .sel-box, .pos-box, .end-box, .gv, .topbar) { background: linear-gradient(var(--janela), var(--placa2)); border-top: 3px solid var(--ink); }
-body.retrato.estilo-grafite :is(.chain-box, .sel-box, .pos-box, .end-box) button { clip-path: var(--corte); }
+body.retrato.estilo-grafite :is(.chain-box, .sel-box, .pos-box, .end-box) button:where(:not(.rev-carta)) { clip-path: var(--corte); }
 body.retrato.estilo-caixa :is(.chain-box, .sel-box, .pos-box, .end-box, .gv, .topbar, #cardmenu) { border-radius: 12px; box-shadow: 0 6px 0 var(--ink); }
-body.retrato.estilo-caixa :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button { border-radius: 8px; background: #e6dfd1; }
+body.retrato.estilo-caixa :is(.chain-box, .sel-box, .pos-box, .end-box, .topbar, .gv-head) button:where(:not(.rev-carta)) { border-radius: 8px; background: #e6dfd1; }
 body.retrato.estilo-caixa .btn-danger, body.retrato.estilo-grafite .btn-danger { color: var(--red) !important; }

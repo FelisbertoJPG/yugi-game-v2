@@ -17,6 +17,7 @@ h1{font-size:46px;line-height:1}header>p,.parte>p,section>p{max-width:74ch;margi
 .andamento{--cor:var(--ouro)}.aprovado{--cor:var(--verde)}
 .parte{margin-top:52px;padding-top:20px;border-top:3px solid var(--cor)}
 .parte>h2{font-size:56px;line-height:1;color:var(--cor)}
+#andamento:has(section) .nada{display:none}
 section{margin-top:40px}h3{font-size:34px;line-height:1}h4{font-size:25px;line-height:1.1}
 .ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px 20px;margin-top:18px}
 article p{font-size:16px;color:var(--cinza);margin:2px 0 8px;min-height:46px}
@@ -71,14 +72,45 @@ code{font:500 15px/1.3 ui-monospace,Consolas,monospace;color:#e8dfc8}
 <p class="nada">Nada em andamento agora: tudo o que estava aqui foi aprovado e está no jogo.</p>
 <p>Ainda não está no jogo. Escolha, comente o que mudar, e quando estiver bom ela muda para a parte de baixo.</p>
 
-
-
-
-
-
 </div>
 
 <div class="parte aprovado" id="aprovado"><h2>Aprovado</h2>
+<section id="s-pacote"><h3>Abrir o booster</h3>
+<p>Tocar em [abrir] fecha o popup e o <b>pacote</b> sai da capa, vem para o meio e treme com a luz escapando pelo lacre, na cor da melhor carta. Quem abre é você: arraste o dedo (aqui, o mouse) pela costura de cima; passando de 70% o resto rasga sozinho, e um toque também abre. As cartas sobem de dentro dele e voam, viradas, para a grade. A UR e a SR brilham pelo verso; toda carta que vira soa, e a rara se anuncia.</p>
+<p>Esta é a Loja de verdade no celular (o CSS e a marcação lidos de <code>web/loja.html</code>), com as funções do jogo. Os boosters e as cartas são de mentira.</p>
+<div class="turno"><div class="cel"><iframe id="tela-pacote" title="o pacote abrindo na Loja do celular"></iframe></div>
+<div><div class="esc" id="p-quantos"><b>Quantos</b></div><div class="esc" id="p-veio"><b>O que veio</b></div>
+<div class="linha"><button id="pacote-rodar" class="vermelho">Abrir o pacote</button><button id="pacote-recomecar">Recomeçar</button></div>
+<p class="diz" id="pacote-diz"></p>
+<ol class="passos" id="passos-pacote"></ol>
+<h4 class="sub">Decidido (14/12/2026)</h4>
+<ul class="notas"><li>Você puxa o lacre, com o dedo ou o mouse; um toque também abre. Segurar o pacote não seleciona o nome nem abre o menu da página.</li>
+<li>A luz na cor da melhor carta, a UR e a SR brilhando pelo verso, e a rara se anunciando na virada. Toda carta que vira soa o papel; no [revelar rápido] e no [organizar], um som só e só a melhor se anuncia.</li>
+<li>O [fechar], o Esc e o clique fora só fecham com todas as cartas viradas. O [revelar rápido] vira todas num toque.</li>
+<li>No [abrir 10] voam só as cartas que cabem na tela, com um som de maço só, e a grade inteira acende quando tudo parou. Acender as 50 uma a uma, no pouso, era o que travava a tela: engasgos de 100 a 250 ms, três ou quatro vezes. Sem isso, o pior quadro mediu 7 ms.</li></ul>
+<h4 class="sub">Na Loja</h4>
+<ul class="notas"><li><code>showReveal</code> e <code>entrarComOPacote</code> (<code>loja.js</code>): a grade é montada invisível e sem clique, o pacote mede as vagas e as acende no fim. Ele sai da capa do popup, ou do [abrir outro].</li>
+<li>Quem pediu ao sistema menos movimento vê a grade direto.</li>
+<li>Os sons estão em <code>web/sons/</code> (<code>pacote-luz</code>, <code>pacote-rasga</code>, <code>rara-sr</code>, <code>rara-ur</code>), feitos por <code>tools/sons-sintetizados.mjs</code>.</li>
+<li>O [fechar] preso tem teste nas três portas, com o caso ruim provado: <code>vitrineloja.test.mjs</code>.</li></ul>
+</div></div></section>
+<section id="s-drop"><h3>O drop do NPC</h3>
+<p>Ao vencer um adversário que tem drop, a tela de vitória entra e as cartas <b>chegam</b>: um anel acende no rosto do adversário e elas saem dele, uma a uma, girando até o lugar delas. Cada uma pousa com um anel na cor da raridade. Depois é a mesma revelação do pacote, com o som em cada carta que vira.</p>
+<p>A mesa e a tela de fim são as do duelo em pé (o CSS e a marcação lidos de <code>web/duel.html</code>). Toque em vencer: o Mago Negro ataca direto e os LP dele vão a zero.</p>
+<div class="turno"><div class="cel"><iframe id="tela-drop" title="o drop do NPC no fim do duelo, na mesa do celular"></iframe></div>
+<div><div class="esc" id="d-veio"><b>O que veio</b></div>
+<div class="linha"><button id="drop-rodar" class="vermelho">Vencer o duelo</button><button id="drop-recomecar">Recomeçar</button></div>
+<p class="diz" id="drop-diz"></p>
+<ol class="passos" id="passos-drop"></ol>
+<h4 class="sub">Decidido (14/12/2026)</h4>
+<ul class="notas"><li>O adversário entrega, com os brilhos do pacote: o verso raro e o anúncio na virada.</li>
+<li>A carta do drop ocupa a vaga inteira. Ela herdava o enchimento dos botões da janela de fim e saía encolhida numa moldura cinza (<code>css/estilo-campo.css</code>).</li>
+<li>Toda carta que vira soa o papel; a rara soa o anúncio dela junto.</li></ul>
+<h4 class="sub">No duelo</h4>
+<ul class="notas"><li><code>renderDrops</code> monta a grade e devolve a chegada; <code>mostrarFimDuelo</code> a dispara depois de a tela de fim aparecer (<code>chegadaDoDrop</code>, no <code>duel.html</code>). Até pousar, a carta não aceita clique.</li>
+<li>A camada é a <code>#fx-fim</code>, por cima da tela de fim. Sons: <code>drop-pousa</code>, <code>rara-sr</code> e <code>rara-ur</code>.</li>
+<li><code>fimduelo.test.mjs</code> cobra o som de cada virada, o [pular] soando uma vez só, o verso raro e a chegada só com drop, e só depois de a tela aparecer.</li></ul>
+</div></div></section>
 <section id="s-alvo"><h3>O alvo</h3>
 <p>Quando um efeito toma uma carta como alvo. Um fio sai da carta que ativou e corre até o alvo, e quatro cantos se fecham em volta dele, na cor da seta do ataque, que já quer dizer "isto vai em cima daquilo". O fio some e os cantos ficam até o efeito resolver.</p>
 <p>O alvo do <b>Monster Reborn</b> está dentro de um Cemitério, e quem está do outro lado não tem como saber qual é. Por isso, depois da mira, ele sai da pilha e se mostra no meio da mesa aos dois, com os cantos junto. Depois <b>renasce</b>: saiu do Cemitério sem cor, porque estava morto, e a cor volta quando ele bate na mesa, com a onda. Para comparar, ele também pode entrar com a invocação do deck. O <b>Dust Tornado</b> mostra a mira numa carta em campo: ela toma como alvo a carta baixada do outro lado e a destrói.</p>
@@ -284,6 +316,34 @@ const travaSimochi=(v)=>{$('simochi-rodar').disabled=$('simochi-recomecar').disa
 $('simochi-rodar').onclick=async()=>{if(agindo)return;agindo=true;travaSimochi(true);try{await ligar();prepSimochi();await pausa(300);await telaC().simochi({dono:continua.dono,numero:continua.numero});}catch(e){console.error(e);}finally{agindo=false;travaSimochi(false);passoSimochi('');}};
 $('simochi-recomecar').onclick=()=>{if(!agindo)prepSimochi();};
 
+// ------------------------------------------------------------------ aprovado: abrir o booster
+// A cena roda na Loja do celular (`tools/bancada-loja.js`); o desenho é `rasgarPacote`.
+const passosDoPacote=()=>[['chega','O pacote sai da capa e vem para o meio','levantar'],['treme','Ele treme, e a luz escapa pelo lacre','pacote-luz'],['rasga','Você puxa o lacre com o dedo','pacote-rasga'],['saem','As cartas sobem de dentro dele',null],['voam','Viradas, vão para o lugar delas','comprar'],['vira','Você vira cada uma: o papel soa, e a rara se anuncia','rara-ur']];
+const pacote={pacotes:'1',veio:'ur'};let abrindo=false,rodadaPacote=0;
+const telaP=()=>$('tela-pacote').contentWindow;
+const desenhaPassosPacote=()=>{$('passos-pacote').innerHTML=passosDoPacote().map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');$('pacote-diz').textContent='Arraste o mouse pela costura de cima do pacote, da esquerda para a direita (no celular, o dedo). Passando de 70%, o resto rasga sozinho; soltar no meio faz a costura voltar. Um toque também abre.';};
+$('passos-pacote').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=passosDoPacote().find(x=>x[0]===b.dataset.k)[2];if(s)tocar(s);};
+window.passoPacote=(k)=>{for(const b of $('passos-pacote').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+escolhas('p-quantos',[['1','1 pacote (5 cartas)'],['10','Abrir 10 (50 cartas)']],pacote.pacotes,(v)=>{pacote.pacotes=v;});
+escolhas('p-veio',[['ur','Com uma UR'],['comum','Nada raro']],pacote.veio,(v)=>{pacote.veio=v;});
+desenhaPassosPacote();
+// Recomeçar vale sempre: o pacote espera o dedo, e ninguém fica preso nele.
+$('pacote-rodar').onclick=async()=>{if(abrindo)return;abrindo=true;$('pacote-rodar').disabled=true;const vez=++rodadaPacote;try{await ligar();await telaP().abrirNaLoja({pacotes:Number(pacote.pacotes),veio:pacote.veio});}catch(e){console.error(e);}finally{if(vez===rodadaPacote){abrindo=false;$('pacote-rodar').disabled=false;}}};
+$('pacote-recomecar').onclick=()=>{rodadaPacote++;abrindo=false;$('pacote-rodar').disabled=false;telaP().prepararLoja();passoPacote('');};
+
+// ------------------------------------------------------------------ aprovado: o drop do NPC
+// A cena roda na mesa do celular (`tools/bancada-turno.js`, `drop`); o desenho é `chegarDrop`.
+const passosDoDrop=()=>[['vence','O último golpe: os LP dele vão a zero','golpe-trevas'],['fim','A tela de vitória entra',null],['saem','As cartas saem do adversário e vêm até você','drop-pousa'],['vira','Você vira cada uma: o papel soa, e a rara se anuncia','rara-ur']];
+const drop={veio:'ur'};let vencendo=false,rodadaDrop=0;
+const telaD=()=>$('tela-drop').contentWindow;
+const desenhaPassosDrop=()=>{$('passos-drop').innerHTML=passosDoDrop().map(([k,n])=>`<li><button data-k="${k}"><span>${n}</span></button></li>`).join('');$('drop-diz').textContent='Um anel acende no rosto do adversário e as cartas saem dele, uma a uma, girando até o lugar delas. Cada uma pousa com um anel na cor da raridade.';};
+$('passos-drop').onclick=async(e)=>{const b=e.target.closest('button');if(!b)return;await ligar();const s=passosDoDrop().find(x=>x[0]===b.dataset.k)[2];if(s)tocar(s);};
+window.passoDrop=(k)=>{for(const b of $('passos-drop').querySelectorAll('button'))b.classList.toggle('agora',b.dataset.k===k);};
+escolhas('d-veio',[['ur','4 cartas, com uma UR'],['comum','3 cartas, nada raro']],drop.veio,(v)=>{drop.veio=v;});
+desenhaPassosDrop();
+$('drop-rodar').onclick=async()=>{if(vencendo)return;vencendo=true;$('drop-rodar').disabled=true;const vez=++rodadaDrop;try{await ligar();await telaD().drop({veio:drop.veio});}catch(e){console.error(e);}finally{if(vez===rodadaDrop){vencendo=false;$('drop-rodar').disabled=false;}}};
+$('drop-recomecar').onclick=()=>{rodadaDrop++;vencendo=false;$('drop-rodar').disabled=false;telaD().prepararDrop();passoDrop('');};
+
 // ------------------------------------------------------------------ aprovado: as Espadas da Luz Reveladora
 const PASSOS_ESPADAS=[['ativar','A carta abre e ativa','aprovado','ativar'],['virar','Os virados dele abrem, um de cada vez, com o som de papel','aprovado','comprar'],['surgir','O arco de luz da carta se abre acima do campo dele','aprovado','espadas-surgem'],['cair','Dele sai uma espada para cada zona de monstro, uma de cada vez','aprovado','espada-crava'],['ficar','Elas ficam, queimando','aprovado',null],['turno','Turno do adversário','aprovado','fase'],['batalha','Na Batalha dele, elas vibram e a chama sobe','aprovado','espadas-lembram'],['fim','Fim do turno dele','aprovado','fase'],['racha','As espadas racham e a chama cai: é a contagem','aprovado','espadas-racham'],['quebrar','No terceiro, elas se partem e a carta vai para o Cemitério','aprovado','espadas-quebram']];
 $('passos-espadas').innerHTML=PASSOS_ESPADAS.map(([k,n,s])=>`<li><button data-k="${k}"><span>${n}</span><small class="${s}">${s}</small></button></li>`).join('');
@@ -325,6 +385,8 @@ $('busca-recomecar').onclick=()=>{if(buscando)return;preparaB();};
 // ------------------------------------------------------------------ aprovado: o registro
 const nomes=(t)=>CATALOGO[t].map(a=>a.nome).join(', ');
 const REGISTRO=[
+ ['Abrir o booster','#s-pacote','O pacote sai da capa, treme com a luz da melhor carta e você o abre puxando o lacre (um toque também abre); as cartas voam viradas para a grade. A UR e a SR brilham pelo verso, toda carta que vira soa, a rara se anuncia, e o [fechar] só fecha com tudo virado. 14/12/2026.','<code>efeitostela.js</code> → <code>rasgarPacote</code>, <code>viradasComSom</code>, <code>marcarVersoRaro</code>; <code>loja.js</code> → <code>entrarComOPacote</code>'],
+ ['O drop do NPC','#s-drop','A tela de vitória entra e as cartas saem do rosto do adversário, girando até a grade; cada uma pousa com um anel na cor da raridade. A mesma virada com som do pacote. 14/12/2026.','<code>efeitostela.js</code> → <code>chegarDrop</code>, <code>anunciarRaridade</code>; <code>duel.html</code> → <code>chegadaDoDrop</code>'],
  ['Comprar','#s-comprar','A carta sai do monte e chega na mão; a minha vira no caminho. 12/12/2026.','<code>efeitostela.js</code> → <code>comprar</code>'],
  ['Adicionar à mão','#s-busca','Toda entrada na mão que não é compra (deck, Cemitério, banidas, campo): a carta se mostra no meio da mesa, desce para a mão e a mão embaralha, uma vez por fila de entradas. A do adversário volta de costas; a setada que volta do campo não se mostra. Escolhida entre mostrar no meio ou na mão, juntar ou trocar de lugar, e três sons. 13/12/2026.','<code>efeitostela.js</code> → <code>entrarNaMao</code> e <code>embaralharMao</code>; <code>mao.js</code>; no <code>duel.html</code>, <code>mostrarEntradaNaMao</code>; som <code>web/sons/embaralhar.mp3</code>'],
  ['Espadas da Luz Reveladora','#s-espadas','A carta ativa, os virados dele abrem um de cada vez com o som de papel, o arco de luz da arte se abre acima do campo dele e solta uma espada para cada zona de monstro, uma de cada vez, com impacto. Cada espada é luz: miolo branco e chama verde-clara viva, como na arte. Racham no fim de cada turno dele e se partem no terceiro. Quatro versões: a primeira tinha cara de IA, a segunda era de aço, a terceira ganhou o impacto, a quarta saiu da arte. 13/12/2026.','<code>efeitostela.js</code> → <code>espadasDaLuz</code>; <code>espadas.js</code>; no <code>duel.html</code>, <code>cairEspadas</code> e <code>acompanharEspadas</code>; sons <code>espada-crava</code>, <code>espadas-surgem</code>, <code>espadas-lembram</code>, <code>espadas-racham</code> e <code>espadas-quebram</code> em <code>web/sons/</code>, feitos por <code>tools/sons-sintetizados.mjs</code>'],
@@ -419,5 +481,11 @@ $('tela-alvo').onload=()=>prepAlvo();
 $('tela-alvo').srcdoc=TELA;
 $('tela-simochi').onload=()=>prepSimochi();
 $('tela-simochi').srcdoc=TELA;
+$('tela-drop').onload=()=>telaD().prepararDrop();
+$('tela-drop').srcdoc=TELA;
+// a Loja do celular é OUTRA página: a de `web/loja.html`, com a cena de `tools/bancada-loja.js`
+const TELA_LOJA=/*TELA_LOJA*/'';
+$('tela-pacote').onload=()=>telaP().prepararLoja();
+$('tela-pacote').srcdoc=TELA_LOJA;
 for(const id of new Set([...ATAQUES.flatMap(a=>[a[3],a[4]]),CG,DM,BE,MF,MR,SK,66719324,40633297]))new Image().src=ART(id);
 </script></body></html>

@@ -256,6 +256,9 @@
   /* ---------- camada de animação (cartas em movimento) ---------- */
   /* [bancada:fx] --- inicio --- */
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 55; overflow: hidden; }
+  /* A camada do DROP chegando e da rara se anunciando: por CIMA da tela de fim
+     (`#end-overlay`, 90), que o `#fx` fica embaixo. */
+  #fx-fim { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
   #fx .ghost {
     position: fixed; border-radius: 2px; overflow: hidden;
     box-shadow: 0 4px 14px #000a; will-change: transform, opacity;
@@ -1457,6 +1460,7 @@
 <div id="inspetor"></div>
 
 <div id="fx"></div>
+<div id="fx-fim"></div>
 <svg id="atk-seta" hidden aria-hidden="true"></svg>
 
 <!-- O menu da carta e o fundo que o fecha ao primeiro clique fora. -->
@@ -1519,7 +1523,7 @@ import { corDoCampo } from './js/corcampo.js';
 // AS ANIMAÇÕES e o SOM das cartas, e a música do duelo. A escolha das animações é
 // do deck de cada jogador (`efeitosduelo.js`).
 import { animacoesDe, animacoesDoYdk, foiDestruida, foiInvocado, caemJuntas, ondaDaInvocacao } from './js/efeitosduelo.js';
-import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira } from './js/efeitostela.js';
+import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, entrarNaMao, embaralharMao, espadasDaLuz, mirar, reviverAlvo, numeroQueVira, chegarDrop, viradasComSom, marcarVersoRaro } from './js/efeitostela.js';
 import { quemInverteuACura } from './js/continuas.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
@@ -1603,7 +1607,8 @@ baterPonto();
 // O som espera o primeiro toque (regra do navegador) e nunca segura o duelo.
 musica.faixaDe = faixaPronta;
 ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar',
-          'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram', 'alvo', 'renascer']);
+          'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram', 'alvo', 'renascer',
+          'drop-pousa', 'rara-sr', 'rara-ur']);
 
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
@@ -6287,6 +6292,10 @@ function renderDrops(drops) {
   }
 
   liberarSaidaDoFim(false);
+  // Toda carta que vira soa, e a rara se anuncia (`viradasComSom`, a mesma da
+  // Loja). `rev` ainda não existe aqui; as funções só rodam no clique.
+  const raridades = drops.map((d) => d.raridade);
+  const virada = viradasComSom($('fx-fim'), { botoes: () => rev.botoes, raridades, aoTocar: tocar });
   const rev = montarRevelacao(caixa, drops.map((d) => ({
     id: d.id,
     raridade: d.raridade,
@@ -6308,11 +6317,55 @@ function renderDrops(drops) {
     colunas: 7,
     aoAmpliar: (id) => showCardDetail(id),
     ligarGesto: (el, acao) => wireLongPress(el, HOLD_MS, acao),
+    aoAbrir: (i) => virada.aoAbrir(i),
     aoTerminar: () => { pular.hidden = true; liberarSaidaDoFim(true); },
   });
+  // A UR e a SR, ainda viradas, brilham pelo verso.
+  rev.botoes.forEach((b, i) => marcarVersoRaro(b, raridades[i]));
 
   pular.hidden = false;
-  pular.onclick = () => rev.revelarTudo();
+  pular.onclick = () => virada.emLote(() => rev.revelarTudo());
+  // A CHEGADA das cartas: quem a dispara é `mostrarFimDuelo`, DEPOIS de a tela de
+  // fim aparecer — antes disso as vagas não têm tamanho para medir.
+  return () => chegadaDoDrop(rev, raridades);
+}
+
+let chegadas = 0;
+/**
+ * **O drop chegando** (`chegarDrop`, aprovado na bancada em 14/12/2026): as
+ * cartas saem do rosto do adversário (`#hud-p1`), uma a uma, e voam girando até
+ * a vaga delas. Até pousar, cada vaga fica transparente e sem clique — virar uma
+ * carta que ainda está voando a viraria às escuras —, e o [pular] espera a
+ * última.
+ *
+ * Os botões de saída NÃO dependem disto: eles seguem a revelação (a última carta
+ * virada), como sempre. Se a animação falhar, a grade aparece inteira do mesmo
+ * jeito. Quem pediu ao sistema menos movimento vê a grade direto.
+ */
+async function chegadaDoDrop(rev, raridades) {
+  if (prefersReduced) return;
+  const vez = ++chegadas, cartas = rev.botoes, pular = $('end-pular');
+  const mostrar = (el, sim) => { el.style.opacity = sim ? '' : '0'; el.style.pointerEvents = sim ? '' : 'none'; };
+  cartas.forEach((c) => mostrar(c, false));
+  pular.hidden = true;
+  // A tela de vitória entra devagar, e as cartas só saem depois dela.
+  $('end-overlay').animate([{ opacity: 0 }, { opacity: 1 }], 320);
+  await new Promise((r) => setTimeout(r, 350));
+  try {
+    const rosto = $('hud-p1')?.getBoundingClientRect();
+    await chegarDrop($('fx-fim'), {
+      de: rosto?.width ? rosto : null,
+      vagas: cartas.map((c) => c.getBoundingClientRect()),
+      raridades,
+      aoTocar: tocar,
+      aoPousar: (i) => { if (vez === chegadas) mostrar(cartas[i], true); },
+    });
+  } catch (e) {
+    console.warn('[drop]', e);
+  }
+  if (vez !== chegadas) return;
+  cartas.forEach((c) => mostrar(c, true));
+  pular.hidden = rev.todasAbertas();
 }
 
 /** Liga/desliga [novo duelo] e [voltar para a home] enquanto há carta virada. */
@@ -6356,9 +6409,10 @@ function mostrarFimDuelo(venci, empate, premio, opcoes = {}) {
             : '');
   }
   $('end-sub').innerHTML = sub;
-  renderDrops(drops);
+  const chegar = renderDrops(drops);
   mostrarIconeGanho(premio?.icone ?? null);
   $('end-overlay').hidden = false;
+  chegar?.();
 }
 function fecharFimDuelo() { $('end-overlay').hidden = true; }
 

@@ -160,7 +160,7 @@ t('comprar desliga o PAR antes, e a recusa os devolve', () => {
 });
 
 t('a compra de pacote fecha o popup ANTES da revelação', () => {
-  const b = fatia(JS, 'async function buy(booster, quantos = 1)');
+  const b = fatia(JS, 'async function buy(booster, quantos = 1, de = null)');
   assert.ok(b.indexOf('fecharPopup()') > 0 && b.indexOf('fecharPopup()') < b.indexOf('showReveal('));
 });
 
@@ -190,6 +190,83 @@ t('a bancada da Loja desenha com a MESMA função, sem cópia', () => {
   assert.match(bancada, /vitrineloja\.js/);
   assert.match(bancada, /garantiasHtml\(e\)/);
   assert.doesNotMatch(bancada, /class="pity-trilho"/, 'a bancada voltou a escrever o markup à mão');
+});
+
+// ------------------------------------------- não fechar com carta virada
+// O pedido do dono (14/12/2026): *"não deixar fechar sem revelar os cards
+// primeiro"*. São TRÊS portas — o [fechar], o clique fora da caixa e o Esc — e
+// a que esquecer a pergunta deixa o pacote ir embora sem ninguém ver o que veio.
+// As três são FATIADAS do `loja.js` e rodam com um DOM de mentira.
+function portasDaRevelacao() {
+  const fatiaJs = (de, ate) => {
+    const i = JS.indexOf(de), j = JS.indexOf(ate, i);
+    assert.ok(i >= 0 && j >= 0, `não achei "${de}" no loja.js`);
+    return JS.slice(i, j + ate.length);
+  };
+  const fonte = [
+    fatiaJs('let revelacaoAtual = null;', 'revelacaoAtual.todasAbertas();'),
+    fatiaJs("$('reveal-close').onclick", "classList.remove('show');\n});"),
+    fatiaJs("document.addEventListener('keydown'", 'fecharPopup();\n});'),
+  ].join('\n');
+  const els = new Map(), ouvintes = {};
+  const $ = (id) => {
+    if (!els.has(id)) {
+      const cls = new Set();
+      els.set(id, {
+        id, onclick: null,
+        classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+        addEventListener: (ev, fn) => { ouvintes[`${id}:${ev}`] = fn; },
+      });
+    }
+    return els.get(id);
+  };
+  const documento = { addEventListener: (ev, fn) => { ouvintes[`document:${ev}`] = fn; } };
+  const definir = new Function('$', 'document', 'fecharPopup',
+    `${fonte}\nreturn (r) => { revelacaoAtual = r; };`)($, documento, () => {});
+  const back = $('reveal-back'), lista = $('conteudo-back');
+  return {
+    back, lista, definir,
+    fechar: () => $('reveal-close').onclick(),
+    foraDaCaixa: () => ouvintes['reveal-back:click']({ target: back }),
+    esc: () => ouvintes['document:keydown']({ key: 'Escape' }),
+  };
+}
+
+t('com carta virada, NENHUMA das três portas fecha a revelação', () => {
+  const p = portasDaRevelacao();
+  let abertas = false;
+  p.definir({ todasAbertas: () => abertas });
+  for (const [nome, porta] of [['[fechar]', p.fechar], ['clique fora', p.foraDaCaixa], ['Esc', p.esc]]) {
+    p.back.classList.add('show');
+    porta();
+    assert.ok(p.back.classList.contains('show'), `${nome} fechou a revelação com carta virada`);
+  }
+  // CONTROLE: tudo virado, as três fecham — senão "não fechou" não provaria nada.
+  abertas = true;
+  for (const [nome, porta] of [['[fechar]', p.fechar], ['clique fora', p.foraDaCaixa], ['Esc', p.esc]]) {
+    p.back.classList.add('show');
+    porta();
+    assert.ok(!p.back.classList.contains('show'), `${nome} não fecha nem com tudo virado`);
+  }
+});
+
+t('o Esc PARA na revelação presa: não fecha a lista que está embaixo dela', () => {
+  // Sem o `return`, o laço seguia para a camada seguinte e o Esc fechava a lista
+  // de cartas atrás da revelação — a tela de baixo mudava sem ninguém ver.
+  const p = portasDaRevelacao();
+  p.definir({ todasAbertas: () => false });
+  p.back.classList.add('show');
+  p.lista.classList.add('show');
+  p.esc();
+  assert.ok(p.back.classList.contains('show') && p.lista.classList.contains('show'));
+});
+
+t('o [fechar] nasce desligado e volta com a última carta (o mesmo `liberar`)', () => {
+  // Desligado, ele SE MOSTRA preso (`button:disabled`), em vez de um botão que
+  // não responde. Quem o religa é o `liberar`, o mesmo do [abrir outro].
+  const liberar = JS.slice(JS.indexOf('const liberar = () => {'), JS.indexOf('};', JS.indexOf('const liberar = () => {')));
+  assert.match(liberar, /\$\('reveal-close'\)\.disabled = false/);
+  assert.match(JS, /revelacaoAtual = rev;[\s\S]{0,200}\$\('reveal-close'\)\.disabled = true;/);
 });
 
 console.log(`\n  ${pass} passaram, ${fail} falharam`);

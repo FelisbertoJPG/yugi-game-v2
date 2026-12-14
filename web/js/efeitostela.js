@@ -1300,3 +1300,368 @@ export function numeroQueVira(camada, { valor, para }) {
     },
   };
 }
+
+// ------------------------------------------------------------------ o pacote, o drop e a virada
+
+// Aprovados na bancada em 14/12/2026 (pedido do dono em 13/12: "uma animação de
+// booster sendo aberto e de drop do NPC"). São a ENTRADA da revelação que já
+// existe (`revelacao.js`): terminam com as cartas VIRADAS pousadas exatamente nas
+// vagas da grade de verdade — quem chama monta a grade, esconde as vagas, mede-as
+// e as acende no `aoPousar`. A virada continua sendo a de sempre.
+
+/** A luz de cada raridade: as MESMAS cores de `css/revelacao.css` e das gavetas,
+ *  para uma UR de pacote e uma UR de drop acenderem igual. */
+export const LUZ_DA_RARIDADE = { UR: '#e8c46a', SR: '#cbb7ff', R: '#7fd0ff', N: '#cfd6de' };
+const LUZ_BRANCA = BRANCA[0];   // o mesmo branco quente da onda
+
+/** A melhor raridade de uma lista (UR → SR → R → N). */
+export function melhorRaridade(raridades) {
+  for (const r of ['UR', 'SR', 'R', 'N']) if (raridades.includes(r)) return r;
+  return 'N';
+}
+
+function peca(pai, css, classe) {
+  const e = caixa(pai, css);
+  e.className = `efx ${classe}`;
+  return e;
+}
+/** A carta VIRADA que voa: o verso do jogo, do tamanho da vaga. */
+function versoVoando(pai, r, z) {
+  const e = peca(pai, `${noLugar(r)}z-index:${z}`, 'efx-pc-carta');
+  e.style.backgroundImage = `url("${VERSO}")`;
+  return e;
+}
+const doisQuadros = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+/**
+ * O contorno serrilhado do pacote e a linha IRREGULAR do rasgo, a `corte` % da
+ * altura. A tampa e o corpo são o MESMO desenho recortado em dois: a arte segue
+ * inteira de um para o outro, sem conta de deslocamento de fundo.
+ */
+function recortes(corte) {
+  const dentes = 22, d = 1.3, cima = [], baixo = [], rasgo = [];
+  for (let i = 0; i <= dentes; i++) {
+    const x = (i / dentes * 100).toFixed(2);
+    cima.push(`${x}% ${i % 2 ? d : 0}%`);
+    baixo.push(`${x}% ${i % 2 ? 100 - d : 100}%`);
+  }
+  for (let i = 0; i <= 16; i++) rasgo.push(`${(i / 16 * 100).toFixed(2)}% ${(corte + (i % 2 ? 1 : -1) * acaso(0.4, 1.5)).toFixed(2)}%`);
+  const volta = (l) => [...l].reverse();
+  return {
+    serrilha: `polygon(${[...cima, ...volta(baixo)].join(',')})`,
+    tampa: `polygon(${[...cima, ...volta(rasgo)].join(',')})`,
+    corpo: `polygon(${[...rasgo, ...volta(baixo)].join(',')})`,
+  };
+}
+
+/**
+ * **O pacote abrindo** (a Loja). Ele sai da capa tocada, vem para o meio, treme
+ * com a luz escapando pelo lacre e espera o jogador PUXAR: o dedo (ou o mouse)
+ * arrasta pela costura de cima e, passando de 70%, o resto rasga sozinho. Um
+ * toque também abre — ninguém pode ficar preso num pacote que não entendeu. As
+ * cartas sobem de dentro dele e voam, viradas, para as vagas da grade.
+ *
+ * - `de`: a capa do booster (sem ela, o pacote nasce no meio);
+ * - `arte`: a capa SEM moldura; `nome`: o booster;
+ * - `vagas`: o retângulo de cada carta na grade, na ordem do sorteio;
+ * - `raridades`: a de cada carta. A luz é a da MELHOR — a dourada já conta que
+ *   veio uma UR antes de virar;
+ * - `pacotes`: 1 ou 10 (o [abrir 10] sai do mesmo maço, mais depressa);
+ * - `modo`: `puxar` (o do jogo) ou `rasgar` (abre sozinho);
+ * - `recorte`: a parte VISÍVEL da lista (as 50 de um [abrir 10] passam da tela);
+ * - `aoPasso(k)`: chega, treme, rasga, saem, voam; `aoPousar(i)`: acenda a vaga i.
+ *
+ * **A grade acende de UMA vez, no fim, com tudo parado** — e só voam as cartas
+ * das vagas à vista. Acender cada vaga no instante do pouso foi o que travou o
+ * [abrir 10] (relato do dono, 14/12/2026: "o som, o leque de cards travados e dá
+ * pra ver o fps descendo"): cada carta da revelação é uma carta 3D, com frente e
+ * verso, e acender as 50 uma a uma derrubava quadros de 100 a 250 ms, três ou
+ * quatro vezes. Sem acender nada durante o voo, o pior quadro mediu 7 ms. As
+ * cartas que voaram ficam paradas no lugar até a grade acender por baixo delas.
+ */
+export async function rasgarPacote(camada, {
+  de = null, arte = '', nome = '', vagas = [], raridades = [], pacotes = 1,
+  modo = 'puxar', recorte = null,
+  aoTocar = () => {}, aoPasso = () => {}, aoPousar = () => {},
+} = {}) {
+  const W = camada.clientWidth, H = camada.clientHeight, lixo = [];
+  const guarda = (e) => { lixo.push(e); return e; };
+  const w = Math.min(210, W * 0.54), h = w * 1.55;
+  const alvo = { left: (W - w) / 2, top: H * 0.45 - h / 2, width: w, height: h };
+  const m = centro(alvo), corte = 15, yC = alvo.top + h * corte / 100;
+  const cor = LUZ_DA_RARIDADE[melhorRaridade(raridades)] ?? LUZ_BRANCA, dez = pacotes > 1, n = vagas.length;
+  const { serrilha, tampa: rTampa, corpo: rCorpo } = recortes(corte);
+
+  // Por ordem de pintura: os raios atrás, as cartas, o pacote, a luz por cima.
+  const R = w * 1.5;
+  const raios = guarda(peca(camada, `left:${m.x - R}px;top:${yC - R}px;width:${R * 2}px;height:${R * 2}px;--cor:${cor};opacity:0;z-index:1`, 'efx-pc-raios'));
+  const pac = guarda(peca(camada, `${noLugar(alvo)}z-index:3;--arte:url("${arte}");--cor:${cor};--y:${corte}%;--serrilha:${serrilha}`, 'efx-pc'));
+  pac.innerHTML = (dez ? '<i class="atras a2"></i><i class="atras a1"></i>' : '')
+    + `<i class="corpo" style="clip-path:${rCorpo}"><b class="brilho"></b><span class="rotulo"></span><i class="lacre baixo"></i></i>`
+    + `<i class="tampa" style="clip-path:${rTampa}"><i class="lacre cima"></i></i>`
+    + '<i class="costura"></i>';
+  const rotulo = pac.querySelector('.rotulo'), tampa = pac.querySelector('.tampa'), costura = pac.querySelector('.costura');
+  rotulo.textContent = nome;
+  rotulo.append(Object.assign(document.createElement('b'), { textContent: dez ? `${pacotes} pacotes · ${n} cartas` : `${n} cartas` }));
+  const brilho = guarda(peca(camada, `left:${m.x - w * 0.8}px;top:${yC - 40}px;width:${w * 1.6}px;height:80px;--cor:${cor};opacity:0;z-index:4`, 'efx-pc-luz'));
+
+  try {
+    // 1. chega: da capa tocada para o meio da tela
+    aoPasso('chega');
+    aoTocar('levantar');
+    const o = de ? centro(de) : m, s0 = de ? de.width / w : 0.3;
+    await anda(pac, [
+      { transform: `translate(${o.x - m.x}px,${o.y - m.y}px) scale(${s0})`, opacity: de ? 1 : 0 },
+      { transform: 'translate(0,-10px) scale(1.04) rotate(-3deg)', opacity: 1, offset: 0.7 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 540, easing: 'cubic-bezier(.2,.75,.3,1)' });
+    anda(pac.querySelector('.brilho'), [{ transform: 'translateX(-120%)' }, { transform: 'translateX(120%)' }], { duration: 650, easing: 'ease-in-out' });
+    await espera(330);
+
+    // 2. treme, e a luz escapa pelo lacre
+    aoPasso('treme');
+    aoTocar('pacote-luz');
+    anda(brilho, [{ opacity: 0, transform: 'scale(.6,.4)' }, { opacity: 0.6, transform: 'scale(.95,.6)' }], 600);
+    const tremor = [0, -2.5, 2.5, -2, 2, -1.5, 1.5, -1].map((g, i) => ({ transform: `rotate(${g}deg) translateY(${i % 2 ? -1 : 1}px)` }));
+    await anda(pac, [...tremor, { transform: 'none' }], { duration: 560, easing: 'linear' });
+
+    // 3. abre
+    aoPasso('rasga');
+    const ja = modo === 'puxar' ? await puxarLacre(pac, { w, tampa, costura }) : 0;
+    await rasgarLacre(camada, pac, { alvo, w, h, yC, ja, dez, tampa, costura, raios, brilho, guarda, aoTocar });
+
+    // 4. as cartas sobem de dentro do pacote
+    aoPasso('saem');
+    const cw = w * 0.8, ch = cw * 86 / 59, quantas = Math.min(n, 5), pilha = [];
+    for (let k = 0; k < quantas; k++) {
+      const desvio = k - (quantas - 1) / 2;
+      const r = { left: m.x - cw / 2 + desvio * 5, top: yC + 10 - ch * 0.62 - k * 2, width: cw, height: ch };
+      const c = guarda(versoVoando(camada, r, 2));
+      c.style.rotate = `${desvio * 2.5}deg`;
+      pilha.push({ c, r, gira: desvio * 2.5 });
+      anda(c, [{ transform: `translateY(${ch * 0.62}px)` }, { transform: 'none' }], { duration: 420, delay: k * 70, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    }
+    await espera(420 + quantas * 70);
+
+    // 5. voam, viradas, uma a uma, para as vagas à vista; o pacote vazio cai
+    aoPasso('voam');
+    anda(pac, [{ transform: 'none', opacity: 1 }, { transform: `translateY(${h * 0.35}px) scale(.92)`, opacity: 0 }], { duration: 520, easing: 'ease-in' });
+    anda(raios, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 900, delay: 300 });
+    anda(brilho, [{ opacity: 0.8 }, { opacity: 0 }], { duration: 500 });
+    const avista = vagas.map((v, i) => i).filter((i) => {
+      const c = centro(vagas[i]);
+      return !recorte || (c.y > recorte.top && c.y < recorte.top + recorte.height);
+    });
+    const passo = dez ? 75 : 130, voo = dez ? 360 : 430, pousos = [];
+    // O [abrir 10] é um maço sendo distribuído: um som só, e não cinquenta.
+    if (dez) aoTocar('embaralhar');
+    for (const [k, i] of avista.entries()) {
+      const topo = pilha[pilha.length - 1];
+      if (avista.length - k <= pilha.length) { pilha.pop(); topo.c.remove(); }
+      const v = vagas[i], g = guarda(versoVoando(camada, v, 5)), a = centro(topo.r), b = centro(v), s = topo.r.width / v.width;
+      if (!dez) aoTocar('comprar');
+      pousos.push(anda(g, [
+        { transform: `translate(${a.x - b.x}px,${a.y - b.y}px) scale(${s}) rotate(${topo.gira}deg)` },
+        { transform: `translate(${(a.x - b.x) * 0.4}px,${(a.y - b.y) * 0.4 - 30}px) scale(${(1 + s) / 2}) rotate(${acaso(-12, 12)}deg)`, offset: 0.5 },
+        { transform: 'none' },
+      ], { duration: voo, easing: 'cubic-bezier(.3,.7,.3,1)' }));
+      await espera(passo);
+    }
+    for (const { c } of pilha) c.remove();
+    await Promise.all(pousos);
+    // Tudo parado: a grade acende de uma vez por baixo das cartas que voaram, e
+    // elas só saem dois quadros depois, quando a grade já está pintada.
+    for (let i = 0; i < n; i++) aoPousar(i);
+    await doisQuadros();
+  } finally {
+    for (const e of lixo) e.remove();
+  }
+}
+
+/** O lacre rasga da esquerda para a direita (de onde o dedo parou, `ja`), a tampa
+ *  dobra na ponta que ainda segura e voa, e a luz sai pela boca do pacote. */
+async function rasgarLacre(camada, pac, { alvo, w, h, yC, ja, dez, tampa, costura, raios, brilho, guarda, aoTocar }) {
+  aoTocar('pacote-rasga');
+  const resto = Math.round(280 * (1 - ja)) + 40;
+  if (dez) for (const a of pac.querySelectorAll('.atras')) anda(a, [{ opacity: 1 }, { opacity: 0 }], 260);
+  anda(costura, [{ transform: `scaleX(${ja})` }, { transform: 'scaleX(1)' }], { duration: resto, easing: 'ease-in' });
+  await anda(tampa, [{ transform: `rotate(${-8 * ja}deg)` }, { transform: 'rotate(-8deg)' }], { duration: resto, easing: 'ease-in' });
+  for (let i = 0; i < 10; i++) {
+    const p = guarda(peca(camada, `left:${alvo.left + acaso(0.05, 0.95) * w}px;top:${yC - 2}px;width:${acaso(4, 8)}px;height:${acaso(3, 5)}px;z-index:6`, 'efx-pc-papel'));
+    anda(p, [{ transform: 'none', opacity: 1 }, { transform: `translate(${acaso(-40, 70)}px,${acaso(-100, -30)}px) rotate(${acaso(-220, 220)}deg)`, opacity: 0 }], { duration: acaso(500, 800), easing: 'cubic-bezier(.2,.7,.4,1)' });
+  }
+  anda(tampa, [{ transform: 'rotate(-8deg)', opacity: 1 }, { transform: `translate(${w * 0.55}px,${-h * 0.4}px) rotate(-34deg)`, opacity: 0 }], { duration: 480, easing: 'cubic-bezier(.3,.6,.4,1)' });
+  anda(costura, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 150 });
+  anda(brilho, [{ opacity: 0.6, transform: 'scale(.95,.6)' }, { opacity: 1, transform: 'scale(1.35,1.7)', offset: 0.4 }, { opacity: 0.8, transform: 'scale(1.1,1.2)' }], 520);
+  anda(raios, [{ opacity: 0, transform: 'scale(.4) rotate(0deg)' }, { opacity: 0.85, transform: 'scale(1) rotate(30deg)', offset: 0.3 }, { opacity: 0.85, transform: 'scale(1.05) rotate(90deg)' }], { duration: 2600, easing: 'linear' });
+  await espera(220);
+}
+
+/**
+ * O jogador abre: arrasta pela costura, da esquerda para a direita. Passando de
+ * 70% o resto rasga sozinho; um TOQUE também abre; soltar no meio faz a costura
+ * voltar. Devolve até onde o dedo chegou, para o rasgo continuar dali.
+ *
+ * **Segurar não pode virar "selecionar"** (relato do dono, 14/12/2026): no
+ * celular, o dedo parado no pacote era um toque longo — o navegador selecionava o
+ * nome do booster e abria o menu da página. O CSS tira a seleção e o menu de
+ * imagem (`.efx-pc`, em `css/efeitos.css`); aqui o pacote recusa o menu, o
+ * arrasto de imagem, e a seleção que começaria no documento enquanto o dedo anda.
+ */
+function puxarLacre(pac, { w, tampa, costura }) {
+  return new Promise((pronto) => {
+    const dica = document.createElement('i');
+    dica.className = 'dica';
+    dica.innerHTML = '<i></i><span>arraste para abrir</span>';
+    pac.append(dica);
+    pac.classList.add('puxar');
+    const nada = (e) => e.preventDefault();
+    for (const ev of ['contextmenu', 'dragstart', 'selectstart']) pac.addEventListener(ev, nada);
+    document.addEventListener('selectstart', nada);
+    let x0 = null, p = 0, andou = false;
+    const mostra = (v) => { costura.style.transform = `scaleX(${v})`; tampa.style.transform = `rotate(${-8 * v}deg)`; };
+    const fim = () => {
+      pac.onpointerdown = pac.onpointermove = pac.onpointerup = pac.onpointercancel = null;
+      document.removeEventListener('selectstart', nada);
+      pac.classList.remove('puxar');
+      dica.remove();
+      pronto(p);
+    };
+    pac.onpointerdown = (e) => {
+      e.preventDefault();
+      x0 = e.clientX; andou = false;
+      pac.setPointerCapture?.(e.pointerId);
+    };
+    pac.onpointermove = (e) => {
+      if (x0 === null) return;
+      const v = Math.max(0, Math.min(1, (e.clientX - x0) / (w * 0.8)));
+      if (v > 0.06) { andou = true; dica.style.opacity = '0'; }
+      p = v; mostra(p);
+      if (p >= 0.7) fim();
+    };
+    pac.onpointerup = pac.onpointercancel = () => {
+      if (x0 === null) return;
+      x0 = null;
+      if (!andou) { fim(); return; }
+      // soltou no meio: a costura volta, e o pacote espera o próximo puxão
+      costura.animate([{ transform: `scaleX(${p})` }, { transform: 'scaleX(0)' }], 200);
+      tampa.animate([{ transform: `rotate(${-8 * p}deg)` }, { transform: 'none' }], 200);
+      p = 0; mostra(0); dica.style.opacity = '';
+    };
+  });
+}
+
+/**
+ * **O drop chegando** (o fim de duelo): um anel acende no rosto do adversário
+ * (`de`) e as cartas saem dele, uma a uma, girando até as vagas da grade. Cada uma
+ * pousa com um anel na cor da raridade. `aoPousar(i)`: acenda a vaga i — aqui uma
+ * a uma, porque são três ou quatro cartas e nada mais se mexe na tela.
+ */
+export async function chegarDrop(camada, {
+  de = null, vagas = [], raridades = [],
+  aoTocar = () => {}, aoPousar = () => {},
+} = {}) {
+  const lixo = [], pousos = [];
+  const guarda = (e) => { lixo.push(e); return e; };
+  try {
+    const o = de ? centro(de) : { x: camada.clientWidth / 2, y: 40 };
+    if (de) {
+      const a = guarda(peca(camada, `left:${o.x - de.height / 2}px;top:${o.y - de.height / 2}px;width:${de.height}px;height:${de.height}px;--cor:${LUZ_BRANCA};z-index:4`, 'efx-pc-anel'));
+      anda(a, [{ transform: 'scale(.8)', opacity: 0.9 }, { transform: 'scale(2.2)', opacity: 0 }], 600);
+      await espera(200);
+    }
+    for (let i = 0; i < vagas.length; i++) {
+      const v = vagas[i], c = centro(v), g = guarda(versoVoando(camada, v, 5)), dx = o.x - c.x, dy = o.y - c.y, gira = (i % 2 ? -1 : 1) * 360, s = 0.4;
+      aoTocar('comprar');
+      pousos.push(anda(g, [
+        { transform: `translate(${dx}px,${dy}px) scale(${s}) rotate(${gira}deg)`, opacity: 0 },
+        { transform: `translate(${dx * 0.45}px,${dy * 0.45 - 60}px) scale(${(1 + s) / 2 * 1.15}) rotate(${gira * 0.3}deg)`, opacity: 1, offset: 0.5 },
+        { transform: 'translateY(-6px) scale(1.06)', opacity: 1, offset: 0.86 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 720, easing: 'cubic-bezier(.25,.7,.3,1)' }).then(() => {
+        aoTocar('drop-pousa');
+        const a = peca(camada, `${noLugar({ left: c.x - v.width * 0.6, top: c.y - v.width * 0.6, width: v.width * 1.2, height: v.width * 1.2 })}--cor:${LUZ_DA_RARIDADE[raridades[i]] ?? LUZ_BRANCA};z-index:4`, 'efx-pc-anel');
+        anda(a, [{ transform: 'scale(.7)', opacity: 0.9 }, { transform: 'scale(1.6)', opacity: 0 }], 480).then(() => a.remove());
+        aoPousar(i);
+        g.remove();
+      }));
+      await espera(280);
+    }
+    await Promise.all(pousos);
+    await espera(500);
+  } finally {
+    for (const e of lixo) e.remove();
+  }
+}
+
+/**
+ * A carta acabou de VIRAR e é rara: um estouro na cor dela, atrás e em volta.
+ * UR: clarão, raios, anel e faíscas; SR: clarão, anel e menos faíscas; R: só o
+ * anel; N: nada. `r` é a vaga da carta.
+ */
+export function anunciarRaridade(camada, r, { raridade, aoTocar = () => {} } = {}) {
+  if (!['UR', 'SR', 'R'].includes(raridade)) return Promise.resolve();
+  const cor = LUZ_DA_RARIDADE[raridade], c = centro(r), ur = raridade === 'UR', sr = raridade === 'SR', lixo = [];
+  const guarda = (e) => { lixo.push(e); return e; };
+  if (ur || sr) aoTocar(ur ? 'rara-ur' : 'rara-sr');
+  const atraso = 150;   // a meia virada: a frente acabou de aparecer
+  const tam = r.height * (ur ? 2.9 : sr ? 2.2 : 1.7);
+  const anel = guarda(peca(camada, `left:${c.x - tam / 2}px;top:${c.y - tam / 2}px;width:${tam}px;height:${tam}px;--cor:${cor};z-index:4;opacity:0`, 'efx-pc-anel'));
+  anda(anel, [{ transform: 'scale(.35)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: ur ? 750 : 560, delay: atraso, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  if (ur) {
+    const L = r.height * 3.4, buraco = 40;
+    const raios = guarda(peca(camada, `left:${c.x - L / 2}px;top:${c.y - L / 2}px;width:${L}px;height:${L}px;--cor:${cor};z-index:3;opacity:0`, 'efx-pc-raios'));
+    raios.style.mask = raios.style.webkitMask = `radial-gradient(closest-side, #0000 ${buraco}%, #000 ${buraco + 8}%, #0000 100%)`;
+    anda(raios, [{ opacity: 0, transform: 'scale(.6) rotate(0deg)' }, { opacity: 0.95, transform: 'scale(1) rotate(20deg)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.1) rotate(55deg)' }], { duration: 1300, delay: atraso, easing: 'ease-out' });
+  }
+  if (ur || sr) {
+    const b = guarda(peca(camada, `${noLugar({ left: c.x - r.width * 0.8, top: c.y - r.height * 0.8, width: r.width * 1.6, height: r.height * 1.6 })}--cor:${cor};z-index:6;opacity:0`, 'efx-pc-brilho'));
+    anda(b, [{ opacity: 0 }, { opacity: ur ? 0.95 : 0.7, offset: 0.2 }, { opacity: 0 }], { duration: 520, delay: atraso });
+    for (let i = 0, n = ur ? 16 : 9; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + acaso(-0.2, 0.2), d = r.height * acaso(0.75, ur ? 1.5 : 1.15), t = acaso(3, 5.5);
+      const f = guarda(peca(camada, `left:${c.x - t / 2}px;top:${c.y - t / 2}px;width:${t}px;height:${t}px;--cor:${cor};z-index:6;opacity:0`, 'efx-pc-faisca'));
+      anda(f, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px,${Math.sin(ang) * d}px) scale(.4)`, opacity: 0 }], { duration: acaso(600, 1000), delay: atraso + acaso(0, 80), easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
+  }
+  return espera(atraso + (ur ? 1350 : 1000)).then(() => { for (const e of lixo) e.remove(); });
+}
+
+/** A carta rara ainda virada brilha pelo verso (UR e SR; as outras ficam lisas).
+ *  Some sozinho quando ela vira: a regra é `:not(.aberta)`, no CSS. */
+export function marcarVersoRaro(botao, raridade) {
+  if (raridade === 'UR' || raridade === 'SR') botao.classList.add(`efx-verso-${raridade}`);
+}
+
+/**
+ * **A virada com som**, igual na Loja e no fim de duelo: toda carta que vira soa
+ * o papel (pedido do dono, 14/12/2026: "dar um som pra cada carta que for
+ * virada"), e a rara se anuncia. Devolve:
+ *
+ * - `aoAbrir(i)` — o da revelação (`montarRevelacao`);
+ * - `emLote(faz)` — para o [revelar rápido] e o [organizar], que abrem várias de
+ *   uma vez: UM som e só a MELHOR das que viraram se anuncia. Cinquenta papéis e
+ *   cinquenta estouros no mesmo instante seriam ruído, não cerimônia.
+ *
+ * `botoes()` dá as cartas NA ORDEM DOS ITENS (o `botoes` da revelação): a ordem
+ * da tela muda no [organizar], e o índice do `aoAbrir` é o do item.
+ */
+export function viradasComSom(camada, { botoes, raridades, aoTocar = () => {} }) {
+  let lote = null;
+  const anuncia = (i) => anunciarRaridade(camada, botoes()[i].getBoundingClientRect(), { raridade: raridades[i], aoTocar });
+  return {
+    aoAbrir(i) {
+      if (lote) { lote.push(i); return; }
+      aoTocar('comprar');
+      anuncia(i);
+    },
+    emLote(faz) {
+      lote = [];
+      let viraram;
+      try { faz(); } finally { viraram = lote; lote = null; }
+      if (!viraram.length) return;
+      aoTocar('comprar');
+      const melhor = melhorRaridade(viraram.map((i) => raridades[i]));
+      anuncia(viraram.find((i) => raridades[i] === melhor));
+    },
+  };
+}

@@ -55,14 +55,27 @@ export function contexto() {
 }
 
 let ligado = false;
-/** Chame uma vez no boot da tela. `nomes` são os efeitos para já deixar prontos. */
+const paraCarregar = new Set();
+/**
+ * Chame no boot da tela. `nomes` são os efeitos para já deixar prontos.
+ *
+ * Pode ser chamada MAIS de uma vez, e as listas se somam: numa página com dois
+ * módulos (a Loja e a música das telas), quem chega primeiro é o que não espera
+ * nada, e a lista do outro era jogada fora. Um som que não está pronto quando a
+ * cena pede chega tarde e é calado (`tocar`, abaixo): o pacote abria mudo na
+ * primeira vez. E quem já entra com o som liberado (a casca do jogo) também
+ * carrega a lista — antes ela só carregava no `resume`, que ali não acontece.
+ */
 export function ligarSom(nomes = []) {
+  nomes.forEach((n) => paraCarregar.add(n));
+  if (ctx?.state === 'running') nomes.forEach(carregar);
   if (ligado) return;
   ligado = true;
   const acorda = () => {
     const c = contexto();
-    if (!c || c.state === 'running') return;
-    c.resume().then(() => { nomes.forEach(carregar); musica.retoma(); }).catch(() => {});
+    if (!c) return;
+    if (c.state === 'running') { paraCarregar.forEach(carregar); return; }
+    c.resume().then(() => { paraCarregar.forEach(carregar); musica.retoma(); }).catch(() => {});
   };
   for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, acorda, { capture: true, passive: true });
   // Trocou de aplicativo ou travou o celular: a música não fica tocando no bolso.

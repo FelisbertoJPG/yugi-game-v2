@@ -1,0 +1,451 @@
+/* AS TELAS DE FORA DO DUELO EM GRAFITE, NO CELULAR (13/12/2026) — Meus Decks, o
+   Deck Builder, a Trilha de Duelos e a Loja, na mesma roupa da home
+   (`home-celular.css`) e do duelo em pé (`estilo-campo.css`): branco-osso,
+   vermelho, os cinzas do grafite, o corte em diagonal, e a cor vem das cartas.
+   Desenhadas antes como prévia e aprovadas pelo dono.
+
+   AS TRÊS REGRAS DESTA FOLHA, cobradas em `telasgrafite.test.mjs`:
+   • tudo dentro de `@media (max-width: 880px)` — o PC continua como era;
+   • todo seletor começa por `.grafite:not(.modo-npc)`. A classe está no <body>
+     das quatro telas, e o `:not` deixa de fora o Deck Builder do admin (o
+     `?npc=`, que o `builder.js` marca com `modo-npc`);
+   • a folha é linkada DEPOIS do <style> de cada página: ela sobrepõe regras
+     dele, e escrita antes perderia a cascata calada.
+
+   Ela não esconde nada que o JS mostra: nenhuma regra daqui dá `display` a um
+   elemento que a tela esconde com `hidden` (ver `esconder.test.mjs`). */
+@media (max-width: 880px) {
+  .grafite:not(.modo-npc) {
+    --bg: #0e0f11; --bg2: #16181b; --panel: #22262a; --panel2: #2f343a; --line: #454b52; --line2: #626971;
+    --ink: #ece7db; --dim: #a9aeb4; --gold: #ece7db; --blue: #c3cad1; --green: #8fdcb0; --red: #e8472f;
+    --mal: #ff8671;
+    --corte: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    --corte-p: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    --placa: linear-gradient(#2a2e33, #1c1f22);
+    --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+    --seta-volta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+    --seta-vai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+    --xis: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5 5 19' fill='none' stroke='%23ece7db' stroke-width='2.8'/%3E%3C/svg%3E");
+    --visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5 9.5 17.5 19.5 6.5' fill='none' stroke='%230c0d0f' stroke-width='3.4'/%3E%3C/svg%3E");
+    --cadeado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237d838a'%3E%3Cpath d='M6 10V7.5a6 6 0 0 1 12 0V10h1.5v12h-15V10zm2.6 0h6.8V7.5a3.4 3.4 0 0 0-6.8 0z'/%3E%3C/svg%3E");
+    font-family: "Barlow", sans-serif; font-weight: 500; font-size: 15px; line-height: 1.4;
+    background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1c1f22, #101214) fixed;
+  }
+
+  /* ------------------------------------------------ os botões e os campos */
+  .grafite:not(.modo-npc) :is(.topo, .topbar, .botoes, .acoes, .rev-acoes, .actions, .gav-box, .campanha-bar) button,
+  .grafite:not(.modo-npc) .fechar {
+    min-height: 46px; padding: 8px 12px; border: 0; border-radius: 0; clip-path: var(--corte-p);
+    background: #ffffff17; color: var(--ink); font: 700 20px/1.05 var(--titulo); letter-spacing: 0;
+  }
+  .grafite:not(.modo-npc) :is(.topo, .topbar, .botoes, .acoes, .rev-acoes, .actions, .gav-box, .campanha-bar) button:hover:not(:disabled),
+  .grafite:not(.modo-npc) .fechar:hover { background: #ffffff26; color: var(--ink); }
+  .grafite:not(.modo-npc) :is(.topo, .topbar, .botoes, .acoes, .actions) .btn-primary { background: var(--ink); color: #0c0d0f; }
+  .grafite:not(.modo-npc) :is(.topo, .topbar, .botoes, .acoes, .actions) .btn-primary:hover:not(:disabled) { background: #fffaf0; color: #0c0d0f; }
+  .grafite:not(.modo-npc) :is(.topo, .topbar, .botoes, .acoes, .actions) .btn-danger { color: var(--mal); }
+  /* Menos de 16px e o iPhone dá zoom ao tocar no campo. */
+  .grafite:not(.modo-npc) :is(input, select) { font-size: 16px; border-radius: 0; }
+  .grafite:not(.modo-npc) .toast {
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 28px); padding: 11px 16px;
+    border: 0; clip-path: var(--corte-p); background: var(--ink); color: #0c0d0f; font: 600 15px/1.3 "Barlow", sans-serif;
+  }
+  .grafite:not(.modo-npc) .vazio { font-size: 15px; }
+
+  /* ------------------------------------------------ o topo: [<] título ... DP */
+  .grafite:not(.modo-npc) #btn-voltar,
+  .grafite:not(.modo-npc) #btn-home {
+    flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 0; color: transparent;
+    background: #0c0d0fc7 var(--seta-volta) center / 22px no-repeat;
+  }
+  .grafite:not(.modo-npc) #btn-voltar:hover,
+  .grafite:not(.modo-npc) #btn-home:hover { background: #2a2e33 var(--seta-volta) center / 22px no-repeat; }
+  .grafite:not(.modo-npc) .topo { position: relative; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; }
+  .grafite:not(.modo-npc) .topo::after,
+  .grafite:not(.modo-npc) .topbar::after {
+    content: ""; position: absolute; left: 0; bottom: 0; width: 132px; height: 3px; background: var(--ink);
+  }
+  .grafite:not(.modo-npc) .topbar::after { left: 14px; }
+  .grafite:not(.modo-npc) :is(.topo, .topbar) h1 {
+    min-width: 0; font: 700 32px/1 var(--titulo); letter-spacing: 0; color: var(--ink); text-transform: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .grafite:not(.modo-npc) .topo .spacer { order: 1; }
+  .grafite:not(.modo-npc) .topo .n { order: 2; font-size: 14px; color: var(--dim); }
+  .grafite:not(.modo-npc) .dp {
+    order: 3; padding: 0; border: 0; font: 700 22px/1 var(--titulo); letter-spacing: 0; color: var(--ink);
+  }
+
+  /* ------------------------------------------------ as janelas */
+  .grafite:not(.modo-npc) :is(.fundo, .adv-back, .gav-back, .reveal-back) { background: #0c0d0fdb; }
+  .grafite:not(.modo-npc) :is(.cartaz, .painel, .gav-box, .reveal) {
+    border: 0; border-top: 3px solid var(--ink); border-radius: 0;
+    background: linear-gradient(#2a2e33, #191b1e); box-shadow: 0 18px 50px #000c;
+  }
+  .grafite:not(.modo-npc) :is(.cartaz, .gav-box, .reveal) h2 { font: 700 32px/1 var(--titulo); letter-spacing: 0; color: var(--ink); }
+  .grafite:not(.modo-npc) :is(.gav-box, .reveal) .sub { font-size: 14px; color: var(--dim); }
+  .grafite:not(.modo-npc) .fechar { width: 100%; margin-top: 12px; }
+
+  /* ============================================================ MEUS DECKS
+     e as caixas da Loja (a grade é a mesma, `vitrine.css`). */
+  .grafite:not(.modo-npc) .pagina { padding: 12px 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .grafite:not(.modo-npc) .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+  .grafite:not(.modo-npc) .caixa {
+    gap: 5px; padding: 0; border: 0; background: none; color: var(--ink); text-align: center;
+  }
+  .grafite:not(.modo-npc) .caixa:hover:not(:disabled) .capa { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* O maço: duas cartas atrás da capa, subindo para a direita. */
+  .grafite:not(.modo-npc) .caixa .capa {
+    width: 100%; margin: 8px 0 4px; border: 0; border-radius: 2px;
+    box-shadow: 4px -4px 0 #3a3f45, 8px -8px 0 #2a2e33;
+  }
+  .grafite:not(.modo-npc) .caixa .nome {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+    font: 700 19px/1 var(--titulo);
+  }
+  .grafite:not(.modo-npc) .caixa .linha { display: block; font-size: 14px; line-height: 1.2; color: var(--dim); }
+  .grafite:not(.modo-npc) .caixa .linha.mal { color: var(--mal); }
+  .grafite:not(.modo-npc) .caixa .linha.mal::before { content: "! "; font-weight: 600; }
+  /* A frase embaixo da caixa já diz se o deck duela — a bolinha some. */
+  .grafite:not(.modo-npc) .caixa .marca { display: none; }
+  .grafite:not(.modo-npc) :is(.caixa .uso, .caixa .selo) {
+    top: 2px; left: -3px; padding: 3px 6px; font: 700 15px/1 var(--titulo); letter-spacing: 0; text-transform: none;
+    background: var(--ink); color: #0c0d0f;
+  }
+
+  /* O "+": cantos marcados em vez da borda tracejada. */
+  .grafite:not(.modo-npc) .caixa.novo { color: var(--ink); justify-content: flex-start; }
+  .grafite:not(.modo-npc) .caixa.novo .mais {
+    width: 100%; margin: 8px 0 4px; border: 0; font: 700 46px/1 var(--titulo); color: var(--ink);
+    background:
+      linear-gradient(var(--ink), var(--ink)) 0 0 / 16px 2px, linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 16px,
+      linear-gradient(var(--ink), var(--ink)) 100% 0 / 16px 2px, linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 16px,
+      linear-gradient(var(--ink), var(--ink)) 0 100% / 16px 2px, linear-gradient(var(--ink), var(--ink)) 0 100% / 2px 16px,
+      linear-gradient(var(--ink), var(--ink)) 100% 100% / 16px 2px, linear-gradient(var(--ink), var(--ink)) 100% 100% / 2px 16px,
+      #ffffff0a;
+    background-repeat: no-repeat;
+  }
+
+  /* O DECK EM USO vira o destaque do alto, como na home: a arte da carta de
+     capa, o nome grande e se ele está pronto. É a mesma caixa (o mesmo toque
+     abre o mesmo popup), que sobe para a frente da grade. */
+  .grafite:not(.modo-npc) .caixa.ativo {
+    grid-column: 1 / -1; order: -1; position: relative; overflow: hidden; min-height: 196px;
+    justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 16px;
+    clip-path: var(--corte); background: #17191c; text-align: left;
+  }
+  .grafite:not(.modo-npc) .caixa.ativo .capa { display: none; }
+  .grafite:not(.modo-npc) .caixa.ativo .arte-uso { display: block; position: absolute; inset: 0; }
+  .grafite:not(.modo-npc) .caixa.ativo .arte-uso img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 22%; }
+  .grafite:not(.modo-npc) .caixa.ativo .arte-uso img.inteira { height: auto; width: 128%; margin: -42% 0 0 -14%; }
+  .grafite:not(.modo-npc) .caixa.ativo .arte-uso::after {
+    content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d0fe6, #0c0d0f99 45%, transparent 80%);
+  }
+  .grafite:not(.modo-npc) .caixa.ativo :is(.uso, .nome, .linha) { position: relative; z-index: 1; }
+  .grafite:not(.modo-npc) .caixa.ativo .uso {
+    order: 1; inset: auto; padding: 0; background: none; color: #c9ccce; font: 500 15px/1.2 "Barlow", sans-serif;
+  }
+  .grafite:not(.modo-npc) .caixa.ativo .nome { order: 2; max-width: 68%; font-size: 44px; line-height: .92; }
+  .grafite:not(.modo-npc) .caixa.ativo .linha { order: 3; margin-top: 6px; font-size: 15px; color: #d5d2c8; text-shadow: 0 1px 4px #000; }
+  .grafite:not(.modo-npc) .caixa.ativo .linha:not(.mal)::before { content: "✓ "; }
+
+  /* O popup de um deck, de um booster e de um Deck Estrutural: a capa vira a
+     faixa de arte do alto, cortada em diagonal. */
+  .grafite:not(.modo-npc) .cartaz { position: relative; width: min(400px, 100%); padding: 0 16px 16px; }
+  .grafite:not(.modo-npc) .pp-topo { flex-direction: column; gap: 10px; margin: 0 -16px 14px; }
+  .grafite:not(.modo-npc) .pp-capa {
+    width: auto; aspect-ratio: auto; height: 172px; align-self: stretch; border: 0;
+    /* `!important` porque quem pinta a capa escreve a miniatura INLINE (é a do
+       PC); aqui vale a arte grande, que a página põe em `--arte`. */
+    background: #17191c var(--arte) 50% 28% / cover no-repeat !important;
+    clip-path: polygon(0 0, 100% 0, 100% 74%, 46% 100%, 0 100%);
+  }
+  .grafite:not(.modo-npc) .pp-capa.vazia { background: #17191c url('../assets/back_card.png') 50% 30% / 60% auto no-repeat !important; }
+  .grafite:not(.modo-npc) .pp-info { padding: 0 16px; gap: 7px; }
+  .grafite:not(.modo-npc) .pp-info h2 { font: 700 34px/.95 var(--titulo); letter-spacing: 0; color: var(--ink); }
+  .grafite:not(.modo-npc) :is(.pp-qtd, .pp-meta, .pp-elegivel) { font-size: 15px; line-height: 1.35; }
+  .grafite:not(.modo-npc) :is(.pp-uso, .pp-aviso, .pp-meta.dim) { font-size: 14px; letter-spacing: 0; line-height: 1.4; }
+  .grafite:not(.modo-npc) .pp-elegivel.bad { color: var(--mal); }
+  .grafite:not(.modo-npc) .confirmar { border: 0; border-left: 3px solid var(--red); background: #e8472f1a; font-size: 15px; }
+  .grafite:not(.modo-npc) .confirmar .sim { color: var(--mal); }
+  .grafite:not(.modo-npc) .botoes { gap: 10px; }
+  .grafite:not(.modo-npc) .botoes + .botoes { margin-top: 10px; }
+
+  /* ============================================================ A LOJA */
+  .grafite:not(.modo-npc) .dica { margin: -2px 0 16px; font-size: 14px; color: var(--dim); }
+  .grafite:not(.modo-npc) .dica b { color: var(--ink); }
+
+  /* A porta: três placas grandes, uma embaixo da outra — o nome à esquerda e as
+     cartas à direita. */
+  .grafite:not(.modo-npc) .portas { grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: none; margin: 0; }
+  .grafite:not(.modo-npc) .porta {
+    position: relative; display: block; min-height: 184px; padding: 0; border: 0; overflow: hidden;
+    clip-path: var(--corte); background: var(--placa); text-align: left;
+  }
+  .grafite:not(.modo-npc) .porta:hover, .grafite:not(.modo-npc) .porta:focus-visible { background: linear-gradient(#353a40, #22262a); }
+  .grafite:not(.modo-npc) .porta-nome {
+    position: absolute; left: 18px; bottom: 40px; z-index: 2; max-width: 52%;
+    font: 700 42px/.9 var(--titulo); letter-spacing: 0; color: var(--ink); text-transform: none; text-shadow: 0 2px 10px #000c;
+  }
+  .grafite:not(.modo-npc) .porta-sub { position: absolute; left: 18px; bottom: 15px; z-index: 2; font-size: 14px; color: #c9ccce; }
+  .grafite:not(.modo-npc) .leque { position: absolute; top: 0; right: 4px; bottom: 0; width: 48%; height: auto; margin: 0; }
+  .grafite:not(.modo-npc) .leque span { width: 94px; margin-left: -47px; bottom: 18px; border: 0; box-shadow: 0 8px 18px #000a; }
+  .grafite:not(.modo-npc) .porta.larga .previa { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 46%; height: auto; }
+
+  /* O booster tem cara de PACOTE: a arte impressa e o lacre serrilhado em cima e
+     embaixo. Os Decks Estruturais continuam maço. */
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa { position: relative; border-radius: 0; box-shadow: 0 6px 14px #0009; }
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa:not(.vazia) { background: #17191c var(--arte) 50% 30% / cover no-repeat !important; }
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa::before,
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 9%;
+    background: repeating-linear-gradient(90deg, #8d9298 0 2px, #4b5056 2px 4px);
+  }
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa::before { top: 0; }
+  .grafite:not(.modo-npc) #grade-boosters .caixa .capa::after { bottom: 0; }
+  .grafite:not(.modo-npc) .caixa .preco { margin: 0; font: 700 19px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .caixa .preco.tem { color: var(--green); }
+  .grafite:not(.modo-npc) .caixa .selo.sr { background: #c9ccce; color: #0c0d0f; }
+  .grafite:not(.modo-npc) .caixa .selo.ur { background: var(--ink); color: #0c0d0f; box-shadow: 0 0 10px #ece7db88; }
+  .grafite:not(.modo-npc) .caixa .selo.tem { background: var(--green); color: #0c0d0f; }
+
+  /* As duas barras das garantidas. */
+  .grafite:not(.modo-npc) .garantias { gap: 12px; margin: 0 0 14px; }
+  .grafite:not(.modo-npc) .pity-rot { font-size: 14px; letter-spacing: 0; text-transform: none; color: #c9ccce; }
+  .grafite:not(.modo-npc) .pity-n { font: 700 22px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .pity-n i { font: 500 14px/1 "Barlow", sans-serif; color: var(--dim); }
+  .grafite:not(.modo-npc) .pity-trilho { height: 6px; border: 0; background: #0c0d0f; }
+  .grafite:not(.modo-npc) .pity-fill { background: #a3a8ae; }
+  .grafite:not(.modo-npc) .pity.ur .pity-fill { background: var(--ink); }
+  .grafite:not(.modo-npc) .pity.pronta .pity-rot { color: var(--ink); font-weight: 600; }
+  .grafite:not(.modo-npc) .pity.pronta .pity-trilho { border: 0; box-shadow: 0 0 10px #ece7db66; }
+  .grafite:not(.modo-npc) .pity.pronta .pity-fill {
+    background: linear-gradient(90deg, #ece7db, #ffffff, #ece7db) 0 0 / 200% 100%;
+  }
+  .grafite:not(.modo-npc) .botoes .buy10 { background: #ffffff17; color: var(--ink); }
+  .grafite:not(.modo-npc) #pp-previa { border: 0; clip-path: var(--corte); }
+
+  /* O pacote aberto: a caixa toma a tela, e as cartas vêm em três por fileira
+     (quatro num [abrir 10]) — as sete do PC viram selo num celular. O número
+     de colunas vem INLINE do `revelacao.js`, daí o `!important`. */
+  .grafite:not(.modo-npc) .reveal-back { padding: 10px; }
+  .grafite:not(.modo-npc) .reveal { width: 100%; max-width: 440px; max-height: calc(100dvh - 20px); padding: 20px 14px 14px; }
+  .grafite:not(.modo-npc) .reveal h2 { font-size: 34px; }
+  .grafite:not(.modo-npc) .reveal .rev-grade { --rev-cols: 3 !important; --rev-w: 120px; gap: 14px 10px; }
+  .grafite:not(.modo-npc) .reveal .rev-grade:has(> :nth-child(8)) { --rev-cols: 4 !important; }
+  .grafite:not(.modo-npc) .reveal .rev-nome { font-size: 13px; color: #c9ccce; }
+  .grafite:not(.modo-npc) .reveal .rev-frente.UR { border-color: var(--ink); box-shadow: 0 0 22px #ece7dbaa; }
+  .grafite:not(.modo-npc) .reveal .rev-frente.SR { border-color: #c9ccce; box-shadow: 0 0 14px #c9ccce66; }
+  .grafite:not(.modo-npc) .reveal .rev-frente.R { border-color: #a3a8ae; box-shadow: none; }
+  .grafite:not(.modo-npc) .reveal .rev-frente.N { border-color: #42474e; box-shadow: none; }
+  .grafite:not(.modo-npc) .reveal .rev-rar { font: 700 14px/1 var(--titulo); padding: 3px 5px; border-radius: 0; background: #0c0d0fdd; }
+  .grafite:not(.modo-npc) .reveal .rev-frente :is(.rev-rar) { color: var(--ink); }
+  .grafite:not(.modo-npc) .reveal .rev-nova { font: 700 14px/1 var(--titulo); padding: 3px 5px; border-radius: 0; background: var(--red); }
+  .grafite:not(.modo-npc) .reveal .rev-acoes button { min-height: 40px; padding: 6px 14px; font-size: 18px; }
+  .grafite:not(.modo-npc) .reveal .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grafite:not(.modo-npc) .reveal .actions #reveal-again { grid-column: 1 / -1; min-height: 54px; font-size: 26px; }
+
+  /* ============================================================ AS GAVETAS
+     A lista de cartas de um conteúdo (Loja) e a lista de drops (Trilha). */
+  .grafite:not(.modo-npc) .gav-back { padding: 10px; }
+  .grafite:not(.modo-npc) .gav-box { width: 100%; max-width: 440px; max-height: calc(100dvh - 20px); padding: 20px 16px 16px; }
+  .grafite:not(.modo-npc) .gaveta h3 { font: 700 21px/1 var(--titulo); letter-spacing: 0; }
+  .grafite:not(.modo-npc) .gaveta h3 .pct { font: 500 14px/1 "Barlow", sans-serif; color: var(--dim); }
+  .grafite:not(.modo-npc) .gaveta.UR h3 { color: var(--ink); }
+  .grafite:not(.modo-npc) .gaveta.SR h3 { color: #c9ccce; }
+  .grafite:not(.modo-npc) .gaveta.R h3 { color: #a3a8ae; }
+  .grafite:not(.modo-npc) .gaveta.N h3 { color: #8d9298; }
+  .grafite:not(.modo-npc) .gaveta .cartas { gap: 10px 8px; }
+  .grafite:not(.modo-npc) .gaveta .carta { width: calc((100% - 24px) / 4); }
+  .grafite:not(.modo-npc) .gaveta .carta img { border: 0; }
+  .grafite:not(.modo-npc) .gaveta .carta .marca {
+    top: -5px; right: -5px; width: 20px; height: 20px; padding: 0; border-radius: 0; font-size: 0;
+    background: var(--ink) var(--visto) center / 15px no-repeat;
+  }
+  .grafite:not(.modo-npc) .gaveta .carta .qtd { font: 700 15px/1.1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .gaveta .carta .nm {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    font-size: 13px; color: #c9ccce;
+  }
+  .grafite:not(.modo-npc) .gav-box button { width: 100%; }
+
+  /* ============================================================ A TRILHA */
+  .grafite:not(.modo-npc) .topbar { position: relative; flex-wrap: nowrap; gap: 12px; padding: 12px 14px 14px; border: 0; background: none; }
+  .grafite:not(.modo-npc) .topbar h1 { flex: 1; }
+  .grafite:not(.modo-npc) .topbar .spacer { display: none; }
+  .grafite:not(.modo-npc) .topbar #btn-home { order: -1; }
+  .grafite:not(.modo-npc) .hint { padding: 10px 14px 0; background: none; font-size: 14px; color: var(--dim); }
+  .grafite:not(.modo-npc) .hint b { color: var(--ink); }
+
+  /* A campanha: placa com as duas setas e, por cima do nome, quantos já foram
+     vencidos — com a barra andando. */
+  .grafite:not(.modo-npc) .campanha-bar {
+    position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px;
+    grid-template-areas: "ant conta prox" "ant nome prox"; align-items: center; gap: 2px 10px;
+    margin: 12px 14px 0; padding: 12px 10px 16px; border: 0; clip-path: var(--corte); background: var(--placa);
+  }
+  .grafite:not(.modo-npc) .campanha-bar::after {
+    content: ""; position: absolute; left: 66px; right: 66px; bottom: 8px; height: 3px;
+    background: linear-gradient(90deg, var(--ink) var(--feito, 0%), #ffffff1f 0);
+  }
+  .grafite:not(.modo-npc) #camp-ant,
+  .grafite:not(.modo-npc) #camp-prox {
+    width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 0;
+    background: #0c0d0fb3 var(--seta-volta) center / 20px no-repeat;
+  }
+  .grafite:not(.modo-npc) #camp-ant { grid-area: ant; }
+  .grafite:not(.modo-npc) #camp-prox { grid-area: prox; background-image: var(--seta-vai); }
+  .grafite:not(.modo-npc) .campanha-bar .conta { grid-area: conta; text-align: center; font-size: 14px; color: var(--dim); }
+  .grafite:not(.modo-npc) .campanha-bar .nome {
+    grid-area: nome; min-width: 0; text-align: center; font: 700 30px/1 var(--titulo); letter-spacing: 0;
+    text-transform: none; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Os quadros: a arte do adversário, o caminho andado em traço cheio e o que
+     falta tracejado, como o circuito da mesa. */
+  .grafite:not(.modo-npc) .palco { padding: 22px 12px 30px; }
+  .grafite:not(.modo-npc) .no {
+    border: 3px solid #42474e; border-radius: 2px; background-color: #16181b; box-shadow: none;
+  }
+  .grafite:not(.modo-npc) .no.aberto { border-color: var(--ink); }
+  .grafite:not(.modo-npc) .no.aberto:not(.vencido) { outline: 2px solid var(--ink); outline-offset: 4px; }
+  .grafite:not(.modo-npc) .no.trancado { opacity: 1; filter: none; border-style: dashed; }
+  .grafite:not(.modo-npc) .no.liga-lado::after { border-top: 3px dashed #42474e; }
+  .grafite:not(.modo-npc) .no.liga-baixo::before { border-left: 3px dashed #42474e; }
+  /* Só o estilo do LADO que desenha: `border-style` sozinho acenderia os
+     quatro lados do traço, com 3px cada. */
+  .grafite:not(.modo-npc) .no.vencido::after { border-top-style: solid; border-color: var(--ink); }
+  .grafite:not(.modo-npc) .no.vencido::before { border-left-style: solid; border-color: var(--ink); }
+  .grafite:not(.modo-npc) .no .cadeado { width: 30px; height: 30px; font-size: 0; opacity: 1; background: var(--cadeado) center / contain no-repeat; }
+  .grafite:not(.modo-npc) .no .selo {
+    top: -11px; right: -11px; width: 24px; height: 24px; border-radius: 0; font-size: 0;
+    background: var(--ink) var(--visto) center / 17px no-repeat; box-shadow: 0 0 0 3px #16181b;
+  }
+  .grafite:not(.modo-npc) .no .prox {
+    display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0;
+    background: #0c0d0fd9; text-align: center; font: 700 15px/1 var(--titulo); color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .no .rotulo { bottom: -23px; font: 700 17px/1.1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .no.trancado .rotulo { color: #7d838a; }
+
+  /* O popup do adversário: o deck em cima, a carta e os números lado a lado, e
+     [Ver drops][Duelar] no pé. O [fechar] vira o X do canto. */
+  .grafite:not(.modo-npc) .adv-back { padding: 10px; }
+  .grafite:not(.modo-npc) .painel {
+    position: relative; width: min(400px, 100%); display: grid; grid-template-columns: 118px minmax(0, 1fr);
+    gap: 14px; padding: 18px 16px 16px;
+  }
+  .grafite:not(.modo-npc) .painel > :not(.arte):not(.info) { grid-column: 1 / -1; }
+  .grafite:not(.modo-npc) .painel .titulo {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 52px 0 0; border: 0; color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .painel .titulo .adv { order: -1; flex-basis: 100%; margin: 0; font-size: 15px; color: var(--dim); }
+  .grafite:not(.modo-npc) .painel .titulo .nm { flex-basis: 100%; font: 700 31px/.95 var(--titulo); }
+  .grafite:not(.modo-npc) .painel .titulo .dif {
+    margin: 0; padding: 4px 9px; border-radius: 0; background: #ffffff1a; color: var(--ink);
+    font: 600 14px/1 "Barlow", sans-serif; letter-spacing: 0; text-transform: none;
+  }
+  .grafite:not(.modo-npc) .painel .titulo .seta {
+    position: static; padding: 4px 9px; background: #ffffff1a; font: 700 17px/1 var(--titulo); color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .painel .titulo .seta::before { content: "Trocar deck "; }
+  .grafite:not(.modo-npc) .deck-lista { gap: 6px; padding: 6px; border: 0; border-radius: 0; background: #0c0d0f; }
+  .grafite:not(.modo-npc) .deck-op {
+    min-height: 44px; gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; background: #ffffff0d;
+    font: 600 15px/1.2 "Barlow", sans-serif; color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .deck-op.atual { background: #ffffff1f; box-shadow: inset 3px 0 0 var(--ink); color: var(--ink); }
+  .grafite:not(.modo-npc) .deck-op .dif { border: 0; padding: 2px 6px; background: #ffffff1a; color: var(--ink); font-size: 13px; letter-spacing: 0; text-transform: none; }
+  .grafite:not(.modo-npc) .painel .arte {
+    width: 100%; align-self: start; border: 0; border-radius: 0; background-size: cover; box-shadow: 0 8px 18px #0009;
+  }
+  .grafite:not(.modo-npc) .painel .info { gap: 9px; padding: 0; border: 0; border-radius: 0; font-size: 14px; line-height: 1.25; color: var(--dim); }
+  .grafite:not(.modo-npc) .painel .info b { display: block; font: 700 22px/1.05 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .painel .info .placar { color: var(--dim); }
+  .grafite:not(.modo-npc) .painel .info .placar b { display: inline; }
+  .grafite:not(.modo-npc) .painel .info .aviso { color: var(--ink); }
+  .grafite:not(.modo-npc) .painel .acoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; }
+  .grafite:not(.modo-npc) .painel #pn-drops { order: 1; }
+  .grafite:not(.modo-npc) .painel #pn-duelar { order: 2; min-height: 54px; font-size: 27px; }
+  .grafite:not(.modo-npc) .painel #pn-fechar {
+    position: absolute; top: 14px; right: 14px; width: 42px; height: 42px; min-height: 0; padding: 0; font-size: 0;
+    background: #0c0d0f var(--xis) center / 17px no-repeat;
+  }
+
+  /* ============================================================ O DECK BUILDER
+     O deck em cima e as cartas embaixo, cada um rolando sozinho: a busca e os
+     filtros ficam sempre à mão, sem precisar subir a página inteira. */
+  .grafite:not(.modo-npc) .workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .grafite:not(.modo-npc):has(.workspace) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .grafite:not(.modo-npc) .col.deck { flex: none; border: 0; background: none; }
+  .grafite:not(.modo-npc) .deck-scroll { flex: 0 1 auto; max-height: 38dvh; overflow-y: auto; padding: 8px 14px 12px; }
+  .grafite:not(.modo-npc) .col-pool { flex: 1; min-height: 0; border-top: 2px solid #ffffff14; }
+  .grafite:not(.modo-npc) .pool-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 14px 20px; }
+
+  .grafite:not(.modo-npc) .topbar input.deck-name {
+    padding: 4px 2px; border: 0; border-bottom: 2px solid #42474e; background: none;
+    font: 700 26px/1 var(--titulo); color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .topbar:has(.deck-name) { flex-wrap: wrap; padding-bottom: 12px; }
+  .grafite:not(.modo-npc) .topbar:has(.deck-name)::after { display: none; }
+  .grafite:not(.modo-npc) .topbar:has(.deck-name) button:not(#btn-home) { min-height: 42px; font-size: 19px; }
+  .grafite:not(.modo-npc) #status { padding: 0 14px 6px; background: none; font-size: 14px; color: var(--dim); }
+
+  .grafite:not(.modo-npc) .sec-head {
+    gap: 8px; padding: 8px 14px; border: 0; background: none; font: 600 14px/1.2 "Barlow", sans-serif; letter-spacing: 0; color: #c9ccce;
+  }
+  .grafite:not(.modo-npc) .sec-head .n { font: 700 24px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .sec-head .n.bad { color: var(--mal); }
+  .grafite:not(.modo-npc) .sec-head .mini {
+    min-height: 34px; padding: 4px 10px; border: 0; clip-path: var(--corte-p); background: #ffffff17;
+    font: 700 16px/1 var(--titulo); color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .sec-head .mini.btn-danger { color: var(--mal); }
+  .grafite:not(.modo-npc) .zone-empty { font-size: 14px; }
+  .grafite:not(.modo-npc) .deck-grid { gap: 5px; }
+  .grafite:not(.modo-npc) :is(.deck-grid, .pool-grid) .thumb { border: 0; border-radius: 2px; }
+  .grafite:not(.modo-npc) .thumb .count {
+    min-width: 18px; padding: 2px 4px; border-radius: 0; background: var(--ink); color: #0c0d0f;
+    font: 700 15px/1 var(--titulo); text-align: center;
+  }
+
+  .grafite:not(.modo-npc) .filtros-toggle {
+    width: auto; min-height: 46px; margin: 10px 14px 2px; padding: 0 14px; border: 0; clip-path: var(--corte-p);
+    background: #ffffff12; font: 700 20px/1 var(--titulo); letter-spacing: 0; color: var(--ink);
+  }
+  .grafite:not(.modo-npc) .filtros-toggle .seta { color: var(--ink); }
+  .grafite:not(.modo-npc) .fb-barra { background: none; border: 0; padding: 8px 14px; }
+  .grafite:not(.modo-npc) .fb-barra :is(input, select) { min-height: 42px; border: 0; border-bottom: 2px solid #42474e; background: #0c0d0f; color: var(--ink); }
+  .grafite:not(.modo-npc) .fb-fam { min-height: 40px; padding: 4px 12px; border: 0; background: #ffffff12; font: 700 18px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) .fb-fam.on { background: var(--ink); color: #0c0d0f; }
+  .grafite:not(.modo-npc) .fb-btn-det { min-height: 40px; border: 0; background: #ffffff12; font: 700 18px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) :is(.fb-btn-det.aberto, .fb-btn-det.marcado) { background: #ffffff26; color: var(--ink); }
+  .grafite:not(.modo-npc) .fb-badge { background: var(--red); color: #fff; }
+
+  /* A janela da carta (o popup do toque, `carddetail.js` no modo enxuto). As
+     regras dela são INJETADAS pelo módulo no <head>, depois desta folha — por
+     isso o `#card-dlg` aqui vai com o prefixo, que pesa mais. */
+  .grafite:not(.modo-npc) #card-dlg {
+    width: min(400px, 94vw); border: 0; border-top: 3px solid var(--ink);
+    background: linear-gradient(#2a2e33, #191b1e); color: var(--ink);
+  }
+  .grafite:not(.modo-npc) #card-dlg::backdrop { background: #0c0d0fdb; }
+  .grafite:not(.modo-npc) #card-dlg img { border: 0; box-shadow: 0 10px 24px #000b; }
+  .grafite:not(.modo-npc) #card-dlg h2 { text-align: center; font: 700 32px/1 var(--titulo); color: var(--ink); }
+  .grafite:not(.modo-npc) #card-dlg .sub { text-align: center; font-size: 14px; color: #c9ccce; }
+  /* Só a linha de baixo, que fica com a cor do atributo (a regra do módulo). */
+  .grafite:not(.modo-npc) #card-dlg .ficha { padding: 6px 3px 7px; border-width: 0 0 3px; background: #ffffff0f; }
+  .grafite:not(.modo-npc) #card-dlg .ficha .rot { font-size: 13px; letter-spacing: 0; color: #a3a8ae; }
+  .grafite:not(.modo-npc) #card-dlg .ficha .val { font: 700 21px/1.1 var(--titulo); }
+  .grafite:not(.modo-npc) #card-dlg :is(.ficha.atk, .ficha.def, .ficha.estrela) .val { color: var(--ink); }
+  .grafite:not(.modo-npc) #card-dlg .desc { font-size: 15px; line-height: 1.45; border-top-color: #ffffff1f; }
+  .grafite:not(.modo-npc) #card-dlg :is(.acoes, .foot) { border-top-color: #ffffff1f; background: none; }
+  .grafite:not(.modo-npc) #card-dlg .acoes .qtd { font-size: 15px; color: var(--ink); }
+  .grafite:not(.modo-npc) #card-dlg .acoes .aviso { font-size: 14px; }
+  /* `.acoes .botoes button`: a regra do módulo tem esse peso, e vem depois. */
+  .grafite:not(.modo-npc) #card-dlg :is(.acoes .botoes, .foot) button {
+    min-height: 46px; border: 0; clip-path: var(--corte-p); background: #ffffff17; color: var(--ink);
+    font: 700 21px/1 var(--titulo);
+  }
+  .grafite:not(.modo-npc) #card-dlg .acoes .botoes .btn-primary { background: var(--ink); color: #0c0d0f; }
+  .grafite:not(.modo-npc) #card-dlg .acoes .botoes .btn-danger { order: -1; color: var(--mal); }
+}

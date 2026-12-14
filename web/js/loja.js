@@ -112,9 +112,18 @@ let lastBought = null;   // último booster aberto (para "abrir outro")
 let banlist = null;
 
 // ------------------------------------------------------------ as caixas
+/**
+ * A arte SEM a moldura (a do ygoprodeck recortada), para o pacote da grade e o
+ * alto do popup no celular (`grafite-telas.css`, que lê `--arte`). A miniatura
+ * esticada ali sairia borrada. A do Card Builder só existe inteira.
+ */
+const ARTE_RECORTADA = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
+
 function pintarCapa(el, capa) {
   el.classList.toggle('vazia', !capa);
   el.style.backgroundImage = capa ? `url('${ART(capa, true)}')` : '';
+  el.style.setProperty('--arte', capa ? `url('${ARTE_RECORTADA(capa)}')` : 'none');
 }
 
 /** Uma caixa da grade. Nome e preço por `textContent`: nome é texto de quem publicou. */
@@ -726,7 +735,8 @@ for (const c of listCustom()) {
 }
 
 renderDP();
-$('titulo').textContent = { boosters: 'BOOSTER PACKS', estruturais: 'DECKS ESTRUTURAIS', animacoes: 'ANIMAÇÕES' }[SECAO] ?? 'LOJA';
+// Em caixa baixa: no PC o CSS põe em caixa alta, no celular é a letra do jogo.
+$('titulo').textContent = { boosters: 'Booster Packs', estruturais: 'Decks Estruturais', animacoes: 'Animações' }[SECAO] ?? 'Loja';
 
 ligarSom();   // a prévia das animações tem som, depois do primeiro toque
 if (!SECAO) {

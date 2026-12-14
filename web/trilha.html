@@ -23,6 +23,13 @@
   }
   .campanha-bar .conta { font-size: 11px; color: var(--dim); }
 
+  /* O topo: no PC o título continua em caixa alta e com a marca; no celular
+     (`grafite-telas.css`) é a letra do jogo. O selo "Próximo" no quadro também
+     é do celular. */
+  .topbar h1 { text-transform: uppercase; }
+  .dp { color: var(--gold); border: 1px solid var(--gold); padding: 3px 10px; font-weight: bold; }
+  .no .prox { display: none; }
+
   /* `scrollbar-gutter: stable` NAO e' enfeite: o palco e' quem rola, e a
      largura util da trilha muda ~15px quando a barra aparece. Como o numero de
      quadros por linha e' uma conta sobre essa largura, o par
@@ -194,14 +201,19 @@
     .palco { padding: 14px 12px; }
     .trilha { --no: 84px; --gap: 30px; }
     .campanha-bar .nome { min-width: 0; flex: 1; }
+    .so-pc { display: none; }
   }
 </style>
+<!-- No CELULAR, o grafite da home e do duelo (`css/grafite-telas.css`). Vem
+     DEPOIS do <style>: sobrepõe regras dele, e antes perderia a cascata. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
 </head>
-<body>
+<body class="grafite">
 <div class="topbar">
-  <h1>▚ TRILHA DE DUELOS</h1>
+  <h1><span class="so-pc">▚ </span>Trilha de Duelos</h1>
   <span class="spacer"></span>
-  <span class="dp" id="dp" style="color:var(--gold); border:1px solid var(--gold); padding:3px 10px; font-weight:bold">— DP</span>
+  <span class="dp" id="dp">— DP</span>
   <button id="btn-home">← home</button>
 </div>
 

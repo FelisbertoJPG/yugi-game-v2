@@ -14,6 +14,7 @@
  * (antes, abrir um deck para olhar já o mandava para o próximo duelo, calado).
  */
 import { validateBanlist, textoDoProblema } from './banlist.js';
+import { RULES } from './deck.js';
 
 /**
  * O que a tela diz de um deck.
@@ -43,11 +44,33 @@ export function resumoDoDeck(deck, { banlist = null, nomeDe = (id) => String(id)
     capa: deck.cover,
     elegivel: !motivo,
     motivo,
+    curto: motivo ? motivoCurto(deck, v.valid) : null,
     ativo: !!ativo,
     // Só neste navegador: o banco recusou, ou ainda não subiu. Não barra o
     // duelo no `.exe`, mas na URL a arena lê o deck do BANCO e o recusa.
     soNoNavegador: !deck.path,
   };
+}
+
+/**
+ * A razão CURTA, para a frase embaixo da caixa do deck no celular ("faltam 4
+ * cartas"). A frase inteira continua no popup (`motivo`): a curta só aponta o
+ * problema, e por isso segue a MESMA ordem da validação — o tamanho primeiro,
+ * a banlist só quando o tamanho está certo.
+ */
+function motivoCurto(deck, tamanhoOk) {
+  if (tamanhoOk) return 'passa da banlist';
+  const m = deck.main.length;
+  if (m < RULES.MAIN_MIN) {
+    const f = RULES.MAIN_MIN - m;
+    return f === 1 ? 'falta 1 carta' : `faltam ${f} cartas`;
+  }
+  if (m > RULES.MAIN_MAX) {
+    const a = m - RULES.MAIN_MAX;
+    return a === 1 ? '1 carta a mais' : `${a} cartas a mais`;
+  }
+  if (deck.extra.length > RULES.EXTRA_MAX) return 'Extra Deck cheio demais';
+  return 'cópias demais';
 }
 
 /** "40 cartas · Main 40 · Extra 0" — a linha de quantidade do popup. */

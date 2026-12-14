@@ -52,6 +52,8 @@
     gap: 4px;
   }
   .deck-grid.extra { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+  /* Os dois botões pequenos do cabeçalho do deck ([limpar] e [organizar]). */
+  .sec-head .mini { font-size: 10px; padding: 2px 8px; }
   .zone-empty {
     color: var(--dim); font-size: 11px; padding: 14px 4px; font-style: italic;
   }
@@ -335,8 +337,12 @@
     body:not(.modo-npc) .col-pool.filtros-abertos .filtros-toggle .seta { transform: rotate(180deg); }
   }
 </style>
+<!-- No CELULAR, o grafite da home e do duelo (`css/grafite-telas.css`). Vem
+     DEPOIS do <style>: sobrepõe regras dele, e antes perderia a cascata. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
 </head>
-<body>
+<body class="grafite">
 
 <div class="topbar">
   <h1>▚ DECK BUILDER</h1>
@@ -423,9 +429,9 @@
     <div class="sec-head">
       <span>MAIN DECK</span>
       <span class="n" id="main-count">0</span>
-      <button id="btn-clear" class="btn-danger" style="font-size:10px; padding:2px 8px"
+      <button id="btn-clear" class="btn-danger mini"
               title="remover todas as cartas deste deck">limpar deck</button>
-      <button id="btn-organizar" style="font-size:10px; padding:2px 8px"
+      <button id="btn-organizar" class="mini"
               title="pôr o deck em ordem: Ritual, Monstro de Efeito, Monstro Normal, Magia e Armadilha — e, dentro de cada um, as de 3 cópias primeiro (o Extra vai junto: Fusão, Sincro, Xyz, Link)">organizar deck</button>
       <span class="spacer"></span>
       <span id="main-rule">40–60</span>

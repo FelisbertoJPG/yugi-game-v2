@@ -83,6 +83,22 @@ t('a regra é a da porta: as mesmas duas funções que o duel.html usa', () => {
   assert.match(regra, /import \{ validateBanlist, textoDoProblema \} from '\.\/banlist\.js'/);
 });
 
+// A frase CURTA da caixa no celular (13/12/2026): ela aponta o problema, e o
+// popup continua com a frase inteira. Segue a ordem da validação.
+t('a frase curta da caixa: quantas faltam, quantas sobram, ou a banlist', () => {
+  const curto = (main, extra = []) => resumoDoDeck(new Deck({ main, extra }), { banlist: defaultBanlist() }).curto;
+  const ids = (n, de = 1001) => Array.from({ length: n }, (_, i) => de + i);
+  assert.equal(curto(ids(36)), 'faltam 4 cartas');
+  assert.equal(curto(ids(39)), 'falta 1 carta');
+  assert.equal(curto(ids(61)), '1 carta a mais');
+  assert.equal(curto(ids(40), ids(16, 3001)), 'Extra Deck cheio demais');
+  assert.equal(curto([...ids(36), 777, 777, 777, 777]), 'cópias demais');
+  const b = { ...defaultBanlist(), cardLimits: { 777: 1 } };
+  assert.equal(resumoDoDeck(deck40({ tres: 777 }), { banlist: b }).curto, 'passa da banlist');
+  // CONTROLE: o deck elegível não tem frase de problema
+  assert.equal(resumoDoDeck(deck40(), { banlist: defaultBanlist() }).curto, null);
+});
+
 t('deck só neste navegador (sem `path`) é avisado', () => {
   assert.equal(resumoDoDeck(deck40({ path: null })).soNoNavegador, true);
 });

@@ -1101,6 +1101,21 @@ node web/js/homecelular.test.mjs # 9 testes da HOME NO CELULAR (12/12/2026, na
                              # visto na primeira foto); e o destaque mentindo
                              # sobre um deck incompleto. O contador de online
                              # continua só de ADMIN
+node web/js/telasgrafite.test.mjs # 8 testes das TELAS EM GRAFITE NO CELULAR
+                             # (13/12/2026, aprovadas numa prévia: Meus Decks,
+                             # Deck Builder, Trilha e Loja na roupa da home). É
+                             # UMA folha (`css/grafite-telas.css`) para as quatro.
+                             # Erra CALADO: regra fora da media query mudando o
+                             # PC; seletor sem o `.grafite:not(.modo-npc)`
+                             # mudando o builder do admin; a folha antes do
+                             # <style> perdendo a cascata; a classe `grafite`
+                             # faltando no <body> (a folha carrega e não vale);
+                             # um `display` vencendo o `[hidden]` de um elemento
+                             # que a tela esconde (com o caso ruim provado — o
+                             # `esconder.test` não lê folhas linkadas); e as
+                             # variáveis que a página escreve e a folha lê
+                             # (`--arte`, a arte sem moldura; `--feito`, a barra
+                             # da campanha), que faltando deixam a faixa vazia
 node web/js/cartascustom.test.mjs # 7 testes da CARTA DO CARD BUILDER EM
                              # TODA TELA QUE A MOSTRA (11/12/2026). A carta
                              # pode ir para booster, Deck Estrutural e drop, e
@@ -1822,12 +1837,28 @@ um módulo por assunto em `web/js/`.
 > (a ONDA, escolhida pelo dono entre seis), e o compasso sai do relógio, porque a
 > carta nasce de novo a cada redesenho. Chame-o DEPOIS do `innerHTML`.
 >
+> **AS TELAS EM GRAFITE NO CELULAR** (`css/grafite-telas.css`, 13/12/2026):
+> Meus Decks, o Deck Builder, a Trilha e a Loja vestem a roupa da home e do
+> duelo — só abaixo de 880px, só com `<body class="grafite">`, e nunca no
+> builder do admin (todo seletor começa por `.grafite:not(.modo-npc)`). A folha
+> é linkada DEPOIS do <style> da página. Em Meus Decks o deck em uso vira o
+> destaque do alto (a mesma caixa, `order: -1`, com a arte sem moldura) e cada
+> caixa diz embaixo quantas cartas tem ou por que não duela (`curto`, em
+> `meusdecks.js`); na Loja o booster tem cara de pacote e o popup abre com a
+> arte em faixa; na Trilha o caminho andado é traço cheio, o que falta é
+> tracejado, e o próximo adversário ganha o selo "Próximo". A arte grande vem
+> de `--arte`, que quem pinta a capa escreve (a miniatura esticada sairia
+> borrada). O PC continua como era: os títulos voltam à caixa alta pelo CSS
+> dele.
+>
 > **O Deck Builder no CELULAR** (abaixo de 880px, só o deck do jogador —
-> `body:not(.modo-npc)`) segue o do Duel Links: uma coluna que rola inteira, com
-> o deck em cima (seis por fileira), a barra de busca e filtros INTEIRA num
-> dropdown (`#btn-filtros`) e o pool embaixo. Em cima só ficam [←][nome do
-> deck] e [novo][excluir deck][salvar deck]; escolher o deck é Meus Decks, e
-> importar, exportar e a auto montagem ficam no PC.
+> `body:not(.modo-npc)`) segue o do Duel Links: o deck em cima (seis por
+> fileira) e o pool embaixo, **cada um rolando sozinho** desde o grafite
+> (13/12/2026; antes era uma coluna que rolava inteira e a busca sumia ao
+> descer), com a barra de busca e filtros INTEIRA num dropdown (`#btn-filtros`)
+> logo acima do pool. Em cima só ficam [←][nome do deck] e [novo][excluir
+> deck][salvar deck]; escolher o deck é Meus Decks, e importar, exportar e a
+> auto montagem ficam no PC.
 >
 > **No celular, tocar numa carta abre o POPUP dela** (do deck ou do pool): a
 > janela de detalhe de sempre (`carddetail.js`) no modo `enxuto` — a carta em

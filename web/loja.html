@@ -56,7 +56,7 @@
   .leque.pilha span:nth-child(1) { transform: translate(14px, -16px); }
   .leque.pilha span:nth-child(2) { transform: translate(7px, -8px); }
   .leque.pilha span:nth-child(3) { transform: none; }
-  .porta-nome { font-size: 12px; letter-spacing: 1px; color: var(--gold); font-weight: bold; }
+  .porta-nome { font-size: 12px; letter-spacing: 1px; color: var(--gold); font-weight: bold; text-transform: uppercase; }
   .porta-sub { font-size: 10px; color: var(--dim); }
   /* Três portas em duas colunas: a última ocupa a linha, deitada. */
   .porta.larga { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 18px; padding: 12px; }
@@ -171,12 +171,16 @@
   .reveal .rev-acoes button { font-size: 11px; padding: 5px 12px; }
   #reveal-pular[hidden] { display: none; }
 </style>
+<!-- No CELULAR, o grafite da home e do duelo (`css/grafite-telas.css`). Vem
+     DEPOIS do <style>: sobrepõe regras dele, e antes perderia a cascata. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
 </head>
-<body>
+<body class="grafite">
 <div class="pagina">
   <div class="topo">
     <button id="btn-voltar">← home</button>
-    <h1 id="titulo">LOJA</h1>
+    <h1 id="titulo">Loja</h1>
     <span class="n" id="n-itens"></span>
     <span class="spacer"></span>
     <span class="dp" id="dp">— DP</span>
@@ -188,17 +192,17 @@
     <div class="portas">
       <a class="porta" id="porta-boosters" href="loja.html?secao=boosters">
         <span class="leque" id="leque-boosters"><span></span><span></span><span></span></span>
-        <span class="porta-nome">BOOSTER PACKS</span>
+        <span class="porta-nome">Booster Packs</span>
         <span class="porta-sub" id="sub-boosters">carregando…</span>
       </a>
       <a class="porta" id="porta-estruturais" href="loja.html?secao=estruturais">
         <span class="leque pilha" id="leque-estruturais"><span></span><span></span><span></span></span>
-        <span class="porta-nome">DECKS ESTRUTURAIS</span>
+        <span class="porta-nome">Decks Estruturais</span>
         <span class="porta-sub" id="sub-estruturais">carregando…</span>
       </a>
       <a class="porta larga" id="porta-animacoes" href="loja.html?secao=animacoes">
         <span id="previa-porta"></span>
-        <span class="porta-txt"><span class="porta-nome">ANIMAÇÕES</span>
+        <span class="porta-txt"><span class="porta-nome">Animações</span>
         <span class="porta-sub" id="sub-animacoes">carregando…</span></span>
       </a>
     </div>

@@ -300,12 +300,16 @@ let colsDesenhadas = 0;
 function render() {
   const nome = campanhas[iCampanha] ?? '—';
   $('camp-nome').textContent = nome;
-  $('camp-conta').textContent = campanhas.length > 1
-    ? `${iCampanha + 1}/${campanhas.length}` : '';
   $('camp-ant').disabled = campanhas.length < 2;
   $('camp-prox').disabled = campanhas.length < 2;
 
   const lista = daCampanha(nome);
+  // Quantos desta campanha já caíram — a frase e a barra da placa (a barra é
+  // do celular, `grafite-telas.css`, e lê `--feito`).
+  const feitos = lista.filter((n) => vencidos.has(n.id)).length;
+  $('camp-conta').textContent = (campanhas.length > 1 ? `Campanha ${iCampanha + 1} de ${campanhas.length} · ` : '')
+    + (lista.length ? `${feitos} de ${lista.length} vencidos` : '');
+  $('camp-conta').parentElement.style.setProperty('--feito', `${lista.length ? Math.round((feitos / lista.length) * 100) : 0}%`);
   const abertos = liberados(lista, vencidos);
   const trilha = $('trilha');
   trilha.replaceChildren();
@@ -344,6 +348,8 @@ function render() {
       if (aberto && cover) no.style.backgroundImage = `url('${ART(cover)}')`;
       no.innerHTML = (aberto ? '' : '<span class="cadeado">🔒</span>')
         + (venceu ? '<span class="selo">✔</span>' : '')
+        // O próximo a enfrentar: o selo só aparece no celular (`grafite-telas.css`).
+        + (aberto && !venceu ? '<span class="prox">Próximo</span>' : '')
         + `<span class="rotulo">${aberto ? npc.name : '???'}</span>`;
 
       if (aberto) {

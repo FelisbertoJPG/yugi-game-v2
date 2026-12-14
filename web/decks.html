@@ -23,6 +23,10 @@
   }
   .caixa .marca.ok { background: var(--green); color: var(--bg); }
 
+  /* A arte grande do deck em uso e a frase embaixo da caixa são do celular
+     (`grafite-telas.css`): no PC a caixa continua só com o nome. */
+  .caixa .arte-uso, .caixa .linha { display: none; }
+
   .caixa.novo { border-style: dashed; justify-content: center; color: var(--dim); }
   .caixa.novo .mais { aspect-ratio: 59 / 86; width: 86%; margin: 0 auto 4px;
                       display: flex; align-items: center; justify-content: center;
@@ -43,12 +47,16 @@
   .confirmar .botoes { margin-top: 10px; }
   .confirmar .sim { border-color: var(--red); color: var(--red); }
 </style>
+<!-- No CELULAR, o grafite da home e do duelo (`css/grafite-telas.css`). Vem
+     DEPOIS do <style>: sobrepõe regras dele, e antes perderia a cascata. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
 </head>
-<body>
+<body class="grafite">
 <div class="pagina">
   <div class="topo">
     <button id="btn-voltar">← home</button>
-    <h1>MEUS DECKS</h1>
+    <h1>Meus Decks</h1>
     <span class="n" id="n-decks"></span>
     <span class="spacer"></span>
   </div>
@@ -120,6 +128,10 @@ function toast(msg) {
 const customArt = new Map();
 const ART = (id) => customArt.get(Number(id))
   ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+// A arte SEM a moldura, para o destaque do deck em uso e o alto do popup no
+// celular — a mesma da home. A do Card Builder só existe inteira.
+const ART_GRANDE = (id) => customArt.get(Number(id))
+  ?? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
 
 let db = null;
 const nomeDe = (id) => db?.brief(id)?.name ?? String(id);
@@ -137,6 +149,7 @@ function resumoDe(deck, i, decks) {
 function pintarCapa(el, capa) {
   el.classList.toggle('vazia', !capa);
   el.style.backgroundImage = capa ? `url('${ART(capa)}')` : '';
+  el.style.setProperty('--arte', capa ? `url('${ART_GRANDE(capa)}')` : 'none');
 }
 
 function render() {
@@ -158,10 +171,18 @@ function render() {
     const el = document.createElement('button');
     el.className = 'caixa' + (r.ativo ? ' ativo' : '');
     el.innerHTML = '<span class="capa"></span><span class="nome"></span>'
-      + (r.ativo ? '<span class="uso">EM USO</span>' : '')
-      + `<span class="marca ${r.elegivel ? 'ok' : ''}">${r.elegivel ? '✓' : '!'}</span>`;
+      + (r.ativo ? '<span class="uso">Em uso</span><span class="arte-uso"><img alt=""></span>' : '')
+      + `<span class="marca ${r.elegivel ? 'ok' : ''}">${r.elegivel ? '✓' : '!'}</span>`
+      + `<span class="linha${r.elegivel ? '' : ' mal'}"></span>`;
     // textContent, nunca innerHTML: nome de deck é texto do jogador.
     el.querySelector('.nome').textContent = r.nome;
+    // A frase curta embaixo da caixa (celular): quantas cartas, ou por que não duela.
+    el.querySelector('.linha').textContent = r.elegivel ? `${r.total} cartas` : r.curto;
+    if (r.ativo && r.capa) {
+      const img = el.querySelector('.arte-uso img');
+      img.src = ART_GRANDE(r.capa);
+      img.classList.toggle('inteira', customArt.has(Number(r.capa)));
+    }
     el.title = r.elegivel ? `${r.nome} — elegível` : `${r.nome} — ${r.motivo}`;
     pintarCapa(el.querySelector('.capa'), r.capa);
     el.onclick = () => abrir(i);

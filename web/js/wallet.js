@@ -161,6 +161,21 @@ export async function comprarItem(id) {
   return { ok: false, error: m || 'não consegui comprar' };
 }
 
+/**
+ * Um item da MESA DO MESTRE por DP (migration 0073): vai para a mochila da campanha
+ * aberta. O preço é do servidor (`conteudo/mesa.loja_dp`); sem campanha aberta, nada é
+ * cobrado. Devolve os itens da campanha depois da compra.
+ */
+export async function comprarNaMesa(item) {
+  const r = await req('rpc/mesa_comprar_com_dp', { method: 'POST', body: { p_item: item } });
+  if (r.ok) { if (r.dados?.carteira) guardarCache(r.dados.carteira); return { ok: true, itens: r.dados?.itens ?? null }; }
+  const m = r.error ?? '';
+  if (/DP insuficiente/i.test(m)) return { ok: false, error: 'DP insuficiente' };
+  if (/campanha/i.test(m)) return { ok: false, error: 'Comece a sua campanha na Mesa do Mestre primeiro.' };
+  if (/nao esta a venda/i.test(m)) return { ok: false, error: 'este item não está à venda' };
+  return { ok: false, error: m || 'não consegui comprar' };
+}
+
 export async function vitoriasPorNpc() {
   if (!sessao()) return {};
   const r = await req('rpc/vitorias_por_npc', { method: 'POST', body: {} });

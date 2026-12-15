@@ -12,7 +12,7 @@
  */
 
 /** As telas da Loja além da porta. */
-export const SECOES = Object.freeze(['boosters', 'estruturais', 'animacoes']);
+export const SECOES = Object.freeze(['boosters', 'estruturais', 'animacoes', 'mesa']);
 
 /**
  * A tela pedida na URL. Qualquer outra coisa — nada, erro de digitação, um link

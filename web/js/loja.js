@@ -28,8 +28,9 @@ import { listCustom } from './customcards.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { ehIdDoBuilder } from './cardbuilder.js';
 import {
-  getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds, comprarItem,
+  getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds, comprarItem, comprarNaMesa,
 } from './wallet.js';
+import { req } from './supabase.js';
 import { meusItens } from './itens.js';
 import { animacaoDoItem, TITULO } from './efeitosduelo.js';
 import { montarPrevia } from './previaefeito.js';
@@ -261,6 +262,50 @@ $('pp-comprar-animacao').onclick = async () => {
   renderAnimacoes();
   pintarPopup();
 };
+
+// ------------------------------------------------------------- os itens da Mesa do Mestre
+// Por DP, para a mochila da campanha aberta (migration 0073). Quem diz o preço e quem
+// cobra é o servidor (`mesa_comprar_com_dp`, `conteudo/mesa.loja_dp`): aqui, a vitrine
+// e o pedido. Sem popup: o primeiro toque escolhe, o segundo compra.
+const ITENS_DA_MESA = {
+  pocao: { nome: 'Poção de vida', faz: 'mais 8 de vida, no mapa ou na luta', svg: "<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M16 4h8v4l-1 1v5c5 2 9 6 9 12 0 7-5 11-12 11S8 33 8 26c0-6 4-10 9-12V9l-1-1z\" fill=\"#2a2e33\" stroke=\"#ece7db\" stroke-width=\"1.5\"/><path d=\"M10.2 25c.5-2.6 2.3-4.4 4.3-5h11c2 .6 3.8 2.4 4.3 5 .9 5.6-3.4 10-9.8 10s-10.7-4.4-9.8-10z\" fill=\"#c84a72\"/></svg>" },
+  vigor: { nome: 'Poção de vigor', faz: 'a stamina cheia de uma vez', svg: "<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M16 4h8v4l-1 1v5c5 2 9 6 9 12 0 7-5 11-12 11S8 33 8 26c0-6 4-10 9-12V9l-1-1z\" fill=\"#2a2e33\" stroke=\"#ece7db\" stroke-width=\"1.5\"/><path d=\"M10.2 25c.5-2.6 2.3-4.4 4.3-5h11c2 .6 3.8 2.4 4.3 5 .9 5.6-3.4 10-9.8 10s-10.7-4.4-9.8-10z\" fill=\"#6fbf8e\"/></svg>" },
+  reviver: { nome: 'Reviver', faz: 'levanta na hora um jogador caído', svg: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="11" r="6" fill="none" stroke="#e8c46a" stroke-width="3.5"/><path d="M20 17v19M12 23h16" stroke="#e8c46a" stroke-width="3.5"/></svg>' },
+};
+let mesa = { aberta: false, itens: {}, loja: [] }, escolhido = null;
+async function carregarMesa() {
+  const r = await req('rpc/mesa_estado', { method: 'POST', body: {} });
+  const st = r.ok ? r.dados : null;
+  mesa = { aberta: !!st?.campanha, itens: st?.campanha?.itens ?? {}, loja: Array.isArray(st?.cfg?.loja_dp) ? st.cfg.loja_dp : [] };
+}
+function renderMesa() {
+  $('n-itens').textContent = contagem(mesa.loja.length, 'item', 'itens');
+  const frag = document.createDocumentFragment();
+  for (const o of mesa.loja) {
+    const it = ITENS_DA_MESA[o.item] ?? { nome: o.item, faz: '', svg: '' }, vez = escolhido === o.item;
+    const el = caixa({ nome: it.nome, linha: vez ? `toque de novo: ${o.preco} DP` : `${o.preco} DP · você tem ${mesa.itens[o.item] ?? 0}`,
+      linhaClasse: vez ? 'confirma' : '', classe: 'item-mesa' });
+    el.querySelector('.capa').innerHTML = it.svg;
+    el.title = `${it.nome}: ${it.faz}`;
+    el.onclick = () => comprarDaMesa(o);
+    frag.append(el);
+  }
+  if (!mesa.loja.length) frag.append(vazio('Nenhum item da Mesa à venda ainda.'));
+  $('grade-mesa').replaceChildren(frag);
+  $('aviso-mesa').hidden = mesa.aberta;
+}
+async function comprarDaMesa(o) {
+  if (!mesa.aberta) { toast('Comece a sua campanha na Mesa do Mestre primeiro.'); return; }
+  if (getDP() < o.preco) { toast('DP insuficiente.'); return; }
+  if (escolhido !== o.item) { escolhido = o.item; renderMesa(); return; }
+  escolhido = null;
+  const r = await comprarNaMesa(o.item);
+  if (!r.ok) { toast(r.error); renderMesa(); return; }
+  if (r.itens) mesa.itens = r.itens;
+  toast(`${ITENS_DA_MESA[o.item]?.nome ?? o.item}: na mochila da Mesa.`);
+  renderDP();
+  renderMesa();
+}
 
 // ------------------------------------------------------------- o popup
 /** O que está no popup: `{ tipo: 'booster', b }`, `{ tipo: 'estrutural', d }` ou `null`. */
@@ -826,7 +871,7 @@ for (const c of listCustom()) {
 
 renderDP();
 // Em caixa baixa: no PC o CSS põe em caixa alta, no celular é a letra do jogo.
-$('titulo').textContent = { boosters: 'Booster Packs', estruturais: 'Decks Estruturais', animacoes: 'Animações' }[SECAO] ?? 'Loja';
+$('titulo').textContent = { boosters: 'Booster Packs', estruturais: 'Decks Estruturais', animacoes: 'Animações', mesa: 'Mesa do Mestre' }[SECAO] ?? 'Loja';
 
 // A prévia das animações tem som, depois do primeiro toque; e o pacote abrindo
 // já deixa os dele prontos (um som que ainda carrega quando a cena pede é calado).
@@ -837,6 +882,10 @@ if (!SECAO) {
   $('vista-animacoes').hidden = false;
   await carregarAnimacoes();
   renderAnimacoes();
+} else if (SECAO === 'mesa') {
+  $('vista-mesa').hidden = false;
+  await carregarMesa();
+  renderMesa();
 } else {
   // A banlist publicada, para o selo das cartas. `hydrateBanlist` é cache com
   // fallback (cópia local nunca vence a nuvem), então sem rede ela devolve o

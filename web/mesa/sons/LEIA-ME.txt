@@ -1,0 +1,21 @@
+Os sons de arquivo da Mesa do Mestre (web/mesa.html), 14/12/2026. Os mesmos da bancada
+(tools/sons-mesa/), em arquivo: aqui a página é servida por HTTP e lê cada um direto.
+
+dado.mp3
+  "dice", da conta freesound_community no Pixabay (licença do Pixabay: uso livre,
+  sem crédito obrigatório). Tratado para soar "de jogo": de 0,04 s a 0,68 s do
+  original, um tom e meio acima (asetrate 1,26), sem o grave (passa-alta 220 Hz),
+  comprimido e igualado a -16 LUFS.
+
+passaros.mp3
+  bird_sounds.wav, trazido pelo dono (Downloads). Em mono, igualado a -20 LUFS, e
+  feito laço sem emenda: os últimos 1,5 s se cruzam com os primeiros. Tem 0,1 s
+  de sobra antes e depois do laço (o mp3 atrasa o começo).
+
+grilos.mp3
+  "Crickets Ambient Noise - loopable", OpenGameArt, CC0:
+  https://opengameart.org/content/crickets-ambient-noise-loopable
+  Mesmo tratamento dos pássaros, com o cruzamento de 1 s.
+
+Os efeitos de luta (golpes, destruições, ativar, renascer, as raras) são os do
+jogo, lidos de sons/ (ver sons/LEIA-ME.txt): não há cópia deles aqui.

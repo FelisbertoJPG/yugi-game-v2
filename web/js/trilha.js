@@ -23,7 +23,7 @@
  */
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
-  NPCS, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs,
+  NPCS, npcsDoJogo, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs,
   listCampaignNames, npcLevel,
 } from './npcs.js';
 import {
@@ -75,7 +75,7 @@ let noPainel = null;       // de qual adversário é o popup aberto agora (ou nu
 
 /** Os adversários de uma campanha, na ordem da trilha. */
 function daCampanha(nome) {
-  const dela = NPCS.filter((n) => (n.campaign || 'Sem campanha') === nome);
+  const dela = npcsDoJogo().filter((n) => (n.campaign || 'Sem campanha') === nome);
   return ordenarCampanha(dela, ordemPublicada[nome]);
 }
 
@@ -477,7 +477,7 @@ async function carregar() {
   // "Sem campanha" entra como uma trilha própria — quem ainda não organizou os
   // adversários continua conseguindo jogar.
   campanhas = listCampaignNames();
-  if (NPCS.some((n) => !n.campaign)) campanhas.push('Sem campanha');
+  if (npcsDoJogo().some((n) => !n.campaign)) campanhas.push('Sem campanha');
   if (!campanhas.length) campanhas = ['Sem campanha'];
 
   render();

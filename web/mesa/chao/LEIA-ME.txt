@@ -1,0 +1,11 @@
+Os tiles do chão da Mesa do Mestre (web/mesa.html), a Clareira: G4, T4, F2 e P1 do
+catálogo da bancada (tools/paleta-chao/tiles.js), escolhidos pelo dono em 14/12/2026.
+Todos CC0 (livres, inclusive para uso comercial). Copiados sem mudança nenhuma: ele
+reclamou de chão borrado, então nada de reduzir a resolução sem ele ver antes.
+
+oga_h1.png                    "Folhagem rasteira", Tileable grass textures set 2
+                              https://opengameart.org/content/tileable-grass-textures-set-2
+ph_mud_forest.jpg             "Lama escura", Poly Haven: https://polyhaven.com/a/mud_forest
+ph_leaves_forest_ground.jpg   "Folhas amarelas", Poly Haven: https://polyhaven.com/a/leaves_forest_ground
+ph_mossy_rock.jpg             "Rocha com musgo", Poly Haven: https://polyhaven.com/a/mossy_rock
+                              (também é o grão da rocha dos espinhos de Terra na vitória)

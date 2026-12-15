@@ -22,7 +22,9 @@
     "update:test": ".\\classic-duels-stop.exe && dotnet build duel-server -v q --nologo && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-casca && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-update && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-offline && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-selfupdate && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-update-duelo",
     "stop": ".\\classic-duels-stop.exe",
     "duel:build": ".\\classic-duels-stop.exe && dotnet build duel-server -v q --nologo",
-    "duel:test": ".\\classic-duels-stop.exe && dotnet build duel-server -v q --nologo && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-npc && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-summons"
+    "duel:test": ".\\classic-duels-stop.exe && dotnet build duel-server -v q --nologo && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-npc && .\\duel-server\\bin\\Debug\\net8.0\\win-x64\\duel-server.exe --test-summons",
+    "mesa:check": "node tools/conferir-mesa.mjs",
+    "mesa:test": "node web/js/mesa/luta.test.mjs && node web/js/mesa/conferidor.test.mjs"
   },
   "engines": {
     "node": ">=18"

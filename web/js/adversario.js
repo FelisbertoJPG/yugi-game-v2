@@ -4,7 +4,7 @@
  * recompensa (+100 DP e a carta-assinatura) ao vencer.
  */
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
-import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs, listCampaignNames, npcLevel } from './npcs.js';
+import { npcsDoJogo, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs, listCampaignNames, npcLevel } from './npcs.js';
 import { getDP, hydrateWallet } from './wallet.js';
 import { requireAdmin } from './auth.js';
 
@@ -74,7 +74,7 @@ function render() {
   const wrap = $('campaigns');
 
   const campanhas = listCampaignNames();
-  const soltos = NPCS.filter((n) => !n.campaign);
+  const soltos = npcsDoJogo().filter((n) => !n.campaign);
   if (!campanhas.length && !soltos.length) {
     wrap.replaceChildren();
     return;
@@ -82,7 +82,7 @@ function render() {
 
   const frag = document.createDocumentFragment();
   for (const nome of campanhas) {
-    frag.append(campaignSection(nome, NPCS.filter((n) => n.campaign === nome)));
+    frag.append(campaignSection(nome, npcsDoJogo().filter((n) => n.campaign === nome)));
   }
   if (soltos.length) frag.append(campaignSection('Sem campanha', soltos));
   wrap.replaceChildren(frag);

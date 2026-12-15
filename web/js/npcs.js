@@ -201,13 +201,32 @@ export const npcLevelLabel = (npc) =>
 
 const normalizeLevel = (level) => (level === 'avancado' ? 'avancado' : 'iniciante');
 
-export function createNpc(name, theme, { campaign, board, level } = {}) {
+/**
+ * Os EVENTOS que um NPC pode ter. NPC de evento só se enfrenta dentro dele: some da
+ * Trilha, do Adversário e da Cidade (`npcsDoJogo`), e o banco recusa o duelo contra
+ * ele fora do evento (`iniciar_duelo`, `premiar_vitoria`: MESA-ONLINE.md §8.1).
+ */
+export const EVENTOS_DE_NPC = [{ id: 'mesa', label: 'Mesa do Mestre' }];
+const normalizeEvento = (e) => (EVENTOS_DE_NPC.some((x) => x.id === e) ? e : null);
+/** Os adversários do JOGO: todos menos os de evento. A porta; a fechadura é o banco. */
+export const npcsDoJogo = () => NPCS.filter((n) => !n.evento);
+
+export function createNpc(name, theme, { campaign, board, level, evento, id: idPedido } = {}) {
   const finalName = (name ?? '').trim();
   if (!finalName) return { ok: false, error: 'dê um nome ao adversário' };
 
+  // O NPC de evento ocupa um LUGAR fixo (o id que a configuração do evento espera,
+  // `mesa_chefe_3`, `mesa_decks`): o nome é livre, o id não.
+  const ev = normalizeEvento(evento);
   const ids = new Set(NPCS.map((n) => n.id));
   let id = slugify(finalName, 'npc');
-  if (ids.has(id)) {
+  if (ev && idPedido) {
+    // o id passa pelo MESMO slug do caminho do deck (`npcDeckPath`): um id com hífen
+    // tinha o deck gravado noutro nome, e o editor não o achava mais (0069)
+    const vaga = slugify(idPedido, 'npc');
+    if (ids.has(vaga)) return { ok: false, error: `o lugar "${vaga}" do evento já tem um NPC` };
+    id = vaga;
+  } else if (ids.has(id)) {
     let n = 2;
     while (ids.has(`${id}-${n}`)) n++;
     id = `${id}-${n}`;
@@ -218,6 +237,7 @@ export function createNpc(name, theme, { campaign, board, level } = {}) {
     campaign: (campaign ?? '').trim() || null,
     board: board || null,
     level: normalizeLevel(level),
+    ...(ev ? { evento: ev } : {}),
   };
   writeCustom([...readCustom(), npc]);
   NPCS.push(npc);
@@ -231,7 +251,7 @@ export function createNpc(name, theme, { campaign, board, level } = {}) {
  * os 3 NPCs FIXOS da fase 1, só campanha/tabuleiro mudam — nome/tema/deck
  * continuam com a identidade original (Kaiba é sempre Kaiba).
  */
-export function updateNpc(id, { name, theme, campaign, board, level } = {}) {
+export function updateNpc(id, { name, theme, campaign, board, level, evento } = {}) {
   const npc = NPCS.find((n) => n.id === id);
   if (!npc) return { ok: false, error: 'adversário inexistente' };
 
@@ -257,8 +277,10 @@ export function updateNpc(id, { name, theme, campaign, board, level } = {}) {
   npc.campaign = finalCampaign;
   npc.board = finalBoard;
   npc.level = finalLevel;
+  if (evento !== undefined) npc.evento = normalizeEvento(evento) ?? undefined;
 
-  writeCustom(readCustom().map((n) => (n.id === id ? { ...n, ...npc } : n)));
+  // `evento: undefined` some no JSON: tirar o NPC do evento apaga o campo de vez
+  writeCustom(readCustom().map((n) => (n.id === id ? { ...n, ...npc, evento: npc.evento } : n)));
   return { ok: true, npc };
 }
 
@@ -270,7 +292,7 @@ export function updateNpc(id, { name, theme, campaign, board, level } = {}) {
 export function listCampaignNames() {
   const seen = new Set();
   const out = [];
-  for (const n of NPCS) {
+  for (const n of npcsDoJogo()) {
     if (n.campaign && !seen.has(n.campaign)) { seen.add(n.campaign); out.push(n.campaign); }
   }
   return out;

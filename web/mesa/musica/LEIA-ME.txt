@@ -1,0 +1,6 @@
+A música da Mesa do Mestre (web/mesa.html).
+
+amanhecer.mp3   "Instrumental Dawn", do dono (feita com IA, 14/12/2026). Toca baixa, de
+                fundo, na Clareira (MUSICA_DA_AREA): música de IA costuma ter falha, e
+                ele pediu que ela não tome conta. As candidatas CC0 que não entraram estão
+                na bancada, em tools/musicas-mesa/.

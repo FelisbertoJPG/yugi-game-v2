@@ -16,7 +16,7 @@
  * que a trilha usa para desenhar. Duas cópias divergiriam em silêncio, e o
  * sintoma seria "ordenei e no jogo está diferente".
  */
-import { NPCS, hydrateCustomNpcs, loadNpcDecks, getNpcActiveDeck, listCampaignNames } from './npcs.js';
+import { npcsDoJogo, hydrateCustomNpcs, loadNpcDecks, getNpcActiveDeck, listCampaignNames } from './npcs.js';
 import { ordenarCampanha } from './trilhaordem.js';
 import { pullFile, pushFile, aoGravar } from './projectstore.js';
 import { requireAdmin } from './auth.js';
@@ -137,7 +137,7 @@ function abrirCampanha() {
   $('camp-ant').disabled = campanhas.length < 2;
   $('camp-prox').disabled = campanhas.length < 2;
 
-  const dela = NPCS.filter((n) => (n.campaign || 'Sem campanha') === nome);
+  const dela = npcsDoJogo().filter((n) => (n.campaign || 'Sem campanha') === nome);
   atual = ordenarCampanha(dela, ordem[nome]);
   sujo = false;
   $('estado').textContent = '';
@@ -192,7 +192,7 @@ const publicada = await pullFile(CHAVE);
 ordem = (publicada && typeof publicada === 'object') ? publicada : {};
 
 campanhas = listCampaignNames();
-if (NPCS.some((n) => !n.campaign)) campanhas.push('Sem campanha');
+if (npcsDoJogo().some((n) => !n.campaign)) campanhas.push('Sem campanha');
 if (!campanhas.length) campanhas = ['Sem campanha'];
 
 abrirCampanha();

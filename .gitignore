@@ -220,3 +220,19 @@ ygocarder-main/
 CLAUDE.md
 AGENTES.md
 memory_claude/
+
+# Mesa do Mestre (MESA-ONLINE.md §3, D5): os MAPAS sao segredo e o repositorio e'
+# publico. `tools/mesa-autoria/` guarda o que `node tools/mesa-autoria.mjs --exportar`
+# grava (o insert dos mapas de cada edicao); o gerador mora no prototipo, que nunca
+# foi ao git. Subir qualquer um dos dois e' publicar o labirinto inteiro.
+tools/mesa-autoria/
+# A copia das regras da luta que a Edge Function `mesa-luta` importa: GERADA de
+# `web/js/mesa/` por `node tools/mesa-classico.mjs` antes de cada deploy (§2.4).
+supabase/functions/_shared/mesa/
+# O PROTÓTIPO da Mesa tem o gerador e as sementes dos mapas (D5), e o repositório é
+# público: ele e as ferramentas que o leem (a autoria, o conferidor e o teste dele)
+# ficam só na máquina do dono. O jogo (web/mesa.html) recebe o mapa do banco.
+tools/prototipo-mesa*
+tools/mesa-autoria.mjs
+tools/conferir-mesa.mjs
+web/js/mesa/conferidor.test.mjs

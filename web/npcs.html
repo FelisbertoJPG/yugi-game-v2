@@ -142,6 +142,22 @@
     <input type="text" id="new-campaign" maxlength="40" placeholder="ex.: Reino dos Duelistas">
     <label>Tabuleiro (opcional)</label>
     <select id="new-board"><option value="">— padrão —</option></select>
+    <label>Evento (opcional)</label>
+    <select id="new-evento">
+      <option value="">Nenhum: adversário do jogo</option>
+      <option value="mesa">Mesa do Mestre</option>
+    </select>
+    <div id="new-vaga-box" hidden>
+      <label>Lugar no evento</label>
+      <select id="new-vaga"></select>
+      <div class="lead" style="margin:-4px 0 10px">
+        NPC de evento não aparece na Trilha nem em lista nenhuma do jogo: só se
+        enfrenta dentro do evento. O nome é livre; o <b>lugar</b> é o que a Mesa
+        procura. O dos <b>decks do evento</b> nunca é adversário: os decks dele
+        (<code>insetos</code>, <code>plantas</code>, <code>feras</code>, e
+        <code>insetos_2</code> para o nível 2) são os que os baús grandes dão.
+      </div>
+    </div>
 
     <!-- O POOL DE DROP e a quantidade moram no Deck Builder do NPC (abaixo do
          Extra Deck): lá as cartas são arrastadas e a raridade de cada uma sai
@@ -161,7 +177,7 @@
 import {
   listNpcState, setNpcActiveIndex, deleteNpcDeck,
   loadNpcDecks, canPersistToProject, migrateLegacyToProject,
-  hydrateCustomNpcs, createNpc, updateNpc, deleteNpc, npcLevel, npcLevelLabel,
+  hydrateCustomNpcs, createNpc, updateNpc, deleteNpc, npcLevel, npcLevelLabel, NPCS,
 } from './js/npcs.js';
 import { listProjectBoards } from './js/projectboards.js';
 import { temDisco } from './js/hospedagem.js';
@@ -349,6 +365,8 @@ function abrirCriarAdversario() {
   $('new-theme').disabled = false;
   $('new-campaign').value = '';
   $('new-level').value = 'iniciante';
+  $('new-evento').value = ''; $('new-evento').disabled = false;
+  pintarVagas(''); $('new-vaga').disabled = false; mostrarVaga();
   fillBoardSelect('');
   $('new-err').textContent = '';
   $('new-back').classList.add('show');
@@ -369,12 +387,35 @@ function abrirEditarAdversario(npc) {
   $('new-theme').disabled = !npc.custom;
   $('new-campaign').value = npc.campaign || '';
   $('new-level').value = npcLevel(npc);
+  // o lugar no evento é o id do NPC: não muda depois de criado
+  $('new-evento').value = npc.evento || ''; $('new-evento').disabled = !npc.custom;
+  pintarVagas(npc.id); $('new-vaga').disabled = true; mostrarVaga();
   fillBoardSelect(npc.board || '');
   $('new-err').textContent = '';
   $('new-back').classList.add('show');
   (npc.custom ? $('new-name') : $('new-campaign')).focus();
 }
 function fecharCriarAdversario() { $('new-back').classList.remove('show'); }
+
+// Os LUGARES da Mesa do Mestre: os ids que conteudo/mesa.areas[a].chefe.npc espera
+// (`mesa_chefe_1` a 10) e o NPC dos decks do evento (`mesa_decks`). Lugar ocupado
+// aparece, mas não se escolhe.
+const VAGAS_DA_MESA = [
+  ...Array.from({ length: 10 }, (_, k) => [`mesa_chefe_${k + 1}`, `Chefe da área ${k + 1}`]),
+  ['mesa_decks', 'Os decks do evento (nunca é adversário)'],
+];
+function pintarVagas(atual) {
+  const vagas = VAGAS_DA_MESA.some(([id]) => id === atual) || !atual ? VAGAS_DA_MESA : [[atual, 'este NPC'], ...VAGAS_DA_MESA];
+  $('new-vaga').replaceChildren(...vagas.map(([id, rotulo]) => {
+    const o = document.createElement('option'), ocupada = id !== atual && NPCS.some((n) => n.id === id);
+    o.value = id; o.disabled = ocupada;
+    o.textContent = `${rotulo} · ${id}${ocupada ? ' (já existe)' : ''}`;
+    return o;
+  }));
+  $('new-vaga').value = atual || ([...$('new-vaga').options].find((o) => !o.disabled)?.value ?? '');
+}
+function mostrarVaga() { $('new-vaga-box').hidden = $('new-evento').value !== 'mesa'; }
+$('new-evento').onchange = mostrarVaga;
 
 // ---------------------------------------------------------------- pool de drop
 
@@ -386,6 +427,8 @@ $('new-save').onclick = () => {
     campaign: $('new-campaign').value,
     board: $('new-board').value,
     level: $('new-level').value,
+    evento: $('new-evento').value,
+    ...(!editingId && $('new-evento').value ? { id: $('new-vaga').value } : {}),
   };
   const r = editingId
     ? updateNpc(editingId, { name: $('new-name').value, theme: $('new-theme').value, ...fields })

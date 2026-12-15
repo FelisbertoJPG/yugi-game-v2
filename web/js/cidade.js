@@ -15,7 +15,7 @@
  * (DOM, pra o texto não borrar) convertem pra pixel de tela.
  */
 import { getScenario, isUnlocked, scenarioForCampaign } from './world.js';
-import { NPCS, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from './npcs.js';
+import { npcsDoJogo, loadNpcDecks, getNpcActiveDeck, hydrateCustomNpcs } from './npcs.js';
 import { getDP, hydrateWallet } from './wallet.js';
 import { TILE, buildGround, getProp, rnd } from './tileset.js';
 import { makeActor, coresPara, CORES_JOGADOR, ACTOR_W, ACTOR_H, QUADROS } from './actors.js';
@@ -81,7 +81,7 @@ ctx.imageSmoothingEnabled = false;
  * feio mas nunca esconde ninguém.
  */
 function moradores() {
-  const lista = NPCS.filter((npc) => {
+  const lista = npcsDoJogo().filter((npc) => {
     const dono = npc.campaign ? scenarioForCampaign(npc.campaign) : 'cidade';
     return dono === scenarioId;
   });

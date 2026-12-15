@@ -1284,6 +1284,19 @@
   body.retrato .log { top: 52px; bottom: auto; right: 8px; }
   body.retrato .raiox { position: absolute; top: calc(var(--alto) + 12px); left: 6px; z-index: 6; margin: 0; }
   /* ================================================ [retrato] --- fim --- */
+/* "Iniciando batalha": o popup enquanto a arena acorda */
+#acordando { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: #0c0d0fcc; }
+#acordando[hidden] { display: none; }
+#acordando .caixa { width: min(360px, 100%); padding: 22px 20px 18px; background: linear-gradient(#2a2e33, #1c1f22); color: #ece7db; text-align: center;
+  font-family: "Barlow", sans-serif; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
+#acordando .gira { display: block; width: 34px; height: 34px; margin: 0 auto 14px; border: 3px solid #454b52; border-top-color: #e8472f; border-radius: 50%;
+  animation: acordando-gira .9s linear infinite; }
+@keyframes acordando-gira { to { rotate: 360deg; } }
+#acordando b { display: block; font: 700 30px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
+#acordando p { margin: 8px 0 18px; color: #a9aeb4; font-size: 15px; }
+#acordando button { width: 100%; padding: 12px; border: 0; background: #3a3f45; color: #ece7db; font: 600 15px "Barlow", sans-serif; cursor: pointer;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+#acordando button:hover { background: #4a5057; }
 </style>
 <!-- O estilo do campo que o jogador escolhe no ≡ (web/js/estilocampo.js). DEPOIS
      do <style>: é a roupa por cima do layout em pé. -->
@@ -1352,7 +1365,13 @@
 <!-- JOGAR NO SERVIDOR: a arena do plano gratis dorme sem uso e leva ~1 min para
      voltar. Sem esta linha o primeiro duelo do dia e' uma mesa vazia e muda.
      So' aparece quando o /health demora (`acordarArena`, web/js/arena.js). -->
-<div class="hint" id="acordando" style="color:var(--gold)" hidden>⏳ acordando o servidor de duelo… o primeiro duelo depois de um tempo parado leva até um minuto para começar.</div>
+<!-- "Iniciando batalha": a arena do plano grátis dorme sem uso e leva até um minuto
+     para acordar (js/arena.js, acordarArena). Cancelar é só sair: o duelo da Trilha
+     se abandona sozinho no próximo, e o da Mesa a própria Mesa oferece retomar. -->
+<div id="acordando" role="dialog" aria-modal="true" aria-labelledby="acordando-t" hidden>
+  <div class="caixa"><i class="gira" aria-hidden="true"></i><b id="acordando-t">Iniciando batalha, aguarde.</b>
+    <p>Pode levar até 1 minuto.</p><button id="acordando-cancelar">Cancelar e tentar mais tarde</button></div>
+</div>
 
 <div id="sel-overlay" hidden>
   <div class="sel-box">
@@ -1651,6 +1670,15 @@ const testeTamanhoMao = modoTeste && paramsTeste.has('mao') ? Number(paramsTeste
 const testeCartas = modoTeste
   ? (paramsTeste.get('cartas') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0)
   : [];
+// A MESA DO MESTRE: duel.html?npc=<chefe>&duelo=<id>&meu=<deck do evento>&volta=mesa.
+// O duelo já vem ABERTO pelo servidor (mesa_chefe_iniciar): a tela não chama
+// iniciar_duelo, e o deck é um do evento (os decks do NPC `mesa_decks`), nunca um
+// da conta. Quem diz quem venceu é a arena, e ela leva o resultado à Mesa
+// (MESA-ONLINE.md §7). No fim, a saída é uma só: voltar para a mesa.
+const dueloMesa = paramsTeste.get('duelo');
+const voltaMesa = paramsTeste.get('volta') === 'mesa';
+const mesaDeckNome = dueloMesa ? paramsTeste.get('meu') : null;
+let deckDaMesa = null;     // o deck do evento, lido dos decks do NPC `mesa_decks` no boot
 let advNpc = advId ? getNpc(advId) : null;
 let advDeckNome = null;    // nome do deck do NPC neste duelo (registrado no banco)
 let advCerebro = '';       // `#cerebro` do deck: qual cérebro o motor usa ('' = padrão)
@@ -2282,6 +2310,7 @@ function chosenDeck() {
   // barra do topo que trocava o deck e recomecava o duelo; ele saiu junto com o
   // resto da barra, e um lugar so' para escolher deck e' melhor que dois.
   // A excecao e' o Testar Duelo, que escolhe o deck na propria tela de teste.
+  if (dueloMesa) return deckDaMesa;
   if (testeMeuDeck) return listDecks().find((d) => d.name === testeMeuDeck) ?? getActiveDeck();
   return getActiveDeck();
 }
@@ -2296,6 +2325,9 @@ async function start() {
   const deck = chosenDeck();
   const ids = deck ? deck.main : [];
   const extraIds = deck?.extra ?? [];
+  // O chefe da Mesa só existe na arena: é ela que leva o resultado à campanha.
+  if (dueloMesa && !NA_ARENA) { warn('O duelo do chefe da Mesa roda só no Jogar no Servidor (a URL do jogo).'); return; }
+  if (dueloMesa && !ids.length) { warn('Não achei o deck do evento deste duelo. Volte para a Mesa e tente de novo.'); return; }
   if (!ids.length) { warn('Nenhum deck com cartas. Monte/selecione um deck no Deck Builder.'); return; }
   // NA URL o duelo é contra um adversário da Trilha, e só. A arena só abre duelo
   // REGISTRADO (é o id dele que ela recebe), e o Treino e o Testar Duelo não
@@ -2309,14 +2341,15 @@ async function start() {
   // E com o deck SALVO na conta: a arena o lê do banco pelo nome. Um deck que
   // só existe neste navegador (o banco o recusou ao salvar) não tem como chegar
   // a ela — melhor dizer aqui do que deixar o servidor recusar sem contexto.
-  if (NA_ARENA && !deck.path) {
+  if (NA_ARENA && !deck.path && !dueloMesa) {
     warn(`O deck "${deck.name}" ainda não está salvo na sua conta — salve-o no Deck Builder `
        + '(se o servidor recusou, ele diz o motivo lá) e duele de novo.');
     return;
   }
   // A PORTA. Antes de acender o motor: um duelo que começa e só é recusado no
   // fim (na hora do prêmio) é pior que um que não começa.
-  const barrado = podeDuelar(deck);
+  // O deck do evento não é da conta (nem passa pela Coleção): quem o confere é o servidor.
+  const barrado = dueloMesa ? null : podeDuelar(deck);
   if (barrado) { warn(barrado); return; }
 
   // As cartas do CARD BUILDER não moram no banco de cartas do motor: vão no
@@ -2350,7 +2383,8 @@ async function start() {
   // e não paga nada, então ali quem responde é só a porta.
   let registro = null;
   // O Testar Duelo também não: a mão escolhida a dedo não pode valer prêmio.
-  if (advNpc && !modoTeste) {
+  if (dueloMesa) registro = { id: dueloMesa };
+  else if (advNpc && !modoTeste) {
     // Na URL vai também o NOME do deck salvo: é por ele que a arena o lê do
     // banco. As cartas continuam indo, para a banlist ser cobrada na porta.
     registro = await iniciarDuelo(advNpc.id, advDeckNome, [...ids, ...extraIds],
@@ -4764,7 +4798,7 @@ async function handle(ev) {
       }
 
       const premio = await concederRecompensa(venci, empate);
-      mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() });
+      mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa });
       break;
     }
   }
@@ -6600,7 +6634,7 @@ $('btn-desistir').onclick = async () => {
     log('=== você desistiu do duelo ===', true);
     render();
     mostrarFimDuelo(false, false, null,
-      { soHome: ehMultiplayer(), motivo: ehMultiplayer() ? 'você desistiu' : null });
+      { soHome: ehMultiplayer() || !!dueloMesa, motivo: ehMultiplayer() ? 'você desistiu' : null });
   } catch (e) {
     warn(`não consegui desistir: ${e.message}`);
     $('btn-desistir').disabled = false;
@@ -6687,16 +6721,19 @@ function encerrarDueloNoServidor() {
 // Fecha tanto na navegação por botão quanto no X da aba.
 window.addEventListener('pagehide', encerrarDueloNoServidor);
 
+// Cancelar o "Iniciando batalha" é sair daqui (o pagehide avisa a arena).
+$('acordando-cancelar').onclick = () => { location.href = voltaMesa ? 'mesa.html' : 'index.html'; };
 $('chain-pass').onclick = () => { $('chain-overlay').hidden = true; act('chain', -1, 'não ativar'); };
 // O Testar Duelo volta para a tela de teste, com a mesma escolha na URL.
 $('end-home').onclick = () => {
   encerrarDueloNoServidor();
-  location.href = modoTeste ? `testarduelo.html${location.search}` : 'index.html';
+  location.href = modoTeste ? `testarduelo.html${location.search}` : voltaMesa ? 'mesa.html' : 'index.html';
 };
 // No online a sala ja' acabou: "novo duelo" e' procurar OUTRA partida, nao
 // reabrir a que fechou (o `start()` tentaria carregar uma partida encerrada).
 $('end-again').onclick = () => {
   if (ehMultiplayer()) { encerrarDueloNoServidor(); location.href = 'multiplayer.html'; return; }
+  if (dueloMesa) { encerrarDueloNoServidor(); location.href = 'mesa.html'; return; }
   fecharFimDuelo(); start();
 };
 $('gv-close').onclick = () => $('gv-back').classList.remove('show');
@@ -6761,6 +6798,10 @@ if (advNpc) {
   if (h1) h1.textContent = `▚ ADVERSÁRIO — vs ${advNpc.name}`;
   try {
     await loadNpcDecks();
+    if (dueloMesa) {
+      const d = getNpcDecks('mesa_decks').find((x) => x.name === mesaDeckNome);
+      deckDaMesa = d ? { ...d.deck, name: d.name, main: d.deck?.main ?? [], extra: d.deck?.extra ?? [], path: null } : null;
+    }
     // O deck pedido na URL, quando existe; senão o ativo. Um nome que não casa
     // com deck nenhum (link velho, deck renomeado) cai no ativo em vez de
     // deixar o duelo sem deck — o adversário tem de ser jogável de qualquer jeito.
@@ -6781,6 +6822,7 @@ if (advNpc) {
   } catch { advSignature = advNpc.signatureId; }
 }
 
+if (dueloMesa) $('end-home').textContent = 'voltar para a mesa';
 await loadActiveBoard();   // antes do 1º render, senão pisca do padrão pro customizado
 // O campo EM PÉ. Quem tem IMAGEM de campo (o Weevil na Floresta) fica com ela,
 // por baixo do estilo; quem não tem ganha a COR do elemento dele (Água azul, Fogo

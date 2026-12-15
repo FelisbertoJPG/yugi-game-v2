@@ -1027,7 +1027,7 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
   <li><b>A saída não aparece no mapa:</b> ela fica no fundo de algum caminho. O pergaminho do Mestre marca onde; em algumas áreas ela está selada, e só a Chave de Raiz abre. Quem guarda a saída é um chefe, que ainda dorme: acorda em breve.</li>
   <li><b>Stamina e itens são poucos:</b> cada casa andada gasta 1 de stamina, que volta com o tempo. A poção de vida dá 8; a de vigor enche a stamina.</li>
   <li><b>Caiu?</b> O seu corpo fica na casa. Outro jogador pode te reviver ou te carregar até uma fogueira; senão você acorda sozinho em um dia, com 1 de vida. Quem carrega ganha uma poção de vigor.</li>
-  <li>Cada monstro vencido dá fichas para a Troca e DP para a carteira do jogo.</li>
+  <li>Cada monstro vencido dá fichas para a Troca e 5 DP para a carteira do jogo, e renasce uma hora depois.</li>
 </ul></template>
 <div id="camada"></div>
 <div class="sorteio" id="sorteio" hidden></div>
@@ -1353,7 +1353,7 @@ const selada = (a) => SELADAS.has(a) && !E.chaves.includes(a) && !E.chefes.inclu
 function descricao(c, feita) {
   const lv = C[c.id]?.[2];
   switch (c.tipo) {
-    case 'monstro': return `${nome(c.id)}, nível ${lv}, ${vidaDoMonstro(lv)} de vida${feita ? '. Já vencido' : ''}.`;
+    case 'monstro': return `${nome(c.id)}, nível ${lv}, ${vidaDoMonstro(lv)} de vida${feita ? '. Vencido: ele renasce uma hora depois' : ''}.`;
     case 'mapa': return feita ? 'Aqui estava o pergaminho do Mestre.' : 'Um pergaminho no chão, com o lacre do Mestre.';
     case 'chave': return feita ? 'Aqui estava a Chave de Raiz.' : 'Uma chave velha, presa nas raízes.';
     case 'chefe': return `A saída da área, e quem guarda: ${nome(c.id)}. ${CFG.chefe_duelo?.ligado ? 'Ele só aceita duelo com deck de evento.' : 'Ele ainda dorme: acorda em breve.'}`;

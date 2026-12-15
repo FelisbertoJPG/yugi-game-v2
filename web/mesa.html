@@ -238,13 +238,23 @@ button:disabled { opacity: .4; cursor: default; }
 #voce-base { transition: left .36s cubic-bezier(.45, 0, .35, 1), top .36s cubic-bezier(.45, 0, .35, 1), opacity .5s; }
 /* O passo com peso, mas leve: a peça se agacha um tico, sobe esticando, cai e
    assenta amassando, e volta. Sem exagero: é peça de mesa, não personagem pulando. */
-#voce.pula { animation: pula .44s linear; }
+/* O pulo é PLANO, dentro da peça (a figura e o nome sobem no plano dela), e nunca em
+   profundidade: um translateZ na cena 3D atravessava as camadas da névoa e das copas
+   (4 a 30px), e o Safari do iPhone sumia com elas e piscava a floresta enquanto a peça
+   estava no ar (relato do dono, 15/12/2026). No PC o Chrome aguentava. */
+#voce.pula .figura { transform-origin: 50% 100%; animation: pula .44s linear; }
+#voce.pula .nv { animation: pula-nome .44s linear; }
 @keyframes pula {
-  0% { translate: 0 0 0; scale: 1 1; animation-timing-function: ease-out; }
-  12% { translate: 0 0 0; scale: 1.05 .93; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
-  48% { translate: 0 0 15px; scale: .97 1.04; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
-  80% { translate: 0 0 0; scale: 1.07 .91; animation-timing-function: ease-out; }
-  100% { translate: 0 0 0; scale: 1 1; }
+  0% { translate: 0 0; scale: 1 1; animation-timing-function: ease-out; }
+  12% { translate: 0 0; scale: 1.05 .93; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  48% { translate: 0 -14px; scale: .97 1.04; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  80% { translate: 0 0; scale: 1.07 .91; animation-timing-function: ease-out; }
+  100% { translate: 0 0; scale: 1 1; }
+}
+@keyframes pula-nome {
+  0%, 12% { translate: -50% 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  48% { translate: -50% -14px; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  80%, 100% { translate: -50% 0; }
 }
 #voce-base.assenta { animation: assenta .28s ease-out; }
 @keyframes assenta { 30% { scale: 1.12 1.12; } }
@@ -836,9 +846,22 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 /* você, caído */
 #voce.caido .figura, #voce.caido .quadro { filter: grayscale(1) brightness(.7); }
 #resgatar[hidden] { display: none; }
+/* A tela de carregamento: por cima de tudo desde o primeiro quadro, até o bosque estar
+   pintado e a capa aberta (sem ela, a primeira visita mostrava a mesa vazia). */
+.carregando { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: #0c0d0f; transition: opacity .4s; }
+.carregando.some { opacity: 0; pointer-events: none; }
+.carregando .caixa { width: min(300px, 82vw); text-align: center; }
+.carregando small { display: block; color: var(--dim); font: 600 13px/1 "Barlow", sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.carregando b { display: block; margin: 8px 0 20px; color: var(--ink); font: 700 46px/.95 var(--titulo); }
+.carregando .barra { display: block; height: 6px; background: #22262a; }
+.carregando .barra i { display: block; width: 0; height: 100%; background: var(--red); transition: width .35s ease; }
+.carregando p { margin: 12px 0 0; color: var(--dim); font: 500 14px/1.3 "Barlow", sans-serif; }
 </style>
 </head>
 <body>
+<div class="carregando" id="carregando" role="status" aria-live="polite">
+  <div class="caixa"><small>Mesa do Mestre</small><b>Bosque Sombrio</b><span class="barra"><i id="carregando-barra"></i></span><p id="carregando-txt">Abrindo a mesa…</p></div>
+</div>
 <!-- Os ícones do protótipo, no jeito dos do jogo: forma chapada, o furo na cor do fundo. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-bau" viewBox="0 0 30 30"><path d="M4 13h22v12H4z"/><path d="M4 12c0-4 3-7 7-7h8c4 0 7 3 7 7z"/><path class="v" d="M4 13.2h22"/><path class="f" d="M13 11h4v6.5h-4z"/></symbol>
@@ -966,8 +989,26 @@ import * as S from './js/mesa/servidor.js';
 import { requireLogin } from './js/auth.js';
 import { req } from './js/supabase.js';
 
+// A tela de carregamento (no HTML, por cima de tudo): cada etapa do boot anda a barra.
+// `respira` deixa o navegador desenhar o texto antes de uma etapa que trava a tela.
+function carregando(pct, texto) {
+  const b = document.getElementById('carregando-barra'), t = document.getElementById('carregando-txt');
+  if (b) b.style.width = `${pct}%`;
+  if (t) t.textContent = texto;
+}
+function fimDoCarregando() {
+  const c = document.getElementById('carregando');
+  if (!c) return;
+  carregando(100, 'Pronto.');
+  c.classList.add('some');
+  setTimeout(() => c.remove(), 450);
+}
+const respira = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
 // Sem conta, sem mesa: vai para o login, e a página para aqui.
+carregando(10, 'Conferindo a sua conta…');
 if (!(await requireLogin())) await new Promise(() => {});
+carregando(25, 'Chamando os monstros do bosque…');
 // Os stats dos monstros da Mesa (conteudo/mesa-monstros, gerado do ygo-data): os do bosque,
 // os chefes, o mímico e os Normais sorteáveis. A tela só os usa para desenhar.
 const MONSTROS = (await req('conteudo?select=dados&chave=eq.mesa-monstros')).dados?.[0]?.dados?.monstros ?? [];
@@ -2296,8 +2337,20 @@ function tocaSom(qual, { forca = 1, n = 1 } = {}) {
 function casaNoPonto(px, py) {
   const T = TABULEIROS[E.area];
   if (!T || !medidaMesa) return -1;
+  const viz = vizinhas(T.larg, T.alt, E.pos[E.area]);
+  // 1. O que está DE PÉ numa casa vizinha (o monstro, o baú, outro jogador): a miniatura
+  //    sobe por cima da casa de trás, e tocar no corpo dela é tocar na casa dela. Só o
+  //    chão contava, e quem tocava no monstro da casa de cima não andava (15/12/2026).
+  for (const i of viz) {
+    for (const p of [...(pecas[i] ?? []), ...outrosEl.filter((o) => o.casa === i)]) {
+      if (p.classList.contains('oculta')) continue;
+      const r = p.getBoundingClientRect();
+      if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) return i;
+    }
+  }
+  // 2. O chão: a casa vizinha cujo quadrado tem o ponto, a do centro mais perto.
   let melhor = -1, dm = Infinity;
-  for (const i of vizinhas(T.larg, T.alt, E.pos[E.area])) {
+  for (const i of viz) {
     const r = casasEl[i]?.getBoundingClientRect();
     if (!r || px < r.left || px > r.right || py < r.top || py > r.bottom) continue;
     const d = Math.hypot(px - (r.left + r.right) / 2, py - (r.top + r.bottom) / 2);
@@ -4386,8 +4439,10 @@ function retomar() {
 // ---------- boot ----------
 // o primeiro toque na tela já acorda o som e carrega o rolar do dado (o navegador só deixa tocar depois de um toque)
 addEventListener('pointerdown', () => tocaSom('prepara'), { once: true });
+carregando(40, 'Trazendo o chão do bosque…');
 await Promise.all(AREAS.map((_, a) => carregaChao(a)));
 pintarDado($('d-mov'), 1);
+carregando(70, 'Falando com o Mestre…');
 const primeiro = await S.estado();
 if (!primeiro || primeiro.ok === false) {
   // sem o servidor não há mesa: diz o porquê, e deixa tentar de novo
@@ -4395,10 +4450,16 @@ if (!primeiro || primeiro.ok === false) {
   m.querySelector('p').textContent = S.motivo(primeiro);
   m.querySelector('[data-a=sair]').onclick = () => { location.href = 'index.html'; };
   m.querySelector('[data-a=de-novo]').onclick = () => location.reload();
+  fimDoCarregando();
 } else {
   aplicarEstado(primeiro);
-  if (E.heroi && TABULEIROS[E.area]) { desenhar(); pintarHeroi(); }
+  if (E.heroi && TABULEIROS[E.area]) {
+    carregando(85, 'Pintando o bosque…');
+    await respira();
+    desenhar(); pintarHeroi();
+  }
   abrirCapa();
+  fimDoCarregando();
 }
 setInterval(() => { recarregar(); pintarStatus(); ajustaAmbiente(); if (E.caido) desenharTopo(); }, 1000);
 // Os outros andam: a cada 30 s, quem está por aqui. Caído, o estado inteiro (alguém pode ter te ajudado).

@@ -117,6 +117,16 @@ Onde o texto abaixo diz outra coisa, vale esta lista.
   - **o reset de 15/12/2026**: as campanhas abertas acabaram com `motivo_fim =
     'reset'` (nada apagado, D8), e `mesa_comecar` ignora essas ao decidir se é
     "campanha nova em breve".
+- **Os monstros renascem (0074)**: uma hora depois da última vitória na casa
+  (`renasce_min`), contada por `mesa_lutas.fechada_em`; só o monstro comum (o
+  mímico e os baús, não). Cada vitória paga (`luta:<id>` no extrato), 5 DP.
+- **As ondas (0075)**: o evento "Emboscada em ondas", de 2 a 5 monstros da área na
+  MESMA luta, 20 DP cada. A fila mora em `mesa_lutas.inicio.ondas`; a vitória com
+  gente na fila não fecha a luta (`mesa_luta_gravar` → `mesa_proxima_onda`), e a
+  Edge abre a próxima com o `[]` de sempre: nem as regras nem a Edge mudaram. Fugir
+  custa 4 de vigor e 3 casas para trás (`mesa_recuar`, pelo caminho já visto). Na
+  tela, a abertura mostra a ARTE dos monstros (nunca a carta inteira, pedido do
+  dono), e a luta tem a faixa "Ondas · N de M" e o aviso "Lá vem mais um!".
 - **Os nomes são SLUG (0069)**: os NPCs do evento são `mesa_chefe_1` a
   `mesa_chefe_10` e `mesa_decks`, e o nível do deck do evento vai com sublinhado
   (`insetos_2`, que é o que o Deck Builder grava para "Insetos 2"). A primeira

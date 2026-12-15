@@ -932,6 +932,30 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .vit-item.apagado { grid-template-columns: 30px 1fr; opacity: .6; }
 .selo-dp { display: grid; place-items: center; width: 28px; height: 28px; background: #e8c46a; color: #0c0d0f; font: 700 14px/1 var(--titulo); font-style: normal; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 
+
+/* ---- as ONDAS: a abertura (a arte, nunca a carta), a faixa na luta e o aviso entre uma e outra ---- */
+.arte-onda, .arte-cai { width: 46px; padding: 2.5px; background: var(--red); clip-path: var(--corte-p); }
+.arte-cai { width: 62px; }
+.arte-onda img, .arte-cai img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; clip-path: var(--corte-p); background: #16181b; }
+.arte-onda b { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; background: #0c0d0f; color: var(--ink); font: 700 15px/1 var(--titulo); }
+.ondas-luta { position: absolute; left: 3%; top: 10px; z-index: 2; display: grid; gap: 5px; padding: 6px 9px 8px; background: #14161aeb; border-top: 3px solid var(--red);
+  clip-path: var(--corte-p); animation: entra-onda-faixa .5s .2s cubic-bezier(.2, .8, .3, 1.1) backwards; }
+@keyframes entra-onda-faixa { from { translate: -30px 0; opacity: 0; } }
+.ondas-luta small { font: 600 11px/1 "Barlow", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.ondas-luta b { font: 700 24px/1 var(--titulo); color: var(--ink); }
+.fila-ondas { display: flex; flex-wrap: wrap; gap: 4px; max-width: 160px; }
+.fila-ondas i { position: relative; width: 26px; height: 26px; background: var(--fundo) center / cover; clip-path: var(--corte-p); filter: grayscale(1) brightness(.22); }
+.fila-ondas i.atual { filter: none; box-shadow: inset 0 0 0 2px var(--red); }
+.fila-ondas i.vencida { filter: grayscale(1) brightness(.5); }
+.fila-ondas i.vencida::after { content: ""; position: absolute; inset: 0; background: linear-gradient(45deg, #0000 45%, #e8472f 45% 55%, #0000 55%), linear-gradient(-45deg, #0000 45%, #e8472f 45% 55%, #0000 55%); }
+.aviso-onda { position: absolute; left: 0; right: 0; top: 30%; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--red); color: #fff;
+  clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); pointer-events: none; }
+.aviso-onda small { display: block; font: 600 14px/1 "Barlow", sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+.aviso-onda b { display: block; font: 700 44px/.95 var(--titulo); text-transform: uppercase; }
+.aviso-onda .arte { flex: none; width: 58px; padding: 2.5px; background: #fff; clip-path: var(--corte-p); rotate: 6deg; }
+.aviso-onda .arte img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; clip-path: var(--corte-p); }
+.lutador.inimigo.entra-onda { animation: entra-onda .6s cubic-bezier(.2, .8, .3, 1.1) backwards; }
+@keyframes entra-onda { from { translate: 70% 0; opacity: 0; } }
 </style>
 </head>
 <body>
@@ -2824,6 +2848,7 @@ async function chegar(r, estado) {
   if (r.evento) {
     await contarEvento(r.evento, estado);
     if (r.evento.efeito === 'emboscada' && r.evento.luta) await lutar(r.evento.monstro, i, false);
+    else if (r.evento.efeito === 'ondas' && r.evento.luta) await lutar(r.evento.monstro, i, false, { ids: r.evento.ids ?? [r.evento.monstro], total: r.evento.total ?? 1, vencidas: 0 });
     return;
   }
   if (t === 'monstro' || t === 'mimico') {
@@ -2927,7 +2952,9 @@ function abrirRegrasDaLuta() {
   });
 }
 
-async function lutar(id, i, mimico = false) {
+// `ondas`: { ids (todos), total, vencidas } (o evento "Emboscada em ondas", 0075). Um de cada vez
+// na MESMA luta: o servidor manda `onda` na vitória com gente na fila, e a tela chama o próximo.
+async function lutar(id, i, mimico = false, ondas = null) {
   // A luta é da Edge Function mesa-luta (D1): `[]` abre a luta (ou retoma a que ficou
   // aberta) e devolve o estado e os primeiros turnos. A tela só anima o que volta.
   const r0 = await S.luta(SEQ, []);
@@ -2935,7 +2962,7 @@ async function lutar(id, i, mimico = false) {
   if (!r0.ok || !r0.estado?.eu) { recusou(r0); return; }
   return new Promise((fim) => {
     let estado = r0.estado;
-    const { nome: nm } = estado.ele;
+    let { nome: nm } = estado.ele;
     const eu = { ...estado.eu }, ele = { ...estado.ele }, LADO = { eu, ele };
     if (!mimico) mestre(`${nm} bloqueia o caminho. Role os dados.`);
 
@@ -2955,7 +2982,7 @@ async function lutar(id, i, mimico = false) {
         <div class="lutador eu" style="--cor:${MAGIAS[eu.attr][1]};--magia:${MAGIAS[eu.attr][1]}">${placaHtml(eu)}${corpoHtml(eu)}</div>
       </div>
       <div class="comandos" style="--magia:${MAGIAS[eu.attr][1]}"><p class="relato" aria-live="polite"></p><div class="jogadas"></div>
-        <div class="menores"><button data-m="pocao"></button><button data-m="encerrar">Encerrar a vez</button><button data-m="fugir">${LUTA_DE_TESTE ? 'Trocar' : 'Fugir'}</button><button data-m="regras">Regras</button></div></div>
+        <div class="menores"><button data-m="pocao"></button><button data-m="encerrar">Encerrar a vez</button><button data-m="fugir">${LUTA_DE_TESTE ? 'Trocar' : ondas ? 'Fugir · −4 vigor' : 'Fugir'}</button><button data-m="regras">Regras</button></div></div>
       <div class="flash"></div>`;
     $('camada').append(tela);
     const q = (s) => tela.querySelector(s), campo = q('.campo'), caixa = new Map([[eu, q('.lutador.eu')], [ele, q('.lutador.inimigo')]]);
@@ -2966,7 +2993,10 @@ async function lutar(id, i, mimico = false) {
     }
     const fig = (l) => caixa.get(l).querySelector('.fig'), relato = (t) => { q('.relato').textContent = t; };
     const quem = (l) => (l.heroi ? 'Você' : l.nome);
-    let vem = null, pode = L.podeDe(estado), quebra = null;
+    let vem = null, pode = L.podeDe(estado), quebra = null, dpDasOndas = 0;
+    // a faixa das ondas: quantos são, qual é o de agora (os próximos no escuro, os vencidos riscados)
+    if (ondas) q('.campo').insertAdjacentHTML('afterbegin', `<div class="ondas-luta"><small>Ondas</small><b><span class="onda-n">${ondas.vencidas + 1}</span> de ${ondas.total}</b>
+      <div class="fila-ondas">${ondas.ids.map((x, k) => `<i class="${k < ondas.vencidas ? 'vencida' : k === ondas.vencidas ? 'atual' : ''}" style="--fundo:url('${ARTE(x)}')"></i>`).join('')}</div></div>`);
 
     const sair = async () => {
       tela.classList.add('sai');
@@ -3164,6 +3194,7 @@ async function lutar(id, i, mimico = false) {
     // devolve os turnos. Sem rede, repetir o mesmo comando é seguro: o seq não deixa a
     // jogada valer duas vezes.
     const segue = (r) => {
+      if (r.onda) { proximaOnda(r.onda); return; }
       if (r.desfecho === 'vitoria') vitoria(r);
       else if (r.desfecho === 'derrota') derrota(r);
       else if (r.desfecho === 'fuga') fugiu(r);
@@ -3195,6 +3226,43 @@ async function lutar(id, i, mimico = false) {
       q('.jogadas').innerHTML = `<button class="inteiro"><b>${rotulo}</b></button>`;
       q('.inteiro').onclick = async (e) => { e.currentTarget.disabled = true; await sair(); await depois?.(); fim(); };
     };
+    // A próxima onda: o que caiu quebra, o aviso atravessa a tela, e o servidor abre a luta
+    // com o próximo (o `[]` de sempre). A vida continua a que sobrou; energia e escudo recomeçam.
+    const proximaOnda = async (o) => {
+      comandos(false);
+      q('.intencao').classList.add('vazia');
+      await (quebra ?? destruirMolde(caixa.get(ele), eu.raca, eu.attr));
+      dpDasOndas += o.dp ?? 0;
+      const pips = q('.fila-ondas')?.children;
+      pips?.[o.vencida - 1]?.classList.replace('atual', 'vencida');
+      relato(`${nm} caiu.${o.dp ? ` Mais ${o.dp} DP.` : ''} Mas não acabou...`);
+      log(`Onda ${o.vencida} de ${o.total}: venceu ${nm}${o.dp ? ` (${o.dp} DP)` : ''}.`);
+      const aviso = document.createElement('div');
+      aviso.className = 'aviso-onda';
+      aviso.innerHTML = `<span class="arte"><img src="${ARTE(o.proximo)}" alt=""></span><span><small>Lá vem mais um!</small><b>Onda ${o.vencida + 1} de ${o.total}</b></span>`;
+      tela.append(aviso);
+      const [r] = await Promise.all([S.luta(SEQ, []), aviso.animate([{ clipPath: 'polygon(0 12%, 0 0, 0 88%, 0 100%)' }, { clipPath: 'polygon(0 12%, 100% 0, 100% 88%, 0 100%)', offset: 0.2 },
+        { clipPath: 'polygon(0 12%, 100% 0, 100% 88%, 0 100%)', opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1700, easing: 'ease-out', fill: 'forwards' }).finished]);
+      aviso.remove();
+      if (Number.isInteger(r.seq)) SEQ = r.seq;
+      if (!r.ok || !r.estado?.ele) { relato(S.motivo(r)); return; }
+      estado = r.estado; pode = r.pode ?? L.podeDe(estado);
+      for (const k of Object.keys(ele)) delete ele[k];
+      Object.assign(ele, estado.ele); Object.assign(eu, estado.eu);
+      nm = ele.nome;
+      const el = caixa.get(ele);
+      el.className = 'lutador inimigo entra-onda'; el.style.setProperty('--magia', MAGIAS[ele.attr][1]);
+      el.innerHTML = `<div class="intencao vazia"></div>${corpoHtml(ele)}${placaHtml(ele)}`;
+      pips?.[o.vencida]?.classList.add('atual');
+      if (q('.onda-n')) q('.onda-n').textContent = o.vencida + 1;
+      vem = estado.vem ?? null; quebra = null;
+      pinta();
+      relato(`${nm} entra na luta!`);
+      await espera(700);
+      await reproduz(r.turnos ?? []);
+      pinta();
+      segue(r);
+    };
     const vitoria = async (r) => {
       comandos(false);
       q('.intencao').classList.add('vazia');
@@ -3205,7 +3273,7 @@ async function lutar(id, i, mimico = false) {
       log(`Venceu ${nm}${ganhos ? `: ${ganhos}` : ''}.`);
       mestre(sorteia(['Bela rolagem.', 'A mesa sorri para você.', 'Mais um para o diário.']));
       // o prêmio: a placa (a opção A, aprovada pelo dono em 15/12/2026); o botão dela volta à mesa
-      await premioDaVitoria({ id: ele.id, nome: nm, nv: ele.nv, fichas: p.fichas ?? 0, dp: p.dp ?? 0, mimico });
+      await premioDaVitoria({ id: ele.id, nome: nm, nv: ele.nv, fichas: p.fichas ?? 0, dp: (p.dp ?? 0) + dpDasOndas, mimico });
       await sair();
       if (r.mesa) aplicarEstado(r.mesa);
       desenhar();
@@ -3221,8 +3289,8 @@ async function lutar(id, i, mimico = false) {
     };
     // fugir é uma jogada como as outras (custa stamina, e o servidor te devolve uma casa)
     const fugiu = async (r) => {
-      log(`Fugiu de ${nm}.`);
-      mestre('Fugir também é uma jogada. Ele continua ali.');
+      log(ondas ? 'Fugiu das ondas.' : `Fugiu de ${nm}.`);
+      mestre(ondas ? 'Fugir das ondas custa caro: 4 de vigor, e você volta 3 casas.' : 'Fugir também é uma jogada. Ele continua ali.');
       await sair();
       if (r.mesa) aplicarEstado(r.mesa);
       desenhar();
@@ -4212,11 +4280,23 @@ const EFEITO_DE_EVENTO = {
     olhando = null; camera();
     await espera(500);
   },
-  // a emboscada: a borda fica vermelha e a carta do monstro cai na sua casa
+  // as ondas: a arte de cada um (como as miniaturas), numerada, numa fileira acima da peça
+  async ondas(fx, ids) {
+    const [x, y0] = centroDe($('voce')), y = Math.max(90, Math.min(y0 - 120, innerHeight * 0.42)), passo = Math.min(64, (innerWidth - 40) / Math.max(1, ids.length));
+    for (let k = 0; k < ids.length; k++) {
+      noAr(fx, 'borda-dor', 0, 0).animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.15 }, { opacity: 0 }], { duration: 600, fill: 'forwards' });
+      const a = noAr(fx, 'arte-onda', x + (k - (ids.length - 1) / 2) * passo, y, `<img src="${ARTE(ids[k])}" alt=""><b>${k + 1}</b>`);
+      a.animate([{ translate: '-50% -150%', scale: '.6', opacity: 0 }, { opacity: 1, offset: 0.35 }, { translate: '-50% -46%', scale: '1.06', offset: 0.75 }, { translate: '-50% -50%', scale: '1' }],
+        { duration: 480, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' });
+      await espera(380);
+    }
+    await espera(900);
+  },
+  // a emboscada: a borda fica vermelha e a arte do monstro cai na sua casa
   async emboscada(fx, id) {
     noAr(fx, 'borda-dor', 0, 0).animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
     const [x, y] = centroDe($('voce'));
-    const c = noAr(fx, 'carta-cai', x, y, id ? `<img src="${ART(id)}" alt="">` : '');
+    const c = noAr(fx, 'arte-cai', x, y, id ? `<img src="${ARTE(id)}" alt="">` : '');
     await c.animate([{ translate: '-50% -260%', rotate: '-14deg', opacity: 0 }, { opacity: 1, offset: 0.3 }, { translate: '-50% -60%', rotate: '4deg', offset: 0.8 }, { translate: '-50% -70%', rotate: '0deg' }], { duration: 650, easing: 'cubic-bezier(.5, 0, .7, 1)', fill: 'forwards' }).finished;
     await espera(900);
   },
@@ -4232,7 +4312,7 @@ function apresentacao(e) {
   const [antes, depois] = String(e.texto ?? '').split(':');
   const ehSorte = !e.titulo;
   const ic = { revela: jeito === 'vagalumes' ? 'luz' : 'mapa', recua: 'inicio', vida: n < 0 ? 'terra' : 'agua', fichas: n < 0 ? 'trevas' : 'fichas',
-    stamina: n < 0 && jeito === 'lama' ? 'terra' : 'vento', bencao: 'dado', item: 'pocao', dado: 'dado', pegadas: 'pessoa', emboscada: 'atacante' }[ef] ?? 'sorte';
+    stamina: n < 0 && jeito === 'lama' ? 'terra' : 'vento', bencao: 'dado', item: 'pocao', dado: 'dado', pegadas: 'pessoa', emboscada: 'atacante', ondas: 'atacante' }[ef] ?? 'sorte';
   const roda = (fx, aplica) => {
     if (ef === 'revela') return EFEITO_DE_EVENTO.revela(fx, aplica, jeito === 'vagalumes' ? 'vagalumes' : 'papel');
     if (ef === 'recua') return EFEITO_DE_EVENTO.recua(fx, aplica);
@@ -4244,6 +4324,7 @@ function apresentacao(e) {
     if (ef === 'dado') return EFEITO_DE_EVENTO.dado(fx, Number(e.d6) || 1);
     if (ef === 'pegadas') return EFEITO_DE_EVENTO.pegadas(fx, e.casa);
     if (ef === 'emboscada') return EFEITO_DE_EVENTO.emboscada(fx, e.monstro);
+    if (ef === 'ondas') return EFEITO_DE_EVENTO.ondas(fx, e.ids ?? []);
     aplica();
     return Promise.resolve();
   };
@@ -4252,7 +4333,7 @@ function apresentacao(e) {
     selo: e.selo ?? (bom ? 'sorte' : 'azar'), ic, roda,
     titulo: e.titulo ?? maiuscula(antes.trim()),
     mostra: ef === 'dado' ? `Saiu ${d6}: ${d6 <= 2 ? 'azar' : d6 >= 5 ? 'sorte' : 'nada desta vez'}`
-      : ef === 'pegadas' && e.casa == null ? 'As pegadas somem no mato' : e.mostra ?? maiuscula((depois ?? '').trim().replace(/\.$/, '')),
+      : ef === 'pegadas' && e.casa == null ? 'As pegadas somem no mato' : ef === 'ondas' && e.total ? `${e.total} inimigos, um atrás do outro` : e.mostra ?? maiuscula((depois ?? '').trim().replace(/\.$/, '')),
     fala: e.fala ?? (ehSorte ? `Sorte ou azar... ${e.texto}` : ''),
     texto: ehSorte ? '' : e.texto ?? '',
   };
@@ -4826,7 +4907,10 @@ function abrirCapa() {
 // O que ficou aberto da última visita: uma luta no meio, o chefe esperando, ou você caído.
 function retomar() {
   const ocupa = (fn) => { ocupado = true; (async () => { try { await fn(); } finally { ocupado = false; desenhar(); } })(); return true; };
-  if (ESTADO?.luta) return ocupa(() => lutar(ESTADO.luta.monstro?.id, E.pos[E.area], !!ESTADO.luta.mimico));
+  if (ESTADO?.luta) {
+    const o = ESTADO.luta.ondas, ondas = o ? { ids: o.ids ?? [], total: o.total ?? 1, vencidas: (o.total ?? 1) - (o.fila?.length ?? 0) - 1 } : null;
+    return ocupa(() => lutar(ESTADO.luta.monstro?.id, E.pos[E.area], !!ESTADO.luta.mimico, ondas));
+  }
   if (ESTADO?.chefe) return ocupa(() => chefe());
   if (E.caido) { mestre(fraseDoCaido()); return true; }
   return false;

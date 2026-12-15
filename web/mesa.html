@@ -856,6 +856,82 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .carregando .barra { display: block; height: 6px; background: #22262a; }
 .carregando .barra i { display: block; width: 0; height: 100%; background: var(--red); transition: width .35s ease; }
 .carregando p { margin: 12px 0 0; color: var(--dim); font: 500 14px/1.3 "Barlow", sans-serif; }
+/* ---- os eventos (sorte e ao andar) e o prêmio da vitória (0071) ---- */
+
+/* o efeito na tela: uma camada por cima da mesa, que não pega toque */
+.fx-evento { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+.fx-evento > * { position: absolute; }
+.num-evento { font: 700 34px/1 var(--titulo); color: var(--ink); -webkit-text-stroke: 5px #0c0d0f; paint-order: stroke fill; white-space: nowrap; }
+.num-evento.bom { color: #8fdcb0; } .num-evento.mau { color: #ff8671; }
+.borda-dor { inset: 0; box-shadow: inset 0 0 0 12px #e8472f, inset 0 0 0 20px #e8472f59; opacity: 0; }
+.rama { bottom: 0; width: min(44vw, 230px); height: min(62vh, 370px); overflow: visible; }
+.rama.esq { left: 0; } .rama.dir { right: 0; scale: -1 1; }
+.rama .caule { fill: none; stroke: #2e2116; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.rama .caule-luz { fill: none; stroke: #5c4127; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; translate: -1.5px -1px; }
+.rama .espinho { fill: #24190f; transform-box: fill-box; transform-origin: 50% 100%; animation: espinho-brota 1.7s calc(var(--k) * 28ms) cubic-bezier(.3, 1.5, .5, 1) both; }
+.rama .folha-rama { fill: #3f5a2c; animation: espinho-brota 1.7s calc(var(--k) * 28ms) ease-out both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes espinho-brota { 0%, 12% { scale: 0; } 30%, 72% { scale: 1; } 90%, 100% { scale: 0; } }
+.anel-agua { width: 96px; height: 34px; margin: -17px 0 0 -48px; border: 2.5px solid #9cc4e3; border-radius: 50%; opacity: 0; }
+.gota { width: 6px; height: 8px; margin: -4px 0 0 -3px; background: #b9d8ee; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
+.moeda { width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #e8c46a; box-shadow: inset 0 0 0 2.5px #9c7a2f, inset 0 0 0 5px #e8c46a, inset 0 0 0 6.5px #c9a24c; }
+.corvo { width: 74px; height: 46px; margin: -23px 0 0 -37px; }
+.corvo svg { width: 100%; height: 100%; overflow: visible; }
+.corvo .corpo-c, .corvo .asa-c path { fill: #15171a; stroke: #2e3237; stroke-width: 1; }
+.corvo .bico { fill: #3a3f45; }
+.corvo .asa-c { transform-box: fill-box; transform-origin: 50% 100%; animation: bate-asa .22s ease-in-out infinite alternate; }
+.corvo .a2 { animation-delay: -.11s; }
+@keyframes bate-asa { to { scale: 1 -.55; } }
+.risco-vento { left: 0; height: 2px; background: #ece7dbcc; border-radius: 1px; }
+.folha-voa { left: 0; width: 13px; height: 7px; margin: -3px 0 0 -6px; background: var(--cor); border-radius: 0 100% 0 100%; }
+.respingo { width: 22px; height: 15px; background: #4a3522; border-radius: var(--r); box-shadow: inset 3px -3px 0 #2f2114; }
+.papel { width: 15px; height: 11px; margin: -5px 0 0 -7px; background: #d9cba6; border-bottom: 2px solid #a8976d; clip-path: polygon(0 12%, 38% 0, 100% 18%, 88% 100%, 20% 86%); }
+.vagalume-ev { width: 5px; height: 5px; margin: -2px; border-radius: 50%; background: #f2e27a; box-shadow: 0 0 0 2px #f2e27a40; }
+.graveto { width: 40px; height: 7px; background: #5c4127; box-shadow: inset 0 -2px 0 #3b2a1c; clip-path: polygon(0 0, 100% 20%, 92% 100%, 0 85%); }
+.lasca { width: 6px; height: 3px; margin: -1px -3px; background: #8a6a43; }
+.pocao-voa { width: 30px; height: 30px; color: #c84a72; }
+.pocao-voa .icone { width: 100%; height: 100%; }
+.carta-cai { width: 74px; }
+.carta-cai img { display: block; width: 100%; box-shadow: 0 10px 18px #000a; }
+.fx-evento .dado-evento { position: absolute; left: 50%; top: 40%; translate: -50% -50%; }
+.medidor.ganha { animation: medidor-ganha .4s ease-out; }
+.medidor.perde { animation: medidor-perde .4s ease-out; }
+#pocao.ganha { animation: medidor-ganha .4s ease-out; }
+@keyframes medidor-ganha { 40% { scale: 1.1; background-color: #8fdcb033; } }
+@keyframes medidor-perde { 40% { scale: .93; background-color: #ff867133; } }
+/* o balão do Mestre sem o modo cinema: em cima do painel de baixo, com o HUD à vista */
+.fala.mestre.solta { position: fixed; z-index: 30; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+
+/* o popup do evento */
+.janela-evento { border-top-color: var(--tom, var(--ink)); }
+.evento-pop { text-align: center; }
+.evento-pop .selo-ev { display: inline-block; padding: 3px 9px 2px; background: var(--tom); color: #0c0d0f; font: 700 14px/1 "Barlow", sans-serif; letter-spacing: .12em; text-transform: uppercase; clip-path: var(--corte-p); }
+.evento-pop .ic-ev { width: 58px; height: 58px; margin: 14px auto 8px; padding: 12px; color: var(--tom); background: #ffffff0f; clip-path: var(--corte-p); animation: ic-ev-entra .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.evento-pop .ic-ev .icone { width: 100%; height: 100%; }
+@keyframes ic-ev-entra { from { scale: .3; rotate: -20deg; opacity: 0; } }
+.evento-pop h2 { margin: 0; }
+.evento-pop .efeito-ev { margin: 6px 0 0; color: var(--tom); font: 700 30px/1 var(--titulo); }
+.evento-pop p { margin: 8px 0 0; color: #c9ccce; }
+
+/* o prêmio A: a placa */
+.janela-vitoria { border-top-color: #e8c46a; }
+.vit-a .vit-cab { text-align: center; }
+.selo-vit { display: inline-block; padding: 3px 10px 2px; background: #e8c46a; color: #0c0d0f; font: 700 14px/1 "Barlow", sans-serif; letter-spacing: .16em; text-transform: uppercase; clip-path: var(--corte-p); }
+.vit-a h2 { margin: 8px 0 0; }
+.vit-a .vit-cab small { color: var(--dim); font-size: 14px; }
+.vit-corpo { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; }
+.vit-arte { flex: none; width: 96px; padding: 3px; background: #5a6067; clip-path: var(--corte-p); rotate: -6deg; animation: vit-arte-cai .5s .1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.vit-arte img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; filter: grayscale(1) brightness(.6); clip-path: var(--corte-p); }
+@keyframes vit-arte-cai { from { translate: 0 -30px; rotate: 10deg; opacity: 0; } }
+.vit-itens { flex: 1; display: grid; gap: 8px; }
+.vit-item { display: grid; grid-template-columns: 30px auto 1fr; gap: 8px; align-items: center; padding: 7px 10px; background: #ffffff0d; clip-path: var(--corte-p);
+  animation: vit-item-entra .35s calc(.3s + var(--k) * .34s) ease-out both; }
+@keyframes vit-item-entra { from { translate: 22px 0; opacity: 0; } }
+.vit-item .icone { width: 26px; height: 26px; color: #e8c46a; }
+.vit-item b { font: 700 34px/1 var(--titulo); color: #e8c46a; min-width: 54px; }
+.vit-item span { font: 700 18px/1 var(--titulo); } .vit-item small { display: block; margin-top: 2px; font: 500 12px/1.2 "Barlow", sans-serif; color: var(--dim); }
+.vit-item.apagado { grid-template-columns: 30px 1fr; opacity: .6; }
+.selo-dp { display: grid; place-items: center; width: 28px; height: 28px; background: #e8c46a; color: #0c0d0f; font: 700 14px/1 var(--titulo); font-style: normal; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+
 </style>
 </head>
 <body>
@@ -2683,14 +2759,15 @@ async function tocarCasa(i) {
     desenharTabuleiro();
     const r = await S.andar(SEQ, i);
     if (!r.ok) { recusou(r); return; }
-    // a sorte que recua ou abre a névoa se conta ANTES de o estado novo aparecer
-    const depois = r.casa?.tipo === 'sorte' && ['recua', 'revela'].includes(r.casa.sorte?.efeito);
-    if (!depois) aplicarEstado(r.estado);
+    // A sorte da casa e o evento ao andar trazem o estado novo no MEIO do efeito
+    // (contarEvento): o HUD não muda antes da hora, e a névoa abre quando o Mestre conta.
+    const conta = !!(r.casa?.sorte || r.casa?.evento);
+    if (!conta) aplicarEstado(r.estado);
+    else if (Number.isInteger(r.estado?.seq)) SEQ = r.estado.seq;
     desenhar();
     await espera(320);
-    await avisoDoChefe();
-    await chegar(r.casa);
-    if (depois) aplicarEstado(r.estado);
+    if (!conta) await avisoDoChefe();
+    await chegar(r.casa, r.estado);
   } finally { ocupado = false; desenhar(); }
 }
 
@@ -2732,7 +2809,7 @@ async function pegarChave() {
 }
 
 // O que a casa deu, como o servidor resolveu (mesa_resolver_casa): a tela só conta.
-async function chegar(r) {
+async function chegar(r, estado) {
   const a = E.area, i = E.pos[a], c = CASAS[a][i];
   pintarStatus();
   if (!r) return;
@@ -2741,6 +2818,12 @@ async function chegar(r) {
   if (r.limpa) {
     if (t === 'bau') mestre('Esse baú já está vazio.');
     else if (t === 'mimico') mestre('O baú que mordia ficou para trás.');
+    return;
+  }
+  // o evento ao andar (0071): só na primeira vez que se pisa numa casa vazia
+  if (r.evento) {
+    await contarEvento(r.evento, estado);
+    if (r.evento.efeito === 'emboscada' && r.evento.luta) await lutar(r.evento.monstro, i, false);
     return;
   }
   if (t === 'monstro' || t === 'mimico') {
@@ -2758,7 +2841,7 @@ async function chegar(r) {
   }
   else if (t === 'bau') await bau(r.bau);
   else if (t === 'bauDeck') await bauDeck(r);
-  else if (t === 'sorte') await sorte(r.sorte);
+  else if (t === 'sorte') await contarEvento(r.sorte, estado);
   else if (t === 'mapa') await pegarMapa(r.saida);
   else if (t === 'chave') await pegarChave();
   else if (t === 'chefe') { if (!E.chefes.includes(a)) await chefe(); }
@@ -3117,11 +3200,16 @@ async function lutar(id, i, mimico = false) {
       q('.intencao').classList.add('vazia');
       // o molde dele quebra do jeito do seu Tipo, com a matéria do seu Atributo
       await (quebra ?? destruirMolde(caixa.get(ele), eu.raca, eu.attr));
-      const p = r.premio ?? {}, ganhos = [p.fichas ? `${p.fichas} fichas` : '', p.dp ? `${p.dp} DP na carteira` : ''].filter(Boolean).join(' e ');
-      relato(`${nm} caiu.${ganhos ? ` Mais ${ganhos}.` : ''}`);
+      const p = r.premio ?? {}, ganhos = [p.fichas ? `${p.fichas} fichas` : '', p.dp ? `${p.dp} DP` : ''].filter(Boolean).join(' e ');
+      relato(`${nm} caiu.`);
       log(`Venceu ${nm}${ganhos ? `: ${ganhos}` : ''}.`);
       mestre(sorteia(['Bela rolagem.', 'A mesa sorri para você.', 'Mais um para o diário.']));
-      fechaLuta('Voltar à aventura', () => { if (r.mesa) aplicarEstado(r.mesa); });
+      // o prêmio: a placa (a opção A, aprovada pelo dono em 15/12/2026); o botão dela volta à mesa
+      await premioDaVitoria({ id: ele.id, nome: nm, nv: ele.nv, fichas: p.fichas ?? 0, dp: p.dp ?? 0, mimico });
+      await sair();
+      if (r.mesa) aplicarEstado(r.mesa);
+      desenhar();
+      fim();
     };
     const derrota = (r) => {
       comandos(false);
@@ -3949,6 +4037,311 @@ async function largar() {
   } finally { ocupado = false; desenhar(); }
 }
 
+// ---------- os eventos: a sorte das casas e os eventos ao andar ----------
+// O que acontece já veio RESOLVIDO do servidor (mesa_efeito, 0071): a tela só conta, com o
+// balão do Mestre, um efeito na tela e o popup. `aplica` traz o estado novo no instante
+// certo do efeito (quando as fichas chegam ao contador, quando a névoa abre, quando a peça
+// recua), para o HUD não mudar antes da hora. Sem som por enquanto (o dono, 15/12/2026):
+// só o dado, que já tem o dele. A bancada destes efeitos é o #premios do protótipo.
+const centroDe = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+function camadaDeEvento() { const c = document.createElement('div'); c.className = 'fx-evento'; document.body.append(c); return c; }
+function noAr(fx, cls, x, y, html = '') {
+  const el = document.createElement('i');
+  el.className = cls; el.style.left = `${x}px`; el.style.top = `${y}px`; el.innerHTML = html;
+  fx.append(el);
+  return el;
+}
+// O número que sobe de onde a coisa aconteceu: "−3", "+4".
+function numeroNoAr(fx, el, txt, cls) {
+  const [x, y] = centroDe(el), n = noAr(fx, `num-evento ${cls}`, x, y);
+  n.textContent = txt;
+  return n.animate([{ opacity: 0, translate: '-50% -20%' }, { opacity: 1, translate: '-50% -80%', offset: 0.2 },
+    { opacity: 1, translate: '-50% -130%', offset: 0.75 }, { opacity: 0, translate: '-50% -160%' }], { duration: 1500, easing: 'ease-out', fill: 'forwards' }).finished;
+}
+// A rama com espinhos que sobe de um canto de baixo: o caule cresce, os espinhos brotam.
+function ramaDeEspinho(fx, lado) {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 200 320'); s.setAttribute('class', `rama ${lado < 0 ? 'esq' : 'dir'}`);
+  const pts = Array.from({ length: 18 }, (_, k) => { const t = k / 17; return [10 + t * 118 + Math.sin(t * 6.5 + (lado > 0 ? 1 : 0)) * 16, 330 - t * 262]; });
+  const d = `M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L')}`;
+  let espinhos = '';
+  for (let k = 2; k < pts.length - 1; k++) {
+    const [x0, y0] = pts[k - 1], [x1, y1] = pts[k + 1], [x, y] = pts[k], tx = x1 - x0, ty = y1 - y0, l = Math.hypot(tx, ty), nx = -ty / l, ny = tx / l, sd = k % 2 ? 1 : -1, tam = 13 - k * 0.35;
+    const bx = x + nx * sd * 4, by = y + ny * sd * 4;
+    espinhos += `<polygon class="espinho" style="--k:${k}" points="${(bx - tx / l * 4).toFixed(1)},${(by - ty / l * 4).toFixed(1)} ${(bx + tx / l * 4).toFixed(1)},${(by + ty / l * 4).toFixed(1)} ${(x + nx * sd * tam + tx / l * 3).toFixed(1)},${(y + ny * sd * tam + ty / l * 3).toFixed(1)}"/>`;
+    if (k % 5 === 3) espinhos += `<ellipse class="folha-rama" style="--k:${k}" cx="${(x - nx * sd * 9).toFixed(1)}" cy="${(y - ny * sd * 9).toFixed(1)}" rx="8" ry="3.6" transform="rotate(${(Math.atan2(ny, nx) * 180 / Math.PI + 40).toFixed(0)} ${(x - nx * sd * 9).toFixed(1)} ${(y - ny * sd * 9).toFixed(1)})"/>`;
+  }
+  s.innerHTML = `<path class="caule" d="${d}"/><path class="caule-luz" d="${d}"/>${espinhos}`;
+  fx.append(s);
+  for (const c of s.querySelectorAll('.caule, .caule-luz')) {
+    const L = c.getTotalLength();
+    c.style.strokeDasharray = L;
+    c.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0, offset: 0.35 }, { strokeDashoffset: 0, offset: 0.75 }, { strokeDashoffset: L }], { duration: 1700, easing: 'cubic-bezier(.3, .7, .3, 1)', fill: 'forwards' });
+  }
+}
+const CORVO_SVG = '<svg viewBox="0 0 80 50"><g class="asa-c a1"><path d="M36 24 C28 8 14 4 2 6 C12 12 18 18 22 26 Z"/></g><path class="corpo-c" d="M20 28 C30 20 48 20 58 24 L72 20 L64 28 C60 34 46 38 34 36 C28 35 22 33 20 28 Z"/><path class="bico" d="M72 20 L80 22 L70 25 Z"/><circle cx="64" cy="24" r="1.6" fill="#ece7db"/><g class="asa-c a2"><path d="M40 26 C44 10 56 4 70 4 C62 12 56 20 50 28 Z"/></g></svg>';
+
+const EFEITO_DE_EVENTO = {
+  // espinhos e galho: a dor vem das beiradas
+  async dor(fx, n, aplica, { ramas = true } = {}) {
+    noAr(fx, 'borda-dor', 0, 0).animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0.6, offset: 0.4 }, { opacity: 0 }], { duration: 1300, fill: 'forwards' });
+    if (ramas) { ramaDeEspinho(fx, -1); ramaDeEspinho(fx, 1); }
+    await espera(300);
+    aplica();
+    await numeroNoAr(fx, $('voce'), `−${n}`, 'mau');
+  },
+  // a fonte e a amora: anéis de água deitados no chão e gotas
+  async cura(fx, n, aplica) {
+    const [x, y] = centroDe($('voce-base'));
+    for (let k = 0; k < 3; k++) noAr(fx, 'anel-agua', x, y).animate([{ scale: '.25', opacity: 0.95 }, { scale: '1.7', opacity: 0 }], { duration: 1200, delay: k * 230, easing: 'ease-out', fill: 'both' });
+    for (let k = 0; k < 12; k++) {
+      const g = noAr(fx, 'gota', x, y - 10), dx = (Math.random() - 0.5) * 90, h = 50 + Math.random() * 60;
+      g.animate([{ translate: '0 0', opacity: 1 }, { translate: `${dx * 0.6}px ${-h}px`, opacity: 1, offset: 0.45 }, { translate: `${dx}px 14px`, opacity: 0 }], { duration: 900, delay: 120 + Math.random() * 300, easing: 'cubic-bezier(.3, .6, .6, 1)', fill: 'both' });
+    }
+    await espera(350);
+    aplica();
+    await numeroNoAr(fx, $('voce'), `+${n}`, 'bom');
+  },
+  // a bolsa e o tronco oco: as fichas voam da sua peça até o contador
+  async moedas(fx, n, aplica) {
+    const alvo = $('fichas').closest('.medidor'), [x0, y0] = centroDe($('voce')), [x1, y1] = centroDe(alvo);
+    await Promise.all(Array.from({ length: Math.min(n, 8) }, (_, k) => {
+      const m = noAr(fx, 'moeda', x0, y0), mx = (x0 + x1) / 2 + (Math.random() - 0.5) * 90, my = Math.min(y0, y1) - 50 - Math.random() * 60;
+      return m.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${mx - x0}px ${my - y0}px`, rotate: '320deg', offset: 0.5 }, { translate: `${x1 - x0}px ${y1 - y0}px`, rotate: '640deg' }],
+        { duration: 760, delay: k * 150, easing: 'ease-in-out', fill: 'both' }).finished.then(() => { m.remove(); reage(alvo, 'ganha'); });
+    }));
+    aplica();
+    await numeroNoAr(fx, alvo, `+${n}`, 'bom');
+  },
+  // o corvo: atravessa, mergulha no contador e leva uma ficha
+  async corvo(fx, n, aplica) {
+    const alvo = $('fichas').closest('.medidor'), [x1, y1] = centroDe(alvo), W = innerWidth;
+    const c = noAr(fx, 'corvo', W + 60, y1 + 140, CORVO_SVG);
+    setTimeout(() => { reage(alvo, 'perde'); aplica(); }, 800);
+    const voo = c.animate([{ left: `${W + 60}px`, top: `${y1 + 150}px` }, { left: `${x1}px`, top: `${y1 + 8}px`, offset: 0.5 }, { left: '-90px', top: `${y1 + 190}px` }], { duration: 1600, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    await espera(800);
+    await Promise.all([voo, numeroNoAr(fx, alvo, `−${n}`, 'mau')]);
+  },
+  // o vento contrário (ou o atalho, a favor): riscos atravessando a tela e folhas
+  async vento(fx, n, aplica, bom = false) {
+    const W = innerWidth, H = innerHeight, de = bom ? -1 : 1;
+    for (let k = 0; k < 16; k++) {
+      const w = 60 + Math.random() * 170, l = noAr(fx, 'risco-vento', 0, H * (0.14 + Math.random() * 0.7)), ini = de > 0 ? W + 20 : -w - 20, fim = de > 0 ? -w - 20 : W + 20;
+      l.style.width = `${w}px`;
+      l.animate([{ translate: `${ini}px 0`, opacity: 0 }, { opacity: 0.75, offset: 0.2 }, { opacity: 0.75, offset: 0.8 }, { translate: `${fim}px ${(Math.random() - 0.5) * 40}px`, opacity: 0 }],
+        { duration: 650 + Math.random() * 500, delay: Math.random() * 500, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'both' });
+    }
+    for (let k = 0; k < 8; k++) {
+      const f = noAr(fx, 'folha-voa', 0, H * (0.2 + Math.random() * 0.6)), ini = de > 0 ? W + 30 : -30, fim = de > 0 ? -40 : W + 40;
+      f.style.setProperty('--cor', ['#5d7a3a', '#8a6a2e', '#a3532c', '#4b6230'][k % 4]);
+      f.animate([{ translate: `${ini}px 0`, rotate: '0deg' }, { translate: `${(ini + fim) / 2}px ${-30 + Math.random() * 60}px`, rotate: `${de * 260}deg` }, { translate: `${fim}px ${Math.random() * 50}px`, rotate: `${de * 540}deg` }],
+        { duration: 1100 + Math.random() * 500, delay: 150 + Math.random() * 500, easing: 'ease-in-out', fill: 'both' });
+    }
+    const alvo = $('stamina').closest('.medidor');
+    await espera(550);
+    if (bom) reage(alvo, 'ganha'); else sacudir(alvo);
+    aplica();
+    await numeroNoAr(fx, alvo, `${bom ? '+' : '−'}${n}`, bom ? 'bom' : 'mau');
+  },
+  // a lama: respingos marrons em volta da peça, e o passo pesa
+  async lama(fx, n, aplica) {
+    const [x, y] = centroDe($('voce-base'));
+    for (let k = 0; k < 9; k++) {
+      const b = noAr(fx, 'respingo', x, y), a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 40;
+      b.style.setProperty('--r', `${30 + Math.random() * 40}% ${40 + Math.random() * 30}% ${35 + Math.random() * 40}% ${40 + Math.random() * 30}%`);
+      b.animate([{ translate: '-50% -50%', scale: '.2', opacity: 1 }, { translate: `calc(-50% + ${Math.cos(a) * d}px) calc(-50% + ${Math.sin(a) * d * 0.45}px)`, scale: `${0.6 + Math.random() * 0.7}`, opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 1400, easing: 'ease-out', fill: 'both' });
+    }
+    const alvo = $('stamina').closest('.medidor');
+    await espera(500);
+    sacudir(alvo); aplica();
+    await numeroNoAr(fx, alvo, `−${n}`, 'mau');
+  },
+  // o mapa rasgado (pedaços de papel) e os vagalumes (pontos de luz): depois a névoa abre
+  async revela(fx, aplica, tipo = 'papel') {
+    const [x, y] = centroDe($('voce'));
+    for (let k = 0; k < 16; k++) {
+      const p = noAr(fx, tipo === 'papel' ? 'papel' : 'vagalume-ev', x, y), a = Math.random() * Math.PI * 2, d = 70 + Math.random() * 150;
+      if (tipo === 'papel') {
+        p.animate([{ translate: '0 0', rotate: '0deg', opacity: 1 }, { translate: `${Math.cos(a) * d}px ${Math.sin(a) * d * 0.6 - 40}px`, rotate: `${(Math.random() - 0.5) * 540}deg`, opacity: 1, offset: 0.55 }, { translate: `${Math.cos(a) * d * 1.1}px ${Math.sin(a) * d * 0.6 + 30}px`, rotate: `${(Math.random() - 0.5) * 720}deg`, opacity: 0 }],
+          { duration: 1400, easing: 'cubic-bezier(.2, .7, .5, 1)', fill: 'both' });
+      } else {
+        p.animate([{ translate: '0 0', opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.3, offset: 0.45 }, { opacity: 1, offset: 0.65 }, { translate: `${Math.cos(a) * d}px ${Math.sin(a) * d * 0.7}px`, opacity: 0 }],
+          { duration: 1800 + Math.random() * 600, delay: Math.random() * 300, easing: 'ease-out', fill: 'both' });
+      }
+    }
+    await espera(550);
+    aplica();
+    await espera(1100);
+  },
+  // o galho que estala: dois pedaços de pau se partindo, e a peça volta uma casa
+  async recua(fx, aplica) {
+    const [x, y] = centroDe($('voce'));
+    for (const lado of [-1, 1]) {
+      noAr(fx, 'graveto', x, y).animate([{ translate: '-50% -50%', rotate: '0deg' }, { translate: `calc(-50% + ${lado * 34}px) calc(-50% + 18px)`, rotate: `${lado * 70}deg`, opacity: 1, offset: 0.6 }, { translate: `calc(-50% + ${lado * 40}px) calc(-50% + 30px)`, rotate: `${lado * 85}deg`, opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2, .8, .4, 1)', fill: 'both' });
+    }
+    for (let k = 0; k < 8; k++) {
+      noAr(fx, 'lasca', x, y).animate([{ translate: '0 0', opacity: 1 }, { translate: `${(Math.random() - 0.5) * 110}px ${-20 - Math.random() * 50}px`, rotate: `${Math.random() * 360}deg`, opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'both' });
+    }
+    await espera(450);
+    aplica();
+    await espera(600);
+  },
+  // o dado azul do jogo, no meio da tela (com o som dele)
+  async dado(fx, final) {
+    const d = document.createElement('div');
+    d.className = 'dado grande dado-evento'; fx.append(d);
+    pintarDado(d, 1);
+    await rolarDado(d, final);
+    await mostraONumero(d, final);
+    await espera(500);
+    await d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished;
+  },
+  // a poção (de vida ou de vigor) que aparece e voa para o botão de poção
+  async pocao(fx, aplica) {
+    const alvo = $('pocao'), [x0, y0] = centroDe($('voce')), [x1, y1] = centroDe(alvo);
+    const p = noAr(fx, 'pocao-voa', x0, y0, icone('pocao'));
+    await p.animate([{ translate: '-50% -50%', scale: '1.7' }, { translate: `calc(-50% + ${(x1 - x0) / 2}px) calc(-50% + ${Math.min(y0, y1) - y0 - 90}px)`, scale: '1.4', offset: 0.5 }, { translate: `calc(-50% + ${x1 - x0}px) calc(-50% + ${y1 - y0}px)`, scale: '.7' }], { duration: 950, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    p.remove(); reage(alvo, 'ganha'); aplica();
+    await numeroNoAr(fx, alvo, '+1', 'bom');
+  },
+  // as pegadas de outro jogador: a câmera vai até onde ele parou e volta
+  async pegadas(fx, casa) {
+    if (casa == null || !medidaMesa) return;
+    olhando = camera(medidaMesa.centro(casa));
+    await espera(1900);
+    olhando = null; camera();
+    await espera(500);
+  },
+  // a emboscada: a borda fica vermelha e a carta do monstro cai na sua casa
+  async emboscada(fx, id) {
+    noAr(fx, 'borda-dor', 0, 0).animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
+    const [x, y] = centroDe($('voce'));
+    const c = noAr(fx, 'carta-cai', x, y, id ? `<img src="${ART(id)}" alt="">` : '');
+    await c.animate([{ translate: '-50% -260%', rotate: '-14deg', opacity: 0 }, { opacity: 1, offset: 0.3 }, { translate: '-50% -60%', rotate: '4deg', offset: 0.8 }, { translate: '-50% -70%', rotate: '0deg' }], { duration: 650, easing: 'cubic-bezier(.5, 0, .7, 1)', fill: 'forwards' }).finished;
+    await espera(900);
+  },
+};
+
+// O que o servidor mandou vira a apresentação: o selo, o ícone, o título, o efeito, a fala e
+// o que roda na tela. A sorte das casas vem só com o texto ("Espinhos no caminho: menos 3 de
+// vida."): o título e o efeito saem dele.
+const maiuscula = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+function apresentacao(e) {
+  const ef = e.efeito, n = Number(e.n) || 0, jeito = e.jeito;
+  const bom = ef === 'revela' || ef === 'bencao' || ef === 'item' || (['vida', 'fichas', 'stamina'].includes(ef) && n > 0);
+  const [antes, depois] = String(e.texto ?? '').split(':');
+  const ehSorte = !e.titulo;
+  const ic = { revela: jeito === 'vagalumes' ? 'luz' : 'mapa', recua: 'inicio', vida: n < 0 ? 'terra' : 'agua', fichas: n < 0 ? 'trevas' : 'fichas',
+    stamina: n < 0 && jeito === 'lama' ? 'terra' : 'vento', bencao: 'dado', item: 'pocao', dado: 'dado', pegadas: 'pessoa', emboscada: 'atacante' }[ef] ?? 'sorte';
+  const roda = (fx, aplica) => {
+    if (ef === 'revela') return EFEITO_DE_EVENTO.revela(fx, aplica, jeito === 'vagalumes' ? 'vagalumes' : 'papel');
+    if (ef === 'recua') return EFEITO_DE_EVENTO.recua(fx, aplica);
+    if (ef === 'vida') return n < 0 ? EFEITO_DE_EVENTO.dor(fx, -n, aplica, { ramas: jeito !== 'galho' }) : EFEITO_DE_EVENTO.cura(fx, n, aplica);
+    if (ef === 'fichas') return n < 0 ? EFEITO_DE_EVENTO.corvo(fx, -n, aplica) : EFEITO_DE_EVENTO.moedas(fx, n, aplica);
+    if (ef === 'stamina') return n < 0 ? (jeito === 'lama' ? EFEITO_DE_EVENTO.lama(fx, -n, aplica) : EFEITO_DE_EVENTO.vento(fx, -n, aplica)) : EFEITO_DE_EVENTO.vento(fx, n, aplica, true);
+    if (ef === 'bencao') return EFEITO_DE_EVENTO.dado(fx, 6).then(aplica);
+    if (ef === 'item') return EFEITO_DE_EVENTO.pocao(fx, aplica);
+    if (ef === 'dado') return EFEITO_DE_EVENTO.dado(fx, Number(e.d6) || 1);
+    if (ef === 'pegadas') return EFEITO_DE_EVENTO.pegadas(fx, e.casa);
+    if (ef === 'emboscada') return EFEITO_DE_EVENTO.emboscada(fx, e.monstro);
+    aplica();
+    return Promise.resolve();
+  };
+  const d6 = Number(e.d6);
+  return {
+    selo: e.selo ?? (bom ? 'sorte' : 'azar'), ic, roda,
+    titulo: e.titulo ?? maiuscula(antes.trim()),
+    mostra: ef === 'dado' ? `Saiu ${d6}: ${d6 <= 2 ? 'azar' : d6 >= 5 ? 'sorte' : 'nada desta vez'}`
+      : ef === 'pegadas' && e.casa == null ? 'As pegadas somem no mato' : e.mostra ?? maiuscula((depois ?? '').trim().replace(/\.$/, '')),
+    fala: e.fala ?? (ehSorte ? `Sorte ou azar... ${e.texto}` : ''),
+    texto: ehSorte ? '' : e.texto ?? '',
+  };
+}
+
+// O balão do Mestre sem o modo cinema (o HUD fica à vista, para os efeitos chegarem nele).
+function falaSolta(texto) {
+  const el = document.createElement('div');
+  el.className = 'fala mestre solta';
+  el.innerHTML = '<small>O Mestre</small><p><span class="dito"></span><span class="resto"></span></p>';
+  document.body.append(el);
+  const dito = el.querySelector('.dito'), resto = el.querySelector('.resto');
+  resto.textContent = texto;
+  return {
+    el,
+    escrito: new Promise((fim) => {
+      let n = 0;
+      const t = setInterval(() => { n++; dito.textContent = texto.slice(0, n); resto.textContent = texto.slice(n); if (n >= texto.length) { clearInterval(t); setTimeout(fim, 500); } }, 24);
+    }),
+  };
+}
+function popupDoEvento(ev) {
+  return new Promise((ok) => {
+    const cor = ev.selo === 'sorte' ? '#8fdcb0' : ev.selo === 'azar' ? '#ff8671' : '#ece7db';
+    const { caixa, fechar } = janela(`<div class="evento-pop" style="--tom:${cor}"><span class="selo-ev">${{ sorte: 'Sorte', azar: 'Azar', evento: 'Evento' }[ev.selo] ?? 'Evento'}</span>
+      <div class="ic-ev">${icone(ev.ic)}</div><h2></h2><div class="efeito-ev"></div><p></p>
+      <div class="botoes"><button class="btn primario grande">OK</button></div></div>`);
+    caixa.classList.add('janela-evento');
+    caixa.querySelector('h2').textContent = ev.titulo;
+    caixa.querySelector('.efeito-ev').textContent = ev.mostra;
+    const p = caixa.querySelector('p');
+    if (ev.texto) p.textContent = ev.texto; else p.remove();
+    caixa.querySelector('.primario').onclick = () => { fechar(); ok(); };
+  });
+}
+// Um evento inteiro: o efeito na tela e o balão do Mestre juntos; no fim, o popup.
+async function rodarEvento(ev, aplica) {
+  const fx = camadaDeEvento(), fala = falaSolta(ev.fala);
+  try {
+    await Promise.all([ev.roda(fx, aplica), fala.escrito]);
+    aplica();
+    await popupDoEvento(ev);
+  } finally { fx.remove(); fala.el.remove(); }
+}
+// O evento que o servidor mandou (a sorte da casa, ou o evento ao andar), com o estado que
+// veio junto. O dado do Mestre conta primeiro o número, e depois o que ele puxou.
+async function contarEvento(e, estado) {
+  let feito = false;
+  const aplica = () => { if (feito) return; feito = true; if (estado) aplicarEstado(estado); desenhar(); };
+  try {
+    log(`${e.titulo ?? 'Sorte'}: ${e.mostra ?? e.texto ?? ''}`);
+    if (e.efeito === 'dado') {
+      await rodarEvento(apresentacao(e), () => {});
+      if (e.resultado) await rodarEvento(apresentacao(e.resultado), aplica);
+    } else {
+      await rodarEvento(apresentacao(e), aplica);
+    }
+  } finally { aplica(); }
+}
+
+// ---------- o prêmio da vitória (a placa, a opção A da prévia) ----------
+function contaPremios(raiz) {
+  raiz.querySelectorAll('.conta').forEach((b, k) => {
+    const alvo = Number(b.dataset.n), t0 = performance.now() + 380 + k * 340, dur = Math.min(950, 180 + alvo * 30);
+    const passo = (t) => {
+      const u = Math.min(1, Math.max(0, (t - t0) / dur));
+      b.textContent = `+${Math.round(alvo * (1 - (1 - u) ** 3))}`;
+      if (u < 1 && raiz.isConnected) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
+}
+const icDp = '<i class="selo-dp">DP</i>';
+function premioDaVitoria(c) {
+  return new Promise((ok) => {
+    const linha = (k, ic, n, rot, sub) => `<div class="vit-item" style="--k:${k}">${ic}<b class="conta" data-n="${n}">+0</b><span>${rot}<small>${sub}</small></span></div>`;
+    const { caixa, fechar } = janela(`<div class="vit-a"><div class="vit-cab"><span class="selo-vit">Vitória</span><h2></h2><small></small></div>
+      <div class="vit-corpo"><span class="vit-arte"><img src="${ARTE(c.id)}" alt=""></span><div class="vit-itens">
+        ${linha(0, icone('fichas'), c.fichas, 'fichas', 'para a Troca')}
+        ${c.dp ? linha(1, icDp, c.dp, 'DP', 'na carteira do jogo') : `<div class="vit-item apagado" style="--k:1">${icDp}<span>Sem DP<small>o DP vem só na primeira vitória de cada casa</small></span></div>`}
+      </div></div><div class="botoes"><button class="btn primario grande">Voltar à aventura</button></div></div>`);
+    caixa.classList.add('janela-vitoria');
+    caixa.querySelector('h2').textContent = c.nome;
+    caixa.querySelector('.vit-cab small').textContent = c.mimico ? 'o baú que mordia' : `nível ${c.nv}`;
+    contaPremios(caixa);
+    caixa.querySelector('.primario').onclick = () => { fechar(); ok(); };
+  });
+}
+
 // ---------- baús e sorte ----------
 // O que tem dentro já veio sorteado do servidor, e já está na mochila: aqui só se mostra.
 const ITENS = {
@@ -3980,12 +4373,6 @@ async function bauDeck(r) {
     : 'Um deck de evento. Ele só vale aqui na mesa e não entra na sua Coleção.' });
 }
 
-async function sorte(s) {
-  const texto = s?.texto ?? 'nada aconteceu.';
-  mestre(`Sorte ou azar... ${texto}`);
-  log(`Sorte: ${texto}`);
-  await espera(900);
-}
 
 // ---------- o chefe ----------
 // Um duelo de Yu-Gi-Oh! de verdade, na arena, contra o NPC do chefe (MESA-ONLINE.md §7), com
@@ -4199,21 +4586,29 @@ function abrirSorteio() {
   botoes.onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.s === 'sortear' || b.dataset.f) sortear(b.dataset.f);
+    if (b.dataset.s === 'sortear') sortear();
+    else if (b.dataset.s === 'de-novo') sortear(true);
     else if (b.dataset.s === 'manter') fechar();
     else if (b.dataset.s === 'outra') abrirSorteio();
     else if (b.dataset.s === 'mesa') ficar();
   };
 
-  let estadoNovo = null;
-  async function sortear() {
+  let estadoNovo = null, podeDeNovo = false;
+  async function sortear(deNovo = false) {
     botoes.innerHTML = '';
+    if (deNovo) {
+      el.classList.remove('revelada', ...RARIDADES.map((x) => `r-${x.cod}`));
+      q('.ficha-sor').innerHTML = ''; q('.selo-rar').textContent = '';
+      el.style.setProperty('--forca', 0);
+    }
     el.classList.add('carregando');
-    // O sorteio é do servidor (mesa_comecar): uma vez só, e o que sai fica até o fim da campanha.
-    const r = await S.comecar();
+    // O sorteio é do servidor (mesa_comecar). Sortear de novo (mesa_resortear) vale UMA vez,
+    // logo depois do primeiro: o segundo resultado é o que fica.
+    const r = deNovo ? await S.resortear() : await S.comecar();
+    podeDeNovo = !deNovo;
     if (!r.ok) {
       el.classList.remove('carregando');
-      if (r.motivo === 'ja_tem_campanha') { fechar(); await recarregarEstado(); pintarHeroi(); return; }
+      if (['ja_tem_campanha', 'ja_resorteou', 'campanha_andando'].includes(r.motivo)) { fechar(); await recarregarEstado(); pintarHeroi(); if (deNovo) mestre(S.motivo(r)); return; }
       q('.sor-topo p').textContent = S.motivo(r);
       pronto();
       return;
@@ -4260,7 +4655,7 @@ function abrirSorteio() {
     const alvo = vida(m.nv), cv = q('.conta-vida'), t0 = performance.now() + 1000;
     const sobe = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / (m.nv * 100 + 300))); cv.textContent = Math.round(alvo * k); if (k < 1 && el.contains(cv)) requestAnimationFrame(sobe); };
     requestAnimationFrame(sobe);
-    botoes.innerHTML = SORTEIO_DE_TESTE ? '<button class="link" data-s="outra">Sortear de novo</button>' : '<button class="btn primario" data-s="mesa">Ir para a mesa</button>';
+    botoes.innerHTML = (podeDeNovo ? '<button class="btn" data-s="de-novo">Sortear de novo · uma vez só</button>' : '') + '<button class="btn primario" data-s="mesa">Ir para a mesa</button>';
   }
 
   function ficar() {

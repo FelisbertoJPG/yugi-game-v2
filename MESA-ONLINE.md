@@ -101,6 +101,22 @@ Onde o texto abaixo diz outra coisa, vale esta lista.
   ambientes, e a música; os efeitos de luta são os de `web/sons/`.
 - **Fora da M1**: a página de configuração da Mesa no admin (§8.4; até lá, SQL
   Editor) e o workflow de deploy da Edge.
+- **Só a luta de dados no ar (0070)**: o duelo do chefe e o baú grande ficam
+  desligados por chave (`chefe_duelo.ligado`, `decks_evento.ligado`); os decks do
+  evento vão ser outros, baseados no Game Master.
+- **A segunda rodada (0071, o dono aprovou a prévia `#premios` do protótipo)**:
+  - **eventos ao andar**: 12% em casa vazia, só na primeira vez que se pisa nela
+    (a casa fica limpa); os 10 da lista estão em `conteudo/mesa.eventos`;
+  - **um motor de efeitos só** (`mesa_efeito`), usado pela sorte das casas e pelos
+    eventos: vida, fichas, stamina, névoa, recuar, item, bênção, e os novos dado do
+    Mestre, pegadas e emboscada (uma luta na casa vazia, com DP de primeira vez);
+  - na tela, todo evento tem o balão do Mestre, um efeito e o popup, e o HUD só
+    muda no meio do efeito (`contarEvento`); SEM SOM por enquanto, menos o dado;
+  - **o prêmio da vitória** é a placa (a opção A);
+  - **sortear de novo, uma vez** (`mesa_resortear`), só antes do primeiro passo;
+  - **o reset de 15/12/2026**: as campanhas abertas acabaram com `motivo_fim =
+    'reset'` (nada apagado, D8), e `mesa_comecar` ignora essas ao decidir se é
+    "campanha nova em breve".
 - **Os nomes são SLUG (0069)**: os NPCs do evento são `mesa_chefe_1` a
   `mesa_chefe_10` e `mesa_decks`, e o nível do deck do evento vai com sublinhado
   (`insetos_2`, que é o que o Deck Builder grava para "Insetos 2"). A primeira

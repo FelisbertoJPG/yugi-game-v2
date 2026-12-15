@@ -30,6 +30,7 @@ async function chamar(fn, args = {}) {
 
 export const estado = () => chamar('mesa_estado');
 export const comecar = () => chamar('mesa_comecar');
+export const resortear = () => chamar('mesa_resortear');
 export const andar = (seq, casa) => chamar('mesa_andar', { p_seq: seq, p_casa: casa });
 export const trocarArea = (seq, area) => chamar('mesa_trocar_area', { p_seq: seq, p_area: area });
 export const beber = (seq, item = 'pocao') => chamar('mesa_beber_pocao', { p_seq: seq, p_item: item });
@@ -83,6 +84,8 @@ export const MOTIVOS = {
   area_sem_mapa: 'Essa área ainda não abriu. Volte em breve.',
   campanha_nova_em_breve: 'Campanha nova: em breve.',
   ja_tem_campanha: 'Você já tem uma campanha em andamento.',
+  ja_resorteou: 'O sorteio de novo já foi usado: este é o seu Game Master.',
+  campanha_andando: 'A campanha já começou: o Game Master é este até o fim.',
   sem_campanha: 'Você ainda não começou a campanha.',
   atualize_a_pagina: 'O jogo foi atualizado. Recarregue a página.',
   // itens e troca

@@ -160,7 +160,11 @@ namespace DuelServer.Update
         // casca falava quando o motor nao sobe. Sem trocar o exe, o jogador
         // continua com o terminal na tela — e com uma casca que so' sabe reclamar
         // num console que nao existe mais.
-        public const string InstallerVersion = "0.16.0";
+        // 0.16.1 (15/12/2026): o icone do jogo virou o VERSO DA CARTA, no lugar do
+        // Enigma (assets/icone-fonte.png, gerado por tools/gerar-icone.mjs). E' recurso
+        // DENTRO do executavel: sem trocar o exe, quem ja' tem o jogo continua vendo
+        // o icone antigo na barra de tarefas e no atalho.
+        public const string InstallerVersion = "0.16.1";
 
         public const string UserAgent = "ClassicDuels-Updater/" + InstallerVersion;
 

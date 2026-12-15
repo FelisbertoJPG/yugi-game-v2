@@ -592,10 +592,14 @@ summary { cursor: pointer; font: 700 20px/1 var(--titulo); }
 /* ------------------------------------------------ a barra de baixo */
 .acao { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 16px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(#10121400, #101214 32%); }
 .acao .dentro { max-width: 532px; margin: 0 auto; display: flex; gap: 10px; align-items: stretch; }
-#andar { flex: 1; min-height: 60px; flex-direction: column; gap: 3px; font-size: 28px; }
-#andar small { font: 600 13px/1 "Barlow", sans-serif; opacity: .7; }
-#pocao { width: 84px; flex-direction: column; gap: 3px; font-size: 19px; --furo: #2a2e33; }
-#pocao .icone { width: 22px; height: 22px; }
+/* o acesso rápido: quatro botões iguais; resgatar e seguir, quando aparecem, ganham a linha inteira */
+.acao .linha-botoes.acesso { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.acesso #resgatar { grid-column: 1 / -1; }
+.acesso #resgatar[hidden] { display: none; }
+.acesso .rapido { min-height: 58px; flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 19px; line-height: 1; --furo: #2a2e33; }
+.acesso .rapido .icone { width: 22px; height: 22px; }
+.acesso .rapido small { font: 600 11px/1 "Barlow", sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+#pocao .icone { color: #e0708f; } #vigor .icone { color: #8fdcb0; }
 
 /* ------------------------------------------------ o dado em 3D: o meu branco-osso, o dele vermelho.
    Um cubo de seis faces (.f1 a .f6, lados opostos somam 7); .voo é o arco do lançamento,
@@ -1038,11 +1042,16 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 
 <div class="acao"><div class="dentro">
   <div class="mestre" id="mestre"><svg class="icone"><use href="#i-dado"/></svg><div><small>O Mestre</small><p id="fala"></p></div></div>
-  <div class="linha-botoes">
-    <button class="btn" id="pocao"><svg class="icone"><use href="#i-pocao"/></svg><span id="pocao-n"></span></button>
+  <!-- A barra de baixo é ACESSO RÁPIDO (o dono, 15/12/2026): as duas poções, a mochila e a
+       troca (e o Resgatar, quando há um corpo na casa). Não há botão de andar: anda-se tocando
+       nas casas, a próxima área fica no menu, e quem caiu ouve do Mestre quando acorda. -->
+  <div class="linha-botoes acesso">
+    <button class="btn rapido" id="pocao" aria-label="beber poção de vida"><svg class="icone"><use href="#i-pocao"/></svg><span id="pocao-n"></span><small>Vida</small></button>
+    <button class="btn rapido" id="vigor" aria-label="beber poção de vigor"><svg class="icone"><use href="#i-pocao"/></svg><span id="vigor-n"></span><small>Vigor</small></button>
+    <button class="btn rapido" id="b-mochila"><svg class="icone"><use href="#i-mochila"/></svg><small>Mochila</small></button>
+    <button class="btn rapido" id="b-troca"><svg class="icone"><use href="#i-fichas"/></svg><small>Troca</small></button>
     <div class="dado" id="d-mov" hidden></div>
     <button class="btn" id="resgatar" hidden></button>
-    <button class="btn primario" id="andar"></button>
   </div>
 </div></div>
 <div hidden><ol id="log"></ol></div>
@@ -1349,6 +1358,7 @@ function pintarStatus() {
   $('stamina-rel').textContent = STAMINA_INFINITA ? 'sem limite' : proximaRecarga();
   $('fichas').textContent = E.fichas;
   $('pocao-n').textContent = E.pocoes;
+  $('vigor-n').textContent = E.itens?.vigor ?? 0;
 }
 
 function desenharTopo() {
@@ -1358,18 +1368,10 @@ function desenharTopo() {
   $('area-conta').textContent = `Área ${a + 1} de ${AREAS.length} · ${pct}% explorado · ${TOTAL_AQUI} por aqui`;
   $('area-feito').style.width = `${pct}%`;
   pintarStatus();
-  const fim = E.chefes.includes(a), ba = $('andar');
-  ba.classList.remove('dica');
-  if (E.caido) { ba.innerHTML = `Você caiu<small>${acordaTxt()}</small>`; ba.disabled = true; }
-  else if (fim) {
-    const ultima = a + 1 >= AREAS.length;
-    ba.innerHTML = ultima ? 'Bosque concluído<small>as dez áreas vencidas</small>' : 'Próxima área<small>a área foi vencida</small>';
-    ba.disabled = ultima;
-  } else if (regras.anda === 'stamina') { ba.innerHTML = 'Escolha o caminho<small>toque numa casa vizinha · 1 de stamina</small>'; ba.disabled = true; ba.classList.add('dica'); }
-  else if (E.passos > 0) { ba.innerHTML = `${E.passos} ${E.passos === 1 ? 'passo' : 'passos'}<small>toque numa casa vizinha</small>`; ba.disabled = true; ba.classList.add('dica'); }
-  else { ba.innerHTML = `Rolar o dado<small>${regras.custoDado ? `${regras.custoDado} de stamina` : 'grátis'}: ele diz quantos passos</small>`; ba.disabled = ocupado; }
-  $('d-mov').hidden = regras.anda !== 'dado' || fim;
+  $('d-mov').hidden = true;
   $('pocao').disabled = ocupado || !E.pocoes || E.hp >= hpMax() || !!E.caido;
+  $('vigor').disabled = ocupado || !(E.itens?.vigor > 0) || E.stamina >= E.staminaMax || !!E.caido;
+  $('b-mochila').disabled = $('b-troca').disabled = ocupado;
   pintarResgate();
 }
 
@@ -4619,8 +4621,10 @@ function trocarSom() {
   mestre(regras.som === 'nao' ? 'Som desligado.' : 'Som ligado.');
 }
 
-$('andar').onclick = andar;
 $('pocao').onclick = () => { if (!ocupado && E.pocoes && E.hp < hpMax()) beber('pocao'); };
+$('vigor').onclick = () => { if (!ocupado && E.itens?.vigor > 0 && E.stamina < E.staminaMax) beber('vigor'); };
+$('b-mochila').onclick = () => { if (!ocupado && !narrando) abrirMochila(); };
+$('b-troca').onclick = () => { if (!ocupado && !narrando) abrirTroca(); };
 
 // ---------- os monstros (conteudo/mesa-monstros, lido lá no topo) ----------
 const NORMAIS = (window.NORMAIS_MESA ?? []).map(([id, nome_, raca, attr, nv, atk, def, texto]) => ({ id, nome: nome_, raca, attr, nv, atk, def, texto }));

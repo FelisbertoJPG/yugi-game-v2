@@ -131,7 +131,7 @@ t('o destaque diz a verdade: sem deck convida, com deck incompleto avisa', () =>
   assert.equal($('heroi-sub').textContent, 'deck incompleto');
   assert.ok($('heroi-sub').c.has('falta') && $('heroi-arte').c.has('inteira'), 'a carta do Card Builder sairia inteira e cortada');
   $('heroi-arte').onerror();
-  assert.equal($('heroi-arte').src, 'img/icone-512.png', 'sem internet sobraria uma imagem quebrada no meio da tela');
+  assert.equal($('heroi-arte').src, 'img/icone-512.png?v=2', 'sem internet sobraria uma imagem quebrada no meio da tela');
 });
 
 t('o botão [Amigos] abre e fecha — sem abrir o teclado do celular', () => {

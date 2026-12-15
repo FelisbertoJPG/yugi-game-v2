@@ -33,7 +33,8 @@ import { req } from './supabase.js';
  * que dependesse de conteúdo publicado poderia sumir, e aí a home nasceria com
  * um quadrado vazio no lugar do avatar.
  */
-export const PADRAO = 'img/icone.png';
+// ?v=2: o ícone do jogo mudou (15/12/2026) e o celular guardava o antigo pelo endereço
+export const PADRAO = 'img/icone.png?v=2';
 
 /** O formato que a coluna `imagem` aceita — o MESMO `check` da 0039. */
 const IMAGEM = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;

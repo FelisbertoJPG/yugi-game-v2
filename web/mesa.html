@@ -693,27 +693,27 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .lutador.eu.caiu .fig { transform: rotate(82deg) translateY(8px) scale(.9); }
 
 /* a placa: o nome, a barra e o que está valendo nele */
-.placa-luta { position: relative; width: 100%; padding: 7px 10px 8px; background: #14161aeb; clip-path: var(--corte-p); }
+.placa-luta { position: relative; width: 84%; padding: 5px 8px 6px; background: #14161aeb; clip-path: var(--corte-p); }
 .placa-luta .quem { display: flex; align-items: center; gap: 7px; }
-.placa-luta .quem .icone { flex: none; width: 19px; height: 19px; color: var(--magia); }
-.placa-luta .quem b { flex: 1; min-width: 0; font: 700 23px/1.05 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.placa-luta .tipo { margin-top: 2px; font-size: 14px; line-height: 1.15; color: #c3c7cb; }
+.placa-luta .quem .icone { flex: none; width: 15px; height: 15px; color: var(--magia); }
+.placa-luta .quem b { flex: 1; min-width: 0; font: 700 18px/1.05 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.placa-luta .tipo { margin-top: 1px; font-size: 12px; line-height: 1.15; color: #c3c7cb; }
 .placa-luta .mao { display: flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 10px; }
-.placa-luta .mao .icone { width: 14px; height: 14px; margin-left: 5px; color: var(--dim); }
-.placa-luta .vida { position: relative; height: 13px; margin-top: 6px; background: #ffffff1f; overflow: hidden; }
+.placa-luta .mao .icone { width: 12px; height: 12px; margin-left: 5px; color: var(--dim); }
+.placa-luta .vida { position: relative; height: 9px; margin-top: 4px; background: #ffffff1f; overflow: hidden; }
 .placa-luta .vida i { position: absolute; inset: 0 auto 0 0; width: 100%; }
 .placa-luta .vida .rastro { background: #ffffff8c; transition: width .5s .45s ease-in; }
 .placa-luta .vida .cheia { background: var(--barra); transition: width .28s ease-out; }
 .inimigo .placa-luta { --barra: var(--red); }
 .eu .placa-luta { --barra: #8fdcb0; }
 .eu.perigo .placa-luta { --barra: var(--mal); }
-.placa-luta .pontos { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin-top: 5px; font: 700 19px/1 var(--titulo); }
+.placa-luta .pontos { display: flex; align-items: center; justify-content: space-between; min-height: 16px; margin-top: 4px; font: 700 15px/1 var(--titulo); }
 .energia { display: flex; gap: 5px; }
-.energia i { width: 13px; height: 13px; rotate: 45deg; scale: .78; background: #ffffff26; transition: background .25s; }
+.energia i { width: 10px; height: 10px; rotate: 45deg; scale: .78; background: #ffffff26; transition: background .25s; }
 .energia i.tem { background: var(--magia); box-shadow: 0 0 8px var(--magia); }
 .estados { display: flex; flex-wrap: wrap; gap: 4px; }
 .estados:not(:empty) { margin-top: 5px; }
-.estados span { padding: 3px 7px; font: 600 14px/1.1 "Barlow", sans-serif; background: #ffffff1f; }
+.estados span { padding: 2px 6px; font: 600 12px/1.1 "Barlow", sans-serif; background: #ffffff1f; }
 .estados .bom { background: #8fdcb033; color: #bdf0d2; }
 .estados .ruim { background: #ff867133; color: #ffc0b4; }
 
@@ -2302,9 +2302,9 @@ function tocaSom(qual, { forca = 1, n = 1 } = {}) {
     }
     const temDado = somDoDado && somDoDado !== 'carregando';
     // na mão: só o começo do arquivo, mais agudo e baixinho (o chacoalhar)
-    if (qual === 'lanca') { if (temDado) tocaArquivo(somDoDado, { taxa: 1.35 * tom, vol: 0.35, dur: 0.12 }); else for (let k = 0; k < 3; k++) estalo(k * 0.045, 2600, 0.12); return; }
+    if (qual === 'lanca') { if (temDado) tocaArquivo(somDoDado, { taxa: 1.35 * tom, vol: 0.6, dur: 0.12 }); else for (let k = 0; k < 3; k++) estalo(k * 0.045, 2600, 0.12); return; }
     // na mesa: o rolar inteiro do arquivo, cada vez num tom um pouco diferente
-    if (qual === 'rola') { if (temDado) tocaArquivo(somDoDado, { taxa: (0.95 + Math.random() * 0.15), vol: 0.85 }); else for (let k = 0; k < 4; k++) estalo(k * 0.03, 3000, 0.08); return; }
+    if (qual === 'rola') { if (temDado) tocaArquivo(somDoDado, { taxa: (0.95 + Math.random() * 0.15), vol: 1.6 }); else for (let k = 0; k < 4; k++) estalo(k * 0.03, 3000, 0.08); return; }
     // quando ele assenta: um "pop" redondo, de jogo, embaixo do estalo
     if (qual === 'assenta-dado') { tum(0, 520, 260, 0.22, 0.09); tum(0.01, 1040, 700, 0.05, 0.06); return; }
     if (qual === 'bate') { estalo(0, 2400, 0.3 * forca); tum(0, 300, 150, 0.28 * forca, 0.07); return; }

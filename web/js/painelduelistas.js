@@ -56,6 +56,16 @@ function h(tag, props = {}, ...filhos) {
   return el;
 }
 
+/**
+ * `replaceChildren` com a MESMA regra do `h()`: as listas viram filhos e o
+ * `null` some. O nativo não faz nenhuma das duas — escrevia "null" e
+ * "[object HTMLButtonElement],…" no painel (16/12/2026), porque os itens vêm de
+ * `.map()` e os blocos opcionais de `cond ? x : null`.
+ */
+function por(el, ...filhos) {
+  el.replaceChildren(...filhos.flat(Infinity).filter((f) => f != null && f !== false));
+}
+
 // ------------------------------------------------------------ os ícones de quem aparece
 // `duelistas_online` devolve o `icone_id`, não a arte (a policy de `perfis` não
 // deixaria). As artes são pedidas só para quem está NA TELA, e guardadas.
@@ -108,7 +118,7 @@ export function montarDuelistas(op) {
   const abaAmigos = h('button', { class: 'dl-aba', role: 'tab', onclick: () => trocarAba('amigos') }, 'Amigos ', contaAmigos, contaPedidos);
   const corpo = h('div', { class: 'dl-lista' }, h('p', { class: 'dl-vazio' }, 'carregando…'));
   op.raiz.classList.add('dl-painel');
-  op.raiz.replaceChildren(h('div', { class: 'dl-abas', role: 'tablist' }, abaOnline, abaAmigos), h('div', { class: 'dl-corpo' }, corpo));
+  por(op.raiz, h('div', { class: 'dl-abas', role: 'tablist' }, abaOnline, abaAmigos), h('div', { class: 'dl-corpo' }, corpo));
 
   function trocarAba(a) { est.aba = a; pintarAbas(); atualizar(); }
   function pintarAbas() {
@@ -127,7 +137,7 @@ export function montarDuelistas(op) {
     const r = await duelistasOnline({ filtro: est.aba === 'online' ? 'livre' : 'amigos', limite: PREVIA });
     if (meu !== est.seq) return;   // resposta velha chegando depois não pinta
     if (!r.ok) {
-      if (!est.dados) corpo.replaceChildren(h('p', { class: 'dl-vazio' }, 'Não consegui ler quem está online agora.'));
+      if (!est.dados) por(corpo, h('p', { class: 'dl-vazio' }, 'Não consegui ler quem está online agora.'));
       return;
     }
     est.dados = r.dados ?? null;
@@ -178,14 +188,14 @@ export function montarDuelistas(op) {
     const d = est.dados ?? { itens: [], online: 0, livres: 0, em_duelo: 0, amigos: 0, amigos_no_jogo: 0 };
     const itens = d.itens ?? [];
     if (est.aba === 'online') {
-      corpo.replaceChildren(
+      por(corpo,
         titulo('Disponíveis agora', d.livres),
         itens.length ? itens.map((j) => linha(j, { selo: true }))
           : h('p', { class: 'dl-vazio' }, 'Ninguém disponível agora. Quem sair de um duelo aparece aqui.'),
         h('p', { class: 'dl-resumo' }, `${fmt(d.livres)} disponíveis · ${fmt(d.em_duelo)} em duelo`),
         d.online > 0 ? verTodos(`Ver todos os ${fmt(d.online)} online`, 'online') : null);
     } else {
-      corpo.replaceChildren(
+      por(corpo,
         est.pedidos.length ? [titulo('Pedidos de amizade', est.pedidos.length), est.pedidos.map(linhaPedido)] : null,
         titulo('Seus amigos', d.amigos),
         itens.length ? itens.map((j) => linha(j))
@@ -206,7 +216,7 @@ export function montarDuelistas(op) {
   function pintarDecks(alvo) {
     const lista = op.decks?.() ?? [];
     const sel = deckEscolhido();
-    alvo.replaceChildren(lista.length
+    por(alvo, lista.length
       ? lista.map((nome) => h('button', {
           class: `dl-deck${nome === sel ? ' sel' : ''}`,
           onclick: () => { est.deck = nome; for (const el of document.querySelectorAll('.dl-decks')) pintarDecks(el); },
@@ -264,7 +274,7 @@ export function montarDuelistas(op) {
     fi.v.textContent = fmt(j.vitorias); fi.d.textContent = fmt(j.derrotas);
     fi.taxa.textContent = total ? `${Math.round((100 * (j.vitorias ?? 0)) / total)}%` : '—';
     folha.classList.toggle('dl-fora', fora);
-    fi.erro.replaceChildren();
+    por(fi.erro);
     pintarExtra(j);
     pintarDecks(fi.decks);
     fi.desafiar.disabled = !livre;
@@ -298,7 +308,7 @@ export function montarDuelistas(op) {
       };
       bts.push(add);
     }
-    fi.extra.replaceChildren(...bts);
+    por(fi.extra, ...bts);
   }
 
   fi.desafiar.onclick = async () => {
@@ -307,11 +317,11 @@ export function montarDuelistas(op) {
     const deck = deckEscolhido();
     if (!deck) { fi.erro.textContent = 'Salve um deck no Deck Builder para desafiar.'; return; }
     fi.desafiar.disabled = true;
-    fi.erro.replaceChildren();
+    por(fi.erro);
     const r = await desafiarJogador(j.id, deck);
     fi.desafiar.disabled = false;
     if (!r.ok) {
-      fi.erro.replaceChildren(r.erro ?? 'não deu certo');
+      por(fi.erro, r.erro ?? 'não deu certo');
       // "Já está numa partida" agora é sempre uma partida VIVA: a parada o banco
       // fechou antes de recusar (0078). Então a saída é ir até ela — o duelo em
       // andamento, ou cancelar a sala que eu mesmo abri e ainda espera alguém.
@@ -520,7 +530,7 @@ export function montarDuelistas(op) {
     if (meu !== T.seq) return;
     if (!r.ok) {
       td.lista.classList.remove('carregando');
-      td.lista.replaceChildren(h('p', { class: 'dl-vazio' }, 'Não consegui carregar agora. Toque em atualizar.'));
+      por(td.lista, h('p', { class: 'dl-vazio' }, 'Não consegui carregar agora. Toque em atualizar.'));
       return;
     }
     const paginas = Math.max(1, Math.ceil((r.dados?.total ?? 0) / POR_PAGINA));
@@ -545,15 +555,15 @@ export function montarDuelistas(op) {
     pintarControles();
     const online = T.aba === 'online';
     const d = T.dados;
-    if (!d) { td.sub.textContent = ''; td.lista.replaceChildren(h('p', { class: 'dl-vazio' }, 'carregando…')); td.pg.textContent = ''; td.nota.textContent = ''; td.ant.disabled = td.prox.disabled = true; return; }
+    if (!d) { td.sub.textContent = ''; por(td.lista, h('p', { class: 'dl-vazio' }, 'carregando…')); td.pg.textContent = ''; td.nota.textContent = ''; td.ant.disabled = td.prox.disabled = true; return; }
     const paginas = Math.max(1, Math.ceil(d.total / POR_PAGINA));
     td.sub.textContent = online ? `${fmt(d.online)} no jogo neste momento` : `${fmt(d.amigos_no_jogo)} no jogo agora`;
-    td.lista.replaceChildren(d.itens.length
+    por(td.lista, d.itens.length
       ? d.itens.map((j) => linha(j, { selo: online }))
       : h('p', { class: 'dl-vazio' }, T.busca ? `Ninguém com "${T.busca}".` : online ? 'Ninguém aqui agora.' : 'Você ainda não tem amigos.'));
     td.lista.scrollTop = 0;
     const rotulo = online ? ({ livre: 'disponíveis', duelo: 'em duelo', todos: 'online' })[T.filtro] : 'amigos';
-    td.pg.replaceChildren(`${fmt(T.pagina)} de ${fmt(paginas)}`, h('small', {}, `${fmt(d.total)} ${rotulo}`));
+    por(td.pg, `${fmt(T.pagina)} de ${fmt(paginas)}`, h('small', {}, `${fmt(d.total)} ${rotulo}`));
     td.ant.disabled = T.pagina <= 1;
     td.prox.disabled = T.pagina >= paginas;
     td.nota.textContent = `Na tela: ${d.itens.length} de ${fmt(d.total)}. O resto fica no servidor até você pedir a página.`;

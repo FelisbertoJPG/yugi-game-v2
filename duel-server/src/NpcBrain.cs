@@ -751,6 +751,11 @@ namespace DuelServer
         /// pelo statline impresso e ignorava equipamento e magia de campo.
         /// </summary>
         readonly Func<int, int, (int atk, int def)?> _statsEmCampo;
+        // null = quem montou o cérebro não sabe (os testes isolados): aí nenhuma
+        // carta é dada como morta — dar por morta sem saber jogaria fora a boa.
+        readonly Func<int, IReadOnlyList<uint>> _deckRestante, _extraRestante;
+        readonly Func<int, int, bool> _morreNoFim;
+        readonly Func<int, IReadOnlyList<uint>> _cemiterioDe;
 
         /// <summary>
         /// Esta zona tem um corpo CONDENADO — Instant/Ready Fusion: nao pode
@@ -962,9 +967,22 @@ namespace DuelServer
                         Func<int, IReadOnlyList<(int seq, int nivelMax)>> viradosDeleOf = null,
                         // O que o NPC VIU ir para a mao dele (busca, recuperacao).
                         // Publico: um humano do outro lado lembraria do mesmo.
-                        Func<int, IReadOnlyList<uint>> vistosNaMaoOf = null)
+                        Func<int, IReadOnlyList<uint>> vistosNaMaoOf = null,
+                        // O que AINDA resta no deck e no Extra (a lista de
+                        // construção menos o que saiu) — ver `CartaMorta`.
+                        Func<int, IReadOnlyList<uint>> deckRestanteOf = null,
+                        Func<int, IReadOnlyList<uint>> extraRestanteOf = null,
+                        // A zona com um corpo que morre na End Phase mas ataca
+                        // (Swing of Memories) — ver `ZonasQueSaem`.
+                        Func<int, int, bool> morreNoFimOf = null,
+                        // O cemitério de cada jogador, por código (público).
+                        Func<int, IReadOnlyList<uint>> cemiterioOf = null)
         {
+            _cemiterioDe = cemiterioOf;
             _cards = cards;
+            _deckRestante = deckRestanteOf;
+            _extraRestante = extraRestanteOf;
+            _morreNoFim = morreNoFimOf ?? ((_, _) => false);
             _corpoCondenado = corpoCondenadoOf ?? ((_, _) => false);
             _fieldOf = fieldOf;
             _log = log ?? (_ => { });
@@ -1051,6 +1069,37 @@ namespace DuelServer
         /// de leitura para as regras que só comparam ataque.
         /// </summary>
         int AtkEmCampo(uint code, int player, int seq) => EmCampo(code, player, seq).atk;
+
+        /// <summary>
+        /// **Vale varrer o campo todo menos a fonte?** (Festiballoon.) Soma os dois
+        /// lados no número que segura a mesa — monstro pelo maior de ATK/DEF de
+        /// agora (o virado dele conta 1500: não sei o que é), magia/armadilha 700
+        /// — e só varre quando o lado DELE pesa mais. O meu lado é sem a fonte,
+        /// que fica.
+        /// </summary>
+        (bool vale, string conta) VarrerCompensa(int me, int foe, int seqFonte)
+        {
+            int dele = 0, meu = 0, nDele = 0;
+            foreach (var m in _todoFieldPosOf(foe))
+            {
+                if (m.code == 0) { dele += 1500; nDele++; continue; }
+                if (!_cards.Stats(m.code).IsMonster) continue;
+                var (atk, def) = EmCampo(m.code, foe, m.seq);
+                dele += Math.Max(atk, def); nDele++;
+            }
+            foreach (var m in _todoFieldPosOf(me))
+            {
+                if (m.seq == seqFonte || !_cards.Stats(m.code).IsMonster) continue;
+                var (atk, def) = EmCampo(m.code, me, m.seq);
+                meu += Math.Max(atk, def);
+            }
+            dele += 700 * _stCountOf(foe); nDele += _stCountOf(foe);
+            meu += 700 * _stCountOf(me);
+            string conta = $"o lado dele vale {dele} ({nDele} carta(s)), o meu sem a fonte {meu}";
+            return (nDele > 0 && dele > meu, conta);
+        }
+
+        bool _proximoBalao;
 
         /// <summary>Abaixo disto a troca de ATK/DEF não paga a carta gasta.</summary>
         const int GANHO_MINIMO_DA_TROCA = 300;
@@ -1287,7 +1336,10 @@ namespace DuelServer
         bool EhArmadilha(uint code) => (_cards.Stats(code).Type & TYPE_TRAP) != 0;
         bool EhRitual(uint code) { var t = _cards.Stats(code).Type; return (t & TYPE_SPELL) != 0 && (t & TYPE_RITUAL) != 0; }
         int QtdMonstros(int player) => _fieldOf(player).Count(c => _cards.Stats(c).IsMonster);
-        InteractiveDuel.Act AtivavelSe(InteractiveDuel.Question q, Func<uint, bool> ok) => q.activatable.FirstOrDefault(a => ok(a.code));
+        // A VARREDURA dos dois campos (Festiballoon) fica fora de toda regra genérica:
+        // ela leva as minhas cartas junto, e só a regra 0.05 faz essa conta.
+        InteractiveDuel.Act AtivavelSe(InteractiveDuel.Question q, Func<uint, bool> ok) =>
+            q.activatable.FirstOrDefault(a => ok(a.code) && !_cards.VarreOCampoMenosEle(a.code));
 
         /// <summary>O que o NPC decidiu fazer, já no vocabulário do InteractiveDuel.</summary>
         public readonly struct Play
@@ -1373,6 +1425,16 @@ namespace DuelServer
             // enviados, que o log tambem nao guarda.
             LogarMao(me);
 
+            // Quem nao estara' em campo no fim da jogada nao recebe equipamento
+            // (ver `ZonasQueSaem`). E as cartas mortas da mao, para o log.
+            _zonasQueSaem = ZonasQueSaem(q, me);
+            if (_zonasQueSaem.Count > 0)
+                _log($"sem equipamento nas zonas {string.Join(", ", _zonasQueSaem)}: " +
+                     "esses corpos saem nesta jogada (tributo ou fim do turno)");
+            var mortas = CartasMortas(me);
+            if (mortas.Count > 0)
+                _log($"cartas MORTAS na mao (nao ativam mais): {string.Join(", ", mortas)}");
+
             // Alvo do Mausoléu que não foi consumido: a ativação foi negada, ou
             // o motor nunca chegou a perguntar quem sobe. Chegar aqui significa
             // que a jogada acabou — deixar a marca de pé faria a PRÓXIMA escolha
@@ -1388,6 +1450,42 @@ namespace DuelServer
             _proximoEnterroDoDeck = false;
             _enterroPara = PrecisoDe.Corpo;
             _remocaoDeCampo = false;
+
+            // 0.05 A VARREDURA DOS DOIS CAMPOS (o Festiballoon a 5000+, 16/12/2026):
+            //      perde 5000 de ATK e destrói TODAS as outras cartas do campo, as
+            //      minhas também. Vale quando o lado dele pesa mais que o meu — e
+            //      no Main Phase 1, que depois dela ele ainda bate direto.
+            {
+                var varre = q.activatable.FirstOrDefault(a => a.location == MZONE && _cards.VarreOCampoMenosEle(a.code));
+                if (varre.code != 0)
+                {
+                    var (vale, conta) = VarrerCompensa(me, foe, varre.sequence);
+                    if (vale)
+                        return new Play("activate", varre.index, $"varre o campo com {varre.code}: {conta}");
+                    _log($"guarda a varredura de {varre.code}: {conta}");
+                }
+            }
+
+            // 0.06 TRAZER O BALÃO DO CEMITÉRIO (Call of the Haunted, Limit Reverse):
+            //      o Festiballoon é 0/0 de dois tributos na mão, e o deck foi
+            //      montado para tirá-lo do cemitério. A escolha do alvo é do
+            //      `DecideSelect` (ver "o balao do cemiterio").
+            {
+                var balaoNoCemiterio = _cemiterioDe?.Invoke(me)?.FirstOrDefault(c => _cards.CresceACadaAtaque(c)) ?? 0;
+                if (balaoNoCemiterio != 0)
+                {
+                    var traz = q.activatable.FirstOrDefault(a =>
+                        a.code != balaoNoCemiterio && Perfil(a.code).ReanimaDoCemiterio
+                        && _cards.ExigenciaDaReanimacao(a.code) is var ex
+                        && (!ex.Legivel || ex.Alcanca(_cards.Stats(balaoNoCemiterio))));
+                    if (traz.code != 0)
+                    {
+                        _proximoBalao = true;
+                        return new Play("activate", traz.index,
+                            $"{traz.code} traz o {balaoNoCemiterio} do cemiterio: cresce 1000 a cada ataque e nao morre em batalha");
+                    }
+                }
+            }
 
             // 0. BUSCA ESPECÍFICA antes da compra. Comprar primeiro pode trazer a
             //    carta que a busca traria — e aí a busca vira carta morta. Buscar
@@ -1527,6 +1625,21 @@ namespace DuelServer
                     return new Play("activate", compraCara.index,
                         $"compra com descarte ({compraCara.code}): {monstrosNaMao} monstros na mao e uma " +
                         $"Invocacao por turno — o mais barato ({sobra[0]}) vira carta nova");
+                // CARTA MORTA PAGA A COMPRA (16/12/2026): se o que sairia da mão é
+                // carta que não ativa mais (ou o Festiballoon, que o deck traz do
+                // cemitério), a compra é troca de lixo por carta nova — vale com
+                // jogada em campo ou sem.
+                if (_cards.DescartaAntesDeComprar(compraCara.code))
+                {
+                    int k = _cards.DescartaQuantasDaMao(compraCara.code);
+                    var leva = OQueODescarteLevaria(me, compraCara.code, k,
+                                                    Perfil(compraCara.code).CustoPodeVirDoCampo);
+                    if (leva.Count == k && leva.All(c => CartaMorta(me, c)
+                            || (_cards.CresceACadaAtaque(c) && VoltaDoMeuCemiterio(me, c))))
+                        return new Play("activate", compraCara.index,
+                            $"compra com descarte ({compraCara.code}): o preco e' {string.Join(", ", leva)} — " +
+                            "carta que nao ativa mais (ou que o deck traz do cemiterio) vira carta nova");
+                }
                 _log($"guarda a compra com descarte ({compraCara.code}): tenho jogada em campo e " +
                      $"o descarte seria perda seca (grande na mao: {gordoNaMao}, reanimacao: {podeReanimar})");
             }
@@ -3053,6 +3166,23 @@ namespace DuelServer
                 return new List<int> { pior.index };
             }
 
+            // O BALAO DO CEMITERIO (16/12/2026): quando a pergunta é QUEM VOLTA do
+            // meu cemitério (Master Tao, Call of the Haunted, Limit Reverse), o
+            // Festiballoon vai na frente de qualquer ATK impresso — o critério
+            // genérico, "o de maior ATK", nunca escolheria um 0/0.
+            bool reanimando = _proximoBalao || (q.askCode != 0
+                && (Perfil(q.askCode).ReanimaDoCemiterio || Perfil(q.askCode).InvocaEspecial));
+            _proximoBalao = false;
+            if (escolhaUnica && reanimando && q.choices.All(c => c.location == GRAVE && c.controller == me))
+            {
+                var balao = q.choices.FirstOrDefault(c => _cards.CresceACadaAtaque(c.code));
+                if (balao.code != 0)
+                {
+                    _log($"o balao do cemiterio: {balao.code} volta — cresce a cada ataque e nao morre em batalha");
+                    return new List<int> { balao.index };
+                }
+            }
+
             // NORMAL Nv5+ (Summoner's Art buscando no deck, Ancient Rules
             // invocando da mão): entre os oferecidos, o de maior ATK.
             //
@@ -3467,8 +3597,110 @@ namespace DuelServer
         /// </summary>
         List<(uint code, int pos, int seq, DatabaseManager.CardStats st)> AlvosDeEquip(int me) =>
             AbertosDe(me)
-                .Where(m => !_corpoCondenado(me, m.seq))
+                .Where(m => !_corpoCondenado(me, m.seq) && !_zonasQueSaem.Contains(m.seq))
                 .Select(m => (m.code, m.pos, m.seq, st: _cards.Stats(m.code))).ToList();
+
+        /// <summary>
+        /// **EQUIPAR SÓ NO ALVO FINAL DA JOGADA** (16/12/2026, pedido do dono).
+        ///
+        /// As zonas dos meus corpos que NÃO estarão em campo no fim deste turno, e
+        /// que por isso não recebem equipamento — ele sairia junto:
+        ///   • os que vão virar TRIBUTO da invocação Nv5+ que a regra 6 fará neste
+        ///     turno (a mesma conta: `TributoCompensa`, os mais baratos primeiro);
+        ///   • os que morrem na End Phase e atacam (o corpo da Swing of Memories).
+        ///
+        /// O sintoma (seed 12221 do `--treino` do Hercules): a Swing trazia o
+        /// Killer Needle, a Insect Armor ia nele, e no passo seguinte o Killer
+        /// Needle era tributado para o Hercules Beetle — armadura e corpo juntos
+        /// no cemitério. A regra 6 vem DEPOIS de todas as de equipar; adiar o
+        /// equipamento para a pergunta seguinte deixa-o cair no Hercules.
+        ///
+        /// Recalculado a cada pergunta de Main Phase (`Decide`).
+        /// </summary>
+        HashSet<int> ZonasQueSaem(InteractiveDuel.Question q, int me)
+        {
+            var saem = new HashSet<int>();
+            foreach (var m in _todoFieldPosOf(me))
+                if (_morreNoFim(me, m.seq)) saem.Add(m.seq);
+
+            // A invocação com tributo que a regra 6 FARIA — perguntada à própria
+            // `Escolher` dela, com os mesmos filtros, e não imitada: a primeira
+            // versão imitava ("Nv5+ que compensa") e errou no seed 21109 do
+            // Hercules — o Tribute Set de um Hercules tributando outro "compensava"
+            // na conta, a regra 6 escolheu outra coisa, e a zona ficou sem
+            // equipamento turno após turno, com a armadura parada na mão.
+            int foe = 1 - me;
+            int ameaca = MaiorAtkEmCampo(foe), meuMelhor = MaiorAtkEmCampo(me);
+            bool segura = NaMaoDele(foe, VARREDURA_MONSTRO) != 0 && QtdMonstros(me) >= 1 && meuMelhor >= ameaca;
+            var altas = segura ? new List<Cand>() : Monstros(q.summonable)
+                .Where(c => c.Act.code != COCOON_OF_EVOLUTION && c.St.Level >= 5
+                            && TributoCompensa(me, c.St, setando: false)).ToList();
+            var sets = segura ? new List<Cand>() : Monstros(q.settable)
+                .Where(c => c.Act.code != TIME_WIZARD && c.Act.code != COCOON_OF_EVOLUTION
+                            && !Perfil(c.Act.code).GanhaAoInvocar && c.St.Level >= 5
+                            && TributoCompensa(me, c.St, setando: true)).ToList();
+            Play? plano = null;
+            if (altas.Count > 0 || sets.Count > 0)
+            {
+                _calado = true;
+                try { plano = Escolher(altas, sets, ameaca, "nivel maior", me); }
+                finally { _calado = false; }
+            }
+            var alta = plano.HasValue
+                ? (plano.Value.Action == "summon" ? altas : sets).FirstOrDefault(c => c.Act.index == plano.Value.Index)
+                : default;
+            if (alta.Ok)
+            {
+                int n = TributosPara(alta.St.Level);
+                foreach (var m in AbertosDe(me)
+                             .Where(m => !saem.Contains(m.seq))
+                             .OrderBy(m => ValorNaBatalha(m.code, m.pos, me, m.seq)).Take(n))
+                    saem.Add(m.seq);
+            }
+            return saem;
+        }
+
+        HashSet<int> _zonasQueSaem = new();
+        bool _calado;   // a `Escolher` perguntada em seco, sem logar (ver `ZonasQueSaem`)
+
+        /// <summary>
+        /// **A carta MORREU DE VEZ na minha mão** — não vai ativar o efeito nunca
+        /// mais (16/12/2026, pedido do dono: "descartar cards que não vão ativar
+        /// seu efeito mais"). Só o que se pode PROVAR com o que resta no deck e no
+        /// Extra, nunca um "agora não dá":
+        ///   • magia que depende de Fusão no Extra (Polymerization, Fusion Reserve,
+        ///     Fusion Conscription, Metamorphosis) com o Extra sem Fusão;
+        ///   • magia que depende de monstro de Ritual (Black Illusion Ritual,
+        ///     Advanced Ritual Art, Pre-Preparation) sem nenhum na mão, no deck —
+        ///     nem no cemitério, para quem procura lá.
+        /// No Pegasus difícil, com um Relinquished e uma Fusão de cada, é o destino
+        /// de três Black Illusion Ritual e duas Polymerization no meio do duelo.
+        /// Sem saber o que resta (`_deckRestante` nulo, os testes isolados), nada
+        /// morre.
+        /// </summary>
+        bool CartaMorta(int me, uint code)
+        {
+            if (_deckRestante == null || _extraRestante == null) return false;
+            if (_cards.DependeDeFusaoNoExtra(code))
+                return !_extraRestante(me).Any(c => (_cards.Stats(c).Type & TYPE_FUSION) != 0);
+            if (_cards.DependeDeMonstroRitual(code))
+            {
+                bool ritual(uint c) => _cards.Stats(c).IsMonster && (_cards.Stats(c).Type & TYPE_RITUAL) != 0;
+                bool temNaMao = _handOf(me).Any(ritual);
+                bool temNoDeck = _deckRestante(me).Any(ritual);
+                bool noCemiterio = _cemiterioDe != null && _cemiterioDe(me).Any(ritual);
+                // Do cemitério ele ainda volta para a mão se eu tiver quem o busque
+                // lá (a Pre-Preparation of Rites) — ela própria ou outra na mão/deck.
+                bool alguemBuscaNoCemiterio = _handOf(me).Concat(_deckRestante(me))
+                    .Any(c => _cards.DependeDeMonstroRitual(c) && _cards.ProcuraNoCemiterio(c));
+                bool temNoCemiterio = noCemiterio && (_cards.ProcuraNoCemiterio(code) || alguemBuscaNoCemiterio);
+                return !temNaMao && !temNoDeck && !temNoCemiterio;
+            }
+            return false;
+        }
+
+        /// <summary>As cartas mortas da minha mão (ver `CartaMorta`).</summary>
+        List<uint> CartasMortas(int me) => _handOf(me).Where(c => CartaMorta(me, c)).ToList();
 
         /// <summary>Este equipamento serve neste monstro? (raça/atributo da
         /// tabela × banco de cartas — ver <see cref="EQUIPAMENTOS"/>).</summary>
@@ -3626,16 +3858,38 @@ namespace DuelServer
         {
             if (code == GATE_GUARDIAN) return -30;
             if (PECAS_GATE_GUARDIAN.Contains(code)) return -20;
+            // A carta MORTA vai antes de tudo: ela não faz mais nada (ver `CartaMorta`).
+            if (CartaMorta(me, code)) return 200000;
             var st = _cards.Stats(code);
             if (!st.IsMonster) return Perfil(code).ReanimaDoCemiterio ? -15 : -10;
-            bool volta = _handOf(me).Concat(_faceUpStOf(me)).Concat(_setStOf(me))
-                .Where(r => r != code && Perfil(r).ReanimaDoCemiterio)
-                .Any(r => { var ex = _cards.ExigenciaDaReanimacao(r); return ex.Legivel && ex.Alcanca(st); });
-            if (volta) return 100000 + st.Level * 10000 + st.AtkValue;
+            if (VoltaDoMeuCemiterio(me, code)) return 100000 + st.Level * 10000 + st.AtkValue;
             // O grande que não volta (Nv5+) fica DEPOIS das magias comuns: é o
             // melhor corpo do deck esperando o tributo.
             if (st.Level >= 5) return DESCARTE_PROTEGIDO;
             return Math.Max(0, 9999 - st.AtkValue - st.Level * 100);
+        }
+
+        /// <summary>
+        /// **Este monstro, se for para o cemitério, VOLTA?** — uma reanimação que
+        /// eu TENHO o alcança: na mão, magia/armadilha em campo, ou um monstro meu
+        /// em campo que reanima ao ir para o cemitério (o Master Tao: vai para o
+        /// cemitério e traz um Illusion de lá).
+        ///
+        /// O FESTIBALLOON (e quem mais `CresceACadaAtaque`) conta também a decklist:
+        /// da mão ele é um 0/0 de dois tributos, e o deck foi MONTADO para tirá-lo
+        /// do cemitério — três Master Tao, o Call of the Haunted, a Limit Reverse.
+        /// Para o resto, reanimação no deck é esperança, não plano.
+        /// </summary>
+        bool VoltaDoMeuCemiterio(int me, uint code)
+        {
+            var st = _cards.Stats(code);
+            if (!st.IsMonster) return false;
+            bool alcanca(uint r) => r != code && Perfil(r).ReanimaDoCemiterio
+                && _cards.ExigenciaDaReanimacao(r) is var ex && ex.Legivel && ex.Alcanca(st);
+            var tenho = _handOf(me).Concat(_faceUpStOf(me)).Concat(_setStOf(me))
+                .Concat(_todoFieldPosOf(me).Select(m => m.code));
+            if (tenho.Any(alcanca)) return true;
+            return _cards.CresceACadaAtaque(code) && _listaDoDeck(me).Distinct().Any(alcanca);
         }
 
         /// <summary>
@@ -3916,9 +4170,40 @@ namespace DuelServer
         /// Monstros setados do oponente têm DEF desconhecida, então não entram na
         /// conta da ameaça — atacá-los é um risco assumido, igual ao de um humano.
         /// </summary>
+        /// <summary>
+        /// **O ataque do Festiballoon.** Ele não morre e o alvo também não, então
+        /// a batalha só decide LP: ele ganha 1000 ao declarar, e o dano que eu levo
+        /// é o que o alvo tiver acima disso. Ataca quando não custa nada (direto,
+        /// ou o alvo não passa do ATK dele + 1000), ou custa até 1000 com os meus
+        /// LP folgados — é assim que ele chega aos 5000 da varredura.
+        /// </summary>
+        BattlePlay AtaqueDoBalao(InteractiveDuel.Act a, int foe, int me)
+        {
+            int atk = AtkEmCampo(a.code, me, a.sequence), naBatalha = atk + 1000;
+            if (a.canDirect)
+            {
+                _atacanteAtk = naBatalha;
+                return new BattlePlay(true, a.index, $"o balao {a.code} ataca direto ({atk} + 1000 ao declarar)");
+            }
+            var alvos = MonstrosDele(foe);
+            int menor = alvos.Count > 0 ? alvos.Min(m => m.valor) : 0;
+            int dano = alvos.Count > 0 ? menor - naBatalha : 0;
+            bool folga = _lpOf(me) > 4000;
+            if (dano <= 0 || (dano <= 1000 && folga))
+            {
+                _atacanteAtk = naBatalha;
+                return new BattlePlay(true, a.index,
+                    $"o balao {a.code} ataca: ninguem morre na batalha dele, e ele vai a {naBatalha}" +
+                    (dano > 0 ? $" — pago {dano} de LP para crescer" : " sem custo de LP"));
+            }
+            return new BattlePlay(false, 0,
+                $"o balao {a.code} ({atk}) nao ataca: o alvo mais fraco ({menor}) me custaria {dano} de LP");
+        }
+
         public BattlePlay DecideBattle(InteractiveDuel.Question q, int me)
         {
             int foe = 1 - me;
+            _zonasQueSaem.Clear();   // o plano de tributos era do Main Phase 1
 
             // Pergunta nova, ataque anterior ja' resolvido: a marca do atacante
             // nao pode sobrar. Marca velha faria a proxima escolha de alvo medir
@@ -3937,6 +4222,23 @@ namespace DuelServer
                 return new BattlePlay(false, 0,
                     $"ele tem {varredora} baixada e eu tenho {q.attackers.Count} atacantes — " +
                     "nao entrego o campo todo; puxo a armadilha com um monstro so' depois");
+
+            // O FESTIBALLOON (16/12/2026) ganha 1000 a CADA ataque declarado, e
+            // nem ele nem quem batalha com ele morre em batalha. Então os outros
+            // atacam PRIMEIRO (cada declaração deles o engorda), e ele por último,
+            // decidido pela conta dele: `AtaqueDoBalao`.
+            var baloes = q.attackers.Where(a => _cards.CresceACadaAtaque(a.code)).ToList();
+            if (baloes.Count > 0)
+            {
+                if (baloes.Count < q.attackers.Count)
+                {
+                    var semBalao = new InteractiveDuel.Question { kind = q.kind, player = q.player };
+                    semBalao.attackers.AddRange(q.attackers.Where(a => !_cards.CresceACadaAtaque(a.code)));
+                    var outros = DecideBattle(semBalao, me);
+                    if (outros.Attack) return outros;
+                }
+                return AtaqueDoBalao(baloes[0], foe, me);
+            }
 
             // LEITURA: armadilha que pune QUEM ataca (Sakuretsu/Cylinder). O
             // prejuízo é o mesmo 1-por-1, então que seja com o corpo mais barato.
@@ -4172,6 +4474,17 @@ namespace DuelServer
                 .ToList();
             if (emDefesa.Count == 0) return null;
 
+            // O balão (Festiballoon) levanta se o ataque dele não me custar LP: ele
+            // ganha 1000 ao declarar e ninguém morre na batalha dele.
+            int menorAlvo = MonstrosDele(foe).Select(m => m.valor).DefaultIfEmpty(0).Min();
+            var balao = q.repositionable.FirstOrDefault(a => a.location == MZONE
+                && emDefesa.Any(m => m.seq == a.sequence) && _cards.CresceACadaAtaque(a.code)
+                && AtkEmCampo(a.code, me, a.sequence) + 1000 >= menorAlvo);
+            if (balao.code != 0)
+                return new Play("reposition", balao.index,
+                    $"levanta o balao {balao.code} (ATK {AtkEmCampo(balao.code, me, balao.sequence)}): ele ganha " +
+                    "1000 ao declarar e ninguem morre na batalha dele");
+
             var alvo = q.repositionable
                 .Where(a => a.location == MZONE
                             && emDefesa.Any(m => m.seq == a.sequence)
@@ -4378,8 +4691,9 @@ namespace DuelServer
             {
                 var (bate, porque) = BaterRendeMaisQueAParede(
                     parede.St.AtkValue, parede.St.DefValue, foe);
-                _log($"{parede.Act.code} ({parede.St.AtkValue}/{parede.St.DefValue}): " +
-                     (bate ? "ATAQUE" : "parede") + $" — {porque}");
+                if (!_calado)
+                    _log($"{parede.Act.code} ({parede.St.AtkValue}/{parede.St.DefValue}): " +
+                         (bate ? "ATAQUE" : "parede") + $" — {porque}");
                 if (bate)
                 {
                     atacante = parede;
@@ -4906,7 +5220,10 @@ namespace DuelServer
                      // Relinquished 0/0 diante do ataque — cujo efeito, de
                      // ignição, nem funcionaria no turno dele (seed 11110).
                      && !_cards.InvocaPorRitual(c.code));
-            if (corpoDeGraca.code != 0 && QtdMonstros(me) <= QtdMonstros(foe))
+            // Com o FESTIBALLOON no cemitério, a reanimação de graça vale mesmo com
+            // o meu campo à frente: o corpo que volta é a bomba do deck.
+            bool balaoLa = _cemiterioDe?.Invoke(me)?.Any(c => _cards.CresceACadaAtaque(c)) ?? false;
+            if (corpoDeGraca.code != 0 && (QtdMonstros(me) <= QtdMonstros(foe) || balaoLa))
             {
                 _jaEncadeou = true;
                 PorqueDaCadeia = $"corrente: {corpoDeGraca.code} poe corpo em campo de graca";
@@ -5303,8 +5620,13 @@ namespace DuelServer
             // está segurando o equipamento custa o valor COM o bônus, e tributar
             // uma parede deitada custa a DEF dela — não os 0 de ATK que um muro
             // tem impressos. Mesma conta do `DecideSelect`, que é quem escolhe.
+            // No TRIBUTE SET o corpo perdido vale o MAIOR entre ATK e DEF dele: ele
+            // também podia ficar deitado. Pela posição de agora, o seed 21109 do
+            // `--treino` do Hercules tributava um Hercules Beetle de pé (1500) para
+            // setar OUTRO Hercules pelos 2000 de DEF — que o primeiro já tinha.
             var sacrificados = AbertosDe(me)
-                .Select(m => ValorNaBatalha(m.code, m.pos, me, m.seq))
+                .Select(m => setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
+                                     : ValorNaBatalha(m.code, m.pos, me, m.seq))
                 .OrderBy(v => v)                           // os mais baratos vão primeiro
                 .Take(n)
                 .ToList();

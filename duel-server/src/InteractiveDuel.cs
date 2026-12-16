@@ -49,6 +49,26 @@ namespace DuelServer
         /// <summary>Quem acabou de ativar uma carta que condena; -1 = ninguem.</summary>
         int _condenaProximoDoExtra = -1;
 
+        /// <summary>
+        /// As zonas com um corpo que MORRE NA END PHASE mas ataca (a Swing of
+        /// Memories). Separado de `_condenadas` de propósito: aquela tira o corpo
+        /// da conta de batalha; esta só diz ao cérebro que equipamento nele some
+        /// junto (16/12/2026). Mesmo ciclo de vida: marca no que ACONTECEU, sai
+        /// quando o monstro sai da zona, zera na virada do turno.
+        /// </summary>
+        readonly HashSet<(int player, int seq)> _morremNoFim = new();
+        int _morreProximo = -1;
+
+        /// <summary>
+        /// O que AINDA ESTÁ no deck e no Extra do NPC — a lista de construção
+        /// menos o que foi comprado ou saiu de lá, mais o que voltou. É o que diz
+        /// que uma carta morreu DE VEZ: a Polymerization com o Extra vazio, o Black
+        /// Illusion Ritual com o Relinquished já gasto (16/12/2026). A lista de
+        /// construção sozinha (`ListaDoDeck`) não sabe nada disso.
+        /// </summary>
+        readonly List<uint>[] _deckRestante = { new(), new() };
+        readonly List<uint>[] _extraRestante = { new(), new() };
+
         // Alimentado pelo MSG_MOVE — é o que a IA do NPC usa para "ver" a mesa.
         readonly Dictionary<(int player, int seq), (uint code, int pos)> _board = new();
 
@@ -482,6 +502,8 @@ namespace DuelServer
             _npcDeckList = npcDeck ?? deck ?? Array.Empty<uint>();
             // O Extra segue a MESMA escolha que a `DuelSession` fez acima.
             _npcExtraList = (npcDeck != null ? npcExtra : (npcExtra ?? extra)) ?? Array.Empty<uint>();
+            _deckRestante[1 - HUMAN].AddRange(_npcDeckList);
+            _extraRestante[1 - HUMAN].AddRange(_npcExtraList);
             var nucleo = new NpcBrain(_s.Cards, FaceUpMonsters, m => Log.Info($"[npc] {m}"),
                                 npcLeitura ? HandOf : HandHonesta,
                                 StCountOf, FaceUpMonstersPos, SetStCountOf, FaceUpStOf, LpOf,
@@ -507,7 +529,13 @@ namespace DuelServer
                                 ViradosDele,
                                 // E o que ele viu ir para a mão dele — a memória
                                 // com que se aposta em qual carta foi setada.
-                                VistosNaMaoDele);
+                                VistosNaMaoDele,
+                                // O que AINDA resta no deck e no Extra do NPC, e os
+                                // corpos que morrem na End Phase (16/12/2026).
+                                deckRestanteOf: DeckRestante,
+                                extraRestanteOf: ExtraRestante,
+                                morreNoFimOf: MorreNoFim,
+                                cemiterioOf: CemiterioDe);
             // O cérebro do DECK. O de Sincro não substitui o núcleo: ele decide o
             // que é dele (planejar e invocar Sincro) e pergunta ao núcleo o resto —
             // batalha, corrente, posição, armadilha a baixar.
@@ -653,6 +681,15 @@ namespace DuelServer
         /// <summary>O Extra Deck de CONSTRUÇÃO do NPC — mesma regra da `ListaDoDeck`.</summary>
         IReadOnlyList<uint> ExtraDoDeck(int player) =>
             player == HUMAN ? Array.Empty<uint>() : _npcExtraList;
+
+        /// <summary>O que ainda resta no deck / no Extra do NPC (ver `_deckRestante`).</summary>
+        IReadOnlyList<uint> DeckRestante(int player) =>
+            player == HUMAN || player < 0 || player > 1 ? Array.Empty<uint>() : _deckRestante[player];
+        IReadOnlyList<uint> ExtraRestante(int player) =>
+            player == HUMAN || player < 0 || player > 1 ? Array.Empty<uint>() : _extraRestante[player];
+
+        /// <summary>O monstro nesta zona morre na End Phase (ver `_morremNoFim`).</summary>
+        internal bool MorreNoFim(int player, int seq) => _morremNoFim.Contains((player, seq));
 
         /// <summary>O cemitério de um jogador, por código (ver `_grave`). Público.</summary>
         internal IReadOnlyList<uint> CemiterioDe(int player) =>
@@ -1395,6 +1432,7 @@ namespace DuelServer
                         uint real = c & 0x7FFFFFFF;
                         cards.Add(new { code = real, hidden });
                         if (pl <= 1) _hand[pl].Add(real);   // a IA precisa saber a mão do NPC
+                        if (pl <= 1) _deckRestante[pl].Remove(real);
                     }
                     ev.Add(new { type = "draw", player = pl, cards });
                     break;
@@ -1412,6 +1450,8 @@ namespace DuelServer
                     // faria o cerebro tratar um corpo permanente como descartavel.
                     _condenadas.Clear();
                     _condenaProximoDoExtra = -1;
+                    _morremNoFim.Clear();
+                    _morreProximo = -1;
                     break;
                 case 41: ev.Add(new { type = "phase", phase = (int)BitConverter.ToInt16(d, o + 1) }); break;
                 case 60: ev.Add(new { type = "summoning", code = BitConverter.ToUInt32(d, o + 1) & 0x7FFFFFFF });
@@ -1523,6 +1563,8 @@ namespace DuelServer
                     // sumir sozinho.
                     if (_gatilhoPlayer >= 0 && _s.Cards.Perfil(_gatilhoCode).TrazCorpoCondenado)
                         _condenaProximoDoExtra = _gatilhoPlayer;
+                    if (_gatilhoPlayer >= 0 && _s.Cards.CorpoMorreNoFimDoTurno(_gatilhoCode))
+                        _morreProximo = _gatilhoPlayer;
                     ev.Add(new { type = "chaining", code = _gatilhoCode, controller = _gatilhoPlayer, loc = d[o + 6], seq = BitConverter.ToInt32(d, o + 7) });
                     break;
                 case 50: // MOVE
@@ -1553,6 +1595,18 @@ namespace DuelServer
                     // tributado de graca por uma regra que acha que ele some
                     // sozinho.
                     if (pl == LOCATION_MZONE) _condenadas.Remove((pc, ps));
+                    if (pl == LOCATION_MZONE) _morremNoFim.Remove((pc, ps));
+                    // O corpo da Swing chegando (de qualquer lugar menos o Extra).
+                    if (_morreProximo == cc && cl == LOCATION_MZONE && pl != LOCATION_EXTRA)
+                    {
+                        _morremNoFim.Add((cc, cs));
+                        _morreProximo = -1;
+                    }
+                    // O que resta no deck e no Extra (ver `_deckRestante`).
+                    if (code != 0 && pc <= 1 && pl == LOCATION_DECK) _deckRestante[pc].Remove(code);
+                    if (code != 0 && cc <= 1 && cl == LOCATION_DECK) _deckRestante[cc].Add(code);
+                    if (code != 0 && pc <= 1 && pl == LOCATION_EXTRA) _extraRestante[pc].Remove(code);
+                    if (code != 0 && cc <= 1 && cl == LOCATION_EXTRA) _extraRestante[cc].Add(code);
 
                     // O ATK/DEF de quem acabou de chegar NÃO é emitido aqui. Quem
                     // emite é a `VarrerStats`, que roda logo depois desta leva de

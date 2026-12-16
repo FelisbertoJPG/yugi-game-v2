@@ -1299,6 +1299,80 @@ public class DatabaseManager : IDisposable
     }
 
     /// <summary>
+    /// **Cresce a cada ataque e não morre em batalha** (o Festiballoon, 16/12/2026):
+    /// ganha ATK a cada ataque declarado — de qualquer monstro — e nem ele nem
+    /// quem batalha com ele é destruído em batalha. O 0/0 impresso mente: da mão
+    /// ele é peso (Nv8, dois tributos), e do cemitério, pelo Master Tao ou pelo
+    /// Call of the Haunted, é a bomba do deck.
+    /// </summary>
+    public bool CresceACadaAtaque(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("EVENT_ATTACK_ANNOUNCE") && lua.Contains("EFFECT_INDESTRUCTABLE_BATTLE")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"UpdateAttack\(\s*[1-9]\d*\s*\)");
+    }
+
+    /// <summary>
+    /// **Destrói TODAS as outras cartas do campo**, dos dois lados (o efeito do
+    /// Festiballoon a 5000+): `GetFieldGroup(tp,LOCATION_ONFIELD,LOCATION_ONFIELD)-c`
+    /// seguido de `Duel.Destroy`. Leva as minhas junto — quem decide é a conta
+    /// dos dois campos (`NpcBrain.VarrerCompensa`), nunca a regra genérica de remoção.
+    /// </summary>
+    public bool VarreOCampoMenosEle(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("Duel.Destroy(")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua,
+                   @"GetFieldGroup\(\s*tp\s*,\s*LOCATION_ONFIELD\s*,\s*LOCATION_ONFIELD\s*\)\s*-\s*c\b");
+    }
+
+    /// <summary>
+    /// **O corpo que ela traz morre na End Phase** (a Swing of Memories: invoca
+    /// um Normal do cemitério e o destrói no fim do turno). Ao contrário do
+    /// condenado da Instant Fusion, este ATACA — por isso não entra em
+    /// `_condenadas`, que tira o corpo da conta de batalha: ele só não pode
+    /// receber equipamento, que sumiria junto (ver `InteractiveDuel._morremNoFim`).
+    /// </summary>
+    public bool CorpoMorreNoFimDoTurno(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("SpecialSummon") && lua.Contains("Duel.Destroy(")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"EVENT_PHASE\s*[+|]\s*PHASE_END")
+            && !lua.Contains("EFFECT_CANNOT_ATTACK");
+    }
+
+    /// <summary>
+    /// A magia DEPENDE DO EXTRA DECK (Polymerization, Fusion Reserve, Fusion
+    /// Conscription): sem Monstro de Fusão sobrando no Extra, não há mais o que ela
+    /// faça. Lido do Lua: a fusão em si (`Fusion.`/`SUMMON_TYPE_FUSION`) ou uma
+    /// busca que revela/lê uma Fusão do `LOCATION_EXTRA`.
+    /// </summary>
+    public bool DependeDeFusaoNoExtra(uint code)
+    {
+        if (!Stats(code).IsSpell && (Stats(code).Type & 0x4) == 0) return false;
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("Fusion.CreateSummonEff") || lua.Contains("Fusion.RegisterSummonEff")
+            || lua.Contains("SUMMON_TYPE_FUSION")
+            || (lua.Contains("LOCATION_EXTRA") && lua.Contains("TYPE_FUSION"));
+    }
+
+    /// <summary>
+    /// A magia DEPENDE DE UM MONSTRO DE RITUAL na mão ou no deck (Black Illusion
+    /// Ritual, Advanced Ritual Art, Pre-Preparation of Rites): sem ele, ela não
+    /// tem o que invocar nem o que buscar.
+    /// </summary>
+    public bool DependeDeMonstroRitual(uint code)
+    {
+        if (!Stats(code).IsSpell) return false;
+        if ((Stats(code).Type & TYPE_RITUAL) != 0) return true;
+        string lua = LuaDaCarta(code) ?? "";
+        return (lua.Contains("TYPE_RITUAL") || lua.Contains("IsRitualMonster")) && lua.Contains("LOCATION_DECK");
+    }
+
+    /// <summary>A carta também procura no CEMITÉRIO (a Pre-Preparation traz o monstro de ritual do deck ou dele).</summary>
+    public bool ProcuraNoCemiterio(uint code) => (LuaDaCarta(code) ?? "").Contains("LOCATION_GRAVE");
+
+    /// <summary>
     /// A carta faz uma INVOCAÇÃO-RITUAL (Renewal of the World): o corpo que ela
     /// põe custa tributo. Lido do Lua.
     /// </summary>

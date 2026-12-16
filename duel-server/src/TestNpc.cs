@@ -230,11 +230,21 @@ namespace DuelServer
             campo.Clear();
 
             // Mas o Tribute Set continua valendo quando a DEF que entra supera o
-            // que sai: dois corpos fracos viram uma parede de 2000.
-            meuCampo.Clear(); meuCampo.Add(CELTIC); meuCampo.Add(MYSTICAL_ELF);  // 1400 e 800
+            // que sai: dois corpos fracos viram uma parede de 2000. "Fraco" pelo
+            // MAIOR de ATK/DEF (16/12/2026): a Mystical Elf (800/2000) que estava
+            // aqui já É uma parede de 2000 deitada — tributá-la para setar outra
+            // trocava duas cartas por uma parede igual. Foi o mesmo erro do seed
+            // 21109 do `--treino` (um Hercules tributado para setar outro).
+            meuCampo.Clear(); meuCampo.Add(CELTIC); meuCampo.Add(BATTLE_OX);  // 1400/1200 e 1700/1000
             p = brainNpc.Decide(Idle(Array.Empty<uint>(), settable: new[] { RED_EYES }), 1);
-            Check("AINDA seta com tributo quando a DEF supera o sacrificado (1400 -> DEF 2000)",
+            Check("AINDA seta com tributo quando a DEF supera o sacrificado (1700 -> DEF 2000)",
                   p.Action == "setmonster", $"(veio {p.Action} idx {p.Index})");
+
+            // ...e NAO seta quando um dos sacrificados ja' segura a mesma DEF deitado.
+            meuCampo.Clear(); meuCampo.Add(CELTIC); meuCampo.Add(MYSTICAL_ELF);
+            p = brainNpc.Decide(Idle(Array.Empty<uint>(), settable: new[] { RED_EYES }), 1);
+            Check("NAO tributa a Mystical Elf (800/2000) para setar uma DEF 2000 que ela ja' tem",
+                  p.Action != "setmonster", $"(veio {p.Action} idx {p.Index})");
 
             // --- statline da propria carta decide o modo --------------------
             // O caso exato levantado: o jogador tem 1100 em campo e o NPC tem um

@@ -39,6 +39,12 @@ import { ordenarCampanha, liberados } from './trilhaordem.js';
 import { quantosCabem } from './serpentina.js';
 import { decksLiberados } from './decksnpc.js';
 import { requireLogin } from './auth.js';
+import { hydrateDecks, listDecks, getActiveDeck, getActiveIndex, setActiveIndex } from './storage.js';
+import { hydrateBanlist, getBanlist } from './banlist.js';
+import { hydrateCardLists, getCardList, foraDaLista } from './cardlists.js';
+import { perfilAtual } from './supabase.js';
+import { resumoDoDeck } from './meusdecks.js';
+import { problemasDoDeck, abrirDeckInvalido, abrirSeletorDeDecks } from './deckinvalido.js';
 
 const $ = (id) => document.getElementById(id);
 // A carta do CARD BUILDER não existe no ygoprodeck: a arte dela é a carta
@@ -47,6 +53,7 @@ const $ = (id) => document.getElementById(id);
 const customArt = new Map();
 const ART = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const ART_P = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+const ART_G = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
 
 let db = null;
 const nameOf = (id) => db?.brief(id)?.name ?? String(id);
@@ -191,13 +198,72 @@ function mostrarPainel(npc) {
 
   $('pn-duelar').onclick = () => {
     if (!temDeck) return;
-    // O nome do deck viaja na URL e daí para o banco: é ele que decide de que
-    // pool o drop sai e qual deck a vitória destranca.
-    location.href = `duel.html?npc=${encodeURIComponent(npc.id)}`
-      + `&deck=${encodeURIComponent(deck.name)}`;
+    duelarCom(npc, deck);
   };
   $('pn-drops').onclick = () => abrirDrops(npc, cfg, deck?.name);
   $('pn-fechar').onclick = fecharAdversario;
+}
+
+// ---------------------------------------------------------------- a porta do deck
+
+/**
+ * O que a porta do deck precisa, carregado em segundo plano desde a entrada
+ * na Trilha: os decks do BANCO, a banlist e a lista publicadas, e se quem
+ * joga é admin (dispensado da lista, como no servidor).
+ */
+let preparoDoDeck = null;
+function prepararDeck() {
+  preparoDoDeck ??= (async () => {
+    await Promise.allSettled([hydrateDecks(), hydrateBanlist(), hydrateCardLists()]);
+    const p = await perfilAtual().catch(() => null);
+    return { livre: !!p?.admin };
+  })();
+  return preparoDoDeck;
+}
+
+const foraDe = (deck, livre) => (livre || !db) ? []
+  : foraDaLista([...deck.main, ...deck.extra], getCardList(getBanlist()?.listId), (id) => db.brief(id));
+
+function indiceDoAtivo() {
+  const i = getActiveIndex();
+  return listDecks()[i] ? i : 0;
+}
+
+/**
+ * DUELAR: o deck em uso é conferido AQUI, antes de o campo ser chamado
+ * (16/12/2026 — o dono ficou 5 min na tela do duelo achando que era o
+ * servidor). Em regra, abre o duelo como sempre; fora dela, o popup
+ * (`deckinvalido.js`). O duelo confere de novo na porta dele, e quem tranca é
+ * o servidor.
+ *
+ * O nome do deck do ADVERSÁRIO viaja na URL e daí para o banco: é ele que
+ * decide de que pool o drop sai e qual deck a vitória destranca.
+ */
+async function duelarCom(npc, deckNpc) {
+  const url = `duel.html?npc=${encodeURIComponent(npc.id)}&deck=${encodeURIComponent(deckNpc.name)}`;
+  const { livre } = await prepararDeck();
+  const meu = getActiveDeck();
+  // Sem deck nenhum o duelo já diz o que fazer.
+  const ps = meu ? problemasDoDeck(meu, { banlist: getBanlist(), fora: foraDe(meu, livre), nomeDe: nameOf }) : [];
+  if (!ps.length) { location.href = url; return; }
+  const abrir = () => abrirDeckInvalido({
+    nomeDoDeck: meu.name, problemas: ps, nomeDe: nameOf, arte: ART_P,
+    aoAjustar: () => { location.href = `deck.html?owned=1&deck=${indiceDoAtivo()}&marcar=1`; },
+    // "Duelar com outro deck": a grade do Meus Decks. Escolher um bom o torna
+    // o deck EM USO (o mesmo "usar" do Meus Decks) e abre o duelo.
+    aoOutroDeck: () => abrirSeletorDeDecks({
+      decks: listDecks().map((d, i) => ({
+        ...resumoDoDeck(d, { banlist: getBanlist(), nomeDe: nameOf, ativo: i === indiceDoAtivo(), fora: foraDe(d, livre) }),
+        arte: ART_P, arteGrande: ART_G,
+      })),
+      aoEscolher: (i) => { setActiveIndex(i); location.href = url; },
+      aoRecusado: (r) => toast(`${r.nome}: ${r.motivo}`),
+      aoFechar: abrir,
+    }),
+    // O X volta para o popup do adversário: ninguém vai parar no campo.
+    aoFechar: () => {},
+  });
+  abrir();
 }
 
 /**
@@ -374,6 +440,7 @@ function render() {
 
 // ------------------------------------------------------------------ boot
 if (!(await requireLogin())) throw new Error('sem sessão');
+prepararDeck();
 
 $('btn-home').onclick = () => { location.href = 'index.html'; };
 $('drops-fechar').onclick = () => $('drops-back').classList.remove('show');

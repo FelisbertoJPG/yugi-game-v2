@@ -147,8 +147,8 @@ t('a Trilha: a barra da campanha lê `--feito`, e o "Próximo" só existe no cel
 
 t('Meus Decks: a arte do deck em uso e a frase da caixa ficam fora do PC', () => {
   const html = ler('decks.html');
-  const estilo = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-  assert.match(estilo, /\.caixa \.arte-uso, \.caixa \.linha \{ display: none; \}/);
+  // desde 16/12/2026 a regra mora em `css/caixas.css` (a Trilha também a usa)
+  assert.match(ler('css/caixas.css'), /\.caixa \.arte-uso, \.caixa \.linha \{ display: none; \}/);
   // a frase vem do `resumoDoDeck` (testado em meusdecks.test.mjs), por textContent
   assert.match(html, /el\.querySelector\('\.linha'\)\.textContent = r\.elegivel \? `\$\{r\.total\} cartas` : r\.curto/);
 });

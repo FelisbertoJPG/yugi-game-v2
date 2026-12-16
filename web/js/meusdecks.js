@@ -29,9 +29,16 @@ import { RULES } from './deck.js';
  * @param {import('./deck.js').Deck & {path?: string|null}} deck
  * @param {{banlist?: object|null, nomeDe?: (id:number)=>string, ativo?: boolean}} [o]
  */
-export function resumoDoDeck(deck, { banlist = null, nomeDe = (id) => String(id), ativo = false } = {}) {
+export function resumoDoDeck(deck, { banlist = null, nomeDe = (id) => String(id), ativo = false, fora = [] } = {}) {
   const v = deck.validate();
   let motivo = v.valid ? null : v.errors[0];
+  // A LISTA PERMITIDA (16/12/2026): `fora` são os ids que `foraDaLista` achou.
+  // Sem ela o Meus Decks dizia "elegível" a um deck que a arena recusa.
+  const foraDela = !motivo && fora?.length > 0;
+  if (foraDela) {
+    motivo = `fora da lista permitida: ${nomeDe(fora[0])}`
+      + (fora.length > 1 ? ` (e mais ${fora.length - 1})` : '');
+  }
   if (!motivo && banlist) {
     const bl = validateBanlist(deck, banlist);
     if (!bl.ok) motivo = 'banlist: ' + textoDoProblema(bl.problems[0], nomeDe);
@@ -44,7 +51,7 @@ export function resumoDoDeck(deck, { banlist = null, nomeDe = (id) => String(id)
     capa: deck.cover,
     elegivel: !motivo,
     motivo,
-    curto: motivo ? motivoCurto(deck, v.valid) : null,
+    curto: motivo ? (foraDela ? 'fora da lista' : motivoCurto(deck, v.valid)) : null,
     ativo: !!ativo,
     // Só neste navegador: o banco recusou, ou ainda não subiu. Não barra o
     // duelo no `.exe`, mas na URL a arena lê o deck do BANCO e o recusa.

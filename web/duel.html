@@ -1322,6 +1322,7 @@
 </style>
 <link rel="stylesheet" href="css/estilo-campo.css">
 <link rel="stylesheet" href="css/efeitos.css">
+<link rel="stylesheet" href="css/deckinvalido.css">
 </head>
 <body>
 
@@ -1573,7 +1574,11 @@ import { getNpc, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs,
 import { encerrarDuelo, iniciarDuelo, WIN_REWARD, hydrateWallet } from './js/wallet.js';
 // A BANLIST vale na PORTA do duelo, e nao so' na hora de salvar. Ver
 // `podeDuelar` mais abaixo — e a migration 0047, que e' quem tranca de verdade.
-import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './js/banlist.js';
+import { hydrateBanlist, getBanlist } from './js/banlist.js';
+// A lista permitida e o popup do deck inválido (16/12/2026): a porta confere a
+// LISTA também, e a recusa vira popup com o nome da carta, não uma linha no topo.
+import { hydrateCardLists, getCardList, foraDaLista } from './js/cardlists.js';
+import { problemasDoDeck, abrirDeckInvalido, traduzirIds, ehRecusaDeDeck } from './js/deckinvalido.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 // A revelação carta a carta — a mesma que a Loja usa na abertura de pacote.
 import { montarRevelacao } from './js/revelacao.js';
@@ -2322,12 +2327,50 @@ async function rpc(path, body) {
  * o salvar: duas frases escritas em lugares diferentes recusariam a mesma carta
  * com dois motivos, conforme onde o jogador esbarrasse nela.
  */
-function podeDuelar(deck) {
-  const bl = validateBanlist(deck, getBanlist());
-  if (bl.ok) return '';
-  return 'Este deck não pode duelar — banlist: '
-       + textoDoProblema(bl.problems[0], (id) => nameOf(id))
-       + '. Ajuste-o no Deck Builder.';
+async function podeDuelar(deck) {
+  // A LISTA PERMITIDA (16/12/2026): antes só a arena a conferia, e a recusa
+  // chegava com o número da carta depois do "Iniciando batalha". O admin é
+  // dispensado dela, como no servidor. Sem índice de cartas não se cobra
+  // (`foraDaLista` daria tudo como fora).
+  let fora = [];
+  const p = await perfilAtual().catch(() => null);
+  if (db && !p?.admin) {
+    try { await hydrateCardLists(); } catch { /* sem lista conhecida, só a banlist */ }
+    fora = foraDaLista([...deck.main, ...deck.extra], getCardList(getBanlist()?.listId), (id) => db.brief(id));
+  }
+  // O TAMANHO fica de fora: esta porta nunca o cobrou (o Testar Duelo usa deck curto).
+  return problemasDoDeck(deck, { banlist: getBanlist(), fora, nomeDe: nameOf })
+    .filter((x) => x.tipo !== 'tamanho');
+}
+
+/**
+ * O popup do deck inválido, aqui como RESERVA: o normal é a Trilha o abrir
+ * antes de chamar o campo. O X sai do duelo (não deixa ninguém no campo vazio);
+ * "outro deck" leva ao Meus Decks.
+ */
+function mostrarDeckInvalido(deck, problemas, frase = null) {
+  const i = listDecks().findIndex((d) => d.name === deck.name);
+  abrirDeckInvalido({
+    nomeDoDeck: deck.name, problemas, nomeDe: nameOf, arte: ART, frase,
+    aoAjustar: () => { location.href = `deck.html?owned=1&deck=${Math.max(0, i)}&marcar=1`; },
+    aoOutroDeck: () => { location.href = 'decks.html'; },
+    aoFechar: () => { if (history.length > 1) history.back(); else location.href = 'index.html'; },
+  });
+}
+
+/**
+ * A recusa do SERVIDOR (`iniciar_duelo` ou a arena) por causa do deck vira o
+ * mesmo popup, com o número da carta trocado pelo nome. Devolve se tratou.
+ */
+function recusaDoDeck(deck, msg) {
+  if (!ehRecusaDeDeck(msg)) return false;
+  const doDeck = new Set([...deck.main, ...deck.extra].map(Number));
+  const ids = [...new Set((String(msg).match(/\b\d{4,10}\b/g) ?? []).map(Number))].filter((id) => doDeck.has(id));
+  const lista = /lista permitida/i.test(msg);
+  mostrarDeckInvalido(deck, ids.map((id) => ({
+    id, tipo: lista ? 'lista' : 'ban', chip: lista ? 'fora da lista' : 'recusada', linha: 'recusada pelo servidor',
+  })), traduzirIds(msg, nameOf));
+  return true;
 }
 
 function chosenDeck() {
@@ -2374,8 +2417,8 @@ async function start() {
   // A PORTA. Antes de acender o motor: um duelo que começa e só é recusado no
   // fim (na hora do prêmio) é pior que um que não começa.
   // O deck do evento não é da conta (nem passa pela Coleção): quem o confere é o servidor.
-  const barrado = dueloMesa ? null : podeDuelar(deck);
-  if (barrado) { warn(barrado); return; }
+  const barrado = dueloMesa ? [] : await podeDuelar(deck);
+  if (barrado.length) { mostrarDeckInvalido(deck, barrado); return; }
 
   // As cartas do CARD BUILDER não moram no banco de cartas do motor: vão no
   // corpo do `/start` (dados + Lua). Carta do builder que o Supabase não
@@ -2414,7 +2457,7 @@ async function start() {
     // banco. As cartas continuam indo, para a banlist ser cobrada na porta.
     registro = await iniciarDuelo(advNpc.id, advDeckNome, [...ids, ...extraIds],
                                   NA_ARENA ? nomeDeDeck(deck.path) : null);
-    if (!registro.id) { warn(registro.erro); return; }
+    if (!registro.id) { if (!recusaDoDeck(deck, registro.erro)) warn(registro.erro); return; }
   }
   dueloId = registro?.id ?? null;
   desfechoDaArena = null;
@@ -2495,6 +2538,7 @@ async function start() {
   } catch (e) {
     conn(false);
     if (NA_ARENA) $('acordando').hidden = true;
+    if (e?.daArena && recusaDoDeck(deck, e.message)) return;
     warn(!NA_ARENA ? 'Sem conexão com o duel-server. Rode:  duel-server.exe --serve  (porta 8770).'
        : e?.daArena ? `Não deu para começar o duelo: ${e.message}`
        : 'Não consegui falar com o servidor de duelo — confira a conexão e tente de novo.');

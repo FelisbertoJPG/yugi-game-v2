@@ -22,6 +22,7 @@ import {
 import { CEREBROS, normalizarCerebro } from './decksnpc.js';
 import { inLista1 } from './lista1.js';
 import { hydrateCardLists, getCardList, foraDaLista } from './cardlists.js';
+import { problemasDoDeck, marcasDoDeck } from './deckinvalido.js';
 // A raridade tambem vem dos Decks Estruturais, nao so' dos boosters — a mesma
 // ordem do servidor (`raridade_da_carta`, migration 0019).
 import { listarEstruturaisEx } from './estruturais.js';
@@ -308,7 +309,28 @@ function deckStatus({ ignoreBanlist = false, livre = gravarLivre } = {}) {
 
 // ---------------------------------------------------------------- render deck
 
+/** Chegou pelo popup de deck inválido (`&marcar=1`): as culpadas piscam uma vez. */
+const MARCAR = new URLSearchParams(location.search).has('marcar');
+let jaChamou = false;
+
+/**
+ * Qual carta deste deck impede o duelo, e por quê (`deckinvalido.js`): a mesma
+ * conta do popup da Trilha. Só no deck do JOGADOR — o do adversário vai pelo
+ * caminho livre. O tamanho não marca carta nenhuma.
+ */
+function marcasDoBuilder() {
+  if (npcMode || !db) return new Map();
+  const ps = problemasDoDeck(deck, {
+    banlist, fora: foraDaLista([...deck.main, ...deck.extra], getCardList(banlist?.listId), brief),
+    nomeDe: (id) => brief(id)?.name ?? String(id),
+  });
+  return marcasDoDeck(ps, deck, banlist);
+}
+
 function renderDeck() {
+  const marcas = marcasDoBuilder();
+  const chamar = MARCAR && !jaChamou && marcas.size > 0;
+  if (chamar) jaChamou = true;
   for (const zone of ['main', 'extra']) {
     const grid = $(`${zone}-grid`);
     const groups = deck.grouped(zone);
@@ -317,7 +339,9 @@ function renderDeck() {
     for (const { id, count } of groups) {
       const c = brief(id);
       const el = document.createElement('div');
-      el.className = 'thumb';
+      const motivo = marcas.get(Number(id));
+      el.className = 'thumb' + (motivo ? ' erro' + (chamar ? ' chamando' : '') : '');
+      if (motivo) el.dataset.motivo = motivo;
       el.draggable = true;
       el.dataset.id = id;
       el.dataset.zone = zone;
@@ -380,6 +404,8 @@ let poolResults = [];
 
 function renderPool() {
   const frag = document.createDocumentFragment();
+  // A carta que deixaria o deck fora da lista permitida, marcada antes de entrar.
+  const lista = npcMode ? null : getCardList(banlist?.listId);
   for (const c of poolResults.slice(0, MAX_RENDER)) {
     const copies = deck.copies(c.id);
     const avail = availableCopies(c.id);       // quantas o jogador pode usar
@@ -387,7 +413,8 @@ function renderPool() {
     const rar = rarIdx.get(c.id)?.rarity;
     const paraDrop = abaAtual === 'drops' && !!dropAberto;   // clique alimenta o pool de drop
     const el = document.createElement('div');
-    el.className = 'thumb' + (full ? ' full' : '') + (c.custom ? ' custom' : '');
+    el.className = 'thumb' + (full ? ' full' : '') + (c.custom ? ' custom' : '')
+      + (lista && !lista.filter(brief(c.id) ?? c) ? ' fora' : '');
     // No modo NPC a carta arrasta MESMO no limite de cópias: o destino pode ser
     // um quadro do pool de drop, que não tem nada a ver com quantas cópias o
     // deck já tem. Era exatamente isto que travava o gesto — as cartas de que o

@@ -175,6 +175,8 @@ bancada-revelacao.html
 bancada-loja.html
 bancada-trilha.html
 bancada-retrato.html
+# as demos de tela (tools/demo-*.mjs) sao SAIDA, como as bancadas
+demo-*.html
 plano-visual.html
 animacoes.html
 duelo-musica.html

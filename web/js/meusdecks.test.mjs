@@ -73,14 +73,29 @@ t('banlist estourada: não elegível, com a MESMA frase da porta do duelo', () =
   assert.equal(resumoDoDeck(d, { banlist: defaultBanlist() }).elegivel, true);
 });
 
-t('a regra é a da porta: as mesmas duas funções que o duel.html usa', () => {
+// 16/12/2026: a porta passou a usar `problemasDoDeck` (deckinvalido.js), que
+// chama o MESMO `validateBanlist`, e a conferir a LISTA permitida — e o Meus
+// Decks também, senão dizia "elegível" a um deck que a arena recusa.
+t('a regra é a da porta: banlist e lista permitida, como no duel.html', () => {
   const duel = ler('duel.html');
   const ini = duel.indexOf('function podeDuelar(');
   const porta = duel.slice(ini, duel.indexOf('\n}', ini));
-  assert.match(porta, /validateBanlist\(deck, getBanlist\(\)\)/);
-  assert.match(porta, /textoDoProblema\(/);
+  assert.match(porta, /problemasDoDeck\(deck, \{ banlist: getBanlist\(\)/);
+  assert.match(porta, /foraDaLista\(/);
+  assert.match(ler('js/deckinvalido.js'), /import \{ validateBanlist \} from '\.\/banlist\.js'/);
   const regra = ler('js/meusdecks.js');
   assert.match(regra, /import \{ validateBanlist, textoDoProblema \} from '\.\/banlist\.js'/);
+  assert.match(ler('decks.html'), /fora: foraDe\(deck\)/);
+});
+
+t('carta fora da lista: não elegível, "fora da lista" na caixa', () => {
+  const ids = Array.from({ length: 40 }, (_, i) => 1001 + i);
+  const r = resumoDoDeck(new Deck({ name: 'X', main: ids }), { banlist: defaultBanlist(), fora: [1005], nomeDe: (id) => `carta ${id}` });
+  assert.equal(r.elegivel, false);
+  assert.equal(r.curto, 'fora da lista');
+  assert.equal(r.motivo, 'fora da lista permitida: carta 1005');
+  // CONTROLE: sem nada fora, elegível
+  assert.equal(resumoDoDeck(new Deck({ name: 'X', main: ids }), { banlist: defaultBanlist() }).elegivel, true);
 });
 
 // A frase CURTA da caixa no celular (13/12/2026): ela aponta o problema, e o

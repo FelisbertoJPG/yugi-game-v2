@@ -6,7 +6,11 @@
    de um booster) fica no `<style>` dela, que vem DEPOIS desta folha.
 
    Os `url()` daqui resolvem contra ESTA folha (`web/css/`), não contra a página:
-   por isso o verso da carta é `../assets/…`. */
+   por isso o verso da carta é `../assets/…`.
+
+   A grade e o popup moram em `caixas.css` desde 16/12/2026 (a Trilha os usa
+   sem o `body` daqui). */
+@import url('caixas.css');
 
 body { display: block; margin: 0;
        background: radial-gradient(ellipse at 50% 0%, #1b2438 0%, var(--bg) 60%); }
@@ -17,54 +21,3 @@ body { display: block; margin: 0;
 .topo .n { font-size: 10px; color: var(--dim); }
 .topo .spacer { flex: 1; }
 
-/* Uns três por fileira no celular (`minmax(96px, 1fr)` numa tela de ~400px) e
-   mais no PC. */
-.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
-
-/* A caixa: a capa com duas "cartas" atrás (o box-shadow), que é o que faz ler
-   como um MAÇO e não como uma carta solta. */
-.caixa {
-  position: relative; display: flex; flex-direction: column; gap: 7px;
-  padding: 9px 9px 8px; background: var(--panel); border: 2px solid var(--line);
-  color: var(--ink); font: inherit; text-align: center; cursor: pointer; min-width: 0;
-}
-.caixa:hover:not(:disabled) { border-color: var(--gold); }
-.caixa.ativo { border-color: var(--gold); }
-.caixa .capa {
-  aspect-ratio: 59 / 86; width: 86%; margin: 0 auto 4px;
-  background: var(--panel2) center / cover no-repeat;
-  border: 1px solid var(--line2);
-  box-shadow: 3px 3px 0 var(--line2), 6px 6px 0 var(--line);
-}
-.caixa .capa.vazia { background-image: url('../assets/back_card.png'); }
-.caixa .nome { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* O selo do canto de cima: EM USO num deck, a garantida pronta num booster,
-   o "seu" num estrutural já comprado. */
-.caixa .uso, .caixa .selo {
-  position: absolute; top: 5px; left: 5px; z-index: 2;
-  font-size: 8px; letter-spacing: 1px; font-weight: bold; padding: 2px 4px; text-transform: uppercase;
-  background: var(--gold); color: #1a1408;
-}
-
-.vazio { grid-column: 1 / -1; font-size: 11px; color: var(--dim); padding: 6px 2px; }
-
-/* ------------------------------------------------------------- o popup
-   Aparece pela classe `show`, e não pelo `hidden`: o `display:flex` dele
-   ganharia do atributo. */
-.fundo { display: none; position: fixed; inset: 0; z-index: 30; padding: 18px;
-         background: #060810cc; align-items: center; justify-content: center; }
-.fundo.show { display: flex; }
-.cartaz { width: min(420px, 96vw); max-height: 100%; overflow-y: auto;
-          background: var(--panel); border: 2px solid var(--gold); padding: 16px; }
-.pp-topo { display: flex; gap: 14px; margin-bottom: 14px; }
-.pp-capa { width: 74px; flex: none; aspect-ratio: 59 / 86; align-self: flex-start;
-           background: var(--panel2) center / cover no-repeat; border: 1px solid var(--line2); }
-.pp-capa.vazia { background-image: url('../assets/back_card.png'); }
-.pp-info { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pp-info h2 { margin: 0; font-size: 15px; color: var(--gold); overflow-wrap: anywhere; }
-
-.botoes { display: flex; gap: 8px; }
-.botoes[hidden], .pp-capa[hidden] { display: none; }
-.botoes + .botoes { margin-top: 8px; }
-.botoes button { flex: 1; padding: 10px 6px; }
-.fechar { width: 100%; margin-top: 12px; padding: 8px; }

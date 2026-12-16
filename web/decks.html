@@ -15,18 +15,6 @@
      e mais no PC. Clicar abre o popup com [Usar][Editar][Excluir]. A regra do
      que ele diz mora em `web/js/meusdecks.js`. */
 
-  /* A marca de elegível: cor E símbolo — cor sozinha nunca carrega a informação. */
-  .caixa .marca {
-    position: absolute; top: 5px; right: 5px; z-index: 2;
-    width: 16px; height: 16px; border-radius: 50%; font-size: 10px; line-height: 16px;
-    font-weight: bold; color: #fff; background: var(--red);
-  }
-  .caixa .marca.ok { background: var(--green); color: var(--bg); }
-
-  /* A arte grande do deck em uso e a frase embaixo da caixa são do celular
-     (`grafite-telas.css`): no PC a caixa continua só com o nome. */
-  .caixa .arte-uso, .caixa .linha { display: none; }
-
   .caixa.novo { border-style: dashed; justify-content: center; color: var(--dim); }
   .caixa.novo .mais { aspect-ratio: 59 / 86; width: 86%; margin: 0 auto 4px;
                       display: flex; align-items: center; justify-content: center;
@@ -111,6 +99,8 @@ import { listDecks, deleteDeck, getActiveIndex, setActiveIndex, hydrateDecks } f
 import { hydrateBanlist, getBanlist } from './js/banlist.js';
 import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
 import { resumoDoDeck, linhaDaQuantidade } from './js/meusdecks.js';
+import { hydrateCardLists, getCardList, foraDaLista } from './js/cardlists.js';
+import { perfilAtual } from './js/supabase.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -142,8 +132,14 @@ function indiceAtivo(decks) {
   return decks[i] ? i : 0;
 }
 
+// O admin é dispensado da lista permitida (como no servidor). Sem índice de
+// cartas, ninguém é dado como fora: "não sei" não vira "o seu deck está errado".
+let livre = false;
+const foraDe = (deck) => (livre || !db) ? []
+  : foraDaLista([...deck.main, ...deck.extra], getCardList(getBanlist()?.listId), (id) => db.brief(id));
+
 function resumoDe(deck, i, decks) {
-  return resumoDoDeck(deck, { banlist: getBanlist(), nomeDe, ativo: i === indiceAtivo(decks) });
+  return resumoDoDeck(deck, { banlist: getBanlist(), nomeDe, ativo: i === indiceAtivo(decks), fora: foraDe(deck) });
 }
 
 function pintarCapa(el, capa) {
@@ -277,6 +273,8 @@ if (!username) throw new Error('redirecionando para login');
 // a cópia velha deste navegador (e outra máquina teria outra lista).
 await hydrateDecks();
 try { await hydrateBanlist(); } catch { /* sem banlist, "elegível" é só o tamanho */ }
+try { await hydrateCardLists(); } catch { /* sem lista conhecida, ela não é cobrada aqui */ }
+livre = !!(await perfilAtual().catch(() => null))?.admin;
 try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* segue sem nomes */ }
 await registrarCartasDoBuilder(db, { arte: customArt });
 

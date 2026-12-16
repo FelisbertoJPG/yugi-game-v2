@@ -175,7 +175,8 @@ t('a grade e o popup são UMA folha, dividida com Meus Decks', () => {
 });
 
 t('o `url()` da folha resolve contra a FOLHA, não contra a página', () => {
-  const css = ler('css/vitrine.css');
+  // a grade e o popup moram em `caixas.css` desde 16/12/2026 (vitrine a importa)
+  const css = ler('css/vitrine.css') + ler('css/caixas.css');
   const urls = [...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]);
   assert.ok(urls.length >= 2);
   for (const u of urls) {

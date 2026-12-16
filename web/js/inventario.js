@@ -25,6 +25,10 @@ import {
 import { listDecks, saveDeck, getActiveIndex, setActiveIndex, hydrateDecks } from './storage.js';
 import { RULES } from './deck.js';
 import { showCardDetail, configureCardDetail } from './carddetail.js';
+import { criarColecao } from './colecaopasta.js';
+import { hydrateBanlist, getBanlist } from './banlist.js';
+import { selosDaBanlist } from './selobanlist.js';
+import { hydrateCardLists, getCardList } from './cardlists.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
 import { requireLogin } from './auth.js';
 import { meusIcones } from './icones.js';
@@ -80,6 +84,7 @@ function mostrarAba(qual) {
   // esconde, porque `.filters` tem `display` próprio — a regra com o `[hidden]`
   // mora no HTML desta tela.)
   $('filtros-cards').hidden = alvo !== 'cards';
+  $('modos-cards').hidden = alvo !== 'cards';
   if (alvo === 'decks') renderDecks();
   if (alvo === 'itens') renderItens();
 }
@@ -114,53 +119,93 @@ function listaCards() {
   return itens;
 }
 
-function renderCards() {
-  const itens = listaCards();
-  const frag = document.createDocumentFragment();
+// A aba CARDS é a PASTA (`colecaopasta.js`, 16/12/2026): o fichário de 9
+// bolsos ou a lista, das cartas do jogador ou da banlist inteira. A venda que
+// morava aqui (a seleção de cópias) está desligada — ver o CSS do HTML.
+const NOME_RAR = { UR: 'Ultra Raras', SR: 'Super Raras', R: 'Raras', N: 'Normais' };
+const NOME_LIM = { 0: 'Banidas', 1: 'Limitadas', 2: 'Semilimitadas' };
+const nomeDoLimite = (lim) => NOME_LIM[lim] ?? `Máximo ${lim}`;
+const VISTA = 'ygo:colecao-vista';
+let fonte = 'minhas';
+let vista = (() => { try { return localStorage.getItem(VISTA) === 'lista' ? 'lista' : 'pasta'; } catch { return 'pasta'; } })();
+let colecao = null;
 
-  for (const c of itens) {
-    const rar = c.rar ?? 'N';
-    const sel = selecao.get(c.id) ?? 0;
-    const valor = sellPriceOf(c.rar);
+/** O teto da carta na banlist publicada, ou `null`. O zero é a BANIDA. */
+function limDe(id) {
+  const v = getBanlist().cardLimits?.[String(id)];
+  if (v === undefined || v === null || v === '') return null;
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? n : null;
+}
 
-    const el = document.createElement('div');
-    el.className = 'ic' + (sel > 0 ? ' sel' : '') + (sel >= c.qtd ? ' zerando' : '');
-    el.innerHTML =
-      `<div class="art">` +
-        `<img loading="lazy" src="${ART(c.id, true)}" alt="">` +
-        `<span class="rar ${rar}${c.rar ? '' : ' desconhecida'}"` +
-          `${c.rar ? '' : ' title="fora de qualquer booster — vale como Normal"'}>${rar}</span>` +
-        `<span class="own">×${c.qtd}</span>` +
-      `</div>` +
-      `<div class="sel-row">` +
-        `<span class="n" title="cópias selecionadas">${sel}</span>` +
-        `<button class="minus" title="tirar da seleção" ${sel ? '' : 'disabled'}>−</button>` +
-      `</div>` +
-      `<div class="nm">${escapeHtml(c.nome)}</div>` +
-      `<div class="vale">${valor} DP cada</div>`;
+/** A banlist como lista, com o que o jogador tem de cada uma. */
+function listaBanlist() {
+  const col = getCollection();
+  const termo = $('f-nome').value.trim().toLowerCase();
+  const limFiltro = $('f-lim').value;
+  return Object.keys(getBanlist().cardLimits ?? {})
+    .map(Number)
+    .map((id) => ({ id, nome: nameOf(id), lim: limDe(id), qtd: Number(col[id] ?? 0) }))
+    .filter((c) => c.lim !== null && (!termo || c.nome.toLowerCase().includes(termo))
+      && (limFiltro === '' || c.lim === Number(limFiltro)))
+    .sort((a, b) => a.lim - b.lim || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map((c) => ({ ...c, rar: c.qtd > 0 ? (rarOf(c.id) ?? 'N') : null }));
+}
 
-    const art = el.querySelector('.art');
-    const foiSegurado = wireLongPress(art, HOLD_MS, () => showCardDetail(c.id));
-    // A venda está desligada (ver o CSS de inventario.html): o toque abre o
-    // detalhe, como o segurar. Para religar, volte a `selecionar(c.id, +1, c.qtd)`.
-    art.onclick = () => {
-      if (foiSegurado()) return;
-      showCardDetail(c.id);
-    };
-    el.querySelector('.minus').onclick = (e) => {
-      e.stopPropagation();
-      selecionar(c.id, -1, c.qtd);
-    };
-    frag.append(el);
-  }
+function pintarResumoBanlist() {
+  const r = $('bl-resumo');
+  r.hidden = fonte !== 'banlist';
+  if (r.hidden) return;
+  const ids = Object.keys(getBanlist().cardLimits ?? {}).map(Number).filter((id) => limDe(id) !== null);
+  const col = getCollection();
+  const porLim = new Map();
+  for (const id of ids) porLim.set(limDe(id), (porLim.get(limDe(id)) ?? 0) + 1);
+  const partes = [...porLim.keys()].sort((a, b) => a - b)
+    .map((l) => `${porLim.get(l)} ${nomeDoLimite(l).toLowerCase()}`);
+  const lista = getCardList(getBanlist().listId)?.label ?? getBanlist().listId;
+  const b = (t) => { const e = document.createElement('b'); e.textContent = t; return e; };
+  r.replaceChildren('Banlist da ', b(lista), `: ${partes.join(' · ') || 'nenhuma carta'}. Você tem `,
+    b(String(ids.filter((id) => Number(col[id] ?? 0) > 0).length)), ' delas.');
+}
 
-  $('grid-cards').replaceChildren(frag);
-  $('cards-vazio').hidden = itens.length > 0 || totalCards() > 0;
-  if (!itens.length && totalCards() > 0) {
-    $('grid-cards').innerHTML = `<div class="empty">Nenhuma carta com esse filtro.</div>`;
-  }
+function renderCards(doInicio = false) {
+  const banlist = fonte === 'banlist';
+  const entradas = banlist
+    ? listaBanlist()
+    : listaCards().map((c) => ({ id: c.id, qtd: c.qtd, rar: c.rar ?? 'N', lim: limDe(c.id) }));
+  const porRaridade = !banlist && $('f-ord').value === 'rar';
+  colecao?.mostrar(entradas, {
+    vista,
+    doInicio,
+    grupoDe: banlist ? (e) => nomeDoLimite(e.lim) : porRaridade ? (e) => NOME_RAR[e.rar] ?? 'Normais' : null,
+    grupoNaFolha: banlist,
+    vazio: banlist ? 'Nenhuma carta da banlist com esse filtro.' : 'Nenhuma carta com esse filtro.',
+  });
+  pintarResumoBanlist();
+  $('cards-vazio').hidden = banlist || totalCards() > 0;
   $('n-cards').textContent = `${distinctCards()}`;
   renderResumo();
+}
+
+function marcarPar(a, b, liga) {
+  $(a).setAttribute('aria-pressed', String(liga));
+  $(b).setAttribute('aria-pressed', String(!liga));
+}
+function mudarFonte(f) {
+  if (f === fonte || colecao?.ocupado()) return;
+  fonte = f;
+  marcarPar('fonte-minhas', 'fonte-banlist', f === 'minhas');
+  $('f-rar').hidden = f !== 'minhas';
+  $('f-ord').hidden = f !== 'minhas';
+  $('f-lim').hidden = f === 'minhas';
+  renderCards(true);
+}
+function mudarVista(v) {
+  if (v === vista || colecao?.ocupado()) return;
+  vista = v;
+  marcarPar('vista-pasta', 'vista-lista', v === 'pasta');
+  try { localStorage.setItem(VISTA, v); } catch { /* sem armazenamento: vale até fechar */ }
+  renderCards(true);
 }
 
 /** Muta a seleção de uma carta, presa entre 0 e o que o jogador possui. */
@@ -532,8 +577,8 @@ $('tab-cards').onclick = () => mostrarAba('cards');
 $('tab-decks').onclick = () => mostrarAba('decks');
 $('tab-itens').onclick = () => mostrarAba('itens');
 
-for (const id of ['f-nome', 'f-rar', 'f-ord']) {
-  $(id).addEventListener('input', renderCards);
+for (const id of ['f-nome', 'f-rar', 'f-lim', 'f-ord']) {
+  $(id).addEventListener('input', () => renderCards(true));
 }
 $('btn-limpar').onclick = () => { selecao.clear(); renderCards(); };
 $('btn-tudo').onclick = () => selecionarAcimaDe(1);
@@ -581,7 +626,26 @@ configureCardDetail({
 });
 injectHoldStyles(HOLD_MS);
 
-$('f-rar').title = Object.entries(SELL_PRICE).map(([r, v]) => `${r} ${v} DP`).join(' · ');
+// A banlist e o nome da lista dela, para a fonte "Banlist" e os selos. Sem
+// alcançar, cada uma fica com a última cópia conhecida.
+try { await hydrateBanlist(); } catch (e) { console.warn('[colecao] banlist', e); }
+try { await hydrateCardLists(); } catch (e) { console.warn('[colecao] listas', e); }
+colecao = criarColecao({
+  pane: $('pane-cards'),
+  pasta: $('pasta'),
+  lista: $('lista-cartas'),
+  nav: { ant: $('pg-ant'), prox: $('pg-prox'), rot: $('pg-rot') },
+  arte: (id) => ART(id, true),
+  nomeDe: nameOf,
+  tipoDe: (id) => db?.brief(id)?.tl ?? '',
+  selo: (id, temRaridade) => selosDaBanlist(getBanlist(), id, { hasTopLeft: temRaridade }),
+  abrirDetalhe: (id) => showCardDetail(id),
+});
+$('fonte-minhas').onclick = () => mudarFonte('minhas');
+$('fonte-banlist').onclick = () => mudarFonte('banlist');
+$('vista-pasta').onclick = () => mudarVista('pasta');
+$('vista-lista').onclick = () => mudarVista('lista');
+marcarPar('vista-pasta', 'vista-lista', vista === 'pasta');
 
 renderDP();
 renderCards();

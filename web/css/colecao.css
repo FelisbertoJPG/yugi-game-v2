@@ -1,0 +1,118 @@
+/* A COLEÇÃO EM PASTA (16/12/2026, demo aprovada em `tools/demo-colecao-pasta.mjs`):
+   a aba CARDS do `inventario.html` desenhada por `web/js/colecaopasta.js`.
+
+   A pasta e a lista são grafite no PC e no celular, por isso as cores daqui
+   são fixas e as variáveis têm nome próprio (`--cl-*`): as do grafite
+   (`--corte`, `--titulo`…) só existem dentro do @media de `grafite-telas.css`,
+   e no PC a pasta ficaria sem corte e sem letra, calada.
+
+   O resto da tela (o topo, as abas, os filtros) ganha a roupa grafite só no
+   celular, como as outras telas: a folha vem DEPOIS do <style> da página. */
+:root {
+  --cl-corte: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  --cl-corte-p: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --cl-titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  --cl-texto: "Barlow", sans-serif;
+  --cl-seta-volta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+  --cl-seta-vai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 880px) {
+  .grafite .tabs { background: none; border: 0; padding: 0 12px; gap: 4px; }
+  .grafite .tabs button { flex: 1; padding: 10px 2px 9px; border-bottom: 3px solid transparent; font: 700 19px/1 var(--cl-titulo); letter-spacing: 0; color: var(--dim); }
+  .grafite .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .grafite .tabs .n { font: 600 13px/1 var(--cl-texto); margin-left: 5px; }
+  .grafite .filters { flex-wrap: nowrap; gap: 6px; padding: 10px 12px 0; background: none; border: 0; }
+  .grafite .filters :is(input, select) { height: 40px; padding: 0 10px; border: 0; clip-path: var(--cl-corte-p); background: #ffffff14; color: var(--ink); font-family: var(--cl-texto); }
+  .grafite .filters input[type="text"] { min-width: 0; flex: 1; }
+  .grafite .filters select { flex: none; width: 96px; }
+  /* A limpeza de órfãs fica no PC: no celular a barra não tem onde pô-la. */
+  .grafite #btn-orfas { display: none; }
+  .grafite #pane-cards.on { padding: 10px 12px 12px; }
+}
+
+#pane-cards.on { display: flex; flex-direction: column; overflow: hidden; }
+
+/* [Minhas cartas | Banlist] e [pasta | lista]. `display` de classe vence o
+   `[hidden]` do navegador: nas outras abas a linha some pela regra de baixo. */
+.modos { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; }
+.modos[hidden] { display: none; }
+.modos .seg { flex: 1; display: flex; max-width: 440px; clip-path: var(--cl-corte-p); }
+.modos button { height: 40px; padding: 0 10px; border: 0; border-radius: 0; background: #ffffff14; color: #a9aeb4; font: 700 18px/1 var(--cl-titulo); letter-spacing: 0; text-transform: none; }
+.modos .seg button { flex: 1; }
+.modos .vista { display: flex; gap: 4px; }
+.modos .vista button { width: 44px; padding: 0; display: grid; place-items: center; clip-path: var(--cl-corte-p); }
+.modos .vista svg { width: 20px; height: 20px; fill: currentColor; }
+.modos button[aria-pressed="true"] { background: #ece7db; color: #0c0d0f; }
+.bl-resumo { padding: 0 2px 8px; font: 500 14px/1.35 var(--cl-texto); color: #a9aeb4; }
+.bl-resumo b { color: #ece7db; font-weight: 600; }
+#pane-cards.vista-lista .pasta, #pane-cards.vista-lista .pasta-nav { display: none; }
+#pane-cards:not(.vista-lista) .lista-cartas { display: none; }
+
+/* A PASTA: folhas de 9 bolsos, presas por argolas do lado esquerdo. */
+.pasta { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 1500px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pasta-folha {
+  grid-area: 1 / 1; position: relative; width: 100%; max-width: 440px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 10px 12px 30px;
+  background: #1c1f22; clip-path: var(--cl-corte); transform-origin: left center; backface-visibility: hidden;
+}
+.pasta-folha::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 22px; background: #131518; }
+.pasta-aneis { position: absolute; left: 5px; top: 0; bottom: 0; width: 22px; display: flex; flex-direction: column; justify-content: space-around; padding: 30px 0; pointer-events: none; }
+.pasta-aneis i { display: block; width: 20px; height: 9px; border-radius: 5px; background: #7d838a; box-shadow: inset 0 -3px 0 #4a4f55; }
+.pasta-sombra { position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
+
+/* O BOLSO: o plástico por cima da carta, aberto do lado direito. */
+.bolso { position: relative; aspect-ratio: 59 / 86; background: #ffffff08; outline: 1px solid #ffffff1c; }
+.bolso img { position: absolute; inset: 3px; display: block; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; }
+.bolso::after, .pasta-plastico {
+  background: linear-gradient(118deg, transparent 0 56%, #ffffff12 56% 63%, transparent 63%), #ffffff0b;
+}
+.bolso::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.bolso::before { content: ""; position: absolute; right: 0; top: 7%; bottom: 7%; z-index: 3; width: 3px; background: #0c0d0f; }
+.bolso.tem { cursor: grab; }
+.bolso.fora img { visibility: hidden; }
+.bolso.nao-tem img { filter: grayscale(1) brightness(.5); }
+.bolso .rar, .bolso .qtd { position: absolute; z-index: 4; padding: 2px 5px 1px; font: 700 13px/1 var(--cl-titulo); }
+.bolso .rar { left: 0; top: 6px; background: #0c0d0fd9; color: #a9aeb4; }
+.bolso .rar.UR, .lc-chip.UR { background: #e8472f; color: #fff; }
+.bolso .rar.SR, .lc-chip.SR { background: #ece7db; color: #0c0d0f; }
+.bolso .rar.R { background: #0c0d0fd9; color: #ece7db; }
+.bolso .qtd { right: 6px; bottom: 6px; background: #0c0d0fd9; color: #ece7db; }
+.bolso.nao-tem .qtd { color: #a9aeb4; }
+/* O selo do Deck Builder (`selosDaBanlist`), no tamanho do bolso. */
+.bolso .bl-badge { z-index: 4; top: 6px !important; padding: 2px 5px 1px; background: #0c0d0fd9; font: 700 13px/1 var(--cl-titulo); }
+.bolso .bl-badge.bl-limit { color: #e8472f; }
+.bolso .bl-badge.bl-ban { background: #e8472f; color: #fff; }
+
+.pasta-nav { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 440px; margin: 0 auto; padding-top: 10px; }
+.pasta-nav span { flex: 1; text-align: center; font: 700 20px/1 var(--cl-titulo); color: #a9aeb4; }
+.pasta-nav button { flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; border: 0; border-radius: 0; clip-path: var(--cl-corte-p); background: #ffffff17 var(--cl-seta-volta) center / 22px no-repeat; }
+.pasta-nav button + span + button { background-image: var(--cl-seta-vai); }
+.pasta-nav button:disabled { opacity: .3; }
+
+/* A LISTA: uma linha por carta, agrupada por raridade ou por limite. */
+.lista-cartas { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -12px; padding: 0 12px 8px; }
+.lc-grupo { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 8px; padding: 10px 0 6px; background: var(--bg); font: 700 19px/1 var(--cl-titulo); color: #ece7db; }
+.lc-grupo small { font: 600 13px/1 var(--cl-texto); color: #a9aeb4; }
+.lc-linha { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding: 6px 8px 6px 6px; background: #ffffff0a; clip-path: var(--cl-corte-p); cursor: pointer; }
+.lc-linha:active { background: #ffffff17; }
+.lc-linha img { flex: none; display: block; width: 44px; aspect-ratio: 59 / 86; object-fit: cover; }
+.lc-linha .t { flex: 1; min-width: 0; }
+.lc-linha .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.2 var(--cl-texto); color: #ece7db; }
+.lc-linha .t small { display: block; font: 500 13px/1.25 var(--cl-texto); color: #a9aeb4; }
+.lc-linha .chips { flex: none; display: flex; align-items: center; gap: 4px; }
+.lc-linha.nao-tem img { filter: grayscale(1) brightness(.5); }
+.lc-linha.nao-tem .t b { color: #a9aeb4; }
+.lc-chip { padding: 3px 6px 2px; background: #0c0d0f; color: #ece7db; font: 700 14px/1 var(--cl-titulo); }
+.lc-chip.lim { background: none; outline: 1px solid #e8472f; outline-offset: -1px; color: #e8472f; }
+.lc-chip.lim.ban { background: #e8472f; color: #fff; }
+.lc-chip.nao { background: none; color: #a9aeb4; }
+.lc-vazio { padding: 30px 4px; font: 500 15px/1.4 var(--cl-texto); color: #a9aeb4; }
+
+/* A carta fora do bolso: por cima de tudo, com a sombra chapada que cresce. */
+.pasta-voando { position: fixed; z-index: 60; pointer-events: none; }
+.pasta-voando img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pasta-plastico { position: fixed; z-index: 61; pointer-events: none; }
+.pasta-escuro { position: fixed; inset: 0; z-index: 55; background: #0c0d0f; opacity: 0; pointer-events: none; }
+/* O popup aberto só para MEDIR onde fica a imagem dele (`medirDetalhe`). */
+#card-dlg.medindo, #card-dlg.medindo::backdrop { visibility: hidden; }

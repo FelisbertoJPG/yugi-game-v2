@@ -284,7 +284,8 @@ export async function showCardDetail(id, opcoes = {}) {
     rows.push(['arquétipos', c.archetypes.map((a) => a.name || a.hex).join(', ')]);
   }
   rows.push(['legal em', c.legal.join(' / ') || '—']);
-  rows.push(['script lua', c.hasScript ? c.script : '(vanilla, sem script)']);
+  // O caminho do script Lua (`scripts/official/c….lua`) saiu em 16/12/2026, a
+  // pedido do dono: é coisa do motor, e para quem joga não diz nada.
 
   linhas(q('dl'), rows);
   q('.desc').textContent = c.desc;

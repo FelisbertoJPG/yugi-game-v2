@@ -31,6 +31,8 @@ namespace DuelServer
     ///   POST /encerrar {duelo, token?}              (o `sendBeacon` não manda cabeçalho)
     ///   GET  /health
     ///
+    /// E o duelo entre DOIS jogadores (`/pvp/*`), em `WebServer.ArenaPvp.cs`.
+    ///
     /// Qualquer outra chave no corpo é recusada com 400 — inclusive `deck`. E o
     /// `/start` do Game Local recusa `duelo` (`StartDuel`). Um modo não aceita o
     /// corpo do outro, e `--test-arena` prova as duas direções.
@@ -190,7 +192,7 @@ namespace DuelServer
                     // Uma jogada presa come a CPU inteira de uma instância pequena.
                     // Com o teto batido e ninguém mais jogando, sair é o que faz o
                     // host subir um processo limpo — sem derrubar duelo de ninguém.
-                    if (DeveSairPorTravamento(Travadas, _tetos.Travadas, SalasDaArena()))
+                    if (DeveSairPorTravamento(Travadas, _tetos.Travadas, SalasAtivas()))
                     {
                         Log.Err($"[arena] {Travadas} jogada(s) presa(s) e nenhum duelo vivo — saindo para o host reiniciar");
                         Environment.Exit(3);
@@ -198,6 +200,21 @@ namespace DuelServer
                 }
                 catch (Exception e) { Log.Err($"[arena] faxina: {e.Message}"); }
             }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+
+            // O relógio do PVP (2 min por jogada, 30 s de queda) precisa de
+            // segundo, não de minuto: perder por tempo 59 s depois do prazo seria
+            // injusto com quem esperou.
+            using var relogioPvp = new Timer(_ =>
+            {
+                try { RelogioPvp(); }
+                catch (Exception e) { Log.Err($"[arena] relogio pvp: {e.Message}"); }
+            }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+            // Cada `/pvp/aguardar` segura uma thread do pool por até 15 s. O pool
+            // cresce devagar além do mínimo (meio segundo por thread), e com os
+            // jogadores esperando a jogada de quem joga atrasaria — sobe o piso.
+            ThreadPool.GetMinThreads(out int minimo, out int minimoIo);
+            ThreadPool.SetMinThreads(Math.Max(minimo, 4 * _tetos.Salas + 8), minimoIo);
 
             while (!_shutdown)
             {
@@ -288,6 +305,10 @@ namespace DuelServer
                 "/start"    => ArenaStart(autorizacao, corpo),
                 "/respond"  => ArenaRespond(autorizacao, corpo),
                 "/encerrar" => ArenaEncerrar(autorizacao, corpo),
+                "/pvp/entrar"   => PvpEntrar(autorizacao, corpo),
+                "/pvp/jogar"    => PvpJogar(autorizacao, corpo),
+                "/pvp/aguardar" => PvpAguardar(autorizacao, corpo),
+                "/pvp/sair"     => PvpSair(autorizacao, corpo),
                 _           => Nao(404, "nao existe na arena"),
             };
         }
@@ -306,7 +327,8 @@ namespace DuelServer
 
             string id = duelo.ToString();
             if (_salas.ContainsKey(id)) return Nao(409, "este duelo ja' esta' aberto");
-            if (SalasDaArena() >= _tetos.Salas)
+            // O teto conta os duelos contra NPC E os entre jogadores: a memória é uma só.
+            if (SalasAtivas() >= _tetos.Salas)
                 return Nao(503, "a arena esta' cheia agora — tente de novo em alguns minutos");
 
             Montagem m;
@@ -524,6 +546,7 @@ namespace DuelServer
                 recolhidas++;
             }
 
+            PendentesPvp();
             int quantos = _pendentes.Count;
             for (int i = 0; i < quantos && _pendentes.TryDequeue(out var p); i++)
             {

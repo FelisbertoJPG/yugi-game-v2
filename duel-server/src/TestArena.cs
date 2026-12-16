@@ -42,6 +42,7 @@ namespace DuelServer
         const string EMISSOR = "https://exemplo.supabase.co/auth/v1";
         static readonly Guid U1 = Guid.Parse("11111111-1111-4111-8111-111111111111");
         static readonly Guid U2 = Guid.Parse("22222222-2222-4222-8222-222222222222");
+        static readonly Guid U3 = Guid.Parse("33333333-3333-4333-8333-333333333333");
         static readonly JsonSerializerOptions Opcoes = new() { IncludeFields = true };
 
         /// <summary>O banco, de mentira: os duelos que existem e o que foi gravado.</summary>
@@ -67,6 +68,36 @@ namespace DuelServer
             {
                 Encerrados.Enqueue((duelo, resultado));
                 return new JsonObject { ["ok"] = true, ["resultado"] = resultado };
+            }
+
+            // ---- o duelo entre jogadores (0077)
+            public readonly ConcurrentDictionary<Guid, (Guid a, Guid b, string ydkA, string ydkB)> Partidas = new();
+            public readonly ConcurrentQueue<Guid> MontadasPvp = new();
+            public readonly ConcurrentQueue<(Guid partida, Guid? vencedor, string motivo)> FinsPvp = new();
+
+            public MontagemPvp MontarPvp(Guid partida, Guid usuario)
+            {
+                MontadasPvp.Enqueue(partida);
+                if (!Partidas.TryGetValue(partida, out var p)) throw new Recusado("partida nao encontrada");
+                if (usuario != p.a && usuario != p.b) throw new Recusado("esta partida e de outra conta");
+                return MontagemPvp.De(JsonSerializer.SerializeToElement(new
+                {
+                    jogador_a = p.a.ToString(), jogador_b = p.b.ToString(),
+                    deck_a = p.ydkA, deck_b = p.ydkB, seed = 4242L, assento = usuario == p.a ? 0 : 1,
+                }));
+            }
+
+            public JsonNode EncerrarPvp(Guid partida, Guid? vencedor, string motivo)
+            {
+                FinsPvp.Enqueue((partida, vencedor, motivo));
+                return new JsonObject { ["ok"] = true, ["motivo"] = motivo };
+            }
+
+            public int GravacoesPvp(Guid p) => FinsPvp.Count(f => f.partida == p);
+            public (Guid? vencedor, string motivo) UltimoFimPvp(Guid p)
+            {
+                var f = FinsPvp.LastOrDefault(x => x.partida == p);
+                return (f.vencedor, f.motivo);
             }
 
             public int Gravacoes(Guid d) => Encerrados.Count(e => e.duelo == d);
@@ -356,6 +387,10 @@ namespace DuelServer
                   "jogada que LANCA: 500 e `abandonado`, nunca um duelo aberto para sempre");
             WebServer.ConfigurarArena(sa, fonte, conferir, tetos);
 
+            // ------------------------------------------------- o duelo entre jogadores
+            TestarPvp(sa, fonte, conferir, tetos, T1, T2, "Bearer " + Token(chave, "k1", Carga(U3.ToString(), daqui1h)), bom);
+            WebServer.ConfigurarArena(sa, fonte, conferir, tetos);
+
             // ------------------------------------------------- o desfecho
             Log.Info("\n-- o desfecho, do lado de quem joga");
             Checa(WebServer.DesfechoDe(new InteractiveDuel.Result { ended = true, vencedor = 0 }) == "vitoria"
@@ -436,6 +471,196 @@ namespace DuelServer
         }
 
         // ------------------------------------------------------------ miudezas
+
+        sealed class RelogioDeTeste { public DateTime Agora = DateTime.UtcNow; }
+
+        /// <summary>
+        /// O PVP (etapa 2): dois jogadores na mesma sala, cada um vendo SÓ o que é
+        /// dele, e o fim decidido pelo servidor — o motor, o sair, o relógio de 2
+        /// min e a queda. O tempo anda por um relógio de teste: ninguém espera 2
+        /// minutos de verdade.
+        /// </summary>
+        static void TestarPvp(string sa, FonteDeMentira fonte, Func<string, Guid?> conferir,
+                              WebServer.TetosDaArena tetos, string T1, string T2, string T3, string tokenCru1)
+        {
+            Log.Info("\n-- PVP: os dois jogadores na mesma sala da arena");
+            WebServer.ConfigurarArena(sa, fonte, conferir, tetos);
+            var rel = new RelogioDeTeste();
+            WebServer.ConfigurarPvp(new WebServer.TemposPvp(TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(30),
+                                    TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(60), TimeSpan.FromMinutes(2)),
+                                    () => rel.Agora);
+            string[] tok = { T1, T2 };
+            WebServer.Resposta Entrar(Guid p, string t) => WebServer.Atender("POST", "/pvp/entrar", t, Corpo(new { partida = p.ToString() }));
+            WebServer.Resposta Aguardar(Guid p, string t, int desde) =>
+                WebServer.Atender("POST", "/pvp/aguardar", t, Corpo(new { partida = p.ToString(), desde }));
+            void EsperarGravacao(Guid p) => WebServer.SalaPvpDe(p)?.Gravacao?.Wait(3000);
+
+            // ---- a sala
+            var p1 = Guid.NewGuid();
+            fonte.Partidas[p1] = (U1, U2, YdkDe(BATTLE_OX, 40), YdkDe(KAMAKIRI, 5));
+            var e1 = Entrar(p1, T1);
+            var e2 = Entrar(p1, T2);
+            Checa(e1.Status == 200 && Node(e1)?["assento"]?.GetValue<int>() == 0
+                  && e2.Status == 200 && Node(e2)?["assento"]?.GetValue<int>() == 1,
+                  "o jogador_a e' o assento 0 e o jogador_b o assento 1, na MESMA sala", Json(e1) + " / " + Json(e2));
+            Checa(fonte.MontadasPvp.Count(x => x == p1) == 1, "a sala e' montada UMA vez, mesmo com os dois entrando");
+            Checa(Entrar(p1, T3).Status == 403, "uma terceira conta na sala aberta: 403");
+            Checa(Aguardar(p1, T3, 0).Status == 403, "uma terceira conta nao le a fila de ninguem: 403");
+            Checa(WebServer.Atender("POST", "/pvp/entrar", T1, Corpo(new { partida = p1.ToString(), deck = Deck(BATTLE_OX, 40) })).Status == 400,
+                  "{partida, deck}: 400 — o deck vem do banco, nunca do navegador");
+            var alheia = Guid.NewGuid();
+            fonte.Partidas[alheia] = (U2, U3, YdkDe(BATTLE_OX, 40), YdkDe(BATTLE_OX, 40));
+            var rAlheia = Entrar(alheia, T1);
+            Checa(rAlheia.Status == 409 && WebServer.SalaPvpDe(alheia) == null,
+                  "partida dos OUTROS (o banco recusa): 409, e nenhuma sala fica aberta", Json(rAlheia));
+            Checa(WebServer.Atender("POST", "/pvp/entrar", null, Corpo(new { partida = p1.ToString() })).Status == 401,
+                  "sem token: 401");
+
+            // ---- o que cada um ve
+            var a0 = Aguardar(p1, T1, 0);
+            var a1 = Aguardar(p1, T2, 0);
+            int vez = Node(a0)?["relogio"]?["vez"]?.GetValue<int>() ?? -1;
+            Checa(vez is 0 or 1 && Node(a1)?["relogio"]?["vez"]?.GetValue<int>() == vez,
+                  "os dois recebem a fila e o relogio diz de quem e' a vez", Json(a0));
+            var ultima = new[] { UltimaVisao(a0), UltimaVisao(a1) };
+            Checa(vez >= 0 && ultima[vez]?["question"] != null && ultima[1 - vez]?["question"] == null,
+                  "a pergunta vai SO' para quem joga; o outro recebe a visao sem botao nenhum");
+            Checa(!Json(a1).Contains(BATTLE_OX.ToString()) && Json(a0).Contains(BATTLE_OX.ToString()),
+                  "a mao do assento 0 (Battle Ox) nao aparece na fila do assento 1 — e aparece na dele (CONTROLE)");
+            long restam = Node(a0)?["relogio"]?["restamMs"]?.GetValue<long>() ?? -1;
+            Checa(restam > 110_000 && restam <= 120_000, "o relogio da vez comeca em 2:00", $"restam {restam} ms");
+
+            int versao = Node(a0)?["versao"]?.GetValue<int>() ?? -1;
+            var fora = WebServer.Atender("POST", "/pvp/jogar", tok[1 - vez], Corpo(new { partida = p1.ToString(), action = "endturn" }));
+            Checa(fora.Status == 200 && Node(fora)?["recusado"]?.GetValue<bool>() == true
+                  && WebServer.SalaPvpDe(p1).Visoes[0].Count == versao,
+                  "quem NAO e' da vez: recusado so' para ele, e nada entra na fila", Json(fora));
+
+            // ---- ate' o fim: o assento 1 tem 5 cartas e perde no deck
+            var fim = ConduzirPvp(p1, tok);
+            EsperarGravacao(p1);
+            Checa(fim[0]?["fim"]?["resultado"]?.GetValue<string>() == "vitoria"
+                  && fim[1]?["fim"]?["resultado"]?.GetValue<string>() == "derrota"
+                  && fim[0]?["fim"]?["motivo"]?.GetValue<string>() == "fim",
+                  "o duelo acaba no motor e os DOIS leem o fim: vitoria para um, derrota para o outro",
+                  fim[0]?.ToJsonString() + " / " + fim[1]?.ToJsonString());
+            Checa(fonte.GravacoesPvp(p1) == 1 && fonte.UltimoFimPvp(p1) == (U1, "fim"),
+                  "o fim e' gravado UMA vez, com o vencedor certo (jogador_a, motivo fim)");
+            Checa(WebServer.Atender("POST", "/pvp/jogar", T1, Corpo(new { partida = p1.ToString(), action = "endturn" })).Status == 409,
+                  "jogar depois do fim: 409");
+            var sairDepois = WebServer.Atender("POST", "/pvp/sair", T2, Corpo(new { partida = p1.ToString() }));
+            Checa(Node(sairDepois)?["ja_estava"]?.GetValue<bool>() == true && fonte.GravacoesPvp(p1) == 1,
+                  "sair depois do fim nao muda o vencedor nem grava de novo");
+
+            // ---- desistencia, com o token no CORPO (o sendBeacon)
+            var p2 = Guid.NewGuid();
+            fonte.Partidas[p2] = (U1, U2, YdkDe(BATTLE_OX, 40), YdkDe(BATTLE_OX, 40));
+            Entrar(p2, T1); Entrar(p2, T2);
+            Checa(WebServer.Atender("POST", "/pvp/sair", T3, Corpo(new { partida = p2.ToString() })).Status == 403,
+                  "outra conta nao desiste por ninguem: 403");
+            var sair = WebServer.Atender("POST", "/pvp/sair", null, Corpo(new { partida = p2.ToString(), token = tokenCru1 }));
+            EsperarGravacao(p2);
+            Checa(sair.Status == 200 && fonte.UltimoFimPvp(p2) == (U2, "desistencia"),
+                  "o assento 0 sai (token no corpo): o OUTRO vence por desistencia", Json(sair));
+            Checa(Node(Aguardar(p2, T2, 0))?["fim"]?["resultado"]?.GetValue<string>() == "vitoria",
+                  "quem ficou le a vitoria na proxima espera");
+
+            // ---- tempo: 2 min sem responder
+            var p3 = Guid.NewGuid();
+            fonte.Partidas[p3] = (U1, U2, YdkDe(BATTLE_OX, 40), YdkDe(BATTLE_OX, 40));
+            Entrar(p3, T1); Entrar(p3, T2);
+            int vez3 = Node(Aguardar(p3, T1, 0))?["relogio"]?["vez"]?.GetValue<int>() ?? -1;
+            var t0 = rel.Agora;
+            rel.Agora = t0.AddSeconds(25); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            rel.Agora = t0.AddSeconds(50); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            rel.Agora = t0.AddSeconds(75); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            rel.Agora = t0.AddSeconds(100); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            rel.Agora = t0.AddSeconds(119); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            Checa(WebServer.RelogioPvp() == 0 && WebServer.SalaPvpDe(p3).Fim == null,
+                  "CONTROLE: com 1:59 parado (e os dois ali), ninguem perde");
+            rel.Agora = t0.AddSeconds(121); Aguardar(p3, T1, 99); Aguardar(p3, T2, 99);
+            WebServer.RelogioPvp();
+            EsperarGravacao(p3);
+            Checa(vez3 >= 0 && fonte.UltimoFimPvp(p3) == (vez3 == 0 ? U2 : U1, "tempo"),
+                  "2:01 sem responder a pergunta da vez: o OUTRO vence por tempo",
+                  $"vez {vez3}, gravado {fonte.UltimoFimPvp(p3)}");
+
+            // ---- queda: um dos dois some
+            var p4 = Guid.NewGuid();
+            fonte.Partidas[p4] = (U1, U2, YdkDe(BATTLE_OX, 40), YdkDe(BATTLE_OX, 40));
+            Entrar(p4, T1); Entrar(p4, T2);
+            t0 = rel.Agora;
+            rel.Agora = t0.AddSeconds(29);
+            Checa(WebServer.RelogioPvp() == 0, "CONTROLE: 29 s sem noticia ainda nao e' queda");
+            rel.Agora = t0.AddSeconds(31); Aguardar(p4, T1, 99);
+            WebServer.RelogioPvp();
+            EsperarGravacao(p4);
+            Checa(fonte.UltimoFimPvp(p4) == (U1, "queda"),
+                  "o assento 1 calado por 31 s: o assento 0 vence por queda", $"gravado {fonte.UltimoFimPvp(p4)}");
+
+            // ---- quem ainda nao chegou tem 60 s
+            var p5 = Guid.NewGuid();
+            fonte.Partidas[p5] = (U1, U2, YdkDe(BATTLE_OX, 40), YdkDe(BATTLE_OX, 40));
+            Entrar(p5, T1);
+            t0 = rel.Agora;
+            rel.Agora = t0.AddSeconds(31); Aguardar(p5, T1, 99);
+            Checa(WebServer.RelogioPvp() == 0 && WebServer.SalaPvpDe(p5).Fim == null,
+                  "quem ainda nao entrou na sala nao cai em 30 s (a arena pode estar acordando)");
+            rel.Agora = t0.AddSeconds(61); Aguardar(p5, T1, 99);
+            WebServer.RelogioPvp();
+            EsperarGravacao(p5);
+            Checa(fonte.UltimoFimPvp(p5) == (U1, "queda"), "mas nao chegou em 60 s: queda, e quem esta' la' vence");
+
+            // ---- a sala que acabou sai depois de 2 min
+            rel.Agora = rel.Agora.AddMinutes(3);
+            WebServer.RelogioPvp();
+            Checa(WebServer.SalaPvpDe(p1) == null && WebServer.SalaPvpDe(p5) == null && WebServer.SalasAtivas() == 0,
+                  "as salas que acabaram saem da arena e o teto volta a zero");
+            WebServer.ConfigurarPvp();
+        }
+
+        /// <summary>
+        /// Joga pelos DOIS até o fim, sem jogada nenhuma: cada um responde a
+        /// pergunta da SUA vez (passa o turno, recusa corrente, sai da batalha).
+        /// Devolve o último pacote de cada assento — os dois com o `fim`.
+        /// </summary>
+        static JsonNode[] ConduzirPvp(Guid p, string[] tok)
+        {
+            int[] desde = { 0, 0 };
+            var pergunta = new JsonNode[2];
+            var ultimo = new JsonNode[2];
+            for (int passo = 0; passo < 200; passo++)
+            {
+                for (int s = 0; s < 2; s++)
+                {
+                    var n = Node(WebServer.Atender("POST", "/pvp/aguardar", tok[s], Corpo(new { partida = p.ToString(), desde = desde[s] })));
+                    if (n == null) return ultimo;
+                    ultimo[s] = n;
+                    desde[s] = n["versao"]?.GetValue<int>() ?? desde[s];
+                    var vs = n["visoes"]?.AsArray();
+                    if (vs != null && vs.Count > 0) pergunta[s] = vs[vs.Count - 1]?["question"];
+                }
+                if (ultimo[0]?["fim"] != null && ultimo[1]?["fim"] != null) return ultimo;
+                int? vez = ultimo[0]?["relogio"]?["vez"]?.GetValue<int>();
+                if (vez is not int v) continue;
+                string tipo = pergunta[v]?["kind"]?.GetValue<string>();
+                object corpo = tipo switch
+                {
+                    "chain" => new { partida = p.ToString(), action = "chain", arg = -1 },
+                    "battle" => new { partida = p.ToString(), action = "endbattle" },
+                    "yesno" => new { partida = p.ToString(), action = "yesno", arg = 0 },
+                    _ => new { partida = p.ToString(), action = "endturn" },
+                };
+                WebServer.Atender("POST", "/pvp/jogar", tok[v], Corpo(corpo));
+            }
+            return ultimo;
+        }
+
+        static JsonNode UltimaVisao(WebServer.Resposta r)
+        {
+            var vs = Node(r)?["visoes"]?.AsArray();
+            return vs == null || vs.Count == 0 ? null : vs[vs.Count - 1];
+        }
 
         /// <summary>
         /// Joga pelo dono até o fim, sem jogada nenhuma: passa o turno, recusa

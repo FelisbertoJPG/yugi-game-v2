@@ -48,6 +48,13 @@ namespace DuelServer
             /// </summary>
             public string Desfecho;
 
+            /// <summary>
+            /// O último resultado CRU do motor (com tudo, sem projetar). Só a arena
+            /// do PVP o lê, para pôr na fila a visão de cada assento e saber de quem
+            /// é a vez. Nunca vai para a rede como está.
+            /// </summary>
+            public InteractiveDuel.Result UltimoResultado;
+
             // ---- só na ARENA (`WebServer.Arena.cs`); nulos no Game Local
             /// <summary>Quem abriu: o `sub` do token conferido. Só ele joga aqui.</summary>
             public Guid? Dono;
@@ -709,6 +716,7 @@ namespace DuelServer
         static void Anotar(Sala sala, InteractiveDuel.Result r)
         {
             sala.Encerrado = r.ended;
+            sala.UltimoResultado = r;
             if (r.ended && sala.Desfecho == null) sala.Desfecho = DesfechoDe(r);
         }
 

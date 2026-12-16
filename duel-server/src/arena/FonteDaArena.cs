@@ -23,6 +23,12 @@ namespace DuelServer
 
         /// <summary>`arena_encerrar_duelo`: grava o desfecho e, se for vitória, paga. Devolve o que o banco respondeu.</summary>
         JsonNode Encerrar(Guid duelo, string resultado);
+
+        /// <summary>`arena_montar_partida` (0077): os dois decks congelados na partida entre jogadores.</summary>
+        MontagemPvp MontarPvp(Guid partida, Guid usuario);
+
+        /// <summary>`arena_encerrar_partida` (0077): o vencedor (null = ninguém) e o motivo. Idempotente.</summary>
+        JsonNode EncerrarPvp(Guid partida, Guid? vencedor, string motivo);
     }
 
     /// <summary>
@@ -156,6 +162,12 @@ namespace DuelServer
 
         public JsonNode Encerrar(Guid duelo, string resultado) =>
             JsonNode.Parse(Rpc("arena_encerrar_duelo", new { p_duelo = duelo, p_resultado = resultado }).GetRawText());
+
+        public MontagemPvp MontarPvp(Guid partida, Guid usuario) =>
+            MontagemPvp.De(Rpc("arena_montar_partida", new { p_partida = partida, p_usuario = usuario }));
+
+        public JsonNode EncerrarPvp(Guid partida, Guid? vencedor, string motivo) =>
+            JsonNode.Parse(Rpc("arena_encerrar_partida", new { p_partida = partida, p_vencedor = vencedor, p_motivo = motivo }).GetRawText());
 
         JsonElement Rpc(string funcao, object corpo)
         {

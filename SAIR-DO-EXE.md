@@ -571,6 +571,18 @@ tela precisa:
   então na URL ela não existe — o `acharServidor()` da web devolve a arena, que
   não aceita o corpo do `/start` da ponte. Até a F4, multiplayer é só no
   `.exe`; o "jogar com outros players" do servidor É esta fase.
+- ✅ **O lado do servidor (16/12/2026, etapa 2 do PVP):** a arena hospeda a
+  partida `modo = 'arena'` com os dois jogadores na mesma sala
+  (`src/arena/WebServer.ArenaPvp.cs`, rotas `/pvp/entrar|jogar|aguardar|sair`).
+  Cada um recebe SÓ a própria visão — ao contrário da ponte, ninguém enxerga a
+  mão do outro. As visões chegam por espera longa (`/pvp/aguardar`, até 15 s,
+  numeradas), sem canal novo do Supabase. O fim é do servidor
+  (`arena_encerrar_partida`, migration 0077): o motor, a desistência, **2 min
+  por jogada** e a **queda** (30 s sem notícia), os números aprovados na demo
+  (`tools/prototipo-pvp.html`). Ainda sem prêmio nem ranking.
+- **Falta a tela (etapa 3):** o `duel.html` falar com essas rotas quando a
+  partida é `arena`, mostrar o relógio e o motivo do fim, e o painel Duelistas
+  (`web/js/painelduelistas.js`) desafiar com `p_modo: 'arena'` na URL.
 
 ### F5 — Os dois modos lado a lado: Game Local e Jogar no Servidor
 

@@ -1615,6 +1615,7 @@ import { perfilAtual, tokenValido, sessao } from './js/supabase.js';
 import { ehWeb } from './js/hospedagem.js';
 import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, motivoDaRecusa, acordarArena } from './js/arena.js';
 import { lerDesfecho } from './js/desfecho.js';
+import { separarBonus, abrirBonusVitoria } from './js/bonusvitoria.js';
 import { nomeDeDeck } from './js/projectdecks.js';
 import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from './js/ponte.js';
 import { abrirArenaPvp, textoDoMotivo } from './js/arenapvp.js';
@@ -4888,7 +4889,16 @@ async function handle(ev) {
       }
 
       const premio = await concederRecompensa(venci, empate);
-      mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
+      const fim = () => mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
+      // O bônus de primeira vitória vem ANTES da tela de fim; [Receber] a abre.
+      if (premio?.bonus) {
+        abrirBonusVitoria({
+          adversario: advNpc?.name ?? null, deck: advDeckNome ?? null, bonus: premio.bonus,
+          nomeDe: nameOf, arte: ART,
+          imagemDoItem: (it) => (it.tipo === 'icone' ? caminhoDoIcone(it) : null),
+          aoReceber: fim,
+        });
+      } else fim();
       break;
     }
   }
@@ -6471,9 +6481,14 @@ async function concederRecompensa(venci, empate = false) {
   // é a gaveta gravada no `npc-drops` e não a dos boosters, e a novidade só
   // existe ANTES do crédito — a carteira que voltou já tem a carta dentro.
   // Servidor sem a 0029 devolve `null`, e a tela mostra a carta sem selo.
-  const drops = Array.isArray(r.drops) && r.drops.length
-    ? r.drops.map((d) => ({ id: Number(d.id), raridade: d.raridade ?? null, nova: !!d.nova }))
-    : cartas.map((id) => ({ id: Number(id), raridade: null, nova: false }));
+  const todos = Array.isArray(r.drops) && r.drops.length
+    ? r.drops.map((d) => ({ id: Number(d.id), raridade: d.raridade ?? null, nova: !!d.nova, bonus: !!d.bonus }))
+    : cartas.map((id) => ({ id: Number(id), raridade: null, nova: false, bonus: false }));
+  // O BÔNUS DE PRIMEIRA VITÓRIA sai do drop: ele abre num popup ANTES da tela de
+  // fim (`bonusvitoria.js`), e a revelação fica só com o que foi SORTEADO.
+  const { sorteio: drops, bonus } = separarBonus(todos, r.bonusItens);
+  for (const d of todos.filter((x) => x.bonus)) log(`★ bônus de primeira vitória: ${nameOf(d.id)}`, true);
+  for (const it of bonus?.itens ?? []) log(`★ bônus de primeira vitória: ${it.deck || it.nome || it.id}`, true);
   for (const d of drops) {
     log(`🃏 drop: ${nameOf(d.id)}${d.raridade ? ` [${d.raridade}]` : ''}${d.nova ? ' — NOVA' : ''}`, true);
   }
@@ -6483,7 +6498,7 @@ async function concederRecompensa(venci, empate = false) {
   // mostra ícone nenhum, como antes.
   const icone = r.icone && r.icone.id ? r.icone : null;
   if (icone) log(`🎭 icone novo: ${icone.nome}`, true);
-  return { dp: r.premio, cartas, drops, icone };
+  return { dp: r.premio, cartas, drops, icone, bonus };
 }
 
 /**

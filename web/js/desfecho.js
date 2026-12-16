@@ -50,6 +50,9 @@ export function lerDesfecho(d) {
     drops: Array.isArray(p?.drops) ? p.drops : null,
     carta: p?.carta ?? null,
     icone: p?.icone && typeof p.icone === 'object' ? p.icone : null,
+    // O BÔNUS DE PRIMEIRA VITÓRIA (0050): as cartas vêm em `drops` com
+    // `bonus: true`; os itens, aqui. A tela os mostra num popup antes do fim.
+    bonusItens: Array.isArray(p?.bonusItens) ? p.bonusItens : [],
     recusado: d.premio_recusado ?? null,
     pendente: false,
   };

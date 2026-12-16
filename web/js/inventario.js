@@ -141,9 +141,11 @@ function renderCards() {
 
     const art = el.querySelector('.art');
     const foiSegurado = wireLongPress(art, HOLD_MS, () => showCardDetail(c.id));
+    // A venda está desligada (ver o CSS de inventario.html): o toque abre o
+    // detalhe, como o segurar. Para religar, volte a `selecionar(c.id, +1, c.qtd)`.
     art.onclick = () => {
-      if (foiSegurado()) return;      // segurar abre o detalhe; não seleciona
-      selecionar(c.id, +1, c.qtd);
+      if (foiSegurado()) return;
+      showCardDetail(c.id);
     };
     el.querySelector('.minus').onclick = (e) => {
       e.stopPropagation();

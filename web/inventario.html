@@ -92,6 +92,12 @@
   /* Barra de venda presa no rodapé do painel. `bottom: 0` gruda no fim da área
      que rola; a margem negativa embaixo só come o padding do painel, para não
      sobrar um vão quando a rolagem chega ao fim. */
+  /* A VENDA DE CARTAS (a "reciclagem") está DESLIGADA desde 16/12/2026, a
+     pedido do dono: troca, venda e reciclagem voltam depois, de outro jeito.
+     O código continua em `inventario.js` e `wallet.js`; só não aparece, e
+     tocar na carta abre o detalhe em vez de selecioná-la. */
+  #btn-tudo, #btn-acima3, #btn-limpar, .sellbar, .ic .sel-row, .ic .vale { display: none !important; }
+
   .sellbar {
     position: sticky; bottom: 0; margin: 14px -16px -24px; z-index: 5;
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -219,10 +225,10 @@
   <input type="text" id="f-nome" placeholder="buscar por nome…" autocomplete="off">
   <select id="f-rar">
     <option value="">raridade: todas</option>
-    <option value="UR">UR — 100 DP</option>
-    <option value="SR">SR — 20 DP</option>
-    <option value="R">R — 10 DP</option>
-    <option value="N">N — 5 DP</option>
+    <option value="UR">UR</option>
+    <option value="SR">SR</option>
+    <option value="R">R</option>
+    <option value="N">N</option>
   </select>
   <select id="f-ord">
     <option value="rar">ordem: raridade</option>

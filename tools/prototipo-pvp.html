@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Protótipo — Duelo entre jogadores (PVP)</title>
+<!--
+  PROTÓTIPO do duelo entre jogadores (16/12/2026), para o dono ver e opinar.
+
+  O fluxo inteiro, do jeito que vai ser no celular:
+    1. a LISTA de quem está online: quem está disponível em cima, quem está em
+       duelo embaixo (visível, mas sem toque: não dá para chamar quem já joga);
+    2. tocar em alguém disponível abre a FICHA dele (vitórias, derrotas, o seu
+       deck para aquele duelo) com [Desafiar];
+    3. quem desafia ESPERA a resposta; quem é desafiado recebe a JANELA do
+       convite com [Recusar] e [Aceitar]. O convite vale 30 segundos;
+    4. aceito, os dois entram na mesma sala (o VS sorteia quem começa);
+    5. o duelo ACABA, para os dois ao mesmo tempo, quando: os LP de alguém chegam
+       a 0, alguém desiste, alguém sai do duelo (sair conta como desistência), ou
+       alguém fica 2 MINUTOS sem jogar. O relógio é por jogada: cada ação volta
+       ele para 2:00, e passar a vez dá 2:00 ao outro;
+    6. a tela do fim diz POR QUE acabou e o que o outro lado viu; a sala fecha e
+       os dois voltam para a lista (sozinhos em 15 s, ou pelo botão).
+
+  Tudo aqui é de mentira: o outro jogador é simulado no navegador e os controles
+  da direita fazem o papel dele. No jogo, o relógio e o fim são do SERVIDOR (o
+  cliente obedece e só desenha): um relógio no navegador de cada um discordaria,
+  e quem perde por tempo não pode ser quem decide que o tempo acabou.
+
+  A ROUPA é a do jogo no celular (grafite-telas.css, home-celular.css,
+  estilo-campo.css): grafite com risca fina, branco-osso do meu lado, vermelho do
+  adversário, o corte em diagonal, Saira Extra Condensed e Barlow, e a cor vem da
+  arte das cartas.
+-->
+<link rel="stylesheet" href="../web/css/fontes.css">
+<style>
+:root {
+  --bg: #0e0f11; --panel: #22262a; --line: #454b52; --ink: #ece7db; --dim: #a9aeb4; --red: #e8472f; --green: #8fdcb0; --mal: #ff8671;
+  --corte: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  --corte-p: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --placa: linear-gradient(#2a2e33, #1c1f22);
+  --botao: linear-gradient(#2d3237, #1d2023);
+  --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  --seta-volta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+  --seta-vai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+  --xis: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5 5 19' fill='none' stroke='%23ece7db' stroke-width='2.8'/%3E%3C/svg%3E");
+  --visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5 9.5 17.5 19.5 6.5' fill='none' stroke='%230c0d0f' stroke-width='3.4'/%3E%3C/svg%3E");
+  --relogio: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9aeb4' stroke-width='2.4'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7v5.5l3.5 2'/%3E%3C/svg%3E");
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100dvh; color: var(--ink); font: 500 15px/1.35 "Barlow", sans-serif;
+  background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#16181b, #0b0c0e) fixed;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+img { display: block; }
+
+/* ------------------------------------------------------------ o palco do PC */
+.palco { display: flex; justify-content: center; align-items: center; gap: 22px; min-height: 100dvh; padding: 12px; }
+.tel {
+  position: relative; width: 412px; height: min(915px, calc(100dvh - 24px)); overflow: hidden; flex: none;
+  background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1c1f22, #101214);
+  box-shadow: 0 0 0 1px #2c3035, 6px 6px 0 #070809;
+}
+.tela { position: absolute; inset: 0; display: none; flex-direction: column; }
+.tela.ativa { display: flex; }
+
+/* ------------------------------------------------------------ peças comuns */
+.ic {
+  flex: none; width: 44px; height: 44px; padding: 0; border: 0; clip-path: var(--corte-p);
+  background: #0c0d0fc7 center / 24px no-repeat;
+}
+.ic.volta { background-image: var(--seta-volta); }
+.ic.xis { background-image: var(--xis); }
+.av { flex: none; display: block; width: 48px; height: 48px; overflow: hidden; clip-path: var(--corte-p); background: #17191c; }
+.av img { width: 100%; height: 100%; object-fit: cover; }
+.nm { display: block; font: 700 23px/1 var(--titulo); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nm small { margin-left: 6px; font: 500 14px/1 "Barlow", sans-serif; color: var(--dim); }
+.st { display: block; margin-top: 4px; font-size: 14px; color: #c9ccce; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ponto { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 1px; transform: rotate(45deg); }
+.ponto.livre { background: var(--green); }
+.ponto.duelo { background: var(--red); }
+.btn {
+  min-height: 52px; padding: 0 14px; border: 0; clip-path: var(--corte);
+  font: 700 24px/1 var(--titulo); letter-spacing: 0;
+}
+.btn.prim { background: var(--ink); color: #0c0d0f; }
+.btn.prim:hover:not(:disabled) { background: #fffaf0; }
+.btn.sec { background: #ffffff14; color: var(--ink); }
+.btn.sec:hover:not(:disabled) { background: #ffffff21; }
+.btn.perigo { background: var(--red); color: #fff; }
+.btn:disabled { opacity: .38; }
+.btn .seta { display: inline-block; width: 18px; height: 18px; margin: 0 -4px -2px 6px; background: center / contain no-repeat; }
+.btn.prim .seta { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%230c0d0f' stroke-width='3.4'/%3E%3C/svg%3E"); }
+.botoes { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; }
+.rot { margin: 0 0 8px; font: 700 15px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+
+/* ------------------------------------------------------------ a lista */
+.topo { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; }
+.topo h1 { margin: 0; font: 700 32px/.95 var(--titulo); letter-spacing: 0; }
+.topo p { margin: 3px 0 0; font-size: 14px; color: var(--dim); }
+.eu-cartao {
+  display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 10px 12px;
+  background: var(--placa); border-top: 3px solid var(--ink); clip-path: var(--corte);
+}
+.eu-cartao .quem { flex: 1; min-width: 0; }
+.eu-deck { text-align: right; }
+.eu-deck small { display: block; font: 700 13px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.eu-deck b { display: block; margin-top: 3px; font: 700 19px/1 var(--titulo); }
+.lista { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 18px; scrollbar-width: thin; scrollbar-color: #454b52 transparent; }
+.grupo-tit { display: flex; justify-content: space-between; margin: 12px 2px 8px; }
+.grupo-tit .n { font: 700 15px/1 var(--titulo); color: var(--dim); }
+.jog {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin-bottom: 8px; padding: 8px 12px;
+  border: 0; clip-path: var(--corte); background: var(--botao); text-align: left;
+}
+.jog:hover:not(:disabled) { background: linear-gradient(#383e44, #23272b); }
+.jog .quem { flex: 1; min-width: 0; }
+.jog .vai { flex: none; width: 22px; height: 22px; background: var(--seta-vai) center / contain no-repeat; }
+.jog.ocupado { background: #ffffff09; }
+.jog.ocupado .av, .jog.ocupado .nm { opacity: .55; }
+.jog.ocupado .av img { filter: grayscale(.7); }
+.jog .selo { flex: none; padding: 4px 7px 3px; font: 700 15px/1 var(--titulo); letter-spacing: .04em; text-transform: uppercase; color: var(--red); border: 2px solid var(--red); }
+.jog.novo { animation: tranco .32s steps(5); }
+.vazio { margin: 6px 2px 14px; font-size: 14px; color: var(--dim); }
+
+/* ------------------------------------------------------------ camadas por cima */
+.camada { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; justify-content: center; align-items: center; background: #0c0d0fb8; }
+.camada.aberta { display: flex; }
+.camada.de-baixo { justify-content: flex-end; }
+.caixa {
+  width: calc(100% - 32px); max-width: 380px; overflow: hidden; background: var(--placa); border-top: 3px solid var(--ink);
+  clip-path: var(--corte); animation: entra .22s steps(3);
+}
+.caixa.dele { border-top-color: var(--red); }
+.caixa-corpo { padding: 16px; }
+.caixa h2 { margin: 0 0 6px; font: 700 34px/.95 var(--titulo); letter-spacing: 0; }
+.caixa p { margin: 0 0 14px; font-size: 16px; color: #d5d2c8; }
+.caixa p.miudo { font-size: 14px; color: var(--dim); }
+.chamada { display: block; margin-bottom: 4px; font: 700 15px/1 var(--titulo); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.caixa.dele .chamada { color: var(--red); }
+
+/* a arte do outro, com o degrau do herói da home */
+.faixa-arte { position: relative; height: 170px; overflow: hidden; background: #17191c; }
+.faixa-arte img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.faixa-arte::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, #0c0d0fe0); }
+.faixa-arte .sobre { position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 1; }
+.faixa-arte .sobre b { display: block; font: 700 46px/.9 var(--titulo); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.faixa-arte .sobre small { font-size: 15px; color: #d5d2c8; }
+
+/* a ficha sobe do pé */
+.folha {
+  position: relative; width: 100%; max-height: 92%; overflow-y: auto; background: linear-gradient(#262a2f, #17191c);
+  border-top: 3px solid var(--ink); clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px);
+  animation: sobe .26s steps(4);
+}
+.folha .faixa-arte { height: 200px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 34px), calc(48% + 34px) calc(100% - 34px), 48% 100%, 0 100%); }
+.folha .faixa-arte .sobre { right: 52%; bottom: 10px; }
+.folha .faixa-arte .sobre b { font-size: 44px; }
+.fi-fecha { position: absolute; right: 12px; top: 12px; z-index: 2; }
+.fi-corpo { position: relative; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.fi-estado { position: absolute; right: 16px; top: -28px; margin: 0; font-size: 15px; color: #c9ccce; }
+.fi-estado.ocupado { color: var(--mal); }
+.numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+.numeros span { padding: 9px 10px 8px; background: #ffffff0b; clip-path: var(--corte-p); }
+.numeros b { display: block; font: 700 32px/1 var(--titulo); }
+.numeros small { font-size: 13px; color: var(--dim); }
+.decks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.deck {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 0; clip-path: var(--corte-p);
+  background: #ffffff0f; text-align: left;
+}
+.deck i { display: block; height: 44px; background: center 25% / cover no-repeat; }
+.deck b { font: 700 16px/1 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck.sel { background: var(--ink); color: #0c0d0f; }
+.regras { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; color: var(--dim); }
+.regras::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--relogio) center / contain no-repeat; }
+
+/* contagem do convite: a barra esvazia até o fim do prazo */
+.prazo { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.prazo .barra { flex: 1; height: 6px; background: #ffffff14; }
+.prazo .barra i { display: block; height: 100%; background: var(--ink); }
+.caixa.dele .prazo .barra i { background: var(--red); }
+.prazo b { font: 700 24px/1 var(--titulo); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+
+/* ------------------------------------------------------------ o VS */
+.vs { position: absolute; inset: 0; z-index: 30; display: none; background: #0c0d0f; }
+.vs.aberta { display: block; }
+.vs-lado { position: absolute; inset: 0; overflow: hidden; }
+.vs-lado img { width: 100%; height: 100%; object-fit: cover; }
+.vs-lado::after { content: ""; position: absolute; inset: 0; }
+.vs-a { clip-path: polygon(0 0, 100% 0, 100% 40%, 0 54%); }
+.vs-a img { height: 54%; object-position: 50% 30%; }
+.vs-a::after { background: linear-gradient(#0c0d0f33, #0c0d0fb0); }
+.vs-b { clip-path: polygon(0 60%, 100% 46%, 100% 100%, 0 100%); }
+.vs-b img { position: absolute; top: 46%; height: 54%; object-position: 50% 30%; }
+.vs-b::after { background: linear-gradient(#0c0d0fb0, #0c0d0f33); }
+/* Os riscos seguem o MESMO corte das duas metades: um traço de 6px na borda de cada uma. */
+.vs-risco { position: absolute; inset: 0; }
+.vs-risco.a { background: var(--red); clip-path: polygon(0 calc(54% - 6px), 100% calc(40% - 6px), 100% 40%, 0 54%); }
+.vs-risco.b { background: var(--ink); clip-path: polygon(0 60%, 100% 46%, 100% calc(46% + 6px), 0 calc(60% + 6px)); }
+.vs-nome { position: absolute; z-index: 2; font: 700 50px/.9 var(--titulo); text-shadow: 3px 3px 0 #0c0d0f; }
+.vs-nome small { display: block; font: 700 17px/1 var(--titulo); letter-spacing: .08em; text-transform: uppercase; }
+.vs-nome.a { left: 18px; top: 26%; }
+.vs-nome.a small { color: var(--red); }
+.vs-nome.b { right: 18px; bottom: 23%; text-align: right; }
+.vs-meio { position: absolute; left: 0; right: 0; top: 50%; z-index: 3; transform: translateY(-50%); text-align: center; }
+.vs-meio b { display: block; font: 700 104px/.8 var(--titulo); color: var(--ink); text-shadow: 4px 4px 0 #0c0d0f; }
+.vs-meio span { display: inline-block; margin-top: 10px; padding: 7px 12px 6px; background: #0c0d0f; font: 700 20px/1 var(--titulo); letter-spacing: .02em; }
+.vs.aberta .vs-a, .vs.aberta .vs-nome.a { animation: daDireita .28s steps(4); }
+.vs.aberta .vs-b, .vs.aberta .vs-nome.b { animation: daEsquerda .28s steps(4); }
+.vs.aberta .vs-meio b { animation: carimbo .3s steps(3) .22s both; }
+
+/* ------------------------------------------------------------ o duelo */
+.d-topo { display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; }
+.d-sala { flex: 1; text-align: center; font: 700 17px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.desistir {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 0; clip-path: var(--corte-p);
+  background: #0c0d0fc7; color: var(--mal); font: 700 20px/1 var(--titulo);
+}
+.desistir svg { width: 20px; height: 20px; }
+.placa {
+  position: relative; display: flex; align-items: center; gap: 10px; margin: 0 12px; padding: 8px 12px;
+  background: var(--placa); clip-path: var(--corte);
+}
+.placa::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+.placa.cima::before { background: var(--red); }
+.placa.baixo::before { background: var(--ink); }
+.placa .av { width: 44px; height: 44px; }
+.placa .quem { flex: 1; min-width: 0; }
+.placa .lp { text-align: right; }
+.placa .lp small { display: block; font: 700 13px/1 var(--titulo); letter-spacing: .08em; color: var(--dim); }
+.placa .lp b { display: block; font: 700 40px/.95 var(--titulo); font-variant-numeric: tabular-nums; }
+.placa .joga { display: none; margin-left: 8px; padding: 3px 6px 2px; font: 700 13px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; vertical-align: 3px; }
+.placa.vez .joga { display: inline-block; }
+.placa.cima .joga { background: var(--red); color: #fff; }
+.placa.baixo .joga { background: var(--ink); color: #0c0d0f; }
+.placa.tranco { animation: tranco .32s steps(5); }
+.placa.zero .lp b { color: var(--mal); }
+.mao-ele { display: flex; gap: 3px; margin-top: 6px; }
+.mao-ele i { width: 10px; height: 14px; background: repeating-linear-gradient(45deg, #6a2c22 0 2px, #3e1a15 2px 4px); outline: 1px solid #0c0d0f; }
+
+.campo { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px 12px; }
+.fileira { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.zona {
+  --q: #ffffff6e; --t: 12px; --e: 1.5px;
+  position: relative; aspect-ratio: 3 / 4; max-height: 13dvh; justify-self: stretch; overflow: hidden; background:
+    linear-gradient(var(--q), var(--q)) 0 0 / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 0 / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 0 / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 0 / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 100% / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 0 100% / var(--e) var(--t) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 100% / var(--t) var(--e) no-repeat,
+    linear-gradient(var(--q), var(--q)) 100% 100% / var(--e) var(--t) no-repeat, #ffffff0c;
+}
+.zona .c { position: absolute; inset: 0; border: 2px solid #0c0d0f; background: #17191c; }
+.zona .c img { width: 100%; height: 100%; object-fit: cover; }
+.zona .c::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; }
+.fileira.ele .zona .c::after { top: 0; background: var(--red); }
+.fileira.eu .zona .c::after { bottom: 0; background: var(--ink); }
+.zona .c.usada img { filter: grayscale(.8) brightness(.7); }
+.zona.cai .c { animation: cai .28s steps(4); }
+.fileira.eu .zona.golpe .c { animation: golpeCima .4s steps(4); }
+.fileira.ele .zona.golpe .c { animation: golpeBaixo .4s steps(4); }
+
+.faixa {
+  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; padding: 9px 12px 8px;
+  background: #0c0d0fd0; clip-path: var(--corte); border-left: 4px solid var(--ink);
+}
+.faixa.dele { border-left-color: var(--red); }
+.vez-txt small { display: block; font: 700 13px/1 var(--titulo); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.vez-txt b { display: block; margin-top: 3px; font: 700 30px/.95 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.relogio { text-align: right; }
+.relogio small { display: block; font: 700 13px/1 var(--titulo); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.relogio b { display: inline-block; margin-top: 3px; font: 700 38px/.9 var(--titulo); font-variant-numeric: tabular-nums; transform-origin: 100% 50%; }
+.faixa .barra { grid-column: 1 / -1; height: 4px; background: #ffffff14; }
+.faixa .barra i { display: block; height: 100%; width: 100%; background: var(--ink); }
+.faixa.dele .barra i { background: var(--red); }
+.relogio.aperto b { color: var(--mal); }
+.faixa.aperto .barra i { background: var(--mal); }
+.relogio.critico b { animation: pisca 1s steps(1) infinite; }
+.relogio.zerou b { animation: zerou .3s steps(3); }
+
+.mao { display: flex; justify-content: center; gap: 5px; padding: 10px 12px 0; }
+.carta {
+  flex: 0 1 58px; aspect-ratio: 59 / 86; padding: 0; border: 0; overflow: hidden; clip-path: var(--corte-p);
+  background: #17191c; outline: 2px solid #0c0d0f; outline-offset: -2px;
+}
+.carta img { width: 100%; height: 100%; object-fit: cover; }
+.carta:hover:not(:disabled) { transform: translateY(-5px); }
+.carta:disabled { opacity: .45; }
+.acoes { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* ------------------------------------------------------------ o fim */
+.fim { position: absolute; inset: 0; z-index: 40; display: none; flex-direction: column; justify-content: center; padding: 0 16px; background: #0c0d0fe8; }
+.fim.aberta { display: flex; }
+.fim-placa { overflow: hidden; background: var(--placa); border-top: 6px solid var(--ink); clip-path: var(--corte); }
+.fim.derrota .fim-placa { border-top-color: var(--red); }
+.fim-arte { height: 120px; overflow: hidden; }
+.fim-arte img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; filter: grayscale(.35) brightness(.75); }
+.fim-corpo { padding: 14px 18px 18px; }
+.fim-res { display: block; font: 700 92px/.82 var(--titulo); letter-spacing: 0; text-transform: uppercase; }
+.fim.derrota .fim-res { color: var(--red); }
+.fim.aberta .fim-res { animation: carimbo .3s steps(3); }
+.fim-motivo { margin: 10px 0 14px; font: 600 19px/1.25 "Barlow", sans-serif; }
+.fim .numeros { margin: 0 0 12px; }
+.fim .numeros b { font-size: 26px; }
+.espelho { margin: 0 0 16px; padding: 9px 11px; background: #ffffff0b; font-size: 14px; color: var(--dim); clip-path: var(--corte-p); }
+.espelho b { color: var(--ink); }
+.fim .btn { width: 100%; }
+.volta-em { margin: 10px 0 0; text-align: center; font-size: 14px; color: var(--dim); }
+
+/* ------------------------------------------------------------ aviso curto */
+.aviso {
+  position: absolute; left: 14px; right: 14px; bottom: 96px; z-index: 60; padding: 12px 14px; background: #0c0d0f;
+  border-top: 3px solid var(--ink); clip-path: var(--corte); font-weight: 600; pointer-events: none;
+  opacity: 0; transform: translateY(14px); transition: opacity .2s steps(3), transform .2s steps(3);
+}
+.aviso.ve { opacity: 1; transform: none; }
+
+/* ------------------------------------------------------------ os controles da demo */
+.demo {
+  width: 300px; height: min(915px, calc(100dvh - 24px)); overflow-y: auto; padding: 16px; flex: none;
+  background: #16181b; border-top: 3px solid #626971; clip-path: var(--corte);
+  scrollbar-width: thin; scrollbar-color: #454b52 transparent;
+}
+.demo-topo { display: flex; align-items: center; justify-content: space-between; }
+.demo h2 { margin: 0; font: 700 27px/1 var(--titulo); }
+.demo-topo .ic { display: none; }
+.demo-sub { margin: 6px 0 4px; font-size: 13.5px; color: var(--dim); }
+.demo h3 { margin: 16px 0 8px; font: 700 15px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.dbtn {
+  display: block; width: 100%; min-height: 40px; margin-bottom: 6px; padding: 0 12px; border: 0; clip-path: var(--corte-p);
+  background: #ffffff10; text-align: left; font-weight: 600;
+}
+.dbtn:hover:not(:disabled) { background: #ffffff1c; }
+.dbtn:disabled { opacity: .32; }
+.dresp { margin: 4px 0 0; font-size: 14px; color: #c9ccce; }
+.dresp label { display: inline-flex; align-items: center; gap: 5px; margin: 6px 10px 0 0; cursor: pointer; }
+.dresp input { margin: 0; accent-color: var(--ink); }
+.log { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.35; }
+.log li { padding: 5px 0; border-bottom: 1px solid #ffffff0d; color: #c9ccce; }
+.log li time { margin-right: 6px; color: #6f757c; font-variant-numeric: tabular-nums; }
+.log li.fim { color: var(--ink); font-weight: 600; }
+.demo-abre {
+  display: none; position: fixed; left: 0; top: 38%; z-index: 90; width: 28px; height: 84px; padding: 0; border: 0;
+  background: #626971; color: #0c0d0f; font: 700 15px/1 var(--titulo); letter-spacing: .1em; text-transform: uppercase;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+}
+
+/* ------------------------------------------------------------ celular de verdade */
+@media (max-width: 760px) {
+  .palco { display: block; padding: 0; }
+  .tel { width: 100%; height: 100dvh; box-shadow: none; }
+  .demo {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; width: auto; height: auto; max-height: 64dvh;
+    clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px); transform: translateY(105%); transition: transform .22s steps(4);
+  }
+  .demo.aberta { transform: none; }
+  .demo-topo .ic { display: block; }
+  .demo-abre { display: block; }
+}
+
+@keyframes entra { from { transform: translateY(-26px); opacity: 0; } }
+@keyframes sobe { from { transform: translateY(45%); } }
+@keyframes tranco { 0% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } 100% { transform: none; } }
+@keyframes cai { from { transform: translateY(-34%) scale(1.3); opacity: .2; } }
+@keyframes golpeCima { 0%, 100% { transform: none; } 45% { transform: translateY(-26%); } }
+@keyframes golpeBaixo { 0%, 100% { transform: none; } 45% { transform: translateY(26%); } }
+@keyframes carimbo { from { transform: scale(1.6); opacity: 0; } }
+@keyframes daDireita { from { transform: translateX(60%); } }
+@keyframes daEsquerda { from { transform: translateX(-60%); } }
+@keyframes pisca { 50% { opacity: .3; } }
+@keyframes zerou { from { transform: scale(1.22); } }
+</style>
+</head>
+<body>
+<div class="palco">
+<div class="tel" id="tel">
+
+  <!-- ================================================= A LISTA -->
+  <section class="tela ativa" id="t-lista">
+    <header class="topo">
+      <button class="ic volta" id="lista-volta" aria-label="Voltar"></button>
+      <div><h1>Duelo entre jogadores</h1><p id="cont-online"></p></div>
+    </header>
+    <div class="eu-cartao">
+      <span class="av"><img id="eu-av" alt=""></span>
+      <span class="quem"><b class="nm">Duelista<small>#0001 · você</small></b><span class="st" id="eu-st"></span></span>
+      <span class="eu-deck"><small>seu deck</small><b id="eu-deck"></b></span>
+    </div>
+    <div class="lista" id="lista"></div>
+  </section>
+
+  <!-- ================================================= O DUELO -->
+  <section class="tela" id="t-duelo">
+    <header class="d-topo">
+      <button class="ic volta" id="d-sair" aria-label="Sair do duelo"></button>
+      <span class="d-sala" id="d-sala"></span>
+      <button class="desistir" id="d-desistir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5.5 21.5V3M5.5 4h11.5l-2.4 4.2L17 12.4H5.5"/></svg>Desistir</button>
+    </header>
+    <div class="placa cima" id="pl-ele">
+      <span class="av"><img id="ele-av" alt=""></span>
+      <span class="quem"><b class="nm"><span id="ele-nome"></span><span class="joga">jogando</span></b><span class="mao-ele" id="mao-ele"></span></span>
+      <span class="lp"><small>LP</small><b id="lp-ele">8000</b></span>
+    </div>
+    <div class="campo">
+      <div class="fileira ele" id="fil-ele"></div>
+      <div class="faixa" id="faixa">
+        <div class="vez-txt"><small id="vez-sub"></small><b id="vez-txt"></b></div>
+        <div class="relogio" id="relogio"><small>tempo para jogar</small><b id="rel-txt">2:00</b></div>
+        <div class="barra"><i id="rel-barra"></i></div>
+      </div>
+      <div class="fileira eu" id="fil-eu"></div>
+    </div>
+    <div class="placa baixo" id="pl-eu">
+      <span class="av"><img id="eu-av2" alt=""></span>
+      <span class="quem"><b class="nm">Duelista<span class="joga">sua vez</span></b><span class="st" id="eu-dica"></span></span>
+      <span class="lp"><small>LP</small><b id="lp-eu">8000</b></span>
+    </div>
+    <div class="mao" id="mao"></div>
+    <div class="acoes">
+      <button class="btn sec" id="d-atacar">Atacar</button>
+      <button class="btn prim" id="d-passar">Passar a vez<span class="seta"></span></button>
+    </div>
+  </section>
+
+  <!-- ================================================= A FICHA de quem está disponível -->
+  <div class="camada de-baixo" id="c-ficha">
+    <div class="folha">
+      <div class="faixa-arte">
+        <img id="fi-arte" alt="">
+        <div class="sobre"><b id="fi-nome"></b><small id="fi-tag"></small></div>
+      </div>
+      <button class="ic xis fi-fecha" id="fi-x" aria-label="Fechar"></button>
+      <div class="fi-corpo">
+        <p class="fi-estado" id="fi-estado"></p>
+        <div class="numeros">
+          <span><b id="fi-v"></b><small>vitórias</small></span>
+          <span><b id="fi-d"></b><small>derrotas</small></span>
+          <span><b id="fi-taxa"></b><small>aproveitamento</small></span>
+        </div>
+        <h3 class="rot">Seu deck neste duelo</h3>
+        <div class="decks" data-decks></div>
+        <p class="regras">Partida única · 8000 LP · 2 min por jogada</p>
+        <div class="botoes">
+          <button class="btn sec" id="fi-fechar">Fechar</button>
+          <button class="btn prim" id="fi-desafiar">Desafiar<span class="seta"></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= QUEM DESAFIOU espera -->
+  <div class="camada" id="c-espera">
+    <div class="caixa">
+      <div class="faixa-arte"><img id="es-arte" alt=""><div class="sobre"><b id="es-nome"></b><small>recebeu o seu desafio</small></div></div>
+      <div class="caixa-corpo">
+        <span class="chamada">Desafio enviado</span>
+        <p id="es-txt"></p>
+        <div class="prazo"><span class="barra"><i id="es-barra"></i></span><b id="es-tempo">0:30</b></div>
+        <button class="btn sec" id="es-cancelar" style="width:100%">Cancelar desafio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= QUEM FOI DESAFIADO decide -->
+  <div class="camada" id="c-convite">
+    <div class="caixa dele">
+      <div class="faixa-arte"><img id="cv-arte" alt=""><div class="sobre"><b id="cv-nome"></b><small id="cv-rec"></small></div></div>
+      <div class="caixa-corpo">
+        <span class="chamada">Desafio para duelar</span>
+        <p id="cv-txt"></p>
+        <h3 class="rot">Seu deck neste duelo</h3>
+        <div class="decks" data-decks></div>
+        <div class="prazo"><span class="barra"><i id="cv-barra"></i></span><b id="cv-tempo">0:30</b></div>
+        <div class="botoes">
+          <button class="btn sec" id="cv-recusar">Recusar</button>
+          <button class="btn prim" id="cv-aceitar">Aceitar<span class="seta"></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= confirmar desistir / sair -->
+  <div class="camada" id="c-confirma">
+    <div class="caixa dele">
+      <div class="caixa-corpo">
+        <h2 id="cf-tit"></h2>
+        <p id="cf-txt"></p>
+        <p class="miudo">O relógio continua correndo enquanto você decide.</p>
+        <div class="botoes">
+          <button class="btn sec" id="cf-nao">Continuar</button>
+          <button class="btn perigo" id="cf-sim"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= o VS -->
+  <div class="vs" id="vs">
+    <div class="vs-lado vs-a"><img id="vs-arte-a" alt=""></div>
+    <div class="vs-lado vs-b"><img id="vs-arte-b" alt=""></div>
+    <div class="vs-risco a"></div><div class="vs-risco b"></div>
+    <div class="vs-nome a"><small>adversário</small><span id="vs-nome-a"></span></div>
+    <div class="vs-nome b"><small>você</small>Duelista</div>
+    <div class="vs-meio"><b>VS</b><span id="vs-txt"></span></div>
+  </div>
+
+  <!-- ================================================= o FIM, igual para os dois -->
+  <div class="fim" id="fim">
+    <div class="fim-placa">
+      <div class="fim-arte"><img id="fim-arte" alt=""></div>
+      <div class="fim-corpo">
+        <span class="chamada">Fim do duelo</span>
+        <b class="fim-res" id="fim-res"></b>
+        <p class="fim-motivo" id="fim-motivo"></p>
+        <div class="numeros">
+          <span><b id="fim-dur"></b><small>duração</small></span>
+          <span><b id="fim-turnos"></b><small>turnos</small></span>
+          <span><b id="fim-lp"></b><small>LP no fim</small></span>
+        </div>
+        <p class="espelho" id="fim-espelho"></p>
+        <button class="btn prim" id="fim-voltar">Voltar para a lista</button>
+        <p class="volta-em" id="fim-volta"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ================================================= os controles da demo -->
+<aside class="demo" id="demo">
+  <div class="demo-topo"><h2>Controles da demo</h2><button class="ic xis" id="demo-fecha" aria-label="Fechar"></button></div>
+  <p class="demo-sub">Aqui você faz o papel do outro jogador. No jogo, quem corre o relógio e decide o fim é o servidor; a tela só desenha.</p>
+  <h3>Na lista</h3>
+  <button class="dbtn" id="dm-convite">Alguém te desafia</button>
+  <div class="dresp"><span>Quando você desafia, o outro:</span><br>
+    <label><input type="radio" name="resp" value="aceita" checked> aceita</label>
+    <label><input type="radio" name="resp" value="recusa"> recusa</label>
+    <label><input type="radio" name="resp" value="ignora"> não responde</label>
+  </div>
+  <h3>No duelo</h3>
+  <button class="dbtn" id="dm-zera-ele">Os LP dele chegam a 0</button>
+  <button class="dbtn" id="dm-zera-eu">Os seus LP chegam a 0</button>
+  <button class="dbtn" id="dm-desiste">Ele desiste</button>
+  <button class="dbtn" id="dm-sai">Ele sai do duelo</button>
+  <button class="dbtn" id="dm-trava">Ele para de jogar</button>
+  <button class="dbtn" id="dm-pula">Relógio da vez em 0:10</button>
+  <h3>O que o servidor registra</h3>
+  <ol class="log" id="log"></ol>
+</aside>
+<button class="demo-abre" id="demo-abre">Demo</button>
+</div>
+
+<script type="module">
+const ARTE = (id) => `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
+const $ = (id) => document.getElementById(id);
+const agora = () => Date.now();
+const sorte = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pega = (l) => l[Math.floor(Math.random() * l.length)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const taxa = (j) => Math.round((100 * j.v) / Math.max(1, j.v + j.d));
+const ha = (t) => `${Math.max(1, Math.round((agora() - t) / 60000))} min`;
+
+const PRAZO_JOGADA = 120000;   // 2 minutos sem jogar = derrota
+const PRAZO_CONVITE = 30000;   // o convite vale 30 s
+const VOLTA_SOZINHO = 15000;   // a tela do fim leva de volta à lista
+const LP_INICIAL = 8000;
+
+const MONSTROS = [89631139, 91152256, 6368038, 70781052, 40640057, 5405694, 78193831, 44508094, 60800381, 77585513, 70095154, 74677422, 76812113, 46986414, 89943723];
+const MEUS_DECKS = [
+  { nome: 'Dragões Brancos', ace: 89631139 },
+  { nome: 'Guerreiros', ace: 91152256 },
+  { nome: 'Espadachins', ace: 78193831 },
+];
+const EU = { nome: 'Duelista', v: 23, d: 15, deck: 0 };
+const JOG = [
+  { id: 'rafa', nome: 'Rafa', tag: '4821', ace: 46986414, v: 41, d: 18 },
+  { id: 'bia', nome: 'Bia Torres', tag: '7710', ace: 76812113, v: 12, d: 9 },
+  { id: 'kenji', nome: 'kenji', tag: '5528', ace: 70095154, v: 88, d: 51, par: 'theo', desde: -6 },
+  { id: 'theo', nome: 'Theo', tag: '9021', ace: 44508094, v: 30, d: 33, par: 'kenji', desde: -6 },
+  { id: 'luana', nome: 'LuanaDK', tag: '1184', ace: 74677422, v: 57, d: 20 },
+  { id: 'marcelo', nome: 'MarceloYGO', tag: '3302', ace: 70781052, v: 19, d: 26 },
+  { id: 'duda', nome: 'duda.sp', tag: '0193', ace: 40640057, v: 7, d: 4 },
+  { id: 'pedro', nome: 'Pedro H.', tag: '4410', ace: 77585513, v: 64, d: 40, par: 'nina', desde: -2 },
+  { id: 'nina', nome: 'Nina', tag: '6635', ace: 6368038, v: 22, d: 15, par: 'pedro', desde: -2 },
+  { id: 'caio', nome: 'Caio_Neos', tag: '2077', ace: 89943723, v: 15, d: 17 },
+];
+const porId = (id) => JOG.find((j) => j.id === id);
+for (const j of JOG) {
+  j.estado = j.par ? 'duelo' : 'livre';
+  if (j.par) { j.contra = porId(j.par).nome; j.desde = agora() + j.desde * 60000; }
+}
+
+let resposta = 'aceita';   // o que o desafiado simulado faz
+let alvo = null;           // de quem é a ficha aberta
+let espera = null;         // { jog, fim, t }: eu desafiei e espero
+let convite = null;        // { jog, fim }: me desafiaram
+let confirmar = null;      // 'desistir' | 'sair'
+let D = null;              // o duelo em curso
+
+// ------------------------------------------------------------ peças
+function abrir(id) { $(id).classList.add('aberta'); }
+function fechar(id) { $(id).classList.remove('aberta'); }
+function trocarTela(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('ativa', t.id === id); }
+let avisoT = 0;
+function avisar(txt) {
+  const el = $('aviso'); el.textContent = txt; el.classList.add('ve');
+  clearTimeout(avisoT); avisoT = setTimeout(() => el.classList.remove('ve'), 2800);
+}
+function log(txt, fim = false) {
+  const li = document.createElement('li');
+  if (fim) li.className = 'fim';
+  li.innerHTML = `<time>${new Date().toLocaleTimeString('pt-BR')}</time>${esc(txt)}`;
+  $('log').prepend(li);
+  while ($('log').children.length > 40) $('log').lastChild.remove();
+}
+function reanimar(el, classe) { if (!el) return; el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe); }
+
+// ------------------------------------------------------------ a lista
+function linha(j) {
+  const livre = j.estado === 'livre';
+  const st = livre
+    ? `<i class="ponto livre"></i>disponível · ${j.v} V · ${j.d} D`
+    : `<i class="ponto duelo"></i>contra ${esc(j.contra)} · há ${ha(j.desde)}`;
+  return `<button class="jog${livre ? '' : ' ocupado'}" data-id="${j.id}"${livre ? '' : ' disabled'}>
+    <span class="av"><img src="${ARTE(j.ace)}" alt="" loading="lazy"></span>
+    <span class="quem"><b class="nm">${esc(j.nome)}<small>#${j.tag}</small></b><span class="st">${st}</span></span>
+    ${livre ? '<span class="vai"></span>' : '<span class="selo">em duelo</span>'}
+  </button>`;
+}
+function pintarLista(mexido = null) {
+  const livres = JOG.filter((j) => j.estado === 'livre');
+  const ocupados = JOG.filter((j) => j.estado === 'duelo');
+  $('cont-online').textContent = `${JOG.length + 1} online · ${livres.length} disponíveis`;
+  $('lista').innerHTML =
+    `<div class="grupo-tit"><span class="rot">Disponíveis</span><span class="n">${livres.length}</span></div>` +
+    (livres.length ? livres.map(linha).join('') : '<p class="vazio">Ninguém disponível agora. Quem sair de um duelo aparece aqui.</p>') +
+    `<div class="grupo-tit"><span class="rot">Em duelo</span><span class="n">${ocupados.length}</span></div>` +
+    (ocupados.length ? ocupados.map(linha).join('') : '<p class="vazio">Nenhum duelo acontecendo.</p>');
+  if (mexido) for (const id of mexido) reanimar($('lista').querySelector(`[data-id="${id}"]`), 'novo');
+}
+function pintarEu() {
+  const deck = MEUS_DECKS[EU.deck];
+  $('eu-av').src = ARTE(deck.ace); $('eu-av2').src = ARTE(deck.ace);
+  $('eu-st').innerHTML = `<i class="ponto ${D ? 'duelo' : 'livre'}"></i>${D ? 'em duelo' : 'disponível'} · ${EU.v} V · ${EU.d} D`;
+  $('eu-deck').textContent = deck.nome;
+  for (const el of document.querySelectorAll('[data-decks]')) {
+    el.innerHTML = MEUS_DECKS.map((d, k) =>
+      `<button class="deck${k === EU.deck ? ' sel' : ''}" data-k="${k}"><i style="background-image:url('${ARTE(d.ace)}')"></i><b>${esc(d.nome)}</b></button>`).join('');
+  }
+}
+$('lista').addEventListener('click', (e) => {
+  const b = e.target.closest('.jog');
+  if (!b || b.disabled) return;
+  alvo = porId(b.dataset.id); pintarFicha(); abrir('c-ficha');
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.deck');
+  if (!b) return;
+  EU.deck = Number(b.dataset.k); pintarEu();
+});
+$('lista-volta').onclick = () => avisar('Na demo, a volta para a home fica desligada.');
+
+// ------------------------------------------------------------ a ficha
+function pintarFicha() {
+  const j = alvo; if (!j) return;
+  $('fi-arte').src = ARTE(j.ace); $('fi-nome').textContent = j.nome; $('fi-tag').textContent = `#${j.tag}`;
+  $('fi-v').textContent = j.v; $('fi-d').textContent = j.d; $('fi-taxa').textContent = `${taxa(j)}%`;
+  const livre = j.estado === 'livre';
+  $('fi-estado').textContent = livre ? 'disponível agora' : 'acabou de entrar em duelo';
+  $('fi-estado').classList.toggle('ocupado', !livre);
+  $('fi-desafiar').disabled = !livre;
+}
+function fecharFicha() { fechar('c-ficha'); alvo = null; }
+$('fi-x').onclick = fecharFicha;
+$('fi-fechar').onclick = fecharFicha;
+$('c-ficha').addEventListener('click', (e) => { if (e.target.id === 'c-ficha') fecharFicha(); });
+$('fi-desafiar').onclick = desafiar;
+
+// ------------------------------------------------------------ eu desafio: espera
+function desafiar() {
+  const j = alvo;
+  if (!j || j.estado !== 'livre') return;
+  fecharFicha();
+  j.preso = true;
+  espera = { jog: j, fim: agora() + PRAZO_CONVITE, t: 0 };
+  $('es-arte').src = ARTE(j.ace); $('es-nome').textContent = j.nome;
+  $('es-txt').textContent = `Esperando ${j.nome} aceitar. Se aceitar, o duelo começa na hora para os dois.`;
+  abrir('c-espera');
+  log(`desafio criado: ${EU.nome} → ${j.nome} (vale 30 s)`);
+  if (resposta !== 'ignora') espera.t = setTimeout(() => (resposta === 'aceita' ? esperaAceita() : esperaRecusa()), sorte(2200, 3800));
+  atualizarDemo();
+}
+function soltarEspera() {
+  const j = espera.jog; clearTimeout(espera.t); j.preso = false; espera = null; fechar('c-espera'); atualizarDemo();
+  return j;
+}
+function esperaAceita() { const j = soltarEspera(); log(`${j.nome} aceitou`); comecarDuelo(j); }
+function esperaRecusa() { const j = soltarEspera(); log(`${j.nome} recusou o desafio`); avisar(`${j.nome} recusou o desafio.`); }
+function esperaExpira() { const j = soltarEspera(); log(`desafio para ${j.nome} expirou sem resposta`); avisar(`${j.nome} não respondeu a tempo.`); }
+$('es-cancelar').onclick = () => { const j = soltarEspera(); log(`desafio para ${j.nome} cancelado por você`); };
+
+// ------------------------------------------------------------ me desafiam: o convite
+function receberConvite() {
+  if (D || espera || convite) return;
+  const livres = JOG.filter((j) => j.estado === 'livre' && !j.preso);
+  if (!livres.length) { avisar('Ninguém disponível para te desafiar agora.'); return; }
+  fecharFicha();
+  const j = pega(livres); j.preso = true;
+  convite = { jog: j, fim: agora() + PRAZO_CONVITE };
+  $('cv-arte').src = ARTE(j.ace); $('cv-nome').textContent = j.nome;
+  $('cv-rec').textContent = `#${j.tag} · ${j.v} V · ${j.d} D`;
+  $('cv-txt').textContent = `${j.nome} quer duelar com você agora. Partida única, 8000 LP, 2 minutos por jogada.`;
+  pintarEu(); abrir('c-convite');
+  if (navigator.vibrate) navigator.vibrate([90, 60, 90]);
+  log(`desafio recebido: ${j.nome} → você (vale 30 s)`);
+  atualizarDemo();
+}
+function soltarConvite() { const j = convite.jog; j.preso = false; convite = null; fechar('c-convite'); atualizarDemo(); return j; }
+$('cv-aceitar').onclick = () => { const j = soltarConvite(); log(`você aceitou o desafio de ${j.nome}`); comecarDuelo(j); };
+$('cv-recusar').onclick = () => { const j = soltarConvite(); log(`você recusou o desafio de ${j.nome}`); };
+
+// ------------------------------------------------------------ o duelo
+const vivo = () => D && !D.fim && !D.zerado && D.vez;
+const vezDele = () => vivo() && D.vez === 'ele' && !D.travado;
+function agenda(fn, ms, lista = 'timers') {
+  const id = setTimeout(() => { if (D && !D.fim) fn(); }, ms);
+  D[lista].push(id);
+}
+function comecarDuelo(op) {
+  fecharFicha(); fechar('c-espera'); fechar('c-convite');
+  op.estado = 'duelo'; op.contra = EU.nome; op.par = null; op.desde = agora(); op.preso = true;
+  D = {
+    op, sala: Math.random().toString(16).slice(2, 6).toUpperCase(), turno: 1, vez: null, prazo: 0,
+    lp: { eu: LP_INICIAL, ele: LP_INICIAL }, mao: Array.from({ length: 5 }, () => pega(MONSTROS)), maoEle: 5,
+    campo: { eu: Array(5).fill(null), ele: Array(5).fill(null) }, atacou: new Set(),
+    travado: false, zerado: false, fim: false, inicio: agora(), timers: [], ia: [], animando: {},
+  };
+  pintarLista(); pintarEu();
+  trocarTela('t-duelo'); pintarDuelo();
+  log(`sala #${D.sala} aberta: ${EU.nome} × ${op.nome}, ${LP_INICIAL} LP cada`);
+  const quem = Math.random() < 0.5 ? 'eu' : 'ele';
+  $('vs-arte-a').src = ARTE(op.ace); $('vs-arte-b').src = ARTE(MEUS_DECKS[EU.deck].ace);
+  $('vs-nome-a').textContent = op.nome; $('vs-txt').textContent = 'sorteando quem começa';
+  abrir('vs');
+  agenda(() => { $('vs-txt').textContent = quem === 'eu' ? 'Você começa' : `${op.nome} começa`; }, 1300);
+  agenda(() => { fechar('vs'); log(`sorteio: ${quem === 'eu' ? 'você começa' : `${op.nome} começa`}`); iniciarVez(quem); }, 2500);
+  atualizarDemo();
+}
+function iniciarVez(quem) {
+  D.vez = quem; D.prazo = agora() + PRAZO_JOGADA; D.atacou.clear();
+  if (quem === 'eu') { if (D.mao.length < 6) D.mao.push(pega(MONSTROS)); }
+  else { D.maoEle = Math.min(6, D.maoEle + 1); agendarIA(); }
+  log(`turno ${D.turno}: vez de ${quem === 'eu' ? 'você' : D.op.nome}, 2:00 para jogar`);
+  pintarDuelo(); reanimar($('relogio'), 'zerou');
+}
+// Cada ação volta o relógio de quem joga para 2:00.
+function agiu() { D.prazo = agora() + PRAZO_JOGADA; reanimar($('relogio'), 'zerou'); }
+
+function jogarCarta(i) {
+  if (!vivo() || D.vez !== 'eu') return;
+  const z = D.campo.eu.indexOf(null);
+  if (z < 0) { avisar('Sua fileira está cheia.'); return; }
+  D.campo.eu[z] = D.mao.splice(i, 1)[0];
+  agiu(); pintarDuelo(); reanimar(zona('eu', z), 'cai');
+}
+function atacar() {
+  if (!vivo() || D.vez !== 'eu') return;
+  const z = D.campo.eu.findIndex((c, k) => c && !D.atacou.has(k));
+  if (z < 0) return;
+  D.atacou.add(z); agiu(); pintarDuelo(); reanimar(zona('eu', z), 'golpe');
+  tirarLP('ele', sorte(5, 24) * 100);
+}
+function passar() {
+  if (!vivo() || D.vez !== 'eu') return;
+  D.turno++; iniciarVez('ele');
+}
+function agendarIA() {
+  if (D.travado) return;
+  const t1 = sorte(1800, 3600);
+  agenda(() => {
+    if (!vezDele()) return;
+    const z = D.campo.ele.indexOf(null);
+    if (z >= 0 && D.maoEle > 0) { D.campo.ele[z] = pega(MONSTROS); D.maoEle--; agiu(); pintarDuelo(); reanimar(zona('ele', z), 'cai'); }
+  }, t1, 'ia');
+  agenda(() => {
+    if (!vezDele()) return;
+    const z = D.campo.ele.findIndex(Boolean);
+    if (z >= 0 && Math.random() < 0.85) { agiu(); reanimar(zona('ele', z), 'golpe'); tirarLP('eu', sorte(4, 20) * 100); }
+  }, t1 + 1500, 'ia');
+  agenda(() => { if (!vezDele()) return; D.turno++; iniciarVez('eu'); }, t1 + 3000, 'ia');
+}
+function tirarLP(quem, dano) {
+  const de = D.lp[quem], para = Math.max(0, de - dano);
+  D.lp[quem] = para;
+  const el = $(quem === 'eu' ? 'lp-eu' : 'lp-ele');
+  reanimar($(quem === 'eu' ? 'pl-eu' : 'pl-ele'), 'tranco');
+  D.animando[quem] = true;
+  let passo = 0;
+  const conta = setInterval(() => {
+    passo++;
+    el.textContent = Math.round(de + ((para - de) * passo) / 8);
+    if (passo >= 8) { clearInterval(conta); if (D) D.animando[quem] = false; }
+  }, 55);
+  if (para === 0) {
+    D.zerado = true; pintarDuelo();
+    agenda(() => encerrar(quem === 'eu' ? 'ele' : 'eu', 'lp'), 750);
+  }
+}
+const zona = (lado, z) => $(`fil-${lado}`).children[z];
+
+function pintarDuelo() {
+  if (!D) return;
+  const op = D.op;
+  $('d-sala').textContent = `sala #${D.sala} · turno ${D.turno}`;
+  $('ele-av').src = ARTE(op.ace); $('ele-nome').textContent = op.nome;
+  if (!D.animando.ele) $('lp-ele').textContent = D.lp.ele;
+  if (!D.animando.eu) $('lp-eu').textContent = D.lp.eu;
+  $('pl-ele').classList.toggle('vez', D.vez === 'ele' && !D.fim);
+  $('pl-eu').classList.toggle('vez', D.vez === 'eu' && !D.fim);
+  $('pl-ele').classList.toggle('zero', D.lp.ele === 0);
+  $('pl-eu').classList.toggle('zero', D.lp.eu === 0);
+  $('mao-ele').innerHTML = '<i></i>'.repeat(D.maoEle);
+  for (const lado of ['ele', 'eu']) {
+    $(`fil-${lado}`).innerHTML = D.campo[lado].map((c, k) =>
+      `<div class="zona">${c ? `<div class="c${lado === 'eu' && D.atacou.has(k) ? ' usada' : ''}"><img src="${ARTE(c)}" alt=""></div>` : ''}</div>`).join('');
+  }
+  const minha = D.vez === 'eu' && vivo();
+  const cheia = !D.campo.eu.includes(null);
+  $('mao').innerHTML = D.mao.map((c, i) => `<button class="carta" data-i="${i}"${minha && !cheia ? '' : ' disabled'}><img src="${ARTE(c)}" alt=""></button>`).join('');
+  const atacantes = D.campo.eu.filter((c, k) => c && !D.atacou.has(k)).length;
+  $('d-atacar').disabled = !minha || !atacantes;
+  $('d-atacar').textContent = atacantes && minha ? `Atacar (${atacantes})` : 'Atacar';
+  $('d-passar').disabled = !minha;
+  $('eu-dica').textContent = minha ? 'toque numa carta para jogar' : `${D.mao.length} cartas na mão`;
+  $('faixa').classList.toggle('dele', D.vez === 'ele');
+  $('vez-sub').textContent = `turno ${D.turno}`;
+  $('vez-txt').textContent = !D.vez ? 'Preparando a mesa' : D.vez === 'eu' ? 'Sua vez' : `Vez de ${op.nome}`;
+  pintarRelogio();
+  atualizarDemo();
+}
+function pintarRelogio() {
+  const r = D.vez ? D.prazo - agora() : PRAZO_JOGADA;
+  $('rel-txt').textContent = mmss(r);
+  $('rel-barra').style.width = `${Math.max(0, Math.min(100, (100 * r) / PRAZO_JOGADA))}%`;
+  const aperto = D.vez && r <= 30000, critico = D.vez && r <= 10000 && !D.fim;
+  $('relogio').classList.toggle('aperto', !!aperto); $('faixa').classList.toggle('aperto', !!aperto);
+  $('relogio').classList.toggle('critico', !!critico);
+}
+$('mao').addEventListener('click', (e) => { const b = e.target.closest('.carta'); if (b && !b.disabled) jogarCarta(Number(b.dataset.i)); });
+$('d-atacar').onclick = atacar;
+$('d-passar').onclick = passar;
+
+// ------------------------------------------------------------ desistir e sair
+function pedirConfirma(tipo) {
+  if (!vivo()) return;
+  confirmar = tipo;
+  const sair = tipo === 'sair';
+  $('cf-tit').textContent = sair ? 'Sair do duelo?' : 'Desistir do duelo?';
+  $('cf-txt').textContent = sair
+    ? `Sair agora conta como desistência: é derrota, e ${D.op.nome} vence na hora.`
+    : `É derrota, e ${D.op.nome} vence na hora. A sala fecha para os dois.`;
+  $('cf-sim').textContent = sair ? 'Sair' : 'Desistir';
+  abrir('c-confirma');
+}
+$('d-desistir').onclick = () => pedirConfirma('desistir');
+$('d-sair').onclick = () => pedirConfirma('sair');
+$('cf-nao').onclick = () => { fechar('c-confirma'); confirmar = null; };
+$('cf-sim').onclick = () => {
+  fechar('c-confirma');
+  if (vivo()) encerrar('ele', confirmar === 'sair' ? 'saida' : 'desistencia');
+  confirmar = null;
+};
+
+// ------------------------------------------------------------ o fim, igual para os dois
+// A frase é sempre de quem LÊ: perdeu = quem está lendo perdeu; outro = o nome do outro.
+function frase(motivo, perdeu, outro) {
+  if (motivo === 'lp') return perdeu ? 'Seus LP chegaram a 0.' : `Os LP de ${outro} chegaram a 0.`;
+  if (motivo === 'desistencia') return perdeu ? 'Você desistiu do duelo.' : `${outro} desistiu do duelo.`;
+  if (motivo === 'saida') return perdeu ? 'Você saiu do duelo, e sair conta como desistência.' : `${outro} saiu do duelo.`;
+  return perdeu ? 'Você ficou 2 minutos sem jogar.' : `${outro} ficou 2 minutos sem jogar.`;
+}
+const ROTULO = { lp: 'LP a zero', desistencia: 'desistência', saida: 'saiu do duelo', tempo: 'tempo esgotado (2 min sem jogar)' };
+function encerrar(vencedor, motivo) {
+  if (!D || D.fim) return;
+  D.fim = true;
+  D.timers.forEach(clearTimeout); D.ia.forEach(clearTimeout);
+  const op = D.op, venci = vencedor === 'eu';
+  if (venci) { EU.v++; op.d++; } else { EU.d++; op.v++; }
+  log(`FIM da sala #${D.sala}: ${ROTULO[motivo]}, vence ${venci ? EU.nome : op.nome}. A sala fecha e os dois voltam para a lista.`, true);
+  fechar('c-confirma'); fechar('vs');
+  $('fim').classList.toggle('derrota', !venci);
+  $('fim-arte').src = ARTE(venci ? MEUS_DECKS[EU.deck].ace : op.ace);
+  $('fim-res').textContent = venci ? 'Vitória' : 'Derrota';
+  $('fim-motivo').textContent = frase(motivo, !venci, op.nome);
+  $('fim-dur').textContent = mmss(agora() - D.inicio);
+  $('fim-turnos').textContent = D.turno;
+  $('fim-lp').textContent = `${D.lp.eu}×${D.lp.ele}`;
+  $('fim-espelho').innerHTML = `Na tela de ${esc(op.nome)}, ao mesmo tempo: <b>${venci ? 'Derrota' : 'Vitória'}</b>. ${esc(frase(motivo, venci, EU.nome))}`;
+  D.voltaEm = agora() + VOLTA_SOZINHO;
+  pintarDuelo(); abrir('fim');
+}
+function voltarLista() {
+  if (!D) return;
+  const op = D.op;
+  fechar('fim');
+  op.estado = 'livre'; op.preso = false; op.contra = null;
+  D = null;
+  trocarTela('t-lista'); pintarLista([op.id]); pintarEu();
+  avisar(`${op.nome} também voltou para a lista.`);
+  atualizarDemo();
+}
+$('fim-voltar').onclick = voltarLista;
+
+// ------------------------------------------------------------ o relógio de tudo
+function tique() {
+  const t = agora();
+  if (espera) {
+    const r = espera.fim - t;
+    $('es-tempo').textContent = mmss(r); $('es-barra').style.width = `${Math.max(0, (100 * r) / PRAZO_CONVITE)}%`;
+    if (r <= 0) esperaExpira();
+  }
+  if (convite) {
+    const r = convite.fim - t;
+    $('cv-tempo').textContent = mmss(r); $('cv-barra').style.width = `${Math.max(0, (100 * r) / PRAZO_CONVITE)}%`;
+    if (r <= 0) {
+      const j = soltarConvite();
+      log(`desafio de ${j.nome} expirou sem resposta`); avisar(`O desafio de ${j.nome} expirou.`);
+    }
+  }
+  if (vivo()) {
+    pintarRelogio();
+    if (D.prazo - t <= 0) encerrar(D.vez === 'eu' ? 'ele' : 'eu', 'tempo');
+  }
+  if (D && D.fim) {
+    const r = D.voltaEm - t;
+    $('fim-volta').textContent = `A sala já fechou. Voltando para a lista em ${mmss(r)}.`;
+    if (r <= 0) voltarLista();
+  }
+}
+setInterval(tique, 100);
+
+// A lista é VIVA: duelos começam e acabam entre os outros enquanto você olha.
+function mexerLista() {
+  const soltos = JOG.filter((j) => !j.preso && j !== alvo);
+  const livres = soltos.filter((j) => j.estado === 'livre');
+  const pares = soltos.filter((j) => j.estado === 'duelo' && j.par && !porId(j.par).preso);
+  if (livres.length >= 2 && (Math.random() < 0.5 || !pares.length)) {
+    const a = pega(livres), b = pega(livres.filter((x) => x !== a));
+    a.estado = b.estado = 'duelo'; a.par = b.id; b.par = a.id; a.contra = b.nome; b.contra = a.nome; a.desde = b.desde = agora();
+    pintarLista([a.id, b.id]);
+  } else if (pares.length) {
+    const a = pega(pares), b = porId(a.par);
+    const [g, p] = Math.random() < 0.5 ? [a, b] : [b, a]; g.v++; p.d++;
+    a.estado = b.estado = 'livre'; a.par = b.par = null; a.contra = b.contra = null;
+    pintarLista([a.id, b.id]);
+  } else pintarLista();
+}
+setInterval(mexerLista, 7000);
+
+// ------------------------------------------------------------ os controles da demo
+function atualizarDemo() {
+  $('dm-convite').disabled = !!(D || espera || convite);
+  const noDuelo = !!vivo();
+  for (const id of ['dm-zera-ele', 'dm-zera-eu', 'dm-desiste', 'dm-sai', 'dm-trava', 'dm-pula']) $(id).disabled = !noDuelo;
+  $('dm-trava').textContent = D && D.travado ? 'Ele volta a jogar' : 'Ele para de jogar (o relógio dele corre)';
+}
+$('dm-convite').onclick = receberConvite;
+for (const r of document.querySelectorAll('input[name="resp"]')) r.onchange = () => { resposta = r.value; };
+$('dm-zera-ele').onclick = () => { if (vivo()) tirarLP('ele', D.lp.ele); };
+$('dm-zera-eu').onclick = () => { if (vivo()) tirarLP('eu', D.lp.eu); };
+$('dm-desiste').onclick = () => { if (vivo()) encerrar('eu', 'desistencia'); };
+$('dm-sai').onclick = () => { if (vivo()) { log(`${D.op.nome} fechou o jogo no meio do duelo`); encerrar('eu', 'saida'); } };
+$('dm-trava').onclick = () => {
+  if (!vivo()) return;
+  D.travado = !D.travado;
+  if (D.travado) { D.ia.forEach(clearTimeout); D.ia = []; log(`${D.op.nome} parou de jogar`); }
+  else { log(`${D.op.nome} voltou a jogar`); if (D.vez === 'ele') agendarIA(); }
+  atualizarDemo();
+};
+$('dm-pula').onclick = () => { if (vivo()) { D.prazo = agora() + 10000; pintarRelogio(); } };
+$('demo-abre').onclick = () => $('demo').classList.toggle('aberta');
+$('demo-fecha').onclick = () => $('demo').classList.remove('aberta');
+
+pintarLista(); pintarEu(); atualizarDemo();
+log('você entrou na lista: aparece como disponível para os outros');
+</script>
+</body>
+</html>

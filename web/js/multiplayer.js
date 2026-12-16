@@ -137,6 +137,7 @@ export const espiarSala = (convite) => rpc('espiar_sala', { p_convite: convite }
 
 /** A partida que já está de pé (aguardando ou rolando), se houver. */
 export async function minhaPartida() {
+  await recolherParadas();
   const r = await req(
     'partidas?select=id,estado,modo,convite,jogador_a,jogador_b,convidado,criado_em' +
     '&estado=in.(aguardando,em_andamento)&order=criado_em.desc&limit=1');
@@ -165,13 +166,20 @@ export const encerrar = (partida, vencedor = null, empate = false) =>
     : { p_partida: partida, p_vencedor: vencedor });
 
 /**
- * A válvula de escape: encerra tudo que eu tenho em aberto e me tira da fila.
+ * **Fecha as partidas PARADAS** (migration 0078) — de qualquer conta, mas só as
+ * que a regra do banco prova mortas: duelo sem sinal de vida (3 min na arena, 5
+ * na ponte), convite vencido, sala por link de quem saiu do jogo. Nunca escolhe
+ * vencedor.
  *
- * Existe porque toda porta de entrada (fila, sala, desafio) recusa quem já está
- * numa partida. Uma que travou — o outro fechou o navegador, a máquina caiu —
- * trancava o jogador para sempre, sem nenhuma forma de sair.
+ * Substituiu o "estou preso" (`sair_de_tudo`), que encerrava TUDO, vivo ou
+ * morto, num botão: a partida travada deixou de ser problema de quem joga. As
+ * portas de entrada do banco já chamam isto sozinhas; a tela chama antes de LER
+ * a própria partida, para não oferecer "voltar para o duelo" de um duelo morto.
+ * Falhar (banco sem a 0078, sem rede) não impede nada: é só não varrer agora.
  */
-export const sairDeTudo = () => rpc('sair_de_tudo');
+export async function recolherParadas() {
+  try { await rpc('recolher_partidas_paradas'); } catch { /* fica para a próxima */ }
+}
 
 // ------------------------------------------------------------------ avisos
 

@@ -25,7 +25,7 @@
  */
 import {
   duelistasOnline, desafiarJogador, estadoDaPartida, modoDaPartida, abandonar,
-  pedirAmizade, removerAmigo, sairDeTudo,
+  pedirAmizade, removerAmigo, minhaPartida,
 } from './multiplayer.js';
 import { artesDe, caminhoDoIcone, PADRAO } from './icones.js';
 import { textoVistoEm } from './vistoem.js';
@@ -312,12 +312,24 @@ export function montarDuelistas(op) {
     fi.desafiar.disabled = false;
     if (!r.ok) {
       fi.erro.replaceChildren(r.erro ?? 'não deu certo');
-      // A trava de "já está numa partida" pega também a partida PRESA (uma aba
-      // fechada no meio do duelo). A saída é a mesma do Multiplayer: encerrar tudo.
+      // "Já está numa partida" agora é sempre uma partida VIVA: a parada o banco
+      // fechou antes de recusar (0078). Então a saída é ir até ela — o duelo em
+      // andamento, ou cancelar a sala que eu mesmo abri e ainda espera alguém.
       if (/ja esta numa partida/.test(r.erro ?? '')) {
-        const sair = h('button', { class: 'dl-link' }, 'Encerrar partidas presas e tentar de novo');
-        sair.onclick = async () => { sair.disabled = true; await sairDeTudo(); fi.desafiar.click(); };
-        fi.erro.append(' ', sair);
+        const p = await minhaPartida();
+        if (p?.estado === 'em_andamento') {
+          const ir = h('button', { class: 'dl-link' }, 'Voltar para o seu duelo');
+          ir.onclick = () => { location.href = `duel.html?partida=${encodeURIComponent(p.id)}`; };
+          fi.erro.append(' ', ir);
+        } else if (p?.estado === 'aguardando') {
+          const cancelar = h('button', { class: 'dl-link' }, 'Cancelar a sua sala e desafiar');
+          cancelar.onclick = async () => {
+            cancelar.disabled = true;
+            await abandonar(p.id);
+            fi.desafiar.click();
+          };
+          fi.erro.append(' ', cancelar);
+        }
       }
       return;
     }

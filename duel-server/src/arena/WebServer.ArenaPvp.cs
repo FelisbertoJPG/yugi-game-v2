@@ -68,6 +68,75 @@ namespace DuelServer
         {
             _tempoPvp = tempos ?? TemposPvp.Padrao;
             _agoraPvp = relogio ?? (() => DateTime.UtcNow);
+            _ultimoPulso = default;
+        }
+
+        // ================================================================ o sinal de vida (0078)
+
+        /// <summary>
+        /// O nome desta arena no banco (`partidas.servidor`). É o que deixa o boot
+        /// fechar SÓ as partidas que eram dela: com vários servidores (F6), cada um
+        /// recolhe as próprias. `ARENA_NOME`, senão o nome do serviço no Render.
+        /// </summary>
+        internal static readonly string NomeDaArena =
+            Environment.GetEnvironmentVariable("ARENA_NOME") is string n && n.Trim() != "" ? n.Trim()
+            : Environment.GetEnvironmentVariable("RENDER_SERVICE_NAME") is string r && r.Trim() != "" ? r.Trim()
+            : "arena";
+
+        /// <summary>
+        /// De quanto em quanto a arena diz ao banco que as salas dela estão vivas. O
+        /// banco fecha a partida da arena com 3 min sem pulso (`prazo_sem_sinal`):
+        /// três pulsos perdidos seguidos.
+        /// </summary>
+        internal static readonly TimeSpan PULSO_PVP = TimeSpan.FromMinutes(1);
+
+        static DateTime _ultimoPulso;
+
+        /// <summary>O pulso em voo (o teste espera por ele).</summary>
+        internal static Task UltimoPulso = Task.CompletedTask;
+
+        /// <summary>
+        /// Manda o pulso em segundo plano: o relógio do PVP roda a cada segundo e não
+        /// pode esperar o banco. Falhar só se anota — o próximo pulso tenta de novo,
+        /// e são três falhas seguidas até o banco desistir da partida.
+        /// </summary>
+        static Task Pulsar(IReadOnlyList<Guid> partidas)
+        {
+            if (partidas.Count == 0) return Task.CompletedTask;
+            var t = Task.Run(() =>
+            {
+                try { _fonte.PulsoPvp(NomeDaArena, partidas); }
+                catch (Exception e) { Log.Warn($"[arena] pulso de {partidas.Count} partida(s) falhou: {e.Message}"); }
+            });
+            UltimoPulso = t;
+            return t;
+        }
+
+        /// <summary>
+        /// **A arena acabou de nascer**: o que estava em andamento com o nome dela no
+        /// banco era do processo anterior, e morreu com ele (um deploy, uma queda).
+        /// Fecha ANTES de abrir a porta — depois, uma sala nova recém-aberta poderia
+        /// cair na mesma varredura. Sem banco, desiste depressa: a regra dos 3 min
+        /// sem pulso fecha essas partidas de qualquer jeito.
+        /// </summary>
+        internal static int RecolherOrfasNoBoot(int tentativas = 3, int intervaloMs = 2000)
+        {
+            for (int i = 1; i <= tentativas; i++)
+            {
+                try
+                {
+                    int n = _fonte.RecolherOrfasPvp(NomeDaArena);
+                    Log.Info($"[arena] boot: {n} partida(s) da arena \"{NomeDaArena}\" ficaram sem sala e foram encerradas");
+                    return n;
+                }
+                catch (Recusado e) { Log.Warn($"[arena] boot: o banco recusou recolher as orfas: {e.Message}"); return -1; }
+                catch (Exception e)
+                {
+                    Log.Warn($"[arena] boot: recolher as orfas, tentativa {i}: {e.Message}");
+                    if (i < tentativas) Thread.Sleep(intervaloMs);
+                }
+            }
+            return -1;
         }
 
         /// <summary>O fim visto pelo servidor: o assento vencedor (null = ninguém) e por quê.</summary>
@@ -191,6 +260,9 @@ namespace DuelServer
             Log.Info($"[arena] pvp {s.Partida} aberta: deckA={m.DeckA.Length}+{m.ExtraA.Length} " +
                      $"deckB={m.DeckB.Length}+{m.ExtraB.Length} salas={SalasAtivas()}");
             Registrar(s, s.Motor.UltimoResultado);
+            // O primeiro pulso já na abertura: é ele que carimba o nome desta arena
+            // na partida, e é por esse nome que o próximo boot a reconhece.
+            Pulsar(new[] { s.Partida });
             return null;
         }
 
@@ -431,6 +503,12 @@ namespace DuelServer
                 if (!fecha) continue;
                 FecharPvp(s, vencedor, motivo);
                 fechadas++;
+            }
+
+            if (agora - _ultimoPulso >= PULSO_PVP)
+            {
+                var vivas = _pvp.Values.Where(s => s.Aberta && s.Fim == null).Select(s => s.Partida).ToList();
+                if (vivas.Count > 0) { _ultimoPulso = agora; Pulsar(vivas); }
             }
             return fechadas;
         }

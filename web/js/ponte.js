@@ -38,6 +38,9 @@ const INTERVALO_MS = 900;
  */
 const VOLTAS_POR_CONFERENCIA = 5;
 
+/** De quanto em quanto a ponte pede ao banco para fechar as partidas paradas (0078). */
+const VARREDURA_MS = 60_000;
+
 async function rpcLocal(caminho, corpo) {
   const SRV = await acharServidor();
   const r = await fetch(`${SRV}${caminho}`, {
@@ -189,6 +192,7 @@ export function abrirPonte(sala, aoAtualizar, aoEncerrar = () => {}) {
   let ocupado = false;   // uma jogada por vez: o motor é sequencial
   let timer = null;
   let voltas = 0;
+  let ultimaVarredura = Date.now();
 
   const outro = sala.meuJogador === 0 ? 1 : 0;
 
@@ -330,6 +334,14 @@ export function abrirPonte(sala, aoAtualizar, aoEncerrar = () => {}) {
    */
   async function conferirFim() {
     try {
+      // O anfitrião que fechou o .exe no meio do duelo para de publicar — e a
+      // partida dele não acaba sozinha: quem a fecha é a varredura do banco
+      // (0078, 5 min sem lance). Rodá-la daqui, uma vez por minuto, é o que tira
+      // o convidado de um tabuleiro morto. Falhar não é fim nenhum.
+      if (Date.now() - ultimaVarredura > VARREDURA_MS) {
+        ultimaVarredura = Date.now();
+        try { await rpcBanco('recolher_partidas_paradas', {}); } catch { /* fica para a próxima */ }
+      }
       const r = await req(`partidas?select=estado,vencedor&id=eq.${sala.id}&limit=1`);
       const p = r.ok ? r.dados?.[0] : null;
       if (!p || p.estado === 'em_andamento') return null;

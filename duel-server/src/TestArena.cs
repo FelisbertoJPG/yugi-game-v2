@@ -93,6 +93,11 @@ namespace DuelServer
                 return new JsonObject { ["ok"] = true, ["motivo"] = motivo };
             }
 
+            public readonly ConcurrentQueue<(string servidor, Guid[] partidas)> Pulsos = new();
+            public readonly ConcurrentQueue<string> Orfas = new();
+            public void PulsoPvp(string servidor, IReadOnlyList<Guid> partidas) => Pulsos.Enqueue((servidor, partidas.ToArray()));
+            public int RecolherOrfasPvp(string servidor) { Orfas.Enqueue(servidor); return 2; }
+
             public int GravacoesPvp(Guid p) => FinsPvp.Count(f => f.partida == p);
             public (Guid? vencedor, string motivo) UltimoFimPvp(Guid p)
             {
@@ -504,6 +509,25 @@ namespace DuelServer
                   && e2.Status == 200 && Node(e2)?["assento"]?.GetValue<int>() == 1,
                   "o jogador_a e' o assento 0 e o jogador_b o assento 1, na MESMA sala", Json(e1) + " / " + Json(e2));
             Checa(fonte.MontadasPvp.Count(x => x == p1) == 1, "a sala e' montada UMA vez, mesmo com os dois entrando");
+            WebServer.UltimoPulso.Wait(3000);
+            Checa(fonte.Pulsos.Any(x => x.servidor == WebServer.NomeDaArena && x.partidas.Contains(p1)),
+                  "a sala aberta ja' bate o primeiro pulso, com o nome da arena (0078)");
+            int pulsosAntes = fonte.Pulsos.Count;
+            var antesDoPulso = rel.Agora;   // o resto do teste conta o relogio da vez a partir daqui
+            rel.Agora = rel.Agora.AddSeconds(20);
+            Aguardar(p1, T1, 9999); Aguardar(p1, T2, 9999);
+            WebServer.RelogioPvp();
+            WebServer.UltimoPulso.Wait(3000);
+            bool pulsouDeNovo = fonte.Pulsos.Count > pulsosAntes && fonte.Pulsos.Last().partidas.Contains(p1);
+            Checa(pulsouDeNovo, "o relogio bate o pulso das salas vivas (a primeira volta pulsa logo)");
+            pulsosAntes = fonte.Pulsos.Count;
+            rel.Agora = rel.Agora.AddSeconds(20);
+            Aguardar(p1, T1, 9999); Aguardar(p1, T2, 9999);
+            WebServer.RelogioPvp();
+            Checa(fonte.Pulsos.Count == pulsosAntes, "e espera 1 min ate' o proximo pulso");
+            rel.Agora = antesDoPulso;
+            Checa(WebServer.RecolherOrfasNoBoot() == 2 && fonte.Orfas.LastOrDefault() == WebServer.NomeDaArena,
+                  "no boot a arena recolhe as partidas que tinham o nome dela");
             Checa(Entrar(p1, T3).Status == 403, "uma terceira conta na sala aberta: 403");
             Checa(Aguardar(p1, T3, 0).Status == 403, "uma terceira conta nao le a fila de ninguem: 403");
             Checa(WebServer.Atender("POST", "/pvp/entrar", T1, Corpo(new { partida = p1.ToString(), deck = Deck(BATTLE_OX, 40) })).Status == 400,

@@ -593,13 +593,18 @@ tela precisa:
   deixa o convidado ler a linha; sem migration) e só acende o Aceitar quando
   bate. Partida `arena` aberta no `.exe`, ou `ponte` aberta na URL, não roda e
   diz onde abrir — a arena só aceita as páginas publicadas (`ARENA_ORIGENS`).
-- **Em aberto:** se a arena REINICIA no meio do duelo (um deploy no Render), a
-  sala some com o processo: a tela mostra "o servidor reiniciou e o duelo se
-  perdeu" (o `/pvp/aguardar` volta 404), mas a linha da partida fica
-  `em_andamento` — os dois só voltam a desafiar pelo "estou preso" do
-  Multiplayer (`sair_de_tudo`) ou depois de 3 h. Fechar isso é a arena, no
-  boot, encerrar como `travou` as partidas `arena` em andamento que não tem.
-  Prêmio e ranking da partida `arena` também não existem ainda.
+- ✅ **A partida parada se fecha sozinha (16/12/2026, migration 0078).** Se a
+  arena reinicia no meio do duelo (um deploy no Render), a sala some com o
+  processo e a tela mostra "o servidor reiniciou e o duelo se perdeu" (o
+  `/pvp/aguardar` volta 404). A linha da partida não fica mais presa: a arena
+  bate um PULSO por minuto em cada sala viva (`arena_pulso`, que também carimba
+  `partidas.servidor` com o nome dela) e, no boot, ANTES de abrir a porta,
+  fecha o que estava em andamento com o nome dela (`arena_recolher_orfas`).
+  Sem banco no boot, a regra dos 3 min sem pulso fecha do mesmo jeito. A regra
+  vale para a ponte também (5 min sem lance) e para o convite vencido e a sala
+  por link de quem saiu do jogo; quem a roda é toda porta de entrada do banco
+  (`recolher_partidas_paradas`). O "estou preso" (`sair_de_tudo`) saiu da
+  tela. Prêmio e ranking da partida `arena` ainda não existem.
 
 ### F5 — Os dois modos lado a lado: Game Local e Jogar no Servidor
 

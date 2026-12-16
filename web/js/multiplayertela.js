@@ -332,16 +332,9 @@ async function boot() {
     await pintarPartida();
   });
 
-  $('btn-destravar').addEventListener('click', async () => {
-    if (!confirm('Encerrar TUDO que você tem em aberto?\n\n'
-               + 'Use se um duelo travou e você não consegue começar outro.')) return;
-    const r = await mp.sairDeTudo();
-    avisar('aviso-sala',
-           r.ok ? `pronto — ${r.dados?.encerradas ?? 0} partida(s) encerrada(s)` : r.erro,
-           r.ok ? 'ok' : 'erro');
-    aguardavaSala = false;
-    await pintarPartida();
-  });
+  // O "estou preso" saiu em 16/12/2026 (migration 0078): a partida travada se
+  // fecha sozinha no banco, e a que está viva tem os dois botões de cima —
+  // "voltar para o duelo" e "cancelar a sala" / desistir.
 
   $('btn-voltar').addEventListener('click', () => { location.href = 'index.html'; });
 

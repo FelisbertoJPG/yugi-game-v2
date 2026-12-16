@@ -29,6 +29,18 @@ namespace DuelServer
 
         /// <summary>`arena_encerrar_partida` (0077): o vencedor (null = ninguém) e o motivo. Idempotente.</summary>
         JsonNode EncerrarPvp(Guid partida, Guid? vencedor, string motivo);
+
+        /// <summary>
+        /// `arena_pulso` (0078): "estas salas estão vivas AQUI". Grava o sinal de
+        /// vida e o nome da arena em cada partida; 3 min sem pulso, o banco a fecha.
+        /// </summary>
+        void PulsoPvp(string servidor, IReadOnlyList<Guid> partidas);
+
+        /// <summary>
+        /// `arena_recolher_orfas` (0078): no BOOT, fecha as partidas em andamento
+        /// com o nome desta arena — eram do processo anterior. Devolve quantas.
+        /// </summary>
+        int RecolherOrfasPvp(string servidor);
     }
 
     /// <summary>
@@ -168,6 +180,15 @@ namespace DuelServer
 
         public JsonNode EncerrarPvp(Guid partida, Guid? vencedor, string motivo) =>
             JsonNode.Parse(Rpc("arena_encerrar_partida", new { p_partida = partida, p_vencedor = vencedor, p_motivo = motivo }).GetRawText());
+
+        public void PulsoPvp(string servidor, IReadOnlyList<Guid> partidas) =>
+            Rpc("arena_pulso", new { p_servidor = servidor, p_partidas = partidas });
+
+        public int RecolherOrfasPvp(string servidor)
+        {
+            var r = Rpc("arena_recolher_orfas", new { p_servidor = servidor });
+            return r.ValueKind == JsonValueKind.Number ? r.GetInt32() : 0;
+        }
 
         JsonElement Rpc(string funcao, object corpo)
         {

@@ -170,6 +170,9 @@ namespace DuelServer
                                    Func<string, Guid?> conferir, TetosDaArena tetos, string[] origens)
         {
             ConfigurarArena(streamingAssets, fonte, conferir, tetos, origens);
+            // ANTES de abrir a porta (0078): as partidas PVP que eram desta arena
+            // morreram com o processo anterior.
+            RecolherOrfasNoBoot();
             var listener = new HttpListener();
             listener.Prefixes.Add($"http://+:{porta}/");
             try { listener.Start(); }

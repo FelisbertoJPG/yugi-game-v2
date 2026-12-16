@@ -389,6 +389,7 @@
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/home-celular.css">
 <link rel="stylesheet" href="css/duelistas.css">
+<link rel="stylesheet" href="css/deckinvalido.css">
 <style>
 /* O EVENTO da Mesa do Mestre (web/mesa.html): a faixa acima do menu, a opção A da bancada
    tools/bancada-home-mesa.mjs. No celular ela desce para baixo do deck em uso (order). */
@@ -607,6 +608,7 @@ import { RULES } from './js/deck.js';
 import { getDP, totalCards, hydrateWallet } from './js/wallet.js';
 import { requireLogin, logout, desviarParaRecuperacao } from './js/auth.js';
 import { contaAtual } from './js/supabase.js';
+import { decksIniciaisPendentes, abrirDeckInicial, marcarDeckInicialVisto } from './js/deckinicial.js';
 import { montarDoca, abrirConversa, fecharTudo as fecharChats, chegouAlgo } from './js/chatdoca.js';
 import {
   meuPerfil, amigos as listarAmigos, desafiarJogador, meusDecks,
@@ -1363,6 +1365,25 @@ try {
 pintarMeuIcone(meuPerfilAgora?.icone_id ?? null);
 
 meusDecks().then((d) => { decksDoBanco = d; });
+
+/**
+ * O DECK INICIAL (migration 0079): o servidor entrega o "Starter Deck" (e todo
+ * estrutural marcado `inicial`) a quem ainda não tem, e cada um chega num
+ * popup UMA vez. Quando há o que avisar, o deck e as cartas JÁ estão na conta:
+ * a home relê os dois antes de mostrar. Sem a 0079 no banco, não acontece nada.
+ */
+(async () => {
+  const chegaram = await decksIniciaisPendentes();
+  if (!chegaram.length) return;
+  await tolerar('a carteira', hydrateWallet);
+  await tolerar('os decks', hydrateDecks);
+  render();
+  meusDecks().then((d) => { decksDoBanco = d; });
+  for (const deck of chegaram) {
+    await abrirDeckInicial({ deck, arte: ART });
+    await marcarDeckInicialVisto(deck.id);
+  }
+})();
 pintarAmigos();
 
 // O painel DUELISTAS e o menu do canto. Montados ANTES do `vigiar`: é ele que

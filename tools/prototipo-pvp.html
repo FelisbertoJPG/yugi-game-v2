@@ -8,8 +8,14 @@
   PROTÓTIPO do duelo entre jogadores (16/12/2026), para o dono ver e opinar.
 
   O fluxo inteiro, do jeito que vai ser no celular:
-    1. a LISTA de quem está online: quem está disponível em cima, quem está em
-       duelo embaixo (visível, mas sem toque: não dá para chamar quem já joga);
+    1. a HOME de hoje, com o pé trocado: o botão de Amigos virou o painel
+       DUELISTAS, com as abas [Online] e [Amigos]. A home mostra só uma PRÉVIA
+       (5 de cada, amigos antes) e o resumo contado; [Ver todos] abre a lista
+       PAGINADA, 20 por vez, com filtro e busca feitos no servidor, para a home
+       não carregar 2 mil jogadores. O sino fica só para os pedidos de
+       amizade: o desafio chega como janela, na hora. O terceiro botão do
+       canto é o MENU de contexto: música, efeitos, o painel de admin (só para
+       admin) e sair, que antes eram links soltos no rodapé;
     2. tocar em alguém disponível abre a FICHA dele (vitórias, derrotas, o seu
        deck para aquele duelo) com [Desafiar];
     3. quem desafia ESPERA a resposta; quem é desafiado recebe a JANELA do
@@ -20,7 +26,7 @@
        alguém fica 2 MINUTOS sem jogar. O relógio é por jogada: cada ação volta
        ele para 2:00, e passar a vez dá 2:00 ao outro;
     6. a tela do fim diz POR QUE acabou e o que o outro lado viu; a sala fecha e
-       os dois voltam para a lista (sozinhos em 15 s, ou pelo botão).
+       os dois voltam para a home (sozinhos em 15 s, ou pelo botão).
 
   Tudo aqui é de mentira: o outro jogador é simulado no navegador e os controles
   da direita fazem o papel dele. No jogo, o relógio e o fim são do SERVIDOR (o
@@ -97,34 +103,180 @@ img { display: block; }
 .botoes { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; }
 .rot { margin: 0 0 8px; font: 700 15px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 
-/* ------------------------------------------------------------ a lista */
-.topo { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; }
-.topo h1 { margin: 0; font: 700 32px/.95 var(--titulo); letter-spacing: 0; }
-.topo p { margin: 3px 0 0; font-size: 14px; color: var(--dim); }
-.eu-cartao {
-  display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 10px 12px;
-  background: var(--placa); border-top: 3px solid var(--ink); clip-path: var(--corte);
+/* ------------------------------------------------------------ a home
+   A home do celular de hoje (home-celular.css), com UMA troca: o botão de
+   Amigos do pé, que abria a lista dos amigos, virou o painel DUELISTAS, sempre
+   aberto, com duas abas: [Online] (todo mundo que está no jogo agora) e
+   [Amigos] (os seus, online ou não, e os pedidos). */
+.tela.rola { overflow-y: auto; overflow-x: clip; scrollbar-width: none; }
+.tela.rola.ativa { display: block; }
+.home { position: relative; display: flex; flex-direction: column; min-height: 100%; padding: 0 14px 16px; --arte: clamp(230px, 44vh, 400px); --degrau: 54px; }
+.perfil { position: absolute; left: 14px; right: 176px; top: 12px; z-index: 3; display: flex; align-items: center; gap: 10px; }
+.perfil .av { width: 46px; height: 46px; }
+.perfil .nm { font-size: 25px; text-shadow: 0 1px 6px #000; }
+.perfil .nm small { color: #d5d2c8; }
+.perfil .dp { display: block; margin-top: 3px; font: 700 19px/1.1 var(--titulo); color: #e0dccf; text-shadow: 0 1px 5px #000; }
+.canto {
+  position: absolute; top: 13px; z-index: 4; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0;
+  background: #0c0d0fc7; clip-path: var(--corte-p); color: var(--ink);
 }
-.eu-cartao .quem { flex: 1; min-width: 0; }
-.eu-deck { text-align: right; }
-.eu-deck small { display: block; font: 700 13px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-.eu-deck b { display: block; margin-top: 3px; font: 700 19px/1 var(--titulo); }
-.lista { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 18px; scrollbar-width: thin; scrollbar-color: #454b52 transparent; }
+.canto svg { width: 24px; height: 24px; }
+#btn-chat { right: 122px; }
+#btn-notif { right: 68px; }
+#btn-menu { right: 14px; }
+.canto.aberto { background: var(--ink); color: #0c0d0f; }
+
+/* O MENU DE CONTEXTO do canto: o que era rodapé solto (som, sair, Área de
+   Teste) mora aqui, e a entrada do admin só existe para quem é admin. */
+.menu-ctx {
+  position: absolute; top: 66px; right: 14px; z-index: 6; width: 268px; padding: 4px 0 6px;
+  background: var(--placa); border-top: 3px solid var(--ink); clip-path: var(--corte); animation: entra .18s steps(3);
+}
+.menu-ctx[hidden] { display: none; }
+.ctx-quem { display: block; padding: 9px 14px 10px; font-size: 14px; color: var(--dim); border-bottom: 1px solid #ffffff12; }
+.ctx-quem b { font: 700 21px/1 var(--titulo); color: var(--ink); }
+.ctx-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 6px 14px;
+  border: 0; background: none; text-align: left; font: 700 22px/1 var(--titulo); letter-spacing: 0;
+}
+.ctx-item:hover { background: #ffffff0d; }
+.ctx-item small { display: block; margin-top: 3px; font: 500 13px/1.2 "Barlow", sans-serif; color: var(--dim); }
+.ctx-item[hidden] { display: none; }
+.ctx-item.admin, .ctx-item.mal { border-top: 1px solid #ffffff12; }
+.ctx-item.mal { color: var(--mal); }
+.chave { flex: none; position: relative; width: 44px; height: 24px; background: #0c0d0f; outline: 2px solid #454b52; outline-offset: -2px; }
+.chave::after { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; background: #6f757c; transition: transform .12s steps(2); }
+[aria-pressed="true"] .chave { background: var(--ink); outline-color: var(--ink); }
+[aria-pressed="true"] .chave::after { transform: translateX(20px); background: #0c0d0f; }
+.selo-admin { flex: none; padding: 3px 6px 2px; font: 700 13px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; background: var(--red); color: #fff; }
+.dcheck { display: flex; align-items: center; gap: 7px; margin: 8px 0 2px; font-size: 14px; color: #c9ccce; cursor: pointer; }
+.dcheck input { margin: 0; accent-color: var(--ink); }
+.canto .cont { position: absolute; right: 3px; top: 3px; min-width: 18px; padding: 0 4px; font: 700 13px/18px "Barlow", sans-serif; background: var(--red); color: #fff; }
+.cont[hidden] { display: none; }
+.icone-jogo * { fill: currentColor; }
+.icone-jogo .v { fill: none; stroke: #22262a; stroke-width: 1.8; }
+
+.heroi { position: relative; display: block; margin: 0 -14px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); }
+.heroi::before, .heroi-arte {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--degrau)), calc(44% + var(--degrau)) calc(100% - var(--degrau)), 44% 100%, 0 100%);
+}
+.heroi::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--arte) + 3px); background: var(--ink); }
+.heroi-arte { display: block; position: relative; height: var(--arte); overflow: hidden; background: #17191c; }
+.heroi-arte img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.heroi-arte::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0c0d0fd9, transparent 30%, transparent 70%, #0c0d0f66); }
+.heroi-sub { position: absolute; right: 16px; top: calc(var(--arte) - var(--degrau) + 14px); font-size: 16px; color: #c9ccce; }
+.heroi-nome { display: block; margin: 14px 16px 12px; font: 700 50px/.92 var(--titulo); letter-spacing: 0; }
+
+.evento-mesa {
+  position: relative; display: block; width: 100%; min-height: 120px; margin: 4px 0 12px; padding: 0; border: 0; overflow: hidden;
+  text-align: left; color: var(--ink); clip-path: var(--corte); background: #101411;
+}
+.evento-mesa .chao { position: absolute; inset: 0; background: url('../web/mesa/chao/oga_h1.png') center / 260px; filter: brightness(.42) saturate(.85); }
+.evento-mesa .veu { position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d0ff2 0 34%, #0c0d0f99 60%, #0c0d0f33); }
+.evento-mesa .chefes { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: flex; }
+.evento-mesa .chefes i { width: 64px; aspect-ratio: 1; margin-left: -22px; padding: 2px; clip-path: var(--corte-p); background: var(--fundo) center / cover no-repeat content-box, var(--ink) border-box; }
+.evento-mesa .chefes i:nth-child(1) { rotate: -8deg; translate: 0 8px; }
+.evento-mesa .chefes i:nth-child(2) { rotate: 2deg; z-index: 1; }
+.evento-mesa .chefes i:nth-child(3) { rotate: 9deg; translate: 0 6px; }
+.evento-mesa .txt { position: relative; display: block; padding: 16px 16px 16px 18px; max-width: 62%; }
+.evento-mesa .selo-ev { display: inline-block; padding: 3px 8px 2px; background: var(--red); color: #fff; font: 700 14px/1 "Barlow", sans-serif; letter-spacing: .06em; clip-path: var(--corte-p); }
+.evento-mesa b { display: block; margin-top: 7px; font: 700 36px/.95 var(--titulo); }
+.evento-mesa small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.3; color: #c9ccce; }
+
+.menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.menu button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 104px; padding: 12px 6px;
+  border: 0; clip-path: var(--corte); background: var(--botao); font: 700 25px/1 var(--titulo);
+}
+.menu button:hover { background: linear-gradient(#383e44, #23272b); }
+.menu .ic-menu { width: 34px; height: 35px; }
+.menu .duelar { grid-column: 1 / -1; min-height: 60px; background: var(--ink); color: #0c0d0f; font-size: 34px; }
+.menu .duelar:hover { background: #fffaf0; }
+
+/* o painel DUELISTAS: as duas abas são a porta do PVP */
+.duelistas { margin-top: 14px; }
+.abas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.aba {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 10px; border: 0;
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px); background: #ffffff0d; color: var(--dim); font: 700 23px/1 var(--titulo);
+}
+.aba b { font: 700 17px/1 var(--titulo); color: #7d838a; }
+.aba.sel { background: var(--panel); color: var(--ink); box-shadow: inset 0 3px 0 var(--ink); }
+.aba.sel b { color: var(--green); }
+.aba .cont { min-width: 20px; padding: 0 5px; font: 700 13px/20px "Barlow", sans-serif; background: var(--red); color: #fff; }
+.painel { padding: 10px 10px 12px; background: var(--panel); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%); }
+.busca {
+  display: block; width: 100%; min-height: 44px; margin-bottom: 4px; padding: 0 12px; border: 0; border-bottom: 2px solid var(--line);
+  background: #0c0d0f; color: var(--ink); font: 500 16px "Barlow", sans-serif; clip-path: var(--corte-p);
+}
+.busca::placeholder { color: #6f757c; }
+.busca:focus { outline: none; border-bottom-color: var(--ink); }
 .grupo-tit { display: flex; justify-content: space-between; margin: 12px 2px 8px; }
+.grupo-tit .rot { margin: 0; }
 .grupo-tit .n { font: 700 15px/1 var(--titulo); color: var(--dim); }
 .jog {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin-bottom: 8px; padding: 8px 12px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; margin-bottom: 7px; padding: 7px 12px;
   border: 0; clip-path: var(--corte); background: var(--botao); text-align: left;
 }
 .jog:hover:not(:disabled) { background: linear-gradient(#383e44, #23272b); }
+.jog .av { width: 46px; height: 46px; }
 .jog .quem { flex: 1; min-width: 0; }
+.jog .nm { font-size: 22px; }
 .jog .vai { flex: none; width: 22px; height: 22px; background: var(--seta-vai) center / contain no-repeat; }
+.jog .amigo { display: inline-block; margin-left: 7px; padding: 2px 5px 1px; vertical-align: 3px; font: 700 12px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; color: #c9ccce; border: 1.5px solid #626971; }
 .jog.ocupado { background: #ffffff09; }
 .jog.ocupado .av, .jog.ocupado .nm { opacity: .55; }
 .jog.ocupado .av img { filter: grayscale(.7); }
+.jog.fora { background: #ffffff07; }
+.jog.fora .av img { filter: grayscale(1) brightness(.7); }
+.jog.fora .nm { color: #b9bcc0; }
 .jog .selo { flex: none; padding: 4px 7px 3px; font: 700 15px/1 var(--titulo); letter-spacing: .04em; text-transform: uppercase; color: var(--red); border: 2px solid var(--red); }
 .jog.novo { animation: tranco .32s steps(5); }
-.vazio { margin: 6px 2px 14px; font-size: 14px; color: var(--dim); }
+.ponto.fora { background: #6f757c; }
+.pedido { display: flex; align-items: center; gap: 12px; min-height: 62px; margin-bottom: 7px; padding: 7px 8px 7px 12px; background: #ffffff0f; clip-path: var(--corte); border-left: 3px solid var(--ink); }
+.pedido .quem { flex: 1; min-width: 0; }
+.pedido .av { width: 46px; height: 46px; }
+.pedido button { flex: none; width: 42px; height: 42px; padding: 0; border: 0; clip-path: var(--corte-p); background: #ffffff14 center / 22px no-repeat; }
+.pedido .sim { background-color: var(--ink); background-image: var(--visto); }
+.pedido .nao { background-image: var(--xis); }
+.vazio { margin: 6px 2px 10px; font-size: 14px; color: var(--dim); }
+/* a home mostra uma PRÉVIA; o resto mora no servidor, por página */
+.resumo { margin: 2px 2px 10px; font-size: 14px; color: var(--dim); }
+.ver-todos {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 2px; padding: 0 14px;
+  border: 0; clip-path: var(--corte-p); background: #ffffff10; font: 700 21px/1 var(--titulo); letter-spacing: 0;
+}
+.ver-todos:hover { background: #ffffff1c; }
+.ver-todos::after { content: ""; flex: none; width: 20px; height: 20px; background: var(--seta-vai) center / contain no-repeat; }
+
+/* ------------------------------------------------------------ ver todos, paginado */
+.todos-topo { display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px; }
+.todos-tit { flex: 1; min-width: 0; }
+.todos-tit b { display: block; font: 700 31px/.95 var(--titulo); letter-spacing: 0; }
+.todos-tit small { font-size: 14px; color: var(--dim); }
+.ic.atualiza { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ece7db' stroke-width='2.6'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.5 4v4.5H15'/%3E%3C/svg%3E"); }
+.todos-abas { margin: 0 12px; }
+.todos-ctl { margin: 0 12px; padding: 10px 10px 4px; background: var(--panel); }
+.chips { display: flex; gap: 6px; margin-bottom: 8px; }
+.chips[hidden] { display: none; }
+.chips button { flex: 1; min-height: 38px; border: 0; clip-path: var(--corte-p); background: #ffffff10; color: var(--dim); font: 700 19px/1 var(--titulo); }
+.chips button.sel { background: var(--ink); color: #0c0d0f; }
+.todos-lista {
+  flex: 1; min-height: 0; overflow-y: auto; margin: 0 12px; padding: 6px 10px 2px; background: var(--panel);
+  scrollbar-width: thin; scrollbar-color: #454b52 transparent;
+}
+.todos-lista.carregando { opacity: .4; pointer-events: none; }
+.pager {
+  display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; gap: 10px; margin: 0 12px; padding: 8px 10px 10px;
+  background: var(--panel); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
+}
+.pager span { text-align: center; font: 700 23px/1 var(--titulo); }
+.pager span small { display: block; margin-top: 3px; font: 500 13px/1 "Barlow", sans-serif; color: var(--dim); }
+.pager .btn { min-height: 46px; padding: 0; background: #ffffff14 center / 24px no-repeat; }
+.pager .btn:hover:not(:disabled) { background-color: #ffffff21; }
+#pg-ant { background-image: var(--seta-volta); }
+#pg-prox { background-image: var(--seta-vai); }
+.todos-nota { margin: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: #7d838a; text-align: center; }
 
 /* ------------------------------------------------------------ camadas por cima */
 .camada { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; justify-content: center; align-items: center; background: #0c0d0fb8; }
@@ -175,6 +327,13 @@ img { display: block; }
 .deck i { display: block; height: 44px; background: center 25% / cover no-repeat; }
 .deck b { font: 700 16px/1 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck.sel { background: var(--ink); color: #0c0d0f; }
+.fi-extra { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
+.fi-extra:empty { display: none; }
+.fi-extra button { min-height: 38px; padding: 0 12px; border: 0; clip-path: var(--corte-p); background: #ffffff12; font-weight: 600; font-size: 15px; }
+.fi-extra button:hover:not(:disabled) { background: #ffffff1f; }
+.fi-extra button.mal { color: var(--mal); }
+.fi-extra button:disabled { opacity: .5; }
+.fi-fora .so-online { display: none; }
 .regras { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; color: var(--dim); }
 .regras::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--relogio) center / contain no-repeat; }
 
@@ -381,18 +540,75 @@ img { display: block; }
 <div class="palco">
 <div class="tel" id="tel">
 
-  <!-- ================================================= A LISTA -->
-  <section class="tela ativa" id="t-lista">
-    <header class="topo">
-      <button class="ic volta" id="lista-volta" aria-label="Voltar"></button>
-      <div><h1>Duelo entre jogadores</h1><p id="cont-online"></p></div>
-    </header>
-    <div class="eu-cartao">
-      <span class="av"><img id="eu-av" alt=""></span>
-      <span class="quem"><b class="nm">Duelista<small>#0001 · você</small></b><span class="st" id="eu-st"></span></span>
-      <span class="eu-deck"><small>seu deck</small><b id="eu-deck"></b></span>
+  <!-- ================================================= A HOME -->
+  <section class="tela rola ativa" id="t-home">
+    <div class="home">
+      <div class="perfil">
+        <span class="av"><img id="eu-av" alt=""></span>
+        <span><b class="nm">Duelista<small>#0001</small></b><b class="dp" id="eu-dp"></b></span>
+      </div>
+      <button class="canto" id="btn-chat" aria-label="Chat global"><svg class="icone-jogo" viewBox="0 0 30 31"><path d="M3 5h24v16H14l-7 6.5V21H3z"/><path class="v" d="M8 10.5h14M8 15.2h9"/></svg></button>
+      <button class="canto" id="btn-notif" aria-label="Notificações"><svg class="icone-jogo" viewBox="0 0 30 31"><path d="M15 3c5 0 8 3.7 8 8.5 0 6 2.5 8.5 3.5 10h-23c1-1.5 3.5-4 3.5-10C7 6.7 10 3 15 3z"/><path d="M11.5 23.5h7a3.5 3.5 0 01-7 0z"/></svg><span class="cont" id="notif-n" hidden></span></button>
+      <button class="canto" id="btn-menu" aria-label="Menu" aria-expanded="false"><svg class="icone-jogo" viewBox="0 0 30 31"><path d="M5 7h20v3.4H5zM5 13.8h20v3.4H5zM5 20.6h20v3.4H5z"/></svg></button>
+      <div class="menu-ctx" id="menu-ctx" hidden>
+        <span class="ctx-quem"><b>Duelista</b> #0001</span>
+        <button class="ctx-item" data-som="musica" aria-pressed="true"><span>Música<small>ligada</small></span><i class="chave"></i></button>
+        <button class="ctx-item" data-som="efeitos" aria-pressed="true"><span>Efeitos sonoros<small>ligados</small></span><i class="chave"></i></button>
+        <button class="ctx-item admin" id="ctx-admin"><span>Painel de admin<small>Área de Teste: NPCs, decks, boosters</small></span><b class="selo-admin">admin</b></button>
+        <button class="ctx-item mal" id="ctx-sair"><span>Sair da conta</span></button>
+      </div>
+
+      <button class="heroi" id="heroi" title="trocar de deck">
+        <span class="heroi-arte"><img id="heroi-arte" alt=""></span>
+        <span class="heroi-sub">deck em uso</span>
+        <span class="heroi-nome" id="heroi-nome"></span>
+      </button>
+
+      <button class="evento-mesa" id="evento-mesa"><span class="chao"></span><span class="veu"></span><span class="chefes"><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/52584282.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/5818798.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/48579379.jpg')"></i></span>
+        <span class="txt"><span class="selo-ev">EVENTO · NOVO</span><b>Bosque Sombrio</b><small>A Mesa do Mestre: a sorte escolhe quem joga por você.</small></span></button>
+
+      <div class="menu">
+        <button class="duelar" data-msg="O [Duelar] continua abrindo a Trilha de Duelos.">Duelar</button>
+        <button data-msg="Na demo, a Loja não abre."><svg class="icone-jogo ic-menu" viewBox="0 0 30 31"><path d="M6 4l2 2 2-2 2 2 2-2 2 2 2-2v24l-2-2-2 2-2-2-2 2-2-2-2 2z"/><circle class="v" cx="12" cy="15" r="3.4"/></svg>Loja</button>
+        <button data-msg="Na demo, Decks não abre."><svg class="icone-jogo ic-menu" viewBox="0 0 30 31"><path d="M5 7.5l10-2.7 5.2 19.3-10 2.7z"/><path class="v" d="M12.6 4.2h9.6v17.6l-4.2 1.1L13 5z"/></svg>Decks</button>
+        <button data-msg="Na demo, a Coleção não abre."><svg class="icone-jogo ic-menu" viewBox="0 0 30 31"><path d="M4 5h21v22H4z"/><path class="v" d="M9 5v22M12.6 9h3.8v5.4h-3.8zM18.6 9h3.8v5.4h-3.8zM12.6 17.4h3.8v5.4h-3.8zM18.6 17.4h3.8v5.4h-3.8z"/></svg>Coleção</button>
+      </div>
+
+      <section class="duelistas" id="duelistas">
+        <div class="abas" role="tablist">
+          <button class="aba sel" data-aba="online" role="tab">Online <b id="n-online"></b></button>
+          <button class="aba" data-aba="amigos" role="tab">Amigos <b id="n-amigos"></b><span class="cont" id="n-pedidos" hidden></span></button>
+        </div>
+        <div class="painel"><div class="lista" id="lista"></div></div>
+      </section>
+
     </div>
-    <div class="lista" id="lista"></div>
+  </section>
+
+  <!-- ================================================= VER TODOS: uma página por vez -->
+  <section class="tela" id="t-todos">
+    <header class="todos-topo">
+      <button class="ic volta" id="todos-volta" aria-label="Voltar"></button>
+      <div class="todos-tit"><b id="todos-tit"></b><small id="todos-sub"></small></div>
+      <button class="ic atualiza" id="todos-atualiza" aria-label="Atualizar"></button>
+    </header>
+    <div class="abas todos-abas" role="tablist">
+      <button class="aba" data-taba="online" role="tab">Online</button>
+      <button class="aba" data-taba="amigos" role="tab">Amigos</button>
+    </div>
+    <div class="todos-ctl">
+      <div class="chips" id="chips">
+        <button data-f="livre">Disponíveis</button><button data-f="duelo">Em duelo</button><button data-f="todos">Todos</button>
+      </div>
+      <input class="busca" id="todos-busca" type="search" placeholder="buscar por nome ou #etiqueta" autocomplete="off">
+    </div>
+    <div class="todos-lista" id="todos-lista"></div>
+    <div class="pager">
+      <button class="btn" id="pg-ant" aria-label="Página anterior"></button>
+      <span id="pg-txt"></span>
+      <button class="btn" id="pg-prox" aria-label="Próxima página"></button>
+    </div>
+    <p class="todos-nota" id="todos-nota"></p>
   </section>
 
   <!-- ================================================= O DUELO -->
@@ -443,9 +659,10 @@ img { display: block; }
           <span><b id="fi-d"></b><small>derrotas</small></span>
           <span><b id="fi-taxa"></b><small>aproveitamento</small></span>
         </div>
-        <h3 class="rot">Seu deck neste duelo</h3>
-        <div class="decks" data-decks></div>
-        <p class="regras">Partida única · 8000 LP · 2 min por jogada</p>
+        <div class="fi-extra" id="fi-extra"></div>
+        <h3 class="rot so-online">Seu deck neste duelo</h3>
+        <div class="decks so-online" data-decks></div>
+        <p class="regras so-online">Partida única · 8000 LP · 2 min por jogada</p>
         <div class="botoes">
           <button class="btn sec" id="fi-fechar">Fechar</button>
           <button class="btn prim" id="fi-desafiar">Desafiar<span class="seta"></span></button>
@@ -524,7 +741,7 @@ img { display: block; }
           <span><b id="fim-lp"></b><small>LP no fim</small></span>
         </div>
         <p class="espelho" id="fim-espelho"></p>
-        <button class="btn prim" id="fim-voltar">Voltar para a lista</button>
+        <button class="btn prim" id="fim-voltar">Voltar para a home</button>
         <p class="volta-em" id="fim-volta"></p>
       </div>
     </div>
@@ -537,8 +754,10 @@ img { display: block; }
 <aside class="demo" id="demo">
   <div class="demo-topo"><h2>Controles da demo</h2><button class="ic xis" id="demo-fecha" aria-label="Fechar"></button></div>
   <p class="demo-sub">Aqui você faz o papel do outro jogador. No jogo, quem corre o relógio e decide o fim é o servidor; a tela só desenha.</p>
-  <h3>Na lista</h3>
+  <h3>Na home</h3>
   <button class="dbtn" id="dm-convite">Alguém te desafia</button>
+  <button class="dbtn" id="dm-pedido">Chega um pedido de amizade</button>
+  <label class="dcheck"><input type="checkbox" id="dm-admin" checked> você é admin (mostra o painel no menu)</label>
   <div class="dresp"><span>Quando você desafia, o outro:</span><br>
     <label><input type="radio" name="resp" value="aceita" checked> aceita</label>
     <label><input type="radio" name="resp" value="recusa"> recusa</label>
@@ -579,23 +798,64 @@ const MEUS_DECKS = [
   { nome: 'Guerreiros', ace: 91152256 },
   { nome: 'Espadachins', ace: 78193831 },
 ];
-const EU = { nome: 'Duelista', v: 23, d: 15, deck: 0 };
+const EU = { nome: 'Duelista', v: 23, d: 15, deck: 0, dp: 2350 };
+// `fora` = minutos desde a última batida: quem tem fica fora do jogo e só aparece na aba Amigos.
 const JOG = [
-  { id: 'rafa', nome: 'Rafa', tag: '4821', ace: 46986414, v: 41, d: 18 },
+  { id: 'rafa', nome: 'Rafa', tag: '4821', ace: 46986414, v: 41, d: 18, amigo: true },
   { id: 'bia', nome: 'Bia Torres', tag: '7710', ace: 76812113, v: 12, d: 9 },
   { id: 'kenji', nome: 'kenji', tag: '5528', ace: 70095154, v: 88, d: 51, par: 'theo', desde: -6 },
-  { id: 'theo', nome: 'Theo', tag: '9021', ace: 44508094, v: 30, d: 33, par: 'kenji', desde: -6 },
-  { id: 'luana', nome: 'LuanaDK', tag: '1184', ace: 74677422, v: 57, d: 20 },
+  { id: 'theo', nome: 'Theo', tag: '9021', ace: 44508094, v: 30, d: 33, par: 'kenji', desde: -6, amigo: true },
+  { id: 'luana', nome: 'LuanaDK', tag: '1184', ace: 74677422, v: 57, d: 20, amigo: true },
   { id: 'marcelo', nome: 'MarceloYGO', tag: '3302', ace: 70781052, v: 19, d: 26 },
   { id: 'duda', nome: 'duda.sp', tag: '0193', ace: 40640057, v: 7, d: 4 },
   { id: 'pedro', nome: 'Pedro H.', tag: '4410', ace: 77585513, v: 64, d: 40, par: 'nina', desde: -2 },
   { id: 'nina', nome: 'Nina', tag: '6635', ace: 6368038, v: 22, d: 15, par: 'pedro', desde: -2 },
   { id: 'caio', nome: 'Caio_Neos', tag: '2077', ace: 89943723, v: 15, d: 17 },
+  { id: 'lara', nome: 'Lara', tag: '3390', ace: 5405694, v: 9, d: 11, pedido: true },
+  { id: 'dani', nome: 'Dani', tag: '7302', ace: 60800381, v: 33, d: 29, amigo: true, fora: 12 },
+  { id: 'gui', nome: 'Gui', tag: '1450', ace: 38033121, v: 48, d: 30, amigo: true, fora: 190 },
+  { id: 'camila', nome: 'Camila R.', tag: '5061', ace: 69140098, v: 21, d: 24, amigo: true, fora: 27 * 60 },
+  { id: 'joao', nome: 'João P.', tag: '8817', ace: 33396948, v: 5, d: 9, amigo: true, fora: 4 * 1440 },
+  { id: 'vitor', nome: 'Vitor', tag: '0442', ace: 71625222, v: 70, d: 66, amigo: true, fora: 23 * 1440 },
 ];
-const porId = (id) => JOG.find((j) => j.id === id);
+// A MULTIDÃO: 2.138 jogadores inventados (sempre os mesmos, pela semente), para
+// a demo ter a escala de "daqui a pouco" e provar que a home não carrega todos.
+{
+  let s = 1612;
+  const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const um = (l) => l[Math.floor(rnd() * l.length)];
+  const SIL = ['ka', 'ri', 'to', 'mi', 'lu', 'na', 'be', 'zo', 'ra', 'fe', 'gi', 'da', 'yu', 'sa', 'ke', 'vi', 'lo', 'ma', 'pe', 'ju', 'li', 'bru', 'ca', 'te', 'no', 'gu', 'ro', 'si', 'ta', 'le'];
+  const SUF = ['', '', '', '', '_ygo', '.dk', '77', 'BR', '_sp', 'x', '99', '_duel', '.rj', '23'];
+  const ACES = [...MONSTROS, 71625222, 38033121, 69140098, 33396948, 88819587, 41462083, 15025844];
+  for (let i = 0; i < 2138; i++) {
+    let nome = Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => um(SIL)).join('');
+    if (rnd() < 0.55) nome = nome[0].toUpperCase() + nome.slice(1);
+    JOG.push({ id: `f${i}`, nome: nome + um(SUF), tag: String(Math.floor(rnd() * 10000)).padStart(4, '0'), ace: um(ACES), v: Math.floor(rnd() * 120), d: Math.floor(rnd() * 110) });
+  }
+  for (let i = 0; i + 1 < 2138; i += 2) {
+    if (rnd() < 0.2) {
+      const a = JOG[JOG.length - 2138 + i], b = JOG[JOG.length - 2138 + i + 1];
+      a.par = b.id; b.par = a.id; a.desde = b.desde = -(1 + Math.floor(rnd() * 15));
+    }
+  }
+}
+const POR_ID = new Map(JOG.map((j) => [j.id, j]));
+const porId = (id) => POR_ID.get(id);
+const fmt = (n) => n.toLocaleString('pt-BR');
 for (const j of JOG) {
-  j.estado = j.par ? 'duelo' : 'livre';
+  j.estado = j.fora ? 'offline' : j.par ? 'duelo' : 'livre';
+  if (j.fora) j.visto = agora() - j.fora * 60000;
   if (j.par) { j.contra = porId(j.par).nome; j.desde = agora() + j.desde * 60000; }
+}
+// A frase é do cliente, o carimbo é do servidor (vistoem.js no jogo).
+function vistoHa(t) {
+  const m = Math.round((agora() - t) / 60000);
+  if (m < 60) return `há ${Math.max(1, m)} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  if (d === 1) return 'ontem';
+  return d < 14 ? `há ${d} dias` : `há ${Math.round(d / 7)} semanas`;
 }
 
 let resposta = 'aceita';   // o que o desafiado simulado faz
@@ -623,61 +883,243 @@ function log(txt, fim = false) {
 }
 function reanimar(el, classe) { if (!el) return; el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe); }
 
-// ------------------------------------------------------------ a lista
-function linha(j) {
-  const livre = j.estado === 'livre';
-  const st = livre
-    ? `<i class="ponto livre"></i>disponível · ${j.v} V · ${j.d} D`
+// ------------------------------------------------------------ a home e o painel DUELISTAS
+let aba = 'online';
+const PREVIA = 5;        // quantos a home mostra
+const POR_PAGINA = 20;   // quantos o "ver todos" traz por vez
+function linha(j, selo = false) {
+  const livre = j.estado === 'livre', fora = j.estado === 'offline';
+  const st = fora ? `<i class="ponto fora"></i>fora do jogo · visto ${vistoHa(j.visto)}`
+    : livre ? `<i class="ponto livre"></i>disponível · ${j.v} V · ${j.d} D`
     : `<i class="ponto duelo"></i>contra ${esc(j.contra)} · há ${ha(j.desde)}`;
-  return `<button class="jog${livre ? '' : ' ocupado'}" data-id="${j.id}"${livre ? '' : ' disabled'}>
+  const toca = livre || fora;
+  return `<button class="jog${fora ? ' fora' : livre ? '' : ' ocupado'}" data-id="${j.id}"${toca ? '' : ' disabled'}>
     <span class="av"><img src="${ARTE(j.ace)}" alt="" loading="lazy"></span>
-    <span class="quem"><b class="nm">${esc(j.nome)}<small>#${j.tag}</small></b><span class="st">${st}</span></span>
-    ${livre ? '<span class="vai"></span>' : '<span class="selo">em duelo</span>'}
+    <span class="quem"><b class="nm">${esc(j.nome)}<small>#${j.tag}</small>${j.amigo && selo ? '<span class="amigo">amigo</span>' : ''}</b><span class="st">${st}</span></span>
+    ${toca ? '<span class="vai"></span>' : '<span class="selo">em duelo</span>'}
   </button>`;
 }
-function pintarLista(mexido = null) {
-  const livres = JOG.filter((j) => j.estado === 'livre');
-  const ocupados = JOG.filter((j) => j.estado === 'duelo');
-  $('cont-online').textContent = `${JOG.length + 1} online · ${livres.length} disponíveis`;
-  $('lista').innerHTML =
-    `<div class="grupo-tit"><span class="rot">Disponíveis</span><span class="n">${livres.length}</span></div>` +
-    (livres.length ? livres.map(linha).join('') : '<p class="vazio">Ninguém disponível agora. Quem sair de um duelo aparece aqui.</p>') +
-    `<div class="grupo-tit"><span class="rot">Em duelo</span><span class="n">${ocupados.length}</span></div>` +
-    (ocupados.length ? ocupados.map(linha).join('') : '<p class="vazio">Nenhum duelo acontecendo.</p>');
+const linhaPedido = (j) => `<div class="pedido" data-id="${j.id}">
+    <span class="av"><img src="${ARTE(j.ace)}" alt="" loading="lazy"></span>
+    <span class="quem"><b class="nm">${esc(j.nome)}<small>#${j.tag}</small></b><span class="st">quer ser seu amigo</span></span>
+    <button class="sim" aria-label="Aceitar"></button><button class="nao" aria-label="Recusar"></button>
+  </div>`;
+const titulo = (tit, n) => `<div class="grupo-tit"><span class="rot">${tit}</span><span class="n">${fmt(n)}</span></div>`;
+// As duas ORDENS são do servidor (no jogo, o ORDER BY do RPC): amigo antes,
+// depois o nome, que é estável — com ordem que muda sozinha, a página 3 de
+// agora não seria a página 3 de daqui a pouco.
+const COLACAO = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+const porNome = (a, b) => COLACAO.compare(a.nome, b.nome);
+const ordemOnline = (a, b) => (b.amigo ? 1 : 0) - (a.amigo ? 1 : 0) || porNome(a, b);
+const pesoAmigo = (j) => (j.estado === 'livre' ? 0 : j.estado === 'duelo' ? 1 : 2);
+const ordemAmigos = (a, b) => pesoAmigo(a) - pesoAmigo(b) || (pesoAmigo(a) === 2 ? b.visto - a.visto : porNome(a, b));
+
+// A home é uma PRÉVIA: 5 de cada aba, o resumo contado e a porta para o resto.
+// No jogo são duas consultas pequenas (limit 5 e um count), nunca a lista inteira.
+function pintarPainel(mexido = null) {
+  const online = JOG.filter((j) => j.estado !== 'offline');
+  const livres = online.filter((j) => j.estado === 'livre');
+  const amigos = JOG.filter((j) => j.amigo);
+  const amigosOn = amigos.filter((j) => j.estado !== 'offline');
+  const pedidos = JOG.filter((j) => j.pedido);
+  $('n-online').textContent = fmt(online.length);
+  $('n-amigos').textContent = `${amigosOn.length}/${amigos.length}`;
+  $('n-amigos').title = `${amigosOn.length} de ${amigos.length} no jogo agora`;
+  for (const id of ['n-pedidos', 'notif-n']) { $(id).hidden = !pedidos.length; $(id).textContent = pedidos.length; }
+  for (const b of document.querySelectorAll('[data-aba]')) b.classList.toggle('sel', b.dataset.aba === aba);
+  let html;
+  if (aba === 'online') {
+    const previa = livres.sort(ordemOnline).slice(0, PREVIA);
+    html = titulo('Disponíveis agora', livres.length)
+      + (previa.length ? previa.map((j) => linha(j, true)).join('') : '<p class="vazio">Ninguém disponível agora. Quem sair de um duelo aparece aqui.</p>')
+      + `<p class="resumo">${fmt(livres.length)} disponíveis · ${fmt(online.length - livres.length)} em duelo</p>`
+      + `<button class="ver-todos" data-ver="online">Ver todos os ${fmt(online.length)} online</button>`;
+  } else {
+    const previa = amigos.sort(ordemAmigos).slice(0, PREVIA);
+    html = (pedidos.length ? titulo('Pedidos de amizade', pedidos.length) + pedidos.map(linhaPedido).join('') : '')
+      + titulo('Seus amigos', amigos.length)
+      + (previa.length ? previa.map((j) => linha(j)).join('') : '<p class="vazio">Você ainda não tem amigos. Adicione alguém pela ficha dele.</p>')
+      + `<p class="resumo">${amigosOn.length} no jogo · ${amigos.length - amigosOn.length} fora</p>`
+      + (amigos.length > PREVIA ? `<button class="ver-todos" data-ver="amigos">Ver todos os ${amigos.length} amigos</button>` : '');
+  }
+  $('lista').innerHTML = html;
   if (mexido) for (const id of mexido) reanimar($('lista').querySelector(`[data-id="${id}"]`), 'novo');
 }
+
+// ------------------------------------------------------------ ver todos: UMA página por vez
+const T = { aba: 'online', filtro: 'livre', q: '', pagina: 1, total: 0, itens: [], seq: 0 };
+// O servidor de mentira. No jogo é um RPC com filtro, busca, ORDER BY estável,
+// limit/offset e o total contado no banco; o navegador nunca vê os outros 2 mil.
+function servidorPagina({ aba: a, filtro, q, pagina }) {
+  let base = a === 'online'
+    ? JOG.filter((j) => j.estado !== 'offline' && (filtro === 'todos' || j.estado === filtro))
+    : JOG.filter((j) => j.amigo);
+  if (q) base = base.filter((j) => `${j.nome} #${j.tag}`.toLowerCase().includes(q));
+  base.sort(a === 'online' ? ordemOnline : ordemAmigos);
+  const total = base.length;
+  const itens = base.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  return new Promise((ok) => setTimeout(() => ok({ itens, total }), sorte(160, 420)));
+}
+async function carregarPagina() {
+  const meu = ++T.seq;   // selo de ordem: resposta velha que chega depois não pinta
+  $('todos-lista').classList.add('carregando');
+  const r = await servidorPagina(T);
+  if (meu !== T.seq) return;
+  const paginas = Math.max(1, Math.ceil(r.total / POR_PAGINA));
+  if (T.pagina > paginas) { T.pagina = paginas; carregarPagina(); return; }
+  T.total = r.total; T.itens = r.itens;
+  $('todos-lista').classList.remove('carregando');
+  pintarTodos();
+}
+function pintarTodos() {
+  const online = T.aba === 'online';
+  const paginas = Math.max(1, Math.ceil(T.total / POR_PAGINA));
+  $('todos-tit').textContent = online ? 'Online agora' : 'Seus amigos';
+  $('todos-sub').textContent = online
+    ? `${fmt(JOG.filter((j) => j.estado !== 'offline').length)} no jogo neste momento`
+    : `${JOG.filter((j) => j.amigo && j.estado !== 'offline').length} no jogo agora`;
+  for (const b of document.querySelectorAll('[data-taba]')) b.classList.toggle('sel', b.dataset.taba === T.aba);
+  $('chips').hidden = !online;
+  for (const b of $('chips').children) b.classList.toggle('sel', b.dataset.f === T.filtro);
+  $('todos-lista').innerHTML = T.itens.length
+    ? T.itens.map((j) => linha(j, online)).join('')
+    : `<p class="vazio">${T.q ? `Ninguém com "${esc(T.q)}".` : online ? 'Ninguém aqui agora.' : 'Você ainda não tem amigos.'}</p>`;
+  $('todos-lista').scrollTop = 0;
+  $('pg-txt').innerHTML = `${fmt(T.pagina)} de ${fmt(paginas)}<small>${fmt(T.total)} ${online ? (T.filtro === 'livre' ? 'disponíveis' : T.filtro === 'duelo' ? 'em duelo' : 'online') : 'amigos'}</small>`;
+  $('pg-ant').disabled = T.pagina <= 1;
+  $('pg-prox').disabled = T.pagina >= paginas;
+  $('todos-nota').textContent = `Na tela: ${T.itens.length} de ${fmt(T.total)}. O resto fica no servidor até você pedir a página.`;
+}
+function abrirTodos(qual) {
+  Object.assign(T, { aba: qual, filtro: 'livre', q: '', pagina: 1, itens: [], total: 0 });
+  $('todos-busca').value = '';
+  trocarTela('t-todos'); pintarTodos(); carregarPagina();
+}
+function irPagina(p) { T.pagina = p; carregarPagina(); }
+$('todos-volta').onclick = () => { trocarTela('t-home'); pintarPainel(); };
+$('todos-atualiza').onclick = carregarPagina;
+$('pg-ant').onclick = () => irPagina(T.pagina - 1);
+$('pg-prox').onclick = () => irPagina(T.pagina + 1);
+for (const b of document.querySelectorAll('[data-taba]')) b.onclick = () => { T.aba = b.dataset.taba; T.pagina = 1; carregarPagina(); pintarTodos(); };
+for (const b of $('chips').children) b.onclick = () => { T.filtro = b.dataset.f; T.pagina = 1; carregarPagina(); pintarTodos(); };
+let buscaT = 0;
+$('todos-busca').oninput = () => {
+  clearTimeout(buscaT);
+  buscaT = setTimeout(() => { T.q = $('todos-busca').value.trim().toLowerCase(); T.pagina = 1; carregarPagina(); }, 300);
+};
+$('todos-lista').addEventListener('click', (e) => {
+  const b = e.target.closest('.jog');
+  if (!b || b.disabled) return;
+  alvo = porId(b.dataset.id); pintarFicha(); abrir('c-ficha');
+});
 function pintarEu() {
   const deck = MEUS_DECKS[EU.deck];
-  $('eu-av').src = ARTE(deck.ace); $('eu-av2').src = ARTE(deck.ace);
-  $('eu-st').innerHTML = `<i class="ponto ${D ? 'duelo' : 'livre'}"></i>${D ? 'em duelo' : 'disponível'} · ${EU.v} V · ${EU.d} D`;
-  $('eu-deck').textContent = deck.nome;
+  for (const id of ['eu-av', 'eu-av2', 'heroi-arte']) $(id).src = ARTE(deck.ace);
+  $('heroi-nome').textContent = deck.nome;
+  $('eu-dp').textContent = `${EU.dp.toLocaleString('pt-BR')} DP`;
   for (const el of document.querySelectorAll('[data-decks]')) {
     el.innerHTML = MEUS_DECKS.map((d, k) =>
       `<button class="deck${k === EU.deck ? ' sel' : ''}" data-k="${k}"><i style="background-image:url('${ARTE(d.ace)}')"></i><b>${esc(d.nome)}</b></button>`).join('');
   }
 }
 $('lista').addEventListener('click', (e) => {
+  const ver = e.target.closest('.ver-todos');
+  if (ver) { abrirTodos(ver.dataset.ver); return; }
+  const p = e.target.closest('.pedido');
+  if (p) {
+    const sim = e.target.closest('.sim'), nao = e.target.closest('.nao');
+    if (!sim && !nao) return;
+    const j = porId(p.dataset.id);
+    j.pedido = false;
+    if (sim) { j.amigo = true; log(`amizade aceita: você e ${j.nome}`); avisar(`${j.nome} agora é seu amigo.`); }
+    else log(`pedido de amizade de ${j.nome} recusado`);
+    pintarPainel(); return;
+  }
   const b = e.target.closest('.jog');
   if (!b || b.disabled) return;
   alvo = porId(b.dataset.id); pintarFicha(); abrir('c-ficha');
 });
+for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => { aba = b.dataset.aba; pintarPainel(); };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.deck');
   if (!b) return;
   EU.deck = Number(b.dataset.k); pintarEu();
 });
-$('lista-volta').onclick = () => avisar('Na demo, a volta para a home fica desligada.');
+for (const b of document.querySelectorAll('[data-msg]')) b.onclick = () => avisar(b.dataset.msg);
+$('heroi').onclick = () => { EU.deck = (EU.deck + 1) % MEUS_DECKS.length; pintarEu(); avisar(`Deck em uso: ${MEUS_DECKS[EU.deck].nome}. No jogo, tocar aqui abre Meus Decks.`); };
+$('evento-mesa').onclick = () => avisar('Na demo, a Mesa não abre.');
+$('btn-chat').onclick = () => avisar('Na demo, o chat não abre.');
+// O sino agora é só dos pedidos de amizade: o desafio chega como janela, na hora.
+$('btn-notif').onclick = () => {
+  if (!JOG.some((j) => j.pedido)) { avisar('Nada esperando a sua resposta.'); return; }
+  aba = 'amigos'; pintarPainel();
+  $('duelistas').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+// ------------------------------------------------------------ o menu de contexto
+const SOM = { musica: true, efeitos: true };
+let ehAdmin = true;   // no jogo vem do perfil (`admin`), como o botão da Área de Teste hoje
+function pintarMenu() {
+  for (const b of document.querySelectorAll('[data-som]')) {
+    const k = b.dataset.som, liga = SOM[k];
+    b.setAttribute('aria-pressed', String(liga));
+    b.querySelector('small').textContent = k === 'musica' ? (liga ? 'ligada' : 'desligada') : (liga ? 'ligados' : 'desligados');
+  }
+  $('ctx-admin').hidden = !ehAdmin;
+}
+function menuAberto(sim) {
+  $('menu-ctx').hidden = !sim;
+  $('btn-menu').classList.toggle('aberto', sim);
+  $('btn-menu').setAttribute('aria-expanded', String(sim));
+  if (sim) pintarMenu();
+}
+$('btn-menu').onclick = (e) => { e.stopPropagation(); menuAberto($('menu-ctx').hidden); };
+// Tocar fora fecha; tocar dentro (numa chave) não.
+document.addEventListener('click', (e) => {
+  if (!$('menu-ctx').hidden && !e.target.closest('#menu-ctx')) menuAberto(false);
+});
+for (const b of document.querySelectorAll('[data-som]')) b.onclick = () => {
+  const k = b.dataset.som;
+  SOM[k] = !SOM[k];
+  pintarMenu();
+  avisar(`${k === 'musica' ? 'Música' : 'Efeitos sonoros'} ${SOM[k] ? (k === 'musica' ? 'ligada' : 'ligados') : (k === 'musica' ? 'desligada' : 'desligados')}.`);
+};
+$('ctx-admin').onclick = () => { menuAberto(false); avisar('No jogo, abre o painel de admin (a Área de Teste).'); };
+$('ctx-sair').onclick = () => { menuAberto(false); avisar('Na demo, sair da conta fica desligado.'); };
+$('dm-admin').onchange = () => { ehAdmin = $('dm-admin').checked; pintarMenu(); };
 
 // ------------------------------------------------------------ a ficha
 function pintarFicha() {
   const j = alvo; if (!j) return;
   $('fi-arte').src = ARTE(j.ace); $('fi-nome').textContent = j.nome; $('fi-tag').textContent = `#${j.tag}`;
   $('fi-v').textContent = j.v; $('fi-d').textContent = j.d; $('fi-taxa').textContent = `${taxa(j)}%`;
-  const livre = j.estado === 'livre';
-  $('fi-estado').textContent = livre ? 'disponível agora' : 'acabou de entrar em duelo';
-  $('fi-estado').classList.toggle('ocupado', !livre);
+  const livre = j.estado === 'livre', fora = j.estado === 'offline';
+  $('fi-estado').textContent = fora ? `fora do jogo · visto ${vistoHa(j.visto)}` : livre ? 'disponível agora' : 'acabou de entrar em duelo';
+  $('fi-estado').classList.toggle('ocupado', !livre && !fora);
+  // Quem está fora do jogo continua com ficha (é a porta para remover), mas
+  // o cartão só oferece chamar quem está no jogo.
+  $('c-ficha').querySelector('.folha').classList.toggle('fi-fora', fora);
   $('fi-desafiar').disabled = !livre;
+  $('fi-desafiar').innerHTML = fora ? 'Fora do jogo' : 'Desafiar<span class="seta"></span>';
+  const extra = [];
+  if (j.amigo) {
+    if (!fora) extra.push('<button data-x="chat">Conversar</button>');
+    extra.push('<button class="mal" data-x="remover">Remover amigo</button>');
+  } else if (j.pedidoEnviado) extra.push('<button disabled>Pedido de amizade enviado</button>');
+  else extra.push('<button data-x="add">Adicionar amigo</button>');
+  $('fi-extra').innerHTML = extra.join('');
 }
+$('fi-extra').addEventListener('click', (e) => {
+  const x = e.target.closest('button')?.dataset.x, j = alvo;
+  if (!x || !j) return;
+  if (x === 'chat') { avisar('Na demo, o chat não abre.'); return; }
+  if (x === 'add') { j.pedidoEnviado = true; log(`pedido de amizade: você → ${j.nome}`); avisar(`Pedido enviado para ${j.nome}.`); }
+  if (x === 'remover') {
+    j.amigo = false; log(`amizade desfeita: você e ${j.nome}`); avisar(`${j.nome} saiu da sua lista de amigos.`);
+    if (j.estado === 'offline') { fecharFicha(); pintarPainel(); return; }
+  }
+  pintarFicha(); pintarPainel();
+});
 function fecharFicha() { fechar('c-ficha'); alvo = null; }
 $('fi-x').onclick = fecharFicha;
 $('fi-fechar').onclick = fecharFicha;
@@ -743,7 +1185,7 @@ function comecarDuelo(op) {
     campo: { eu: Array(5).fill(null), ele: Array(5).fill(null) }, atacou: new Set(),
     travado: false, zerado: false, fim: false, inicio: agora(), timers: [], ia: [], animando: {},
   };
-  pintarLista(); pintarEu();
+  pintarPainel(); pintarEu();
   trocarTela('t-duelo'); pintarDuelo();
   log(`sala #${D.sala} aberta: ${EU.nome} × ${op.nome}, ${LP_INICIAL} LP cada`);
   const quem = Math.random() < 0.5 ? 'eu' : 'ele';
@@ -894,7 +1336,7 @@ function encerrar(vencedor, motivo) {
   D.timers.forEach(clearTimeout); D.ia.forEach(clearTimeout);
   const op = D.op, venci = vencedor === 'eu';
   if (venci) { EU.v++; op.d++; } else { EU.d++; op.v++; }
-  log(`FIM da sala #${D.sala}: ${ROTULO[motivo]}, vence ${venci ? EU.nome : op.nome}. A sala fecha e os dois voltam para a lista.`, true);
+  log(`FIM da sala #${D.sala}: ${ROTULO[motivo]}, vence ${venci ? EU.nome : op.nome}. A sala fecha e os dois voltam para a home.`, true);
   fechar('c-confirma'); fechar('vs');
   $('fim').classList.toggle('derrota', !venci);
   $('fim-arte').src = ARTE(venci ? MEUS_DECKS[EU.deck].ace : op.ace);
@@ -907,17 +1349,17 @@ function encerrar(vencedor, motivo) {
   D.voltaEm = agora() + VOLTA_SOZINHO;
   pintarDuelo(); abrir('fim');
 }
-function voltarLista() {
+function voltarHome() {
   if (!D) return;
   const op = D.op;
   fechar('fim');
   op.estado = 'livre'; op.preso = false; op.contra = null;
   D = null;
-  trocarTela('t-lista'); pintarLista([op.id]); pintarEu();
-  avisar(`${op.nome} também voltou para a lista.`);
+  trocarTela('t-home'); pintarPainel([op.id]); pintarEu();
+  avisar(`${op.nome} também voltou para a home e está disponível de novo.`);
   atualizarDemo();
 }
-$('fim-voltar').onclick = voltarLista;
+$('fim-voltar').onclick = voltarHome;
 
 // ------------------------------------------------------------ o relógio de tudo
 function tique() {
@@ -941,29 +1383,29 @@ function tique() {
   }
   if (D && D.fim) {
     const r = D.voltaEm - t;
-    $('fim-volta').textContent = `A sala já fechou. Voltando para a lista em ${mmss(r)}.`;
-    if (r <= 0) voltarLista();
+    $('fim-volta').textContent = `A sala já fechou. Voltando para a home em ${mmss(r)}.`;
+    if (r <= 0) voltarHome();
   }
 }
 setInterval(tique, 100);
 
 // A lista é VIVA: duelos começam e acabam entre os outros enquanto você olha.
-function mexerLista() {
-  const soltos = JOG.filter((j) => !j.preso && j !== alvo);
+function mexerPainel() {
+  const soltos = JOG.filter((j) => !j.preso && j !== alvo && j.estado !== 'offline');
   const livres = soltos.filter((j) => j.estado === 'livre');
   const pares = soltos.filter((j) => j.estado === 'duelo' && j.par && !porId(j.par).preso);
   if (livres.length >= 2 && (Math.random() < 0.5 || !pares.length)) {
     const a = pega(livres), b = pega(livres.filter((x) => x !== a));
     a.estado = b.estado = 'duelo'; a.par = b.id; b.par = a.id; a.contra = b.nome; b.contra = a.nome; a.desde = b.desde = agora();
-    pintarLista([a.id, b.id]);
+    pintarPainel([a.id, b.id]);
   } else if (pares.length) {
     const a = pega(pares), b = porId(a.par);
     const [g, p] = Math.random() < 0.5 ? [a, b] : [b, a]; g.v++; p.d++;
     a.estado = b.estado = 'livre'; a.par = b.par = null; a.contra = b.contra = null;
-    pintarLista([a.id, b.id]);
-  } else pintarLista();
+    pintarPainel([a.id, b.id]);
+  } else pintarPainel();
 }
-setInterval(mexerLista, 7000);
+setInterval(mexerPainel, 7000);
 
 // ------------------------------------------------------------ os controles da demo
 function atualizarDemo() {
@@ -973,6 +1415,14 @@ function atualizarDemo() {
   $('dm-trava').textContent = D && D.travado ? 'Ele volta a jogar' : 'Ele para de jogar (o relógio dele corre)';
 }
 $('dm-convite').onclick = receberConvite;
+$('dm-pedido').onclick = () => {
+  const j = pega(JOG.filter((x) => x.estado !== 'offline' && !x.amigo && !x.pedido));
+  if (!j) { avisar('Todo mundo online já é seu amigo.'); return; }
+  j.pedido = true;
+  log(`pedido de amizade: ${j.nome} → você`);
+  avisar(`${j.nome} quer ser seu amigo.`);
+  pintarPainel();
+};
 for (const r of document.querySelectorAll('input[name="resp"]')) r.onchange = () => { resposta = r.value; };
 $('dm-zera-ele').onclick = () => { if (vivo()) tirarLP('ele', D.lp.ele); };
 $('dm-zera-eu').onclick = () => { if (vivo()) tirarLP('eu', D.lp.eu); };
@@ -989,8 +1439,8 @@ $('dm-pula').onclick = () => { if (vivo()) { D.prazo = agora() + 10000; pintarRe
 $('demo-abre').onclick = () => $('demo').classList.toggle('aberta');
 $('demo-fecha').onclick = () => $('demo').classList.remove('aberta');
 
-pintarLista(); pintarEu(); atualizarDemo();
-log('você entrou na lista: aparece como disponível para os outros');
+pintarPainel(); pintarEu(); atualizarDemo();
+log('você abriu a home: aparece como disponível na aba Online dos outros');
 </script>
 </body>
 </html>

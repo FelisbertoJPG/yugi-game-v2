@@ -1052,6 +1052,40 @@ namespace DuelServer
         /// </summary>
         int AtkEmCampo(uint code, int player, int seq) => EmCampo(code, player, seq).atk;
 
+        /// <summary>Abaixo disto a troca de ATK/DEF não paga a carta gasta.</summary>
+        const int GANHO_MINIMO_DA_TROCA = 300;
+        const uint TYPE_EFEITO = 0x20;
+
+        /// <summary>
+        /// **Quanto a TROCA DE ATK E DEF me rende agora** (Inverse Universe,
+        /// 16/12/2026), somando os dois campos. Ela só alcança monstros de EFEITO
+        /// com a face para cima (é o que o Lua filtra) — os insetos Normais do
+        /// Hercules Beetle não mudam, então ali ela é arma só contra os monstros
+        /// de efeito do outro lado.
+        ///
+        /// Cada monstro vale o número que a batalha usa NA POSIÇÃO dele (ATK em
+        /// ataque, DEF deitado), antes e depois da troca: o que ele perde do lado
+        /// de lá é ganho meu, o que perde do lado de cá é perda.
+        /// </summary>
+        (int ganho, string conta) GanhoDaTrocaAtkDef(int me, int foe)
+        {
+            int ganho = 0;
+            var partes = new List<string>();
+            foreach (var (p, sinal) in new[] { (foe, -1), (me, +1) })
+                foreach (var m in _todoFieldPosOf(p))
+                {
+                    if (m.code == 0 || (m.pos & (POS_ATAQUE | POS_DEFESA)) == 0) continue;   // virado: fora
+                    if ((_cards.Stats(m.code).Type & TYPE_EFEITO) == 0) continue;
+                    var (atk, def) = EmCampo(m.code, p, m.seq);
+                    bool deitado = (m.pos & POS_DEFESA) != 0;
+                    int antes = deitado ? def : atk, depois = deitado ? atk : def;
+                    if (antes == depois) continue;
+                    ganho += (depois - antes) * sinal;
+                    partes.Add($"{(p == me ? "meu" : "dele")} {m.code} {antes}->{depois}");
+                }
+            return (ganho, partes.Count > 0 ? string.Join(", ", partes) : "nenhum monstro de efeito com a face para cima");
+        }
+
         /// <summary>
         /// O statline IMPRESSO no número que a batalha usa naquela posição — o
         /// par do <see cref="ValorNaBatalha"/> sem nenhum efeito por cima.
@@ -1428,6 +1462,14 @@ namespace DuelServer
                 // e' ativada, e o custo leva embora a unica parede da mesa. Num
                 // deck que seta o tempo todo, como o do Panik, esse e' o caso
                 // COMUM, nao o raro.
+                // ABRIR A CARTA não custa nada (a Dark Factory virada): é a mesma
+                // oferta que a corrente agora aceita, aqui no meu turno — e vem
+                // antes das travas de preço, porque aqui não há preço.
+                if (compraCara.desc == 0 && compraCara.location == SZONE
+                    && _cards.AtivacaoSoAbre(compraCara.code))
+                    return new Play("activate", compraCara.index,
+                        $"abre {compraCara.code}: ativar a carta nao custa nada, e o efeito dela fica pronto");
+
                 int corposMeus = _todoFieldPosOf(me).Count(m => _cards.Stats(m.code).IsMonster);
                 if (Perfil(compraCara.code).CustoPodeVirDoCampo
                     && corposMeus >= 1
@@ -1435,6 +1477,35 @@ namespace DuelServer
                 {
                     _log($"guarda {compraCara.code}: sem monstro na mao, o custo sairia do CAMPO — " +
                          $"comprar 1 carta nao vale o(s) {corposMeus} corpo(s) que seguram o turno");
+                }
+                // O PRECO SAIRIA DE UMA CARTA PROTEGIDA (16/12/2026). "Parado eu nao
+                // faco nada mesmo" ainda e' verdade, mas o `--treino` do chefe da
+                // Mesa mostrou o furo: com o Hercules Beetle como unico monstro na
+                // mao, a Dark Factory o cobrava; e a Hand Destruction (duas cartas)
+                // levou o Hercules junto com a Swing of Memories que o traria. Se o
+                // que sairia e' protegido (`DESCARTE_PROTEGIDO`), comprar as cegas
+                // nao paga.
+                // A COMMON CHARITY bane um Normal da mao depois de comprar, e o
+                // banido nao volta. Sem um Normal PEQUENO (Nv4-) na mao para pagar,
+                // ela leva o Hercules Beetle (o unico Normal grande) — ou, sem
+                // Normal nenhum, a mao inteira vai para o cemiterio.
+                else if (Perfil(compraCara.code).BaneDaMao
+                         && !_handOf(me).Any(c => c != compraCara.code && _cards.Stats(c).IsMonster
+                                                  && (_cards.Stats(c).Type & TYPE_NORMAL) != 0
+                                                  && _cards.Stats(c).Level < 5))
+                {
+                    _log($"guarda {compraCara.code}: nao tenho Normal pequeno na mao para banir — " +
+                         "o preco seria o meu Normal grande, ou a mao inteira");
+                }
+                else if (semJogada && _cards.DescartaAntesDeComprar(compraCara.code)
+                         && OQueODescarteLevaria(me, compraCara.code,
+                             _cards.DescartaQuantasDaMao(compraCara.code),
+                             Perfil(compraCara.code).CustoPodeVirDoCampo) is var leva
+                         && leva.Any(c => ValorDescarte(me, c) <= DESCARTE_PROTEGIDO)
+                         && !_cards.Stats(compraCara.code).IsMonster && !Perfil(compraCara.code).BaneDaMao)
+                {
+                    _log($"guarda {compraCara.code}: o preco levaria {string.Join(", ", leva)} — " +
+                         "carta que nao volta e vale mais que a compra");
                 }
                 else if (semJogada)
                     return new Play("activate", compraCara.index,
@@ -1444,6 +1515,18 @@ namespace DuelServer
                     return new Play("activate", compraCara.index,
                         $"compra com descarte ({compraCara.code}): o corpo grande preso na mao " +
                         "vai para o cemiterio e volta pela reanimacao que eu tenho");
+                // SOBRA DE MONSTRO NA MAO (16/12/2026): o preço é um monstro, e eu
+                // tenho mais monstro do que consigo jogar — uma Invocação Normal
+                // por turno. Com 3 ou mais na mão (ou 2, já tendo invocado neste
+                // turno), o mais barato vira uma carta nova. Nunca um protegido.
+                else if (Perfil(compraCara.code).CustoPodeVirDoCampo
+                         && _handOf(me).Count(c => _cards.Stats(c).IsMonster) is int monstrosNaMao
+                         && (monstrosNaMao >= 3 || (monstrosNaMao >= 2 && q.summonable.Count == 0))
+                         && OQueODescarteLevaria(me, compraCara.code, 1, soMonstro: true) is var sobra
+                         && sobra.Count == 1 && ValorDescarte(me, sobra[0]) > 0)
+                    return new Play("activate", compraCara.index,
+                        $"compra com descarte ({compraCara.code}): {monstrosNaMao} monstros na mao e uma " +
+                        $"Invocacao por turno — o mais barato ({sobra[0]}) vira carta nova");
                 _log($"guarda a compra com descarte ({compraCara.code}): tenho jogada em campo e " +
                      $"o descarte seria perda seca (grande na mao: {gordoNaMao}, reanimacao: {podeReanimar})");
             }
@@ -2197,6 +2280,22 @@ namespace DuelServer
             //      nada — fica no fim, antes de partir para a batalha.
             // Magia de CAMPO tem regra propria (5.356) e nao entra aqui: ela vale
             // para os dois lados, e esta regra so' sabe medir o meu.
+            // 5.57b A TROCA DE ATK/DEF no meu Main Phase (Inverse Universe,
+            //       16/12/2026). A troca FICA (o Lua a prende ao monstro, sem
+            //       prazo), então antes da batalha é a hora: o Zombyra de 2100/500
+            //       dele vira 500 e qualquer inseto passa por cima. A conta é a
+            //       mesma da corrente — e o Big Shield Gardna de 100/2600 em
+            //       ataque é o caso que a faz guardar.
+            var troca = AtivavelSe(q, c => Perfil(c).TrocaAtkDef);
+            if (troca.code != 0)
+            {
+                var (ganho, conta) = GanhoDaTrocaAtkDef(me, foe);
+                if (ganho >= GANHO_MINIMO_DA_TROCA)
+                    return new Play("activate", troca.index,
+                        $"troca de ATK/DEF ({troca.code}) me rende {ganho}: {conta}");
+                _log($"guarda {troca.code}: a troca de ATK/DEF nao me favorece agora ({ganho}: {conta})");
+            }
+
             var reforco = AtivavelSe(q, c => Perfil(c).ReforcoMeuCampo && !COM_REGRA_PROPRIA.Contains(c)
                                           && (_cards.Stats(c).Type & TYPE_CAMPO) == 0);
             if (reforco.code != 0)
@@ -2936,6 +3035,24 @@ namespace DuelServer
                 return new List<int> { escolha.index };
             }
 
+            // BANIR DA MINHA MÃO como preço (a Common Charity: compra 2 e bane 1
+            // Normal da mão; 16/12/2026). O banido NÃO volta, então aqui vai o
+            // PIOR — o contrário do descarte, em que o maior vai para ser
+            // reanimado. Vem ANTES do "Normal Nv5+" logo abaixo, que casava com
+            // esta mesma pergunta (dois Hercules Beetle e um Acid Crawler na mão)
+            // e banía o Hercules, a carta assinatura do deck — foi o que o
+            // `--treino` do chefe da Mesa mostrou, duas vezes em oito duelos.
+            if (escolhaUnica && q.askCode != 0 && Perfil(q.askCode).BaneDaMao
+                && q.choices.All(c => c.location == HAND && c.controller == me))
+            {
+                var pior = q.choices
+                    .OrderBy(c => _cards.Stats(c.code).AtkValue + _cards.Stats(c.code).DefValue)
+                    .ThenBy(c => _cards.Stats(c.code).Level).First();
+                _log($"bane da mao ({q.askCode}): vai o pior, {pior.code} " +
+                     $"({_cards.Stats(pior.code).AtkValue}/{_cards.Stats(pior.code).DefValue}) — banido nao volta");
+                return new List<int> { pior.index };
+            }
+
             // NORMAL Nv5+ (Summoner's Art buscando no deck, Ancient Rules
             // invocando da mão): entre os oferecidos, o de maior ATK.
             //
@@ -3198,7 +3315,7 @@ namespace DuelServer
                                           || (c.location == MZONE && c.controller == me));
                 if (ehCustoDosDois)
                 {
-                    foreach (var c in naMao.OrderByDescending(ValorDescarte))
+                    foreach (var c in naMao.OrderByDescending(c => ValorDescarte(me, c)))
                     {
                         if (picks.Count >= need) break;
                         picks.Add(c.index);
@@ -3229,7 +3346,7 @@ namespace DuelServer
 
             var ordem = loc == HAND
                 ? q.choices.OrderByDescending(                                     // descarta o maior monstro
-                    c => descarteAlvo != 0 && c.code == descarteAlvo ? int.MaxValue : ValorDescarte(c))
+                    c => descarteAlvo != 0 && c.code == descarteAlvo ? int.MaxValue : ValorDescarte(me, c))
                 : q.choices.OrderByDescending(c => _cards.Stats(c.code).AtkValue); // alvo/reborn: o mais forte
 
             foreach (var c in ordem)
@@ -3482,14 +3599,53 @@ namespace DuelServer
         /// Por isso os dois ficam ABAIXO de "não é monstro": entre jogar fora
         /// uma magia e jogar fora o rei do deck, vai a magia.
         /// </summary>
-        int ValorDescarte(InteractiveDuel.Sel c)
+        /// <summary>
+        /// **O que descartar primeiro** (maior = sai antes).
+        ///
+        /// O descarte do MAIOR monstro só é atalho quando há como trazê-lo de
+        /// volta. Até 16/12/2026 ele era a regra sempre, e o `--treino` do chefe da
+        /// Mesa mostrou o preço: a Dark Factory e a Hand Destruction mandavam o
+        /// Hercules Beetle (a carta assinatura) para o cemitério sem reanimação
+        /// nenhuma na mão, e uma Hand Destruction chegou a descartar o Hercules E
+        /// a Swing of Memories — o corpo e a carta que o traria, juntos.
+        ///
+        /// Hoje, em ordem de saída:
+        ///   • o monstro que uma reanimação que eu TENHO (mão ou campo) alcança —
+        ///     o maior primeiro, como sempre;
+        ///   • o monstro que não volta — o MAIS FRACO primeiro;
+        ///   • magia/armadilha comum;
+        ///   • a própria reanimação (é ela que faz o descarte valer);
+        ///   • as peças do Gate Guardian e o Guardião (protegidos, como antes).
+        /// </summary>
+        int ValorDescarte(int me, InteractiveDuel.Sel c) => ValorDescarte(me, c.code);
+
+        /// <summary>Daqui para baixo a carta é PROTEGIDA: o descarte que a levaria não vale a pena.</summary>
+        const int DESCARTE_PROTEGIDO = -12;
+
+        int ValorDescarte(int me, uint code)
         {
-            if (c.code == GATE_GUARDIAN) return -3;
-            if (PECAS_GATE_GUARDIAN.Contains(c.code)) return -2;
-            var st = _cards.Stats(c.code);
-            if (!st.IsMonster) return -1;
-            return st.Level * 10000 + st.AtkValue;
+            if (code == GATE_GUARDIAN) return -30;
+            if (PECAS_GATE_GUARDIAN.Contains(code)) return -20;
+            var st = _cards.Stats(code);
+            if (!st.IsMonster) return Perfil(code).ReanimaDoCemiterio ? -15 : -10;
+            bool volta = _handOf(me).Concat(_faceUpStOf(me)).Concat(_setStOf(me))
+                .Where(r => r != code && Perfil(r).ReanimaDoCemiterio)
+                .Any(r => { var ex = _cards.ExigenciaDaReanimacao(r); return ex.Legivel && ex.Alcanca(st); });
+            if (volta) return 100000 + st.Level * 10000 + st.AtkValue;
+            // O grande que não volta (Nv5+) fica DEPOIS das magias comuns: é o
+            // melhor corpo do deck esperando o tributo.
+            if (st.Level >= 5) return DESCARTE_PROTEGIDO;
+            return Math.Max(0, 9999 - st.AtkValue - st.Level * 100);
         }
+
+        /// <summary>
+        /// **O que a compra com descarte LEVARIA da minha mão**, na ordem em que
+        /// o `DecideSelect` escolheria: as `qtd` mais baratas, só monstros quando
+        /// o preço é um monstro (Dark Factory). Serve à trava da regra 0.15.
+        /// </summary>
+        List<uint> OQueODescarteLevaria(int me, uint carta, int qtd, bool soMonstro) =>
+            _handOf(me).Where(c => c != carta && (!soMonstro || _cards.Stats(c).IsMonster))
+                .OrderByDescending(c => ValorDescarte(me, c)).Take(qtd).ToList();
 
         /// <summary>
         /// Tenho em campo algum corpo que NÃO seja peça do Gate Guardian?
@@ -4268,6 +4424,31 @@ namespace DuelServer
         }
 
         /// <summary>
+        /// **Aceita o efeito opcional?** (o `yesno` do motor). A resposta de
+        /// sempre continua "sim" — o Dust Tornado setando da mão, a busca que a
+        /// carta oferece. A exceção (16/12/2026) é a pergunta que COBRA UM
+        /// MONSTRO logo depois de abrir a carta: a Dark Factory aberta na corrente
+        /// pergunta "já usa o efeito?", e o sim levou o Master Tao, único monstro
+        /// da mão do Pegasus no turno do boneco — no turno seguinte o campo dele
+        /// estava vazio e o duelo, perdido (seed 19998 do `--treino`). Ali o sim
+        /// passa pela mesma conta da regra 0.15: só com monstro SOBRANDO na mão.
+        /// </summary>
+        public (bool sim, string porque) DecideSimNao(uint askCode, int me = 1)
+        {
+            if (askCode != 0 && _cards.AtivacaoSoAbre(askCode) && Perfil(askCode).Descarta
+                && Perfil(askCode).CustoPodeVirDoCampo)
+            {
+                int monstros = _handOf(me).Count(c => _cards.Stats(c).IsMonster);
+                var sobra = OQueODescarteLevaria(me, askCode, 1, soMonstro: true);
+                if (monstros >= 3 && sobra.Count == 1 && ValorDescarte(me, sobra[0]) > 0)
+                    return (true, $"usa {askCode} ja': {monstros} monstros na mao, o mais barato ({sobra[0]}) vira carta nova");
+                return (false, $"abre {askCode} mas nao usa agora: {monstros} monstro(s) na mao, " +
+                               "o preco levaria corpo que eu preciso");
+            }
+            return (true, "aceita o efeito opcional");
+        }
+
+        /// <summary>
         /// Em que posição pôr um monstro que o motor deixa escolher (ritual e
         /// invocações especiais em geral).
         ///
@@ -4718,7 +4899,13 @@ namespace DuelServer
             var corpoDeGraca = q.choices.FirstOrDefault(
                 c => !CONTRA.ContainsKey(c.code) && !COM_REGRA_PROPRIA.Contains(c.code)
                      && Perfil(c.code).InvocaEspecial
-                     && !_cards.SalvaSeDestruida(c.code));
+                     && !_cards.SalvaSeDestruida(c.code)
+                     // A INVOCAÇÃO-RITUAL não é de graça (16/12/2026): ela cobra
+                     // tributo. A Renewal of the World entrava aqui e, no turno do
+                     // boneco, oferecia o Jongleur-Ghoul de 2000 para pôr o
+                     // Relinquished 0/0 diante do ataque — cujo efeito, de
+                     // ignição, nem funcionaria no turno dele (seed 11110).
+                     && !_cards.InvocaPorRitual(c.code));
             if (corpoDeGraca.code != 0 && QtdMonstros(me) <= QtdMonstros(foe))
             {
                 _jaEncadeou = true;
@@ -4756,6 +4943,18 @@ namespace DuelServer
                 // Não é "nunca use": no Main Phase ela continua passando pela
                 // regra 0.15, que pesa o custo. O que não pode é sair no reflexo
                 // de uma janela que o motor abre por outro motivo qualquer.
+                // A exceção (16/12/2026): a oferta que só ABRE a carta (a Dark
+                // Factory virada, `desc` 0) não cobra nada. Recusá-la deixava a
+                // armadilha virada o duelo inteiro — 744 janelas recusadas em 12
+                // duelos do Pegasus difícil, e o efeito rápido dela nunca existiu.
+                if (Perfil(c.code).Descarta && c.desc == 0 && c.location == SZONE
+                    && _cards.AtivacaoSoAbre(c.code))
+                {
+                    _jaEncadeou = true;
+                    PorqueDaCadeia = $"abre {c.code}: ativar a carta nao custa nada, e o efeito dela fica pronto";
+                    _log($"chain: {PorqueDaCadeia}");
+                    return c.index;
+                }
                 if (Perfil(c.code).Descarta)
                 {
                     _log($"chain: nao gasto {c.code} numa janela qualquer — ela cobra uma carta, " +
@@ -4783,6 +4982,24 @@ namespace DuelServer
                     _log($"chain: guarda {c.code} — no campo dele nao ha' nada que valha a " +
                          "remocao (a magia que ele acabou de ativar vai para o cemiterio " +
                          "sozinha); a unica coisa que ela alcancaria sou eu");
+                    continue;
+                }
+
+                // A TROCA DE ATK/DEF (Inverse Universe): a janela dela abre sempre
+                // que houver um monstro de efeito com a face para cima, e "ativa em
+                // resposta" daria ATK a um Big Shield Gardna de 100/2600. Só vale
+                // quando a conta dos dois campos me favorece.
+                if (Perfil(c.code).TrocaAtkDef)
+                {
+                    var (ganho, conta) = GanhoDaTrocaAtkDef(me, foe);
+                    if (ganho >= GANHO_MINIMO_DA_TROCA)
+                    {
+                        _jaEncadeou = true;
+                        PorqueDaCadeia = $"ativa {c.code}: a troca de ATK/DEF me rende {ganho} ({conta})";
+                        _log($"chain: {PorqueDaCadeia}");
+                        return c.index;
+                    }
+                    _log($"chain: guarda {c.code} — a troca de ATK/DEF nao me favorece agora ({ganho}: {conta})");
                     continue;
                 }
 

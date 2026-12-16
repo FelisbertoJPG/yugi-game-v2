@@ -464,13 +464,28 @@ public class DatabaseManager : IDisposable
         /// é do próprio motor, então o corpo nunca aparece em `attackers`.
         /// </summary>
         public readonly bool TrazCorpoCondenado;
+        /// <summary>
+        /// BANE DA MINHA MÃO como parte do efeito (a Common Charity: compra 2 e
+        /// bane 1 Normal da mão). O banido não volta — ao contrário do descarte,
+        /// em que jogar fora o maior é o atalho para reanimá-lo. Quem paga com a
+        /// mão aqui tem de pagar com o PIOR (ver `DecideSelect`).
+        /// </summary>
+        public readonly bool BaneDaMao;
+        /// <summary>
+        /// TROCA ATK e DEF dos monstros em campo (o Inverse Universe). Ajuda ou
+        /// atrapalha conforme quem está na mesa — a conta é `GanhoDaTrocaAtkDef`.
+        /// </summary>
+        public readonly bool TrocaAtkDef;
 
         public PerfilDeEfeito(bool compra, bool descarta, bool reanima, bool destroiMonstro,
                               bool destroiSt, bool busca, bool invocaEspecial, bool fusao,
                               bool pagaLp, bool ganhaAoInvocar, bool trava,
                               bool reforcoMeuCampo, bool enterraDoDeck, bool embaralhaViradas,
-                              bool custoPodeVirDoCampo, bool trazCorpoCondenado)
+                              bool custoPodeVirDoCampo, bool trazCorpoCondenado,
+                              bool baneDaMao = false, bool trocaAtkDef = false)
         {
+            BaneDaMao = baneDaMao;
+            TrocaAtkDef = trocaAtkDef;
             CustoPodeVirDoCampo = custoPodeVirDoCampo;
             TrazCorpoCondenado = trazCorpoCondenado;
             Compra = compra; Descarta = descarta; ReanimaDoCemiterio = reanima;
@@ -1226,11 +1241,24 @@ public class DatabaseManager : IDisposable
             && System.Text.RegularExpressions.Regex.IsMatch(lua,
                    @"LOCATION_HAND\s*[|+]\s*LOCATION_MZONE|LOCATION_MZONE\s*[|+]\s*LOCATION_HAND");
 
+        // BANE DA MINHA MÃO (Common Charity): a dica de banir e a seleção na
+        // MINHA mão (`LOCATION_HAND,0`) — as duas juntas, porque banir da mão
+        // DELE (`0,LOCATION_HAND`) é outra carta, e a dica sozinha aparece em
+        // qualquer remoção de campo.
+        bool baneDaMao = lua.Contains("HINTMSG_REMOVE") && lua.Contains("Duel.Remove")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"LOCATION_HAND\s*,\s*0\s*,");
+        // TROCA ATK/DEF (Inverse Universe): o ATK final vira a DEF e a DEF final
+        // vira o ATK, no mesmo efeito.
+        bool trocaAtkDef = lua.Contains("EFFECT_SET_ATTACK_FINAL") && lua.Contains("EFFECT_SET_DEFENSE_FINAL")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"SetValue\(\s*def\s*\)")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"SetValue\(\s*atk\s*\)");
+
         var p = new PerfilDeEfeito(compra, descarta, reanima, destroiMonstro,
                                    destroiSt, busca, invocaEspecial, fusao, pagaLp,
                                    ganhaAoInvocar, trava,
                                    reforcoMeuCampo, enterraDoDeck, embaralhaViradas,
-                                   custoPodeVirDoCampo, trazCorpoCondenado);
+                                   custoPodeVirDoCampo, trazCorpoCondenado,
+                                   baneDaMao, trocaAtkDef);
         _perfilCache[code] = p;
         return p;
     }
@@ -1251,6 +1279,65 @@ public class DatabaseManager : IDisposable
     /// conhecidos) em vez de varrer a pasta: são 21 mil arquivos, e o
     /// ScriptManager já paga essa varredura uma vez na subida.
     /// </summary>
+    /// <summary>
+    /// **A ativação da carta só a ABRE** — o efeito `EFFECT_TYPE_ACTIVATE` não
+    /// tem operação, custo nem alvo, e o que a carta faz mora num SEGUNDO efeito
+    /// (a Dark Factory of More Production: virá-la não custa nada; o efeito
+    /// rápido, que paga um monstro para comprar 1, é outra oferta, com `desc`
+    /// próprio). O `Perfil` olha a carta inteira e a marca como "compra com
+    /// descarte"; esta pergunta separa as duas ofertas.
+    /// </summary>
+    public bool AtivacaoSoAbre(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        var m = System.Text.RegularExpressions.Regex.Match(lua, @"(\w+):SetType\(EFFECT_TYPE_ACTIVATE\)");
+        if (!m.Success) return false;
+        string v = System.Text.RegularExpressions.Regex.Escape(m.Groups[1].Value);
+        if (System.Text.RegularExpressions.Regex.IsMatch(lua, v + @":Set(Operation|Cost|Target)\(")) return false;
+        // e a carta tem OUTRO efeito, senão abrir não serve para nada
+        return System.Text.RegularExpressions.Regex.Matches(lua, @"Effect\.CreateEffect\(").Count >= 2;
+    }
+
+    /// <summary>
+    /// A carta faz uma INVOCAÇÃO-RITUAL (Renewal of the World): o corpo que ela
+    /// põe custa tributo. Lido do Lua.
+    /// </summary>
+    public bool InvocaPorRitual(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("SUMMON_TYPE_RITUAL") || lua.Contains("ReleaseRitualMaterial")
+            || lua.Contains("Ritual.Target") || lua.Contains("Ritual.AddProc");
+    }
+
+    /// <summary>
+    /// O preço sai da mão ANTES da compra (a Dark Factory paga o custo; a Hand
+    /// Destruction manda as duas e só então compra). A Graceful Charity é o
+    /// contrário: compra 3 e descarta 2 de uma mão que ainda não existe — julgar
+    /// o descarte dela pela mão de agora é julgar errado. Lido do Lua: o
+    /// primeiro envio ao cemitério vem antes do `Duel.Draw`?
+    /// </summary>
+    public bool DescartaAntesDeComprar(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        int compra = lua.IndexOf("Duel.Draw(", System.StringComparison.Ordinal);
+        if (compra < 0) return false;
+        int envio = new[] { lua.IndexOf("Duel.SendtoGrave(", System.StringComparison.Ordinal),
+                            lua.IndexOf("Duel.DiscardHand(", System.StringComparison.Ordinal) }
+            .Where(i => i >= 0).DefaultIfEmpty(-1).Min();
+        return envio >= 0 && envio < compra;
+    }
+
+    /// <summary>
+    /// Quantas cartas da MINHA mão o efeito leva de uma vez (a Hand Destruction:
+    /// 2; o resto: 1). Lido do `SelectMatchingCard(...,LOCATION_HAND,0,min,max`.
+    /// </summary>
+    public int DescartaQuantasDaMao(uint code)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(LuaDaCarta(code) ?? "",
+            @"LOCATION_HAND\s*,\s*0\s*,\s*(\d+)\s*,");
+        return m.Success && int.TryParse(m.Groups[1].Value, out int n) && n >= 1 ? n : 1;
+    }
+
     private string LuaDaCarta(uint code)
     {
         if (_luaCache.TryGetValue(code, out string hit)) return hit;

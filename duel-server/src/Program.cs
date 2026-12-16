@@ -469,6 +469,8 @@ namespace DuelServer
                 if (i >= 0)
                     return Cobertura.Run(streamingAssets, i + 1 < args.Length ? args[i + 1] : null);
             }
+            // O TREINO de um deck de NPC (Treino.cs): N duelos e o placar por carta.
+            if (Array.IndexOf(args, "--treino") >= 0) return Treino.Run(streamingAssets, args);
 
             // O pacote de SUPORTE do deck do Panik: reforco permanente, enterrar
             // para reanimar, e o blefe das cartas viradas.

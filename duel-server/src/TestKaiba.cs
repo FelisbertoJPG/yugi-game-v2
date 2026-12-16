@@ -72,11 +72,22 @@ namespace DuelServer
                 return q;
             }
 
-            // 1. descarte: joga fora o MAIOR monstro (BEWD), não a magia
+            // 1. descarte: joga fora um MONSTRO, não a magia — e QUAL monstro
+            //    depende de haver como trazê-lo de volta (16/12/2026). Com a
+            //    reanimação na mão, o MAIOR (BEWD) vai para voltar pelo Monster
+            //    Reborn; sem ela, o Blue-Eyes não volta, e vai o mais fraco. Antes
+            //    era sempre o maior — e o `--treino` do chefe da Mesa mostrou a
+            //    Dark Factory jogando fora o Hercules Beetle sem reanimação nenhuma.
+            mao1.Clear(); mao1.Add(POT); mao1.Add(BEWD); mao1.Add(OX); mao1.Add(REBORN);
             var q1 = Sel(0x2, 1, 0, POT, BEWD, OX);   // mão (loc 0x2)
             var p1 = brain.DecideSelect(q1, 1);
-            Check("descarte escolhe o maior monstro (BEWD, idx 1)",
+            Check("descarte com Monster Reborn na mao: o maior monstro (BEWD, idx 1)",
                   p1.Count == 1 && p1[0] == 1, $"(veio [{string.Join(",", p1)}])");
+            mao1.Clear(); mao1.Add(POT); mao1.Add(BEWD); mao1.Add(OX);
+            var p1b = brain.DecideSelect(Sel(0x2, 1, 0, POT, BEWD, OX), 1);
+            Check("descarte SEM reanimacao: o monstro mais fraco (Battle Ox, idx 2), nunca a magia",
+                  p1b.Count == 1 && p1b[0] == 2, $"(veio [{string.Join(",", p1b)}])");
+            mao1.Clear();
 
             // 2. alvo de remoção: o MAIS FORTE do campo do oponente
             var q2 = Sel(0x4, 0, 0, OX, BEWD);        // MZONE do oponente

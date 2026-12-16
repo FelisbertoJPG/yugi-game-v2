@@ -93,6 +93,7 @@ namespace DuelServer
         public int DecideChain(InteractiveDuel.Question q, int me) => _nucleo.DecideChain(q, me);
         public string PorqueDaCadeia => _nucleo.PorqueDaCadeia;
         public int DecidePosicao(uint code, byte mask, int me) => _nucleo.DecidePosicao(code, mask, me);
+        public (bool sim, string porque) DecideSimNao(uint askCode, int me) => _nucleo.DecideSimNao(askCode, me);
         public int DecideOption(InteractiveDuel.Question q, int me) => _nucleo.DecideOption(q, me);
         public int DecideNumber(InteractiveDuel.Question q, int me) => _nucleo.DecideNumber(q, me);
         public int DecideAttribute(InteractiveDuel.Question q, int me) => _nucleo.DecideAttribute(q, me);

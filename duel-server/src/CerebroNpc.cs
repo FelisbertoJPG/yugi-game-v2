@@ -47,6 +47,8 @@ namespace DuelServer
         string PorqueDaCadeia { get; }
 
         int DecidePosicao(uint code, byte mask, int me);
+        /// <summary>Aceita o efeito opcional (o `yesno` do motor)? Ver `NpcBrain.DecideSimNao`.</summary>
+        (bool sim, string porque) DecideSimNao(uint askCode, int me);
         int DecideOption(InteractiveDuel.Question q, int me);
         int DecideNumber(InteractiveDuel.Question q, int me);
         int DecideAttribute(InteractiveDuel.Question q, int me);

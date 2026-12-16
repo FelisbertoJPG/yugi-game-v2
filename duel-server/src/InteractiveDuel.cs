@@ -1292,10 +1292,15 @@ namespace DuelServer
                     _s.Respond(I32(_npcEnabled ? _npc.DecidePosicao(q.askCode, q.posMask, q.player) : 0x1));
                     break;
                 case "yesno":
-                    // Efeito opcional (ex.: Dust Tornado setar da mão): o NPC aceita.
-                    _events?.Add(new { type = "npc", action = "yesno", why = "aceita o efeito opcional" });
-                    _s.Respond(I32(1));
+                {
+                    // Efeito opcional (ex.: Dust Tornado setar da mão): o NPC aceita —
+                    // menos quando o sim cobraria um monstro que ele precisa (ver
+                    // NpcBrain.DecideSimNao).
+                    var (sim, porque) = _npcEnabled ? _npc.DecideSimNao(q.askCode, q.player) : (true, "aceita o efeito opcional");
+                    _events?.Add(new { type = "npc", action = "yesno", why = porque });
+                    _s.Respond(I32(sim ? 1 : 0));
                     break;
+                }
                 case "option":
                     // O motor espera o índice, não o identificador textual da opção
                     // — mas os identificadores VÊM na pergunta, e é por eles que o

@@ -126,6 +126,7 @@ namespace DuelServer
         public int DecideChain(InteractiveDuel.Question q, int me) => _sincro.DecideChain(q, me);
         public string PorqueDaCadeia => _sincro.PorqueDaCadeia;
         public int DecidePosicao(uint code, byte mask, int me) => _sincro.DecidePosicao(code, mask, me);
+        public (bool sim, string porque) DecideSimNao(uint askCode, int me) => _sincro.DecideSimNao(askCode, me);
         public int DecideNumber(InteractiveDuel.Question q, int me) => _sincro.DecideNumber(q, me);
         public int DecideAttribute(InteractiveDuel.Question q, int me) => _sincro.DecideAttribute(q, me);
         public int DecideUnselect(InteractiveDuel.Question q, int me) => _sincro.DecideUnselect(q, me);

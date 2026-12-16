@@ -43,6 +43,11 @@ namespace DuelServer
         const uint GAIA_NV7 = 6368038;         // Nv7 2300/2100 — o gordo da mao
         const uint BATTLE_OX = 5053103;
         const uint PREMATURE = 70828912;       // reanimacao
+        // As DUAS ofertas da Dark Factory, como o motor as manda: a ABERTURA da
+        // carta virada vem sem `desc`; o EFEITO rápido (paga um monstro, compra
+        // 1) vem com o dele — `Stringid(id,0)`, que o ocgcore escreve id<<20
+        // (9504664059904 no log de um duelo de verdade).
+        const ulong DESC_ABRIR = 0, DESC_EFEITO = (ulong)DARK_FACTORY << 20;
 
         const byte HAND = 0x2, MZONE = 0x4, SZONE = 0x8;
 
@@ -172,10 +177,10 @@ namespace DuelServer
                         .Concat(minhasViradas.Select((c, i) => (c, 0x8, meuCampo.Count + i))).ToList()
                     : new List<(uint, int, int)>());
 
-            InteractiveDuel.Question Idle(uint code, byte onde = SZONE)
+            InteractiveDuel.Question Idle(uint code, byte onde = SZONE, ulong desc = DESC_EFEITO)
             {
                 var q = new InteractiveDuel.Question { kind = "idle", player = 1 };
-                q.activatable.Add(new InteractiveDuel.Act { code = code, index = 0, location = onde });
+                q.activatable.Add(new InteractiveDuel.Act { code = code, index = 0, location = onde, desc = desc });
                 return q;
             }
 
@@ -219,6 +224,35 @@ namespace DuelServer
             Check("com a unica parede SETADA e nada na mao: GUARDA",
                   !Ativou(p4, DARK_FACTORY),
                   $"(veio {p4.Action} — {p4.Why}) — `QtdMonstros` nao ve' carta virada");
+
+            // ABRIR A CARTA (16/12/2026): a oferta sem `desc` só vira a armadilha
+            // para cima e não cobra nada — no mesmo cenário que GUARDA o efeito,
+            // ela é aceita. Recusá-la deixava a carta virada o duelo inteiro.
+            var p5 = brain.Decide(Idle(DARK_FACTORY, desc: DESC_ABRIR), 1);
+            Check("ABRIR a carta (sem desc) nao cobra nada: ativa mesmo com a parede em jogo",
+                  Ativou(p5, DARK_FACTORY) && (p5.Why ?? "").Contains("abre"), $"(veio {p5.Action} — {p5.Why})");
+            minhasViradas.Clear();
+
+            // SOBRA DE MONSTRO: com corpo em campo e TRES monstros na mao (uma
+            // Invocacao por turno), o mais barato vira carta nova.
+            meuCampo.Clear(); meuCampo.Add(BATTLE_OX);
+            minhaMao.Clear(); minhaMao.Add(DARK_FACTORY);
+            minhaMao.Add(PETIT_MOTH); minhaMao.Add(BATTLE_OX); minhaMao.Add(METAL_GUARDIAN);
+            var p6 = brain.Decide(Idle(DARK_FACTORY), 1);
+            Check("tres monstros na mao: usa o efeito (o mais barato vira carta)",
+                  Ativou(p6, DARK_FACTORY), $"(veio {p6.Action} — {p6.Why})");
+
+            // O SIM/NAO depois de abrir: o motor pergunta "ja' usa o efeito?".
+            // Com um monstro so' na mao o sim levava o unico corpo (seed 19998 do
+            // `--treino` do Pegasus); com sobra, aceita.
+            minhaMao.Clear(); minhaMao.Add(BATTLE_OX);
+            var (sim1, porque1) = brain.DecideSimNao(DARK_FACTORY, 1);
+            Check("sim/nao com UM monstro na mao: nao usa o efeito agora", !sim1, $"({porque1})");
+            minhaMao.Clear(); minhaMao.Add(PETIT_MOTH); minhaMao.Add(BATTLE_OX); minhaMao.Add(BATTLE_OX);
+            var (sim2, porque2) = brain.DecideSimNao(DARK_FACTORY, 1);
+            Check("sim/nao com TRES monstros na mao: usa", sim2, $"({porque2})");
+            var (sim3, _) = brain.DecideSimNao(POT, 1);
+            Check("par CONTROLE: outro efeito opcional continua sendo aceito", sim3);
         }
 
         // ------------------------------------------------------------ corrente
@@ -230,12 +264,19 @@ namespace DuelServer
 
             var q = new InteractiveDuel.Question { kind = "chain", player = 1 };
             q.choices.Add(new InteractiveDuel.Sel
-            { code = DARK_FACTORY, index = 0, location = SZONE, controller = 1 });
+            { code = DARK_FACTORY, index = 0, location = SZONE, controller = 1, desc = DESC_EFEITO });
 
             int escolha = brain.DecideChain(q, 1);
             Check("nao gasta a Dark Factory numa janela de corrente qualquer",
                   escolha < 0,
                   "(ela e' quick e free-chain: aparece em TODA janela, e era ativada em todas)");
+
+            // ...mas ABRIR a carta virada (sem desc) e' de graca, e na corrente
+            // tambem: e' o que deixa o efeito pronto para o Main Phase decidir.
+            var q2 = new InteractiveDuel.Question { kind = "chain", player = 1 };
+            q2.choices.Add(new InteractiveDuel.Sel
+            { code = DARK_FACTORY, index = 0, location = SZONE, controller = 1, desc = DESC_ABRIR });
+            Check("na corrente, ABRIR a carta virada (sem desc) e' aceito", brain.DecideChain(q2, 1) == 0);
         }
     }
 }

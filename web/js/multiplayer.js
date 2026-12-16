@@ -83,6 +83,30 @@ export async function meusDecks() {
 // ---------------------------------------------------------------- desafios
 
 export const desafiar = (amigoId, deck) => rpc('desafiar_amigo', { p_amigo: amigoId, p_deck: deck });
+
+/**
+ * O painel DUELISTAS da home (migration 0076). Uma PÁGINA por vez: quem filtra,
+ * busca, ordena e conta é o banco, e o navegador nunca recebe a lista inteira —
+ * pedido do dono, para a home não carregar 2 mil jogadores.
+ *
+ * `filtro`: 'livre' | 'duelo' | 'todos' (quem está online) ou 'amigos'.
+ * Devolve `{ itens, total, online, livres, em_duelo, amigos, amigos_no_jogo }`.
+ */
+export const duelistasOnline = ({ filtro = 'livre', busca = null, limite = 5, offset = 0 } = {}) =>
+  rpc('duelistas_online', { p_filtro: filtro, p_busca: busca || null, p_limite: limite, p_offset: offset });
+
+/** O [Desafiar] da ficha: qualquer um que esteja online e fora de duelo (0076). */
+export const desafiarJogador = (alvoId, deck) => rpc('desafiar_jogador', { p_alvo: alvoId, p_deck: deck });
+
+/**
+ * Como está UMA partida — é o que quem desafiou consulta enquanto espera:
+ * `em_andamento` = aceitou, `abandonada` = recusou (ou o desafio foi trocado).
+ * A policy de `partidas` deixa cada um ler as próprias.
+ */
+export async function estadoDaPartida(partida) {
+  const r = await req(`partidas?select=estado&id=eq.${encodeURIComponent(partida)}`);
+  return r.ok && r.dados?.[0] ? r.dados[0].estado : null;
+}
 export const meusDesafios = () => rpc('meus_desafios');
 export const aceitarDesafio = (partida, deck) => rpc('aceitar_desafio', { p_partida: partida, p_deck: deck });
 export const recusarDesafio = (partida) => rpc('recusar_desafio', { p_partida: partida });
@@ -96,7 +120,7 @@ export const espiarSala = (convite) => rpc('espiar_sala', { p_convite: convite }
 /** A partida que já está de pé (aguardando ou rolando), se houver. */
 export async function minhaPartida() {
   const r = await req(
-    'partidas?select=id,estado,modo,convite,jogador_a,jogador_b,convidado' +
+    'partidas?select=id,estado,modo,convite,jogador_a,jogador_b,convidado,criado_em' +
     '&estado=in.(aguardando,em_andamento)&order=criado_em.desc&limit=1');
   return r.ok && r.dados?.[0] ? r.dados[0] : null;
 }

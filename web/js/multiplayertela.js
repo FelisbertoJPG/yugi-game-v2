@@ -217,6 +217,16 @@ async function pintarPartida() {
     return;
   }
 
+  // O DESAFIO dirigido vale 30 s (`prazo_convite`, 0076): passado o prazo, o
+  // outro lado já não o vê nem pode aceitar, então esperar mais seria ficar
+  // olhando um convite morto. Desfaz e diz. (A folga de 5 s é a mesma do banco.)
+  if (p.convidado && Date.now() - Date.parse(p.criado_em ?? '') > 35_000) {
+    aguardavaSala = false;
+    const r = await mp.abandonar(p.id);
+    avisar('aviso-amigos', 'o desafio expirou sem resposta', 'erro');
+    if (r.ok) return pintarPartida();   // sem rede, o próximo giro de 3 s tenta de novo
+  }
+
   aguardavaSala = true;   // estou esperando: quando fechar, entro sozinho
   $('btn-voltar-duelo').hidden = true;
   $('btn-abandonar').textContent = 'cancelar a sala';

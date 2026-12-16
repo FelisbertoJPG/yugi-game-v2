@@ -388,6 +388,7 @@
 <!-- A cara do jogo no celular. DEPOIS do <style>: sobrepõe regras dele. -->
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/home-celular.css">
+<link rel="stylesheet" href="css/duelistas.css">
 <style>
 /* O EVENTO da Mesa do Mestre (web/mesa.html): a faixa acima do menu, a opção A da bancada
    tools/bancada-home-mesa.mjs. No celular ela desce para baixo do deck em uso (order). */
@@ -479,6 +480,14 @@
       <span class="txt"><span class="so-pc">SOLICITAÇÕES<br>NOTIFICAÇÃO</span><span class="so-cel">NOTIFICAÇÕES</span></span>
       <span class="cont" id="notif-n">0</span>
     </button>
+
+    <!-- O MENU DO CANTO, só no celular (16/12/2026, js/menucontexto.js): música,
+         efeitos, a janela de som, o Painel de admin (só admin) e sair. É o que a
+         .topline do pé tinha — no celular ela some (css/duelistas.css). -->
+    <button class="notif-btn" id="btn-menu">
+      <span class="ic" aria-hidden="true"><svg class="icone-jogo" viewBox="0 0 30 31" aria-hidden="true"><path d="M5 7h20v3.4H5zM5 13.8h20v3.4H5zM5 20.6h20v3.4H5z"/></svg></span>
+      <span class="txt">MENU</span>
+    </button>
   </aside>
 
   <!-- A DOCA dos chats. Fica FORA da lateral e presa no rodapé: as janelas
@@ -555,6 +564,11 @@
            o convite parte de qualquer jeito. Ver `desafiar` mais abaixo. -->
     </div>
 
+    <!-- DUELISTAS (16/12/2026, js/painelduelistas.js): quem está online e os
+         amigos, numa PRÉVIA de 5; o resto vem por página, do banco. No celular é
+         ele que mora no lugar do dropdown de amigos. -->
+    <section class="duelistas" id="duelistas" aria-label="Duelistas"></section>
+
     <footer id="foot">carregando…</footer>
   </main>
 </div>
@@ -595,10 +609,13 @@ import { requireLogin, logout, desviarParaRecuperacao } from './js/auth.js';
 import { contaAtual } from './js/supabase.js';
 import { montarDoca, abrirConversa, fecharTudo as fecharChats, chegouAlgo } from './js/chatdoca.js';
 import {
-  meuPerfil, amigos as listarAmigos, desafiar, meusDecks,
+  meuPerfil, amigos as listarAmigos, desafiarJogador, meusDecks,
   buscar as buscarJogador, pedirAmizade, removerAmigo,
 } from './js/multiplayer.js';
 import { vigiar, aceitar, recusar } from './js/notificacoesvivo.js';
+import { montarDuelistas } from './js/painelduelistas.js';
+import { ehWeb } from './js/hospedagem.js';
+import { montarMenuDoCanto } from './js/menucontexto.js';
 import { baterPonto } from './js/presenca.js';
 import { textoVistoEm } from './js/vistoem.js';
 import {
@@ -802,6 +819,8 @@ let meuId = null;
 // ordenada — quem tem pedido pendente primeiro, depois quem está online. A
 // ordem mora lá porque esta tela e a de Multiplayer precisam concordar.
 let decksDoBanco = [];
+/** O painel DUELISTAS (`montarDuelistas`), montado no boot. */
+let duelistas = null;
 
 async function pintarAmigos() {
   const r = await listarAmigos();
@@ -921,7 +940,7 @@ function abrirDesafio(amigo) {
 
   // ABRIR CHAT vale para quem está offline também — a mensagem fica lá e ele lê
   // quando entrar. É a diferença entre conversa e desafio: o convite de duelo
-  // expira em 10 minutos, a conversa não expira.
+  // expira em 30 segundos (`prazo_convite`, 0076), a conversa não expira.
   botoes.querySelector('.conversar').onclick = () => {
     fecharCartaz();
     abrirConversa({
@@ -948,17 +967,20 @@ function abrirDesafio(amigo) {
   botoes.querySelector('.aceitar').onclick = async (e) => {
     const deck = corpo.querySelector('select')?.value;
     if (!deck) return void erro('escolha um deck para chamar alguém');
+    // Na URL o duelo entre jogadores ainda não roda (duel.html recusa: é a F4).
+    if (ehWeb()) return void erro('O duelo entre jogadores pelo navegador está chegando. Por enquanto ele roda no jogo do PC.');
     e.target.disabled = true;
-    const r = await desafiar(amigo.id, deck);
+    const r = await desafiarJogador(amigo.id, deck);
     e.target.disabled = false;
     if (!r.ok) return void erro(r.erro);
-    // Vai para o MULTIPLAYER, e isto não é preguiça de fazer aqui: quem
-    // desafia precisa ser levado ao duelo no instante em que o outro aceita, e
-    // essa espera já existe lá (o pintarPartida com o aguardavaSala). Ficando na
-    // home, o convite seria aceito do outro lado e o desafiante continuaria
-    // parado olhando o menu — a falha calada de sempre. Duplicar o vaivém aqui
-    // daria dois caminhos para o mesmo estado, e eles divergiriam.
-    location.href = 'multiplayer.html';
+    // Espera AQUI, na janela do painel Duelistas (16/12/2026): o convite vale
+    // 30 s, e é ela que conta o prazo, leva os dois ao duelo quando o outro
+    // aceita e desfaz o convite quando acaba. Antes este botão ia para o
+    // Multiplayer esperar sem prazo nenhum — com 30 s, quem desafiou ficaria
+    // lá parado depois do convite já ter morrido do outro lado.
+    fecharCartaz();
+    duelistas.esperarResposta({ usuario: amigo.usuario, icone_id: amigo.icone_id },
+                              r.dados?.partida, r.dados?.restam_ms ?? 30_000);
   };
   corpo.append(botoes);
 
@@ -1208,11 +1230,15 @@ function pintarNotificacoes(lista, { novas, tempoReal }) {
 
   // Chegou coisa nova enquanto a pessoa olhava outra coisa: o toast diz o quê,
   // sem roubar o clique dela. O cartão só abre por vontade de quem clica.
+  // O DESAFIO abre a janela do convite na hora (ele vale 30 s); se já houver
+  // uma janela aberta, ele fica no sino.
   for (const n of novas ?? []) {
+    if (n.tipo === 'duelo' && duelistas?.receberDesafio(n)) continue;
     toast(n.tipo === 'duelo'
       ? `${n.quem.usuario} chamou você para duelar`
       : `${n.quem.usuario} quer te adicionar`);
   }
+  duelistas?.sincronizar(lista);
 
   // Um pedido de amizade aceito/recusado do outro lado muda a lista de amigos
   // também — redesenhar aqui é o que faz o ponto verde aparecer sem F5.
@@ -1339,6 +1365,35 @@ pintarMeuIcone(meuPerfilAgora?.icone_id ?? null);
 
 meusDecks().then((d) => { decksDoBanco = d; });
 pintarAmigos();
+
+// O painel DUELISTAS e o menu do canto. Montados ANTES do `vigiar`: é ele que
+// entrega o convite que chega, e a janela tem de existir para recebê-lo.
+duelistas = montarDuelistas({
+  raiz: $('duelistas'),
+  decks: () => decksDoBanco,
+  deckAtivo: () => getActiveDeck()?.name ?? null,
+  toast,
+  abrirConversa: (j) => abrirConversa({ chave: j.id, titulo: j.usuario, para: j.id, icone: '💬', euSou: meuId }),
+  aceitar, recusar,
+  aoMudarAmigos: () => pintarAmigos(),
+  // A busca por nome/etiqueta é a que já existe no cartão de amigos da lateral.
+  // No celular ele é um dropdown fechado: abre, desce até ele e põe o cursor.
+  // O mesmo botão fecha: o do dropdown (`btn-amigos`) some no celular.
+  abrirBuscaAmigo: () => {
+    const aberto = document.querySelector('.lateral').classList.contains('amigos-aberto');
+    $('btn-amigos').click();
+    if (aberto) return;
+    $('amigos-cartao').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('busca-amigo').focus({ preventScroll: true });
+  },
+});
+montarMenuDoCanto({
+  botao: $('btn-menu'),
+  abrirSom: () => $('btn-som').click(),
+  irAoAdmin: () => $('btn-test').click(),
+  sair: () => $('btn-logout').click(),
+}).mostrarAdmin(!!meuPerfilAgora?.admin);
+
 // O segundo argumento é o chat: `mensagens` chega pelo MESMO canal, e a doca
 // relê por conta dela quando avisada. Sem isto o chat funcionaria só pela
 // releitura de 8s — que é a rede de segurança, não o caminho principal.

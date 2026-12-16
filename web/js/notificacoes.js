@@ -19,7 +19,7 @@
  * lista nem o instante em que chegou.
  *
  * Ordem: **duelo antes de amizade**, e dentro de cada tipo o mais novo
- * primeiro. Um desafio expira em 10 minutos (`meus_desafios`); um pedido de
+ * primeiro. Um desafio expira em 30 segundos (`prazo_convite`, 0076); um pedido de
  * amizade espera para sempre. O que tem prazo vem primeiro.
  *
  * @param {Array} desafios  o que `meus_desafios()` devolve
@@ -42,6 +42,11 @@ export function montarNotificacoes(desafios, listaAmigos) {
       quem: { id: d.de ?? null, usuario: d.usuario ?? '?', etiqueta: d.etiqueta ?? null },
       quando: d.criado_em ?? null,
       partida: d.partida,
+      // Desde a 0076 o banco diz quanto falta (o convite vale 30 s) e o ícone de
+      // quem chamou: é o que a JANELA do convite desenha. Fora de `quem` de
+      // propósito, para a identidade do remetente continuar a mesma de sempre.
+      restamMs: Number.isFinite(d.restam_ms) ? d.restam_ms : null,
+      icone: d.icone_id ?? null,
     });
   }
 
@@ -92,6 +97,7 @@ export function novidades(antes, agora) {
 export const paraDesafio = (n) => ({
   partida: n.partida, de: n.quem.id, usuario: n.quem.usuario,
   etiqueta: n.quem.etiqueta, criado_em: n.quando,
+  restam_ms: n.restamMs ?? null, icone_id: n.icone ?? null,
 });
 
 export const paraAmizade = (n) => ({

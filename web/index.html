@@ -614,7 +614,6 @@ import {
 } from './js/multiplayer.js';
 import { vigiar, aceitar, recusar } from './js/notificacoesvivo.js';
 import { montarDuelistas } from './js/painelduelistas.js';
-import { ehWeb } from './js/hospedagem.js';
 import { montarMenuDoCanto } from './js/menucontexto.js';
 import { baterPonto } from './js/presenca.js';
 import { textoVistoEm } from './js/vistoem.js';
@@ -967,8 +966,8 @@ function abrirDesafio(amigo) {
   botoes.querySelector('.aceitar').onclick = async (e) => {
     const deck = corpo.querySelector('select')?.value;
     if (!deck) return void erro('escolha um deck para chamar alguém');
-    // Na URL o duelo entre jogadores ainda não roda (duel.html recusa: é a F4).
-    if (ehWeb()) return void erro('O duelo entre jogadores pelo navegador está chegando. Por enquanto ele roda no jogo do PC.');
+    // Na URL a partida nasce 'arena' (o motor é do servidor), no Game Local
+    // 'ponte' — quem decide é `desafiarJogador`.
     e.target.disabled = true;
     const r = await desafiarJogador(amigo.id, deck);
     e.target.disabled = false;

@@ -1301,6 +1301,25 @@
 <!-- O estilo do campo que o jogador escolhe no ≡ (web/js/estilocampo.js). DEPOIS
      do <style>: é a roupa por cima do layout em pé. -->
 <link rel="stylesheet" href="css/fontes.css">
+<style>
+  /* O relógio da vez no duelo entre jogadores (a faixa da demo aprovada,
+     tools/prototipo-pvp.html, em selo): borda branca na SUA vez, vermelha na do
+     outro, e o número fica vermelho-claro nos últimos 20 s. Chapado. */
+  .pvp-relogio {
+    flex: none; align-self: center; margin: 0 8px; min-width: 104px; padding: 5px 10px 6px;
+    background: #0c0d0fd9; border-left: 4px solid #ece7db; text-align: right; pointer-events: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  .pvp-relogio[hidden] { display: none; }
+  .pvp-relogio small { display: block; font: 700 12px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a9aeb4; }
+  .pvp-relogio b { display: block; margin-top: 2px; font: 700 28px/.95 "Saira Extra Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; color: #ece7db; }
+  .pvp-relogio i { display: block; height: 3px; margin-top: 4px; background: #ffffff14; }
+  .pvp-relogio s { display: block; height: 100%; background: #ece7db; text-decoration: none; }
+  .pvp-relogio.dele { border-left-color: #e8472f; }
+  .pvp-relogio.dele s { background: #e8472f; }
+  .pvp-relogio.aperto b { color: #ff8671; }
+  body.retrato .pvp-relogio { position: fixed; z-index: 33; margin: 0; top: calc(var(--alto) + 10px); right: 10px; }
+</style>
 <link rel="stylesheet" href="css/estilo-campo.css">
 <link rel="stylesheet" href="css/efeitos.css">
 </head>
@@ -1350,6 +1369,11 @@
     </div>
   </div>
   <div class="hud-turn"><b>TURNO</b><span id="hud-turno">—</span></div>
+  <!-- O RELÓGIO DA VEZ, só no duelo entre jogadores na arena (16/12/2026): 2 min
+       por jogada. A regra é do SERVIDOR; isto só mostra (pintarRelogioPvp). No PC
+       ele entra na fila do placar, ao lado do turno; em pé, desce para baixo da
+       moldura (a .hud vira display: contents). -->
+  <div class="pvp-relogio" id="pvp-relogio" hidden><small id="pvp-vez">sua vez</small><b id="pvp-tempo">2:00</b><i><s id="pvp-barra"></s></i></div>
   <div class="hud-side opp" id="hud-p1">
     <span class="hud-icone" id="hud-rosto1"><img src="img/icone.png?v=2" alt=""></span>
     <div class="hud-num" id="hud-lp1">8000</div>
@@ -1588,6 +1612,7 @@ import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, motivoDaRecusa, acordarArena
 import { lerDesfecho } from './js/desfecho.js';
 import { nomeDeDeck } from './js/projectdecks.js';
 import { carregarPartida, abrirPonte, idsDoYdk, desfechoDoFim } from './js/ponte.js';
+import { abrirArenaPvp, textoDoMotivo } from './js/arenapvp.js';
 import { encerrar as encerrarPartida, meuPerfil, amigos as listarAmigos } from './js/multiplayer.js';
 import { decidirCorrente, normalizarModo, MODOS, MODO_PADRAO } from './js/correntes.js';
 import { criarFilaDeVisoes } from './js/filavisoes.js';
@@ -2514,6 +2539,25 @@ async function startMultiplayer() {
   extraCount = { 0: deckA.extra.length, 1: deckB.extra.length };
   extraCards = { 0: [...deckA.extra], 1: [...deckB.extra] };
   extraPicker = null;
+
+  // NA ARENA (etapa 3 do PVP): ninguém hospeda. Entrar na sala é o que monta o
+  // duelo no servidor — o primeiro a chegar abre, o segundo só senta — e as
+  // visões chegam pelo laço de `arenapvp.js`, para os dois. O plano grátis do
+  // Render dorme: acordar antes, com o aviso "acordando o servidor".
+  if (ponte.naArena) {
+    try {
+      await acordarArena(SRV, { aoDemorar: () => { $('acordando').hidden = false; } });
+      await ponte.iniciar();
+      conn(true);
+      log('● duelo online — no servidor; cada um vê só o próprio lado', true);
+    } catch (e) {
+      conn(false);
+      warn(e?.daArena ? e.message : 'não consegui falar com o servidor de duelo — volte e tente de novo.');
+    } finally {
+      $('acordando').hidden = true;
+    }
+    return;
+  }
 
   if (!ponte.souAnfitriao) {
     conn(true);
@@ -4785,7 +4829,9 @@ async function handle(ev) {
       // O EMPATE viaja como empate (`p_empate`, migration 0056), e não como
       // "vencedor nulo": nulo ali quer dizer *desistência*, e o duelo empatado
       // era gravado como vitória de quem não ganhou.
-      if (ehMultiplayer() && sala) {
+      // Na ARENA não: quem viu o fim foi o servidor, e ele já gravou — o banco
+      // recusaria o vencedor vindo daqui (0077).
+      if (ehMultiplayer() && sala && !ponte?.naArena) {
         const vencedor = empate ? null
           : venci ? (sala.meuJogador === 0 ? sala.jogador_a : sala.jogador_b)
                   : (sala.meuJogador === 0 ? sala.jogador_b : sala.jogador_a);
@@ -4798,7 +4844,7 @@ async function handle(ev) {
       }
 
       const premio = await concederRecompensa(venci, empate);
-      mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa });
+      mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
       break;
     }
   }
@@ -6549,6 +6595,8 @@ function mostrarFimDuelo(venci, empate, premio, opcoes = {}) {
   mostrarIconeGanho(premio?.icone ?? null);
   $('end-overlay').hidden = false;
   chegar?.();
+  $('pvp-relogio').hidden = true;
+  if (opcoes.voltaEm) voltarSozinho(opcoes.voltaEm);
 }
 function fecharFimDuelo() { $('end-overlay').hidden = true; }
 
@@ -6619,7 +6667,13 @@ $('btn-desistir').onclick = async () => {
   if (!(await perguntarDesistir()) || ended) return;
   $('btn-desistir').disabled = true;
   try {
-    if (ehMultiplayer() && sala) {
+    if (ehMultiplayer() && sala && ponte?.naArena) {
+      // Na arena quem fecha é o servidor, e ele avisa o outro na hora. Sem rede
+      // até ele, o banco grava a desistência — a única coisa que a 0077 deixa o
+      // cliente gravar numa partida da arena.
+      try { await ponte.desistir(); }
+      catch { await encerrarPartida(sala.id); }
+    } else if (ehMultiplayer() && sala) {
       await encerrarPartida(sala.id);        // sem vencedor = o outro ganha
       ponte?.fechar();
       // Desistir NÃO passa pelo motor: ele fica com o duelo de pé, segurando o
@@ -6634,7 +6688,8 @@ $('btn-desistir').onclick = async () => {
     log('=== você desistiu do duelo ===', true);
     render();
     mostrarFimDuelo(false, false, null,
-      { soHome: ehMultiplayer() || !!dueloMesa, motivo: ehMultiplayer() ? 'você desistiu' : null });
+      { soHome: ehMultiplayer() || !!dueloMesa, motivo: ehMultiplayer() ? 'você desistiu' : null,
+        voltaEm: ehMultiplayer() ? 15_000 : 0 });
   } catch (e) {
     warn(`não consegui desistir: ${e.message}`);
     $('btn-desistir').disabled = false;
@@ -6682,8 +6737,56 @@ async function fimPelaSala(info) {
   // sempre a do adversário.
   mostrarFimDuelo(venci, empate, null, {
     soHome: true,
-    motivo: desistencia ? 'seu adversário desistiu' : 'a partida foi encerrada',
+    voltaEm: 15_000,
+    motivo: ponte?.naArena ? textoDoMotivo(info?.motivo, venci)
+          : desistencia ? 'seu adversário desistiu' : 'a partida foi encerrada',
   });
+}
+
+/**
+ * **O relógio da vez** no duelo da arena: de quem é a pergunta e quanto falta
+ * dos 2 min. Quem conta de verdade é o servidor (e é ele que encerra); aqui o
+ * número só anda sozinho entre uma notícia e outra, ancorado no que ele mandou.
+ */
+let relogioPvp = 0;
+function pintarRelogioPvp({ minhaVez, restamMs }) {
+  const el = $('pvp-relogio');
+  clearInterval(relogioPvp);
+  if (minhaVez === null || !Number.isFinite(restamMs) || ended) { el.hidden = true; return; }
+  const total = 120_000;
+  const fim = Date.now() + restamMs;
+  $('pvp-vez').textContent = minhaVez ? 'sua vez' : 'vez do oponente';
+  el.classList.toggle('dele', !minhaVez);
+  const pintar = () => {
+    const ms = Math.max(0, fim - Date.now());
+    const s = Math.ceil(ms / 1000);
+    $('pvp-tempo').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    $('pvp-barra').style.width = `${Math.min(100, (100 * ms) / total)}%`;
+    el.classList.toggle('aperto', s <= 20);
+    if (ms <= 0 || ended) clearInterval(relogioPvp);
+  };
+  pintar();
+  el.hidden = false;
+  relogioPvp = setInterval(pintar, 250);
+}
+
+/**
+ * O fim do duelo entre jogadores leva de volta à home SOZINHO (demo aprovada:
+ * 15 s). O botão continua ali para quem não quer esperar, com a contagem nele.
+ */
+let voltaSozinha = 0;
+function voltarSozinho(ms) {
+  clearInterval(voltaSozinha);
+  const fim = Date.now() + ms;
+  const botao = $('end-home');
+  const rotulo = botao.textContent.replace(/ \(\d+ s\)$/, '');
+  const pintar = () => {
+    const s = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+    botao.textContent = `${rotulo} (${s} s)`;
+    if (s <= 0) { clearInterval(voltaSozinha); botao.click(); }
+  };
+  pintar();
+  voltaSozinha = setInterval(pintar, 250);
 }
 /**
  * Avisa o servidor que esta tela está saindo, para ele soltar o duelo.
@@ -6697,6 +6800,9 @@ async function fimPelaSala(info) {
  * depois que a página morre.
  */
 function encerrarDueloNoServidor() {
+  // O duelo entre jogadores na arena: sair no meio é desistir (`/pvp/sair`).
+  // Depois do fim não há o que avisar — a sala já fechou.
+  if (ponte?.naArena) { if (!ended) ponte.adeus(); return; }
   try {
     if (NA_ARENA) {
       // O token vai no CORPO (o beacon não manda cabeçalho) e o tipo é
@@ -6844,25 +6950,39 @@ if (activeBoard?.background) {
 // giro durante um `await` do boot cairia nelas antes de existirem.
 RETRATO.addEventListener('change', aoMudarRetrato);
 
-// MULTIPLAYER NA URL: ainda não existe. Na ponte quem hospeda roda o motor na
-// PRÓPRIA máquina e manda a visão ao outro — e na URL não há motor nenhum na
-// máquina de ninguém. O duelo entre pessoas no servidor é a F4 do SAIR-DO-EXE.md.
-const multiplayerSemMotor = !!partidaId && NA_ARENA;
-if (multiplayerSemMotor) {
-  warn('O duelo entre jogadores ainda não chegou ao Jogar no Servidor — '
-     + 'por enquanto ele é do Game Local (o jogo instalado).');
-}
-
-// MULTIPLAYER: abre a ponte ANTES do primeiro start(). Sem isto o convidado
+// MULTIPLAYER: abre o canal ANTES do primeiro start(). Sem isto o convidado
 // tentaria falar com um duel-server que ele nem tem.
-if (partidaId && !multiplayerSemMotor) {
+//
+// São DOIS canais, e a partida diz qual (`partidas.modo`):
+//   - 'ponte': o motor roda no .exe de quem desafiou (Game Local). Na URL não há
+//     motor na máquina de ninguém, então ali ela não roda;
+//   - 'arena': o motor é do SERVIDOR (etapa 3 do PVP, `arenapvp.js`). Só na URL:
+//     a arena só fala com as páginas do jogo publicadas (CORS, ARENA_ORIGENS).
+let multiplayerSemMotor = false;
+if (partidaId) {
   const eu = await contaAtual();
   sala = eu ? await carregarPartida(partidaId, eu.id) : null;
+  const daArena = sala?.modo === 'arena';
 
   if (!sala) {
+    multiplayerSemMotor = NA_ARENA;
     warn('nao achei essa partida — ela pode ter sido cancelada.');
   } else if (sala.estado !== 'em_andamento') {
+    multiplayerSemMotor = NA_ARENA;
     warn('a partida ainda nao comecou (o outro jogador nao entrou).');
+  } else if (daArena !== NA_ARENA) {
+    multiplayerSemMotor = true;
+    warn(daArena
+      ? 'Este duelo roda no servidor: abra o jogo pela URL, no navegador, para jogar.'
+      : 'Este duelo é do Game Local (o jogo instalado): ele não roda no navegador.');
+  } else if (daArena) {
+    const h1 = document.querySelector('.topbar h1');
+    if (h1) h1.textContent = '▚ DUELO ONLINE — no servidor';
+    ponte = abrirArenaPvp(sala, (visao) => aplicarEmOrdem(visao), fimPelaSala, {
+      base: SRV,
+      aoRelogio: pintarRelogioPvp,
+      aoAviso: (t) => { if (t) warn(t); else $('warn').hidden = true; },
+    });
   } else {
     const h1 = document.querySelector('.topbar h1');
     if (h1) h1.textContent = `▚ MULTIPLAYER — ${sala.souAnfitriao ? 'anfitrião' : 'convidado'}`;

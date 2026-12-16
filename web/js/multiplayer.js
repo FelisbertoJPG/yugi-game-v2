@@ -9,6 +9,7 @@
  * vive só aqui é uma checagem que não existe.
  */
 import { req, sessao, contaAtual } from './supabase.js';
+import { ehWeb } from './hospedagem.js';
 
 /** Chama uma função do banco. Devolve `{ok, dados, erro}`. */
 async function rpc(nome, args = {}) {
@@ -96,7 +97,14 @@ export const duelistasOnline = ({ filtro = 'livre', busca = null, limite = 5, of
   rpc('duelistas_online', { p_filtro: filtro, p_busca: busca || null, p_limite: limite, p_offset: offset });
 
 /** O [Desafiar] da ficha: qualquer um que esteja online e fora de duelo (0076). */
-export const desafiarJogador = (alvoId, deck) => rpc('desafiar_jogador', { p_alvo: alvoId, p_deck: deck });
+/**
+ * Desafia um jogador. O MODO da partida sai de onde quem desafia está
+ * (migration 0077): na URL é 'arena' (o motor é do servidor); no Game Local é
+ * 'ponte' (o motor roda no .exe de quem desafiou). Quem aceita precisa estar no
+ * mesmo lugar — o convite avisa (`modoDaPartida`).
+ */
+export const desafiarJogador = (alvoId, deck) =>
+  rpc('desafiar_jogador', { p_alvo: alvoId, p_deck: deck, p_modo: ehWeb() ? 'arena' : 'ponte' });
 
 /**
  * Como está UMA partida — é o que quem desafiou consulta enquanto espera:
@@ -106,6 +114,16 @@ export const desafiarJogador = (alvoId, deck) => rpc('desafiar_jogador', { p_alv
 export async function estadoDaPartida(partida) {
   const r = await req(`partidas?select=estado&id=eq.${encodeURIComponent(partida)}`);
   return r.ok && r.dados?.[0] ? r.dados[0].estado : null;
+}
+/**
+ * O modo de UMA partida ('arena' | 'ponte'), para o convite saber se dá para
+ * aceitar daqui. A RLS de `partidas` deixa o convidado ler a linha. `null`
+ * quando não deu para ler — o convite então deixa tentar, e quem recusa é a
+ * tela do duelo, com a frase certa.
+ */
+export async function modoDaPartida(partida) {
+  const r = await req(`partidas?select=modo&id=eq.${encodeURIComponent(partida)}`);
+  return r.ok && r.dados?.[0] ? r.dados[0].modo : null;
 }
 export const meusDesafios = () => rpc('meus_desafios');
 export const aceitarDesafio = (partida, deck) => rpc('aceitar_desafio', { p_partida: partida, p_deck: deck });

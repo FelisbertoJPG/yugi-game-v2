@@ -24,7 +24,7 @@
  * `innerHTML`.
  */
 import {
-  duelistasOnline, desafiarJogador, estadoDaPartida, abandonar,
+  duelistasOnline, desafiarJogador, estadoDaPartida, modoDaPartida, abandonar,
   pedirAmizade, removerAmigo, sairDeTudo,
 } from './multiplayer.js';
 import { artesDe, caminhoDoIcone, PADRAO } from './icones.js';
@@ -267,11 +267,8 @@ export function montarDuelistas(op) {
     fi.erro.replaceChildren();
     pintarExtra(j);
     pintarDecks(fi.decks);
-    fi.desafiar.disabled = !livre || naWeb;
-    fi.desafiar.textContent = fora ? 'Fora do jogo' : naWeb ? 'Em breve no navegador' : 'Desafiar';
-    if (naWeb && !fora) {
-      fi.erro.textContent = 'O duelo entre jogadores pelo navegador está chegando. Por enquanto ele roda no jogo do PC.';
-    }
+    fi.desafiar.disabled = !livre;
+    fi.desafiar.textContent = fora ? 'Fora do jogo' : 'Desafiar';
     abrir(cFicha);
   }
   function fecharFicha() { fechar(cFicha); alvo = null; }
@@ -306,7 +303,7 @@ export function montarDuelistas(op) {
 
   fi.desafiar.onclick = async () => {
     const j = alvo;
-    if (!j || naWeb) return;
+    if (!j) return;
     const deck = deckEscolhido();
     if (!deck) { fi.erro.textContent = 'Salve um deck no Deck Builder para desafiar.'; return; }
     fi.desafiar.disabled = true;
@@ -420,8 +417,21 @@ export function montarDuelistas(op) {
     cv.nome.textContent = n.quem?.usuario ?? '?';
     cv.txt.textContent = `${n.quem?.usuario ?? 'Alguém'} quer duelar com você agora.`;
     pintarDecks(cv.decks);
-    cv.aviso.textContent = naWeb ? 'Pelo navegador este duelo ainda não roda: aceite pelo jogo no PC.' : '';
-    cv.aceitar.disabled = naWeb;
+    // O duelo roda onde quem desafiou estava: 'arena' (URL) ou 'ponte' (.exe).
+    // Aceitar do outro lugar abriria uma tela que não consegue jogar — então o
+    // botão só acende quando o modo bate. Sem resposta do banco, deixa tentar.
+    cv.aviso.textContent = '';
+    cv.aceitar.disabled = true;
+    modoDaPartida(n.partida).then((modo) => {
+      if (convite?.n !== n) return;
+      const daqui = modo === null || (modo === 'arena') === naWeb;
+      cv.aceitar.disabled = !daqui;
+      if (!daqui) {
+        cv.aviso.textContent = modo === 'arena'
+          ? 'Este duelo roda no servidor: aceite pelo jogo no navegador (a URL).'
+          : 'Este duelo roda no jogo do PC: aceite por ele.';
+      }
+    }).catch(() => { if (convite?.n === n) cv.aceitar.disabled = false; });
     cv.prazo.pintar(total, total);
     abrir(cConvite);
     navigator.vibrate?.([90, 60, 90]);

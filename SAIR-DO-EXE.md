@@ -580,9 +580,26 @@ tela precisa:
   (`arena_encerrar_partida`, migration 0077): o motor, a desistência, **2 min
   por jogada** e a **queda** (30 s sem notícia), os números aprovados na demo
   (`tools/prototipo-pvp.html`). Ainda sem prêmio nem ranking.
-- **Falta a tela (etapa 3):** o `duel.html` falar com essas rotas quando a
-  partida é `arena`, mostrar o relógio e o motivo do fim, e o painel Duelistas
-  (`web/js/painelduelistas.js`) desafiar com `p_modo: 'arena'` na URL.
+- ✅ **A tela (16/12/2026, etapa 3 do PVP):** `web/js/arenapvp.js` é o canal,
+  com a MESMA cara da `abrirPonte` (`responder`, a visão pelo callback, o fim
+  pelo `aoEncerrar`) — o `duel.html` troca só o canal quando
+  `partidas.modo = 'arena'`. O relógio da vez fica no placar (em pé, embaixo da
+  moldura), o quadro de fim diz o porquê (tempo, queda, desistência) e leva os
+  dois à home em 15 s. Desistir é `/pvp/sair`; fechar a aba no meio é o mesmo
+  `/pvp/sair`, por beacon `text/plain` com o token no corpo.
+- **O modo da partida sai de onde quem desafia está** (`desafiarJogador`,
+  `web/js/multiplayer.js`): na URL é `arena`, no `.exe` é `ponte`. Quem
+  aceita tem de estar no MESMO lugar: o convite lê `partidas.modo` (a RLS já
+  deixa o convidado ler a linha; sem migration) e só acende o Aceitar quando
+  bate. Partida `arena` aberta no `.exe`, ou `ponte` aberta na URL, não roda e
+  diz onde abrir — a arena só aceita as páginas publicadas (`ARENA_ORIGENS`).
+- **Em aberto:** se a arena REINICIA no meio do duelo (um deploy no Render), a
+  sala some com o processo: a tela mostra "o servidor reiniciou e o duelo se
+  perdeu" (o `/pvp/aguardar` volta 404), mas a linha da partida fica
+  `em_andamento` — os dois só voltam a desafiar pelo "estou preso" do
+  Multiplayer (`sair_de_tudo`) ou depois de 3 h. Fechar isso é a arena, no
+  boot, encerrar como `travou` as partidas `arena` em andamento que não tem.
+  Prêmio e ranking da partida `arena` também não existem ainda.
 
 ### F5 — Os dois modos lado a lado: Game Local e Jogar no Servidor
 

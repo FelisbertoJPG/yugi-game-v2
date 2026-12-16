@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, CHAVES_DA_JOGADA,
          motivoDaRecusa, acordarArena } from './arena.js';
 import { lerDesfecho } from './desfecho.js';
+import { CHAVES_PVP, fimNaLinguaDaSala, textoDoMotivo } from './arenapvp.js';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..');
@@ -274,9 +275,14 @@ await t('duel.html: o adeus da arena é beacon text/plain com o token', () => {
   assert.match(corpo, /type: TIPO_DO_ADEUS/);
 });
 
-await t('duel.html: raio-x e multiplayer ficam fora da arena; o Treino também', () => {
+// O multiplayer entrou na URL em 16/12/2026 (etapa 3 do PVP), mas pelo canal da
+// ARENA: a partida 'ponte' (motor no .exe de quem desafiou) continua sem rodar
+// aqui, e a 'arena' não roda no .exe (a arena só aceita as páginas publicadas).
+await t('duel.html: raio-x fora da arena; o multiplayer só no canal do modo dele; o Treino também', () => {
   assert.match(DUEL, /if \(!partidaId && !NA_ARENA\)/, 'raio-x');
-  assert.match(DUEL, /const multiplayerSemMotor = !!partidaId && NA_ARENA/, 'multiplayer');
+  assert.match(DUEL, /const daArena = sala\?\.modo === 'arena'/, 'modo da partida');
+  assert.match(DUEL, /else if \(daArena !== NA_ARENA\) \{\s*multiplayerSemMotor = true/, 'modo trocado não joga');
+  assert.match(DUEL, /ponte = abrirArenaPvp\(/, 'canal da arena');
   assert.match(DUEL, /if \(NA_ARENA && \(!advNpc \|\| modoTeste\)\)/, 'treino/teste');
 });
 
@@ -291,6 +297,49 @@ await t('o registro do duelo manda o NOME do deck salvo (só na URL)', () => {
 
 await t('encerrarDuelo (o .exe) lê pelo MESMO lerDesfecho', () => {
   assert.match(WALLET, /return lerDesfecho\(r\.dados \?\? \{\}\)/);
+});
+
+// ------------------------------------------------ o duelo entre jogadores (/pvp/*)
+// A arena PVP recusa chave a mais com 400, como a do NPC. As chaves de cada rota
+// vêm do `SoChaves(corpo, …)` de `WebServer.ArenaPvp.cs`; escritas à mão nos
+// dois idiomas, divergiriam no primeiro campo novo — e toda jogada voltaria 400.
+const PVP_CS = ler('duel-server', 'src', 'arena', 'WebServer.ArenaPvp.cs');
+function chavesPvp(nome) {
+  const i = PVP_CS.indexOf(`static Resposta ${nome}(`);
+  assert.ok(i >= 0, `não achei ${nome} no WebServer.ArenaPvp.cs`);
+  const m = /SoChaves\(corpo,\s*([^)]*)\)/.exec(PVP_CS.slice(i));
+  assert.ok(m, `${nome} não chama SoChaves`);
+  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+}
+
+await t('as chaves de cada rota /pvp/* são EXATAMENTE as do C#', () => {
+  const rotas = { entrar: 'PvpEntrar', jogar: 'PvpJogar', aguardar: 'PvpAguardar', sair: 'PvpSair' };
+  for (const [rota, metodo] of Object.entries(rotas)) {
+    assert.deepEqual(new Set(CHAVES_PVP[rota]), new Set(chavesPvp(metodo)), rota);
+  }
+});
+
+// O fim da arena fala em ASSENTO (0 = jogador_a); a tela fala em id de conta,
+// como a ponte. Trocar os dois mostra o troféu para quem perdeu.
+await t('o fim da arena vira o da sala: assento → id da conta, nulo = sem vencedor', () => {
+  const sala = { jogador_a: 'A', jogador_b: 'B' };
+  assert.deepEqual(fimNaLinguaDaSala({ vencedor: 0, motivo: 'fim' }, sala), { vencedor: 'A', motivo: 'fim' });
+  assert.deepEqual(fimNaLinguaDaSala({ vencedor: 1, motivo: 'tempo' }, sala), { vencedor: 'B', motivo: 'tempo' });
+  assert.deepEqual(fimNaLinguaDaSala({ vencedor: null, motivo: 'queda' }, sala), { vencedor: null, motivo: 'queda' });
+  assert.equal(fimNaLinguaDaSala(null, sala), null);
+});
+
+await t('o porquê do fim: cada motivo da arena tem a frase dos dois lados', () => {
+  assert.equal(textoDoMotivo('tempo', true), 'o tempo do adversário acabou');
+  assert.match(textoDoMotivo('tempo', false), /2 minutos/);
+  assert.equal(textoDoMotivo('desistencia', true), 'seu adversário desistiu');
+  assert.match(textoDoMotivo('queda', true), /saiu/);
+  assert.equal(textoDoMotivo('fim', true), null);    // o tabuleiro já contou
+  // os motivos que o C# grava estão todos cobertos (nenhum cai no genérico)
+  for (const m of ['tempo', 'queda', 'desistencia']) {
+    assert.match(PVP_CS, new RegExp(`"${m}"`), m);
+    assert.notEqual(textoDoMotivo(m, false), 'a partida foi encerrada', m);
+  }
 });
 
 console.log(`\n  ${pass} passaram, ${fail} falharam`);

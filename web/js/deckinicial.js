@@ -31,12 +31,15 @@ export function abrirDeckInicial({ deck, arte }) {
     const t = el('span', 'di-t');
     const h2 = el('h2', null, deck.nome);
     h2.id = 'dk-tit';
-    t.append(el('span', 'di-chamada', 'Presente de boas-vindas'), h2);
+    // `presente` (0081): um deck dado a ESTA conta, não o inicial de todo mundo.
+    t.append(el('span', 'di-chamada', deck.presente ? 'Você ganhou um presente' : 'Presente de boas-vindas'), h2);
     topo.append(el('span', 'di-sinal'), t);
 
     const corpo = el('div', 'di-corpo');
     const n = Number(deck.cartas) || 0;
-    corpo.append(el('p', null, `Todo duelista começa com este deck. Ele já está nos seus decks, e as ${n} cartas, na sua Coleção.`));
+    corpo.append(el('p', null, deck.presente
+      ? `Este deck é seu, de presente. Ele já está nos seus decks, e as ${n} cartas, na sua Coleção.`
+      : `Todo duelista começa com este deck. Ele já está nos seus decks, e as ${n} cartas, na sua Coleção.`));
     const ul = el('ul', 'di-lista');
     const li = el('li', 'di-culpada');
     if (deck.capa) {

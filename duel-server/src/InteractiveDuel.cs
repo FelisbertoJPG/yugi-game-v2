@@ -60,6 +60,19 @@ namespace DuelServer
         int _morreProximo = -1;
 
         /// <summary>
+        /// As zonas com um monstro ROUBADO ATÉ O FIM DO TURNO (Change of Heart,
+        /// Eye of Illusion): ele volta ao dono na End Phase. Para quem o roubou é
+        /// o tributo mais barato da mesa e não recebe equipamento (17/12/2026).
+        /// Marca no que ACONTECEU — o monstro trocando de lado enquanto resolve
+        /// uma carta de `RoubaAteOFim` —, sai quando ele sai da zona, zera na
+        /// virada do turno.
+        /// </summary>
+        readonly HashSet<(int player, int seq)> _voltaAoDono = new();
+
+        /// <summary>De quem é o turno (MSG_NEW_TURN); −1 antes do primeiro.</summary>
+        int _vezDe = -1;
+
+        /// <summary>
         /// O que AINDA ESTÁ no deck e no Extra do NPC — a lista de construção
         /// menos o que foi comprado ou saiu de lá, mais o que voltou. É o que diz
         /// que uma carta morreu DE VEZ: a Polymerization com o Extra vazio, o Black
@@ -296,6 +309,10 @@ namespace DuelServer
             public string chainTriggerKind = "";  // "summon" | "activation" | "attack" | ""
             public uint chainTriggerCode;         // a carta invocada/ativada
             public int chainTriggerPlayer = -1;   // de quem é (−1 = não sei)
+            // chain: DE QUEM É O TURNO (MSG_NEW_TURN; −1 = não sei). A Eye of
+            // Illusion só rouba no turno do oponente, e a janela de corrente é a
+            // mesma nos dois turnos — sem isto o NPC não tem como saber qual é.
+            public int turnPlayer = -1;
             public uint askCode;                 // yesno (EFFECTYN) / position: carta em questão; announcenumber / sortcard: a carta RESOLVENDO; announceattrib: a que pergunta, resolvendo OU sendo ativada (ver QuemPergunta) (0 = não sei)
             // yesno (EFFECTYN): QUAL efeito da carta esta' sendo oferecido.
             public ulong askDesc; public string askText;
@@ -535,7 +552,9 @@ namespace DuelServer
                                 deckRestanteOf: DeckRestante,
                                 extraRestanteOf: ExtraRestante,
                                 morreNoFimOf: MorreNoFim,
-                                cemiterioOf: CemiterioDe);
+                                cemiterioOf: CemiterioDe,
+                                // O monstro roubado até o fim do turno (17/12/2026).
+                                voltaAoDonoOf: VoltaAoDono);
             // O cérebro do DECK. O de Sincro não substitui o núcleo: ele decide o
             // que é dele (planejar e invocar Sincro) e pergunta ao núcleo o resto —
             // batalha, corrente, posição, armadilha a baixar.
@@ -690,6 +709,9 @@ namespace DuelServer
 
         /// <summary>O monstro nesta zona morre na End Phase (ver `_morremNoFim`).</summary>
         internal bool MorreNoFim(int player, int seq) => _morremNoFim.Contains((player, seq));
+
+        /// <summary>O monstro nesta zona foi roubado e volta ao dono na End Phase (ver `_voltaAoDono`).</summary>
+        internal bool VoltaAoDono(int player, int seq) => _voltaAoDono.Contains((player, seq));
 
         /// <summary>O cemitério de um jogador, por código (ver `_grave`). Público.</summary>
         internal IReadOnlyList<uint> CemiterioDe(int player) =>
@@ -1444,6 +1466,8 @@ namespace DuelServer
                 case 93: ParseEquip(d, o, mlen, ev); break; // MSG_EQUIP
                 case 40:
                     ev.Add(new { type = "turn", player = d[o + 1] });
+                    _vezDe = d[o + 1] <= 1 ? d[o + 1] : -1;
+                    _voltaAoDono.Clear();
                     LimpaGatilho();
                     // Virou o turno: o corpo condenado ja' morreu na End Phase que
                     // passou. Marca velha aqui e' pior que marca nenhuma — ela
@@ -1596,6 +1620,13 @@ namespace DuelServer
                     // sozinho.
                     if (pl == LOCATION_MZONE) _condenadas.Remove((pc, ps));
                     if (pl == LOCATION_MZONE) _morremNoFim.Remove((pc, ps));
+                    if (pl == LOCATION_MZONE) _voltaAoDono.Remove((pc, ps));
+                    // O monstro ROUBADO: troca de lado (zona de monstro para zona
+                    // de monstro, controlador diferente) enquanto resolve uma carta
+                    // que o devolve na End Phase.
+                    if (pl == LOCATION_MZONE && cl == LOCATION_MZONE && pc != cc && cc <= 1
+                        && _resolvendo != 0 && _s.Cards.RoubaAteOFim(_resolvendo))
+                        _voltaAoDono.Add((cc, cs));
                     // O corpo da Swing chegando (de qualquer lugar menos o Extra).
                     if (_morreProximo == cc && cl == LOCATION_MZONE && pl != LOCATION_EXTRA)
                     {
@@ -2519,6 +2550,7 @@ namespace DuelServer
                 chainTriggerKind = _gatilhoKind,
                 chainTriggerCode = _gatilhoCode,
                 chainTriggerPlayer = _gatilhoPlayer,
+                turnPlayer = _vezDe,
             };
             const int header = 16;
             int count = mlen >= 16 ? BitConverter.ToInt32(d, o + 12) : 0;

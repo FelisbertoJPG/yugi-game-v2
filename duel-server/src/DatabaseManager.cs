@@ -1342,6 +1342,49 @@ public class DatabaseManager : IDisposable
     }
 
     /// <summary>
+    /// **A carta TOMA O CONTROLE de um monstro do oponente** (Change of Heart,
+    /// Eye of Illusion, Brain Control; 17/12/2026, pedido do dono: "essencial
+    /// todos os NPC saberem usar carta de roubar").
+    ///
+    /// Lido do Lua, os dois sinais juntos: a categoria de controle e o
+    /// `Duel.GetControl` mirado em `tp` (quem ativou). A palavra sozinha não
+    /// serve: a API do motor tem o `GetControler` (com um "l"), e procurar
+    /// "GetControl" casava 25 cartas dos decks de NPC, de Junk Synchron a Dark
+    /// Magician Girl. E `GetControl(x,1-tp)` é o contrário de roubo: dá o MEU
+    /// monstro ao outro.
+    /// </summary>
+    public bool TomaControle(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return lua.Contains("CATEGORY_CONTROL")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"Duel\.GetControl\(\s*\w+\s*,\s*tp\b");
+    }
+
+    /// <summary>
+    /// O roubo DEVOLVE o monstro na End Phase (`GetControl(tc,tp,PHASE_END,1)`):
+    /// ele só vale no turno em que entrou, e é o tributo mais barato que existe
+    /// (ver `InteractiveDuel._voltaAoDono`).
+    /// </summary>
+    public bool RoubaAteOFim(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return TomaControle(code)
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"Duel\.GetControl\([^)]*PHASE_END");
+    }
+
+    /// <summary>
+    /// O roubo só existe no turno do OPONENTE (a Eye of Illusion: a opção de
+    /// tomar o controle pede `Duel.IsTurnPlayer(1-tp)`). Ativada no meu turno,
+    /// ela só oferece as outras opções — e é assim que o Pegasus a gastava
+    /// protegendo os magos em vez de roubar.
+    /// </summary>
+    public bool RoubaSoNoTurnoDele(uint code)
+    {
+        string lua = LuaDaCarta(code) ?? "";
+        return TomaControle(code) && lua.Contains("IsTurnPlayer(1-tp)");
+    }
+
+    /// <summary>
     /// A magia DEPENDE DO EXTRA DECK (Polymerization, Fusion Reserve, Fusion
     /// Conscription): sem Monstro de Fusão sobrando no Extra, não há mais o que ela
     /// faça. Lido do Lua: a fusão em si (`Fusion.`/`SUMMON_TYPE_FUSION`) ou uma

@@ -575,10 +575,26 @@ namespace DuelServer
         const uint COMIC_HAND = 33453260;             // equipa no monstro do oponente e TOMA o controle
         const uint RELINQUISHED = 64631466;           // Ritual 0/0: absorve 1 monstro do oponente
         const uint THOUSAND_EYES_RESTRICT = 63519819; // Fusão 0/0: absorve, e trava o campo todo
+        // Da MÃO (descartando-se): equipa um monstro de efeito do oponente no meu
+        // Relinquished / Eyes Restrict. O motor só oferece com os dois de pé.
+        const uint MILLENNIUM_EYES_ILLUSIONIST = 89785779;
 
         static readonly HashSet<uint> ROUBO_DO_OPONENTE = new()
         {
-            COMIC_HAND, RELINQUISHED, THOUSAND_EYES_RESTRICT,
+            COMIC_HAND, RELINQUISHED, THOUSAND_EYES_RESTRICT, MILLENNIUM_EYES_ILLUSIONIST,
+        };
+
+        // ------------------------------------------------------------- Bakura
+        // O Destiny Board vence o duelo sozinho quando as quatro Spirit Message
+        // entram em campo — e elas só entram pelo Board (ou pela Sentence of
+        // Doom), da MÃO ou do deck. Na mão elas parecem magias paradas (não se
+        // ativam), e o descarte as jogava fora primeiro: com uma cópia de cada,
+        // perder uma mata a vitória do deck (17/12/2026, `--treino` do Bakura).
+        const uint DESTINY_BOARD = 94212438;
+        const uint DARK_SPIRITS_MASTERY = 14386013;   // busca o Board OU um Demônio Nv8 (deck/cemitério)
+        static readonly HashSet<uint> SPIRIT_MESSAGES = new()
+        {
+            94772232, 31893528, 30170981, 67287533,   // "A", "I", "L", "N"
         };
 
         // ------------------------------------------------------------ equipamentos
@@ -755,6 +771,7 @@ namespace DuelServer
         // carta é dada como morta — dar por morta sem saber jogaria fora a boa.
         readonly Func<int, IReadOnlyList<uint>> _deckRestante, _extraRestante;
         readonly Func<int, int, bool> _morreNoFim;
+        readonly Func<int, int, bool> _voltaAoDono;          // roubado até a End Phase
         readonly Func<int, IReadOnlyList<uint>> _cemiterioDe;
 
         /// <summary>
@@ -976,9 +993,13 @@ namespace DuelServer
                         // (Swing of Memories) — ver `ZonasQueSaem`.
                         Func<int, int, bool> morreNoFimOf = null,
                         // O cemitério de cada jogador, por código (público).
-                        Func<int, IReadOnlyList<uint>> cemiterioOf = null)
+                        Func<int, IReadOnlyList<uint>> cemiterioOf = null,
+                        // A zona com um monstro ROUBADO que volta ao dono na End
+                        // Phase (Change of Heart) — ver `ValorDoMeuCorpo`.
+                        Func<int, int, bool> voltaAoDonoOf = null)
         {
             _cemiterioDe = cemiterioOf;
+            _voltaAoDono = voltaAoDonoOf ?? ((_, _) => false);
             _cards = cards;
             _deckRestante = deckRestanteOf;
             _extraRestante = extraRestanteOf;
@@ -1497,7 +1518,20 @@ namespace DuelServer
             //    do banco mais o `LOCATION_DECK` no Lua). Toda carta que tira do
             //    deck e põe na mão entra aqui sem uma linha nova — foi assim que o
             //    Magician's Rod e o Terraforming passaram a ser jogados.
-            var buscaEsp = AtivavelSe(q, c => BUSCA_ESPECIFICA.Contains(c) || (Perfil(c).Busca && !COM_REGRA_PROPRIA.Contains(c)));
+            //    A DARK SPIRIT'S MASTERY (Bakura) só quando traz o que joga: o
+            //    `--treino` a viu buscar dois Dark Necrofear sem nenhum Demônio no
+            //    cemitério para invocá-los (seed 6666), com o Destiny Board ainda
+            //    no deck — e o duelo travou com três Necrofear na mão.
+            string porqueGuardaMastery = null;
+            if (Ativavel(q, DARK_SPIRITS_MASTERY))
+            {
+                var (vale, porque) = MasteryVale(me);
+                if (!vale) porqueGuardaMastery = porque;
+            }
+            var buscaEsp = AtivavelSe(q, c => (BUSCA_ESPECIFICA.Contains(c) || (Perfil(c).Busca && !COM_REGRA_PROPRIA.Contains(c)))
+                                              && !(c == DARK_SPIRITS_MASTERY && porqueGuardaMastery != null));
+            if (porqueGuardaMastery != null && buscaEsp.code == 0)
+                _log($"guarda a Dark Spirit's Mastery: {porqueGuardaMastery}");
             if (buscaEsp.code != 0)
                 return new Play("activate", buscaEsp.index,
                     $"busca antes da compra: tira do deck em vez de comprar as cegas ({buscaEsp.code})");
@@ -1726,6 +1760,20 @@ namespace DuelServer
                     $"baixa {guardaChuva.code}: parada na mao ela nao faz nada, e na zona de " +
                     "magia ela poe um corpo em campo se ele a destruir");
 
+            // 2.6 BAIXAR A MAGIA QUE SÓ ROUBA NO TURNO DELE (Eye of Illusion;
+            //     17/12/2026). O relato: "o Pegasus não roubou monstro do oponente
+            //     pelo efeito do olho da ilusão". A opção de tomar o controle pede
+            //     o turno do OPONENTE, e Magia Rápida da mão só se ativa no MEU —
+            //     então, parada na mão, ela só saía no meu turno, e o motor só
+            //     oferecia "proteger os magos". Baixada, ela fica pronta para a
+            //     janela de corrente do turno dele (ver `ValeRoubarNaCorrente`).
+            var roubaNoTurnoDele = q.settableST.FirstOrDefault(a =>
+                !EhArmadilha(a.code) && _cards.RoubaSoNoTurnoDele(a.code));
+            if (roubaNoTurnoDele.code != 0 && _stCountOf(me) <= 3)
+                return new Play("setspell", roubaNoTurnoDele.index,
+                    $"baixa {roubaNoTurnoDele.code}: o roubo dela so' existe no turno dele, e " +
+                    "magia rapida da mao nao se ativa no turno do outro");
+
             // Diagnóstico: "o NPC parou de setar armadilha" foi relatado em duelo
             // e a regra acima está certa (há teste). Quando ela NÃO dispara, o
             // motivo é sempre um destes dois — e sem registrar isso a próxima
@@ -1833,6 +1881,33 @@ namespace DuelServer
                 }
                 _log("guarda o Insect Armor with Laser Cannon: nenhum Inseto MEU de pe' " +
                      "para receber os +700");
+            }
+
+            // 5.33 TOMAR O CONTROLE ATÉ O FIM DO TURNO (Change of Heart, Brain
+            //      Control — reconhecidas pelo LUA, `TomaControle`; 17/12/2026).
+            //
+            //      O relato: o Bakura tinha Change of Heart e ela chegou à mão em 9
+            //      dos 20 duelos do `--treino` — e foi usada em NENHUM. Não havia
+            //      regra: a carta só aparecia na tabela de AMEAÇA (quando é o
+            //      jogador que a usa contra o NPC). Pedido do dono: "essencial
+            //      todos os NPC saberem usar carta de roubar".
+            //
+            //      Só no Main Phase 1: o monstro volta ao dono na End Phase, e o
+            //      valor dele é atacar e servir de tributo AGORA (ele custa zero no
+            //      `ValorDoMeuCorpo`). Vem antes das invocações pelo mesmo motivo —
+            //      roubado primeiro, ele paga o tributo da invocação de nível alto.
+            //      A roubada que só existe no turno DELE (Eye of Illusion) fica
+            //      fora: no meu turno ela só ofereceria as outras opções.
+            {
+                var tomar = AtivavelSe(q, c => _cards.TomaControle(c) && !_cards.RoubaSoNoTurnoDele(c)
+                                            && !ROUBO_DO_OPONENTE.Contains(c) && !COM_REGRA_PROPRIA.Contains(c));
+                if (tomar.code != 0)
+                {
+                    var (vale, porque) = ValeTomarControle(q, foe);
+                    if (vale)
+                        return new Play("activate", tomar.index, $"toma o controle com {tomar.code}: {porque}");
+                    _log($"guarda {tomar.code}: {porque}");
+                }
             }
 
             // 5.34 ROUBAR O MONSTRO DO OPONENTE (Comic Hand, Relinquished,
@@ -3235,6 +3310,17 @@ namespace DuelServer
             // opções e o NPC ainda não o tem nem na mão nem em campo, ele vem
             // em primeiro — sem ele nenhum outro Toon funciona por completo.
             // `release==0` aqui de propósito: nunca colide com o tributo acima.
+            // O DESTINY BOARD primeiro (Dark Spirit's Mastery, 17/12/2026): ela
+            // oferece o Board e os Demônios Nv8 juntos, e o critério genérico (maior
+            // ATK) levava sempre o Dark Necrofear — com o Board, a vitória do deck,
+            // parado no deck.
+            var board = q.choices.FirstOrDefault(c => c.code == DESTINY_BOARD);
+            if (escolhaUnica && board.code == DESTINY_BOARD && !BoardComigo(me))
+            {
+                _log("busca: o Destiny Board — e' ele que vence o duelo, e ainda nao esta' comigo");
+                return new List<int> { board.index };
+            }
+
             var toonWorld = q.choices.FirstOrDefault(c => c.code == TOON_WORLD);
             if (escolhaUnica && toonWorld.code == TOON_WORLD && !NaMao(me, TOON_WORLD) && !_faceUpStOf(me).Contains(TOON_WORLD))
                 return new List<int> { toonWorld.index };
@@ -3621,7 +3707,7 @@ namespace DuelServer
         {
             var saem = new HashSet<int>();
             foreach (var m in _todoFieldPosOf(me))
-                if (_morreNoFim(me, m.seq)) saem.Add(m.seq);
+                if (_morreNoFim(me, m.seq) || _voltaAoDono(me, m.seq)) saem.Add(m.seq);
 
             // A invocação com tributo que a regra 6 FARIA — perguntada à própria
             // `Escolher` dela, com os mesmos filtros, e não imitada: a primeira
@@ -3701,6 +3787,92 @@ namespace DuelServer
 
         /// <summary>As cartas mortas da minha mão (ver `CartaMorta`).</summary>
         List<uint> CartasMortas(int me) => _handOf(me).Where(c => CartaMorta(me, c)).ToList();
+
+        /// <summary>O monstro dele com a face para cima de MAIOR ATK, pelo número
+        /// de agora — o alvo que o `DecideSelect` escolhe num roubo.</summary>
+        (uint code, int atk) MelhorAbertoDele(int foe) =>
+            AbertosDe(foe)
+                .Select(m => (m.code, atk: AtkEmCampo(m.code, foe, m.seq)))
+                .OrderByDescending(m => m.atk)
+                .FirstOrDefault();
+
+        /// <summary>Daqui para cima o monstro dele vale uma carta de roubo.</summary>
+        const int ROUBO_VALE_A_PARTIR_DE = 1000;
+
+        /// <summary>
+        /// **Vale tomar o controle agora, no MEU Main Phase?** (Change of Heart.)
+        /// O monstro volta ao dono na End Phase, então o valor dele é o que faz
+        /// NESTE turno: atacar, abrir caminho e pagar tributo.
+        /// </summary>
+        (bool vale, string porque) ValeTomarControle(InteractiveDuel.Question q, int foe)
+        {
+            if (!q.canBattle)
+                return (false, "Main Phase 2 — o monstro voltaria ao dono sem ter atacado");
+            int qtd = QtdMonstros(foe);
+            var alvo = MelhorAbertoDele(foe);
+            if (alvo.code != 0 && alvo.atk >= ROUBO_VALE_A_PARTIR_DE)
+                return (true, $"tiro o {alvo.code} ({alvo.atk} de ATK) do campo dele e ataco com ele");
+            if (qtd == 1)
+                return (true, "o campo dele fica vazio: o caminho do ataque direto abre");
+            return (false, alvo.code == 0
+                ? "nao vejo monstro dele com a face para cima que valha a carta"
+                : $"o melhor monstro dele vale {alvo.atk} — pouco para gastar a carta");
+        }
+
+        /// <summary>
+        /// **Vale roubar NESTA janela de corrente?** Só no turno DELE: no meu quem
+        /// decide é o Main Phase (`ValeTomarControle`), e a roubada que pede o
+        /// turno do oponente (Eye of Illusion) só ofereceria as outras opções.
+        /// No turno dele, tomar o melhor monstro dele tira o atacante e me dá uma
+        /// parede até a End Phase — vale quando ele é uma ameaça de verdade: está
+        /// atacando ou acabou de entrar, ou supera o meu campo.
+        /// </summary>
+        (bool vale, string porque) ValeRoubarNaCorrente(InteractiveDuel.Question q, int me, int foe)
+        {
+            if (q.turnPlayer < 0) return (false, "nao sei de quem e' o turno");
+            if (q.turnPlayer != foe) return (false, "no meu turno quem decide o roubo e' o Main Phase");
+            var alvo = MelhorAbertoDele(foe);
+            if (alvo.code == 0) return (false, "nenhum monstro dele com a face para cima para tomar");
+            if (alvo.atk < ROUBO_VALE_A_PARTIR_DE)
+                return (false, $"o melhor monstro dele vale {alvo.atk} — pouco para gastar a carta");
+            bool eleAge = q.chainTriggerPlayer == foe && (q.chainTriggerKind == "attack" || q.chainTriggerKind == "summon");
+            int meuMelhor = MaiorAtkEmCampo(me);
+            if (eleAge)
+                return (true, $"ele esta' {(q.chainTriggerKind == "attack" ? "atacando" : "invocando")} — " +
+                              $"tomo o {alvo.code} ({alvo.atk}) ate' a End Phase");
+            if (alvo.atk > meuMelhor)
+                return (true, $"o {alvo.code} ({alvo.atk}) supera o meu campo ({meuMelhor}) — tomo ate' a End Phase");
+            return (false, $"o {alvo.code} ({alvo.atk}) nao supera o meu campo ({meuMelhor}); espero ele agir");
+        }
+
+        /// <summary>O Destiny Board já está comigo (mão ou campo, aberto ou baixado)?</summary>
+        bool BoardComigo(int me) =>
+            NaMao(me, DESTINY_BOARD) || _faceUpStOf(me).Contains(DESTINY_BOARD) || _setStOf(me).Contains(DESTINY_BOARD);
+
+        const uint DARK_NECROFEAR = 31829185;   // Nv8: entra banindo 3 Demônios do MEU cemitério
+        const uint RACE_DEMONIO = 0x8;          // RACE_FIEND
+
+        /// <summary>
+        /// **Vale ativar a Dark Spirit's Mastery agora?** Ela traz o Destiny Board
+        /// ou um Demônio Nv8, do deck ou do cemitério. Vale quando traz o BOARD
+        /// (não está comigo e ainda dá para buscá-lo) ou um Dark Necrofear que
+        /// entra em campo (3 Demônios no meu cemitério, e nenhum na mão já). Fora
+        /// disso ela traz carta morta — e guardada ela ainda devolve o Board do
+        /// cemitério se ele for destruído.
+        /// </summary>
+        (bool vale, string porque) MasteryVale(int me)
+        {
+            bool boardBuscavel = (_deckRestante?.Invoke(me)?.Contains(DESTINY_BOARD) ?? true)
+                              || (_cemiterioDe?.Invoke(me)?.Contains(DESTINY_BOARD) ?? false);
+            if (!BoardComigo(me) && boardBuscavel) return (true, "traz o Destiny Board");
+            int demonios = _cemiterioDe?.Invoke(me)?
+                .Count(c => _cards.Stats(c).IsMonster && (_cards.Stats(c).Race & RACE_DEMONIO) != 0) ?? 0;
+            if (demonios >= 3 && !NaMao(me, DARK_NECROFEAR))
+                return (true, $"ha' {demonios} Demonios no cemiterio: o Dark Necrofear que ela traz entra em campo");
+            return (false, $"o Destiny Board ja' esta' comigo e o Dark Necrofear viria morto " +
+                           $"({demonios} Demonio(s) no cemiterio, ele pede 3" +
+                           (NaMao(me, DARK_NECROFEAR) ? ", e ja' tenho um na mao" : "") + ")");
+        }
 
         /// <summary>Este equipamento serve neste monstro? (raça/atributo da
         /// tabela × banco de cartas — ver <see cref="EQUIPAMENTOS"/>).</summary>
@@ -3857,6 +4029,9 @@ namespace DuelServer
         int ValorDescarte(int me, uint code)
         {
             if (code == GATE_GUARDIAN) return -30;
+            // O Destiny Board e as Spirit Message: a vitória do deck, uma cópia de
+            // cada. Na mão elas parecem magias paradas, e iam primeiro (17/12/2026).
+            if (code == DESTINY_BOARD || SPIRIT_MESSAGES.Contains(code)) return -25;
             if (PECAS_GATE_GUARDIAN.Contains(code)) return -20;
             // A carta MORTA vai antes de tudo: ela não faz mais nada (ver `CartaMorta`).
             if (CartaMorta(me, code)) return 200000;
@@ -3988,6 +4163,9 @@ namespace DuelServer
             // que ia sumir: com um Barox (1380, do Instant Fusion) e um Petit Moth
             // (300) em campo, ele tributava o Moth e ficava com o Barox.
             if (_corpoCondenado(me, seq)) return 0;
+            // O ROUBADO até a End Phase também: volta ao dono de qualquer jeito, e
+            // tributado vai para o cemitério DELE (17/12/2026).
+            if (_voltaAoDono(me, seq)) return 0;
 
             foreach (var m in _todoFieldPosOf(me))
                 if (m.seq == seq && m.code == code)
@@ -4099,6 +4277,21 @@ namespace DuelServer
         /// </summary>
         public int DecideOption(InteractiveDuel.Question q, int me)
         {
+            // TOMAR O CONTROLE, quando a carta oferece (a Eye of Illusion: "proteger
+            // os magos", "tomar o controle" ou "mudar o alvo do ataque"). O texto
+            // da opção sai da tabela `texts` do cards.cdb (`TextoDoEfeito`), então
+            // vale para a próxima carta com a mesma escolha. Sem isto ia sempre a
+            // primeira oferecida — e a primeira é a proteção (17/12/2026).
+            for (int i = 0; i < q.options.Count; i++)
+            {
+                string t = _cards.TextoDoEfeito(q.options[i]);
+                if (t != null && t.IndexOf("take control", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _log($"opcao: \"{t}\" — tomar o monstro dele e' o melhor que a carta faz");
+                    return i;
+                }
+            }
+
             int i1 = q.options.IndexOf(MAUSOLEU_1_TRIBUTO);
             int i2 = q.options.IndexOf(MAUSOLEU_2_TRIBUTOS);
             if (i1 < 0 && i2 < 0) return 0;
@@ -5251,6 +5444,25 @@ namespace DuelServer
                 // janela de corrente, e sem esta linha ele era ativado em todas.
                 if (COM_REGRA_PROPRIA.Contains(c.code)) continue;
 
+                // O ROUBO (Eye of Illusion e quem mais `TomaControle`; 17/12/2026).
+                // A regra crua de baixo a ativava na primeira janela que abrisse
+                // — inclusive no MEU turno, quando o motor só oferece as outras
+                // opções da carta, e o `DecideOption` pegava a primeira: "proteger
+                // os magos". Foi o relato: o Pegasus nunca roubou com ela.
+                if (_cards.TomaControle(c.code))
+                {
+                    var (vale, porque) = ValeRoubarNaCorrente(q, me, foe);
+                    if (vale)
+                    {
+                        _jaEncadeou = true;
+                        PorqueDaCadeia = $"rouba com {c.code}: {porque}";
+                        _log($"chain: {PorqueDaCadeia}");
+                        return c.index;
+                    }
+                    _log($"chain: guarda {c.code} — {porque}");
+                    continue;
+                }
+
                 // E MESMO ARGUMENTO, terceira vez, para quem COBRA UMA CARTA por
                 // ativar. A Dark Factory of More Production é quick e free-chain:
                 // ela aparece em TODA janela de corrente, e a regra genérica a
@@ -5624,8 +5836,12 @@ namespace DuelServer
             // também podia ficar deitado. Pela posição de agora, o seed 21109 do
             // `--treino` do Hercules tributava um Hercules Beetle de pé (1500) para
             // setar OUTRO Hercules pelos 2000 de DEF — que o primeiro já tinha.
+            // O monstro ROUBADO até a End Phase custa ZERO: ele volta ao dono de
+            // qualquer jeito, e tributá-lo o manda para o cemitério DELE — é a
+            // jogada clássica do Change of Heart (17/12/2026).
             var sacrificados = AbertosDe(me)
-                .Select(m => setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
+                .Select(m => _voltaAoDono(me, m.seq) ? 0
+                           : setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
                                      : ValorNaBatalha(m.code, m.pos, me, m.seq))
                 .OrderBy(v => v)                           // os mais baratos vão primeiro
                 .Take(n)

@@ -1,5 +1,5 @@
 /**
- * NPCs — os 3 adversários da primeira fase e seus decks.
+ * NPCs — os adversários do jogo e seus decks.
  *
  * Cada NPC tem VÁRIOS decks próprios (você monta cada um no Deck Builder, modo
  * NPC via `deck.html?npc=<id>&deck=<índice|new>`). Assim dá pra ir criando decks
@@ -22,13 +22,6 @@ import {
 import { pushFileGuardado, pullFileEx } from './projectstore.js';
 import { normalizarDificuldade, normalizarLibera, normalizarCerebro } from './decksnpc.js';
 
-/** Os 3 NPCs fixos desta fase. `signatureId` é o drop padrão de um deck novo. */
-const BASE_NPCS = [
-  { id: 'kaiba', name: 'Seto Kaiba', theme: 'Blue-Eyes', signatureId: 89631139 },
-  { id: 'joey', name: 'Joey Wheeler', theme: 'Red-Eyes', signatureId: 74677422 },
-  { id: 'yugi', name: 'Yugi Muto', theme: 'Dark Magician', signatureId: 46986414 },
-];
-
 const KEY = 'ygo:npcDecks';       // legado: decks que ficaram só no navegador
 // Qual deck de cada NPC está ATIVO. Era preferência local ("cada um escolhe no
 // seu navegador"), e isso estava errado: qual deck o adversário joga é CONTEÚDO
@@ -39,8 +32,7 @@ const KEY = 'ygo:npcDecks';       // legado: decks que ficaram só no navegador
 // `conteudo/npc-deck-ativo` (só admin publica, RLS) e o localStorage fica como
 // cache e como fallback offline.
 const KEY_ACTIVE = 'ygo:npcActive';
-const KEY_CUSTOM = 'ygo:customNpcs'; // adversários criados na Área de Teste
-const KEY_BASE_META = 'ygo:baseNpcMeta'; // campanha/tabuleiro dos 3 NPCs FIXOS (overlay, não tem onde mais morar)
+const KEY_CUSTOM = 'ygo:customNpcs'; // os adversários (todos criados na Área de Teste)
 
 // Recompensa padrão (DP) por vencer um deck de NPC, quando o deck não define a
 // sua. Espelha o WIN_REWARD da carteira — repetido aqui para não acoplar os NPCs
@@ -48,18 +40,21 @@ const KEY_BASE_META = 'ygo:baseNpcMeta'; // campanha/tabuleiro dos 3 NPCs FIXOS 
 const DEFAULT_REWARD = 100;
 
 /**
- * NPCs = os 3 fixos + os adversários criados na Área de Teste ("+ criar
- * adversário"). Exportado como array MUTÁVEL (em vez de função) porque várias
- * páginas fazem `for (const npc of NPCS)` depois de um `await hydrate...()` —
- * dá para simplesmente adicionar/remover itens aqui que todo mundo já importou
- * enxerga a mudança (mesma referência de array). A leitura inicial do
- * localStorage é SÍNCRONA (não espera o disco) para o `getNpc(id)` já funcionar
- * de cara nas páginas que resolvem o NPC da URL antes de qualquer `await`
- * (ex.: duel.html); `hydrateCustomNpcs()` sincroniza com `store/npcs.json`
- * depois, para os adversários criados em outra máquina aparecerem também.
+ * Os adversários, todos criados na Área de Teste ("+ criar adversário") e
+ * publicados em `conteudo/npcs`. Até 17/12/2026 havia três FIXOS neste arquivo
+ * (Kaiba, Joey e Yugi): por serem `const`, a tela não conseguia apagá-los nem
+ * trocar o nome deles. O dono mandou tirar os três, e a categoria foi junto —
+ * não recrie um NPC em código.
+ *
+ * Exportado como array MUTÁVEL (em vez de função) porque várias páginas fazem
+ * `for (const npc of NPCS)` depois de um `await hydrate...()` — dá para
+ * simplesmente adicionar/remover itens aqui que todo mundo já importou enxerga a
+ * mudança (mesma referência de array). A leitura inicial do localStorage é
+ * SÍNCRONA (não espera o disco) para o `getNpc(id)` já funcionar de cara nas
+ * páginas que resolvem o NPC da URL antes de qualquer `await` (ex.: duel.html);
+ * `hydrateCustomNpcs()` sincroniza com o publicado depois.
  */
-applyBaseMeta();  // campanha/tabuleiro dos fixos, do que já houver salvo no navegador
-export const NPCS = [...BASE_NPCS, ...readCustom()];
+export const NPCS = [...readCustom()];
 
 /**
  * Cache em memória, hidratado por `loadNpcDecks()`.
@@ -106,40 +101,14 @@ function writeCustom(list) {
   pushFileGuardado('npcs', list, leuCustomDisco);   // store/npcs.json (vai no git)
 }
 
-// Os 3 NPCs fixos não têm registro próprio (são um array const embutido no
-// código), então campanha/tabuleiro deles vivem num overlay à parte —
-// { [npcId]: {campaign, board} } — aplicado por cima de BASE_NPCS.
-let leuBaseMetaDisco = false;
 /** A leitura de `npc-deck-ativo` chegou à fonte? Sem isto, uma máquina offline
  *  publicaria por cima do banco a escolha que ela mesma inventou. */
 let leuAtivoDisco = false;
 
-function readBaseMeta() {
-  const obj = readJson(KEY_BASE_META, {});
-  return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
-}
-
-function writeBaseMeta(meta) {
-  writeJson(KEY_BASE_META, meta);
-  pushFileGuardado('npc-base-meta', meta, leuBaseMetaDisco);   // store/npc-base-meta.json
-}
-
-function applyBaseMeta() {
-  const meta = readBaseMeta();
-  for (const npc of BASE_NPCS) {
-    const m = meta[npc.id] || {};
-    npc.campaign = m.campaign || null;
-    npc.board = m.board || null;
-    // Sem nível salvo, iniciante — os 3 fixos são a fase 1, e quem quiser um
-    // Kaiba que lê a sua mão marca isso no "editar configurações".
-    npc.level = m.level === 'avancado' ? 'avancado' : 'iniciante';
-  }
-}
-
-/** Reconstrói NPCS = fixos + customizados, preservando a MESMA referência de array. */
+/** Reconstrói NPCS com os publicados, preservando a MESMA referência de array. */
 function rebuildNpcList() {
   NPCS.length = 0;
-  NPCS.push(...BASE_NPCS, ...readCustom());
+  NPCS.push(...readCustom());
 }
 
 /** Traz store/npcs.json (disco) para o localStorage. Chame no boot de cada página. */
@@ -147,13 +116,6 @@ export async function hydrateCustomNpcs() {
   const { alcancou, data } = await pullFileEx('npcs');
   leuCustomDisco = alcancou;
   if (alcancou && Array.isArray(data)) writeJson(KEY_CUSTOM, data);
-
-  const baseMeta = await pullFileEx('npc-base-meta');
-  leuBaseMetaDisco = baseMeta.alcancou;
-  if (baseMeta.alcancou && baseMeta.data && typeof baseMeta.data === 'object') {
-    writeJson(KEY_BASE_META, baseMeta.data);
-  }
-  applyBaseMeta();
 
   // O deck ATIVO de cada NPC, publicado. Só sobrescreve o cache local quando a
   // leitura ALCANÇOU a fonte: sem rede, quem joga continua com a última escolha
@@ -170,15 +132,13 @@ export async function hydrateCustomNpcs() {
 
 /**
  * Cria um novo adversário (id gerado a partir do nome, único entre os
- * existentes). Sem deck ainda — o jogador monta o 1º deck normalmente, como
- * com os NPCs fixos. `signatureId`/cover ficam null até existir um deck.
+ * existentes). Sem deck ainda — o 1º deck se monta em seguida.
+ * `signatureId`/cover ficam null até existir um deck.
  *
  * `campaign` (texto livre — vira uma "Campanha" na página /adversario assim
  * que 1+ NPC tiver esse mesmo nome, sem precisar cadastrar campanha em lugar
  * nenhum) e `board` (path de um tabuleiro salvo em `boards/`, ver
- * `projectboards.js`) são OPCIONAIS. Aqui só pra criação de customizado — os
- * 3 NPCs fixos ganham/trocam campanha via `updateNpc` (não têm construtor
- * próprio, então não passam por `createNpc`).
+ * `projectboards.js`) são OPCIONAIS.
  */
 /**
  * Níveis de adversário. A diferença é UMA só: o avançado **lê** a mão e as
@@ -246,10 +206,8 @@ export function createNpc(name, theme, { campaign, board, level, evento, id: idP
 }
 
 /**
- * Atualiza um adversário existente. Para os customizados, nome/tema/campanha/
- * tabuleiro (os decks continuam intactos — isso só mexe nos metadados). Para
- * os 3 NPCs FIXOS da fase 1, só campanha/tabuleiro mudam — nome/tema/deck
- * continuam com a identidade original (Kaiba é sempre Kaiba).
+ * Atualiza os metadados de um adversário existente (nome, tema, campanha,
+ * tabuleiro, nível, evento). Os decks continuam intactos.
  */
 export function updateNpc(id, { name, theme, campaign, board, level, evento } = {}) {
   const npc = NPCS.find((n) => n.id === id);
@@ -258,16 +216,6 @@ export function updateNpc(id, { name, theme, campaign, board, level, evento } = 
   const finalCampaign = (campaign ?? '').trim() || null;
   const finalBoard = board || null;
   const finalLevel = normalizeLevel(level);
-
-  if (!npc.custom) {
-    npc.campaign = finalCampaign;
-    npc.board = finalBoard;
-    npc.level = finalLevel;
-    const meta = readBaseMeta();
-    meta[id] = { campaign: finalCampaign, board: finalBoard, level: finalLevel };
-    writeBaseMeta(meta);
-    return { ok: true, npc };
-  }
 
   const finalName = (name ?? '').trim();
   if (!finalName) return { ok: false, error: 'dê um nome ao adversário' };
@@ -285,7 +233,7 @@ export function updateNpc(id, { name, theme, campaign, board, level, evento } = 
 }
 
 /**
- * Nomes de campanha distintos entre os adversários (customizados), na ordem
+ * Nomes de campanha distintos entre os adversários, na ordem
  * em que apareceram. Usado pela aba "Campanhas" em /adversario pra montar as
  * seções sem precisar de uma tela de gerenciar campanha separada.
  */
@@ -298,10 +246,10 @@ export function listCampaignNames() {
   return out;
 }
 
-/** Remove um adversário CUSTOMIZADO (os 3 fixos não podem ser excluídos), com seus decks. */
+/** Remove um adversário, com seus decks. */
 export async function deleteNpc(id) {
   const npc = NPCS.find((n) => n.id === id);
-  if (!npc || !npc.custom) return { ok: false, error: 'não é um adversário customizado' };
+  if (!npc) return { ok: false, error: 'adversário inexistente' };
 
   for (const d of cache[id] ?? []) if (d.path) await deleteProjectDeck(d.path);
   delete cache[id];
@@ -313,6 +261,7 @@ export async function deleteNpc(id) {
   const active = readJson(KEY_ACTIVE, {});
   delete active[id];
   writeJson(KEY_ACTIVE, active);
+  pushFileGuardado('npc-deck-ativo', active, leuAtivoDisco);   // senão o banco guarda o ativo de quem não existe
   return { ok: true };
 }
 

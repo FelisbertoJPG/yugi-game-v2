@@ -274,14 +274,11 @@ function render() {
       ? '<button data-del class="btn-danger">excluir</button>' : '';
     const editLabel = active ? 'editar deck ativo' : 'montar 1º deck';
     // Adversário recém-criado ainda não tem carta nenhuma (sem deck): sem
-    // moldura pra mostrar. Um "×" no canto some com ele por completo (só para
-    // customizados — os 3 fixos da fase não têm esse botão).
+    // moldura pra mostrar. Um "×" no canto some com ele por completo.
     const sigImg = cover
       ? `<img class="sig" src="${ART(cover)}" alt="" loading="lazy">`
       : `<div class="sig empty">sem<br>carta</div>`;
-    const rmBtn = npc.custom
-      ? '<button data-rm class="rm btn-danger" title="excluir este adversário">×</button>' : '';
-    // Campanha/tabuleiro existem pra qualquer NPC (fixo ou customizado).
+    const rmBtn = '<button data-rm class="rm btn-danger" title="excluir este adversário">×</button>';
     const nivelInfo = `<div class="drop">nivel: <b>${npcLevelLabel(npc)}</b>${
       npcLevel(npc) === 'avancado' ? ' — le sua mao e suas cartas baixadas' : ''}</div>`;
     const campoInfo = (npc.campaign || npc.board)
@@ -375,25 +372,21 @@ function abrirCriarAdversario() {
 function abrirEditarAdversario(npc) {
   editingId = npc.id;
   $('new-title').textContent = 'Editar adversário';
-  // Os 3 NPCs fixos mantêm nome/tema/deck da identidade original — só
-  // campanha/tabuleiro são deles pra mexer.
-  $('new-lead').textContent = npc.custom
-    ? 'Nome, tema, nivel, campanha e tabuleiro deste adversário.'
-    : 'Adversário fixo da fase 1 — nome e tema não mudam; nível, campanha e tabuleiro sim.';
+  $('new-lead').textContent = 'Nome, tema, nivel, campanha e tabuleiro deste adversário.';
   $('new-save').textContent = 'salvar';
   $('new-name').value = npc.name;
-  $('new-name').disabled = !npc.custom;
+  $('new-name').disabled = false;
   $('new-theme').value = npc.theme || '';
-  $('new-theme').disabled = !npc.custom;
+  $('new-theme').disabled = false;
   $('new-campaign').value = npc.campaign || '';
   $('new-level').value = npcLevel(npc);
   // o lugar no evento é o id do NPC: não muda depois de criado
-  $('new-evento').value = npc.evento || ''; $('new-evento').disabled = !npc.custom;
+  $('new-evento').value = npc.evento || ''; $('new-evento').disabled = false;
   pintarVagas(npc.id); $('new-vaga').disabled = true; mostrarVaga();
   fillBoardSelect(npc.board || '');
   $('new-err').textContent = '';
   $('new-back').classList.add('show');
-  (npc.custom ? $('new-name') : $('new-campaign')).focus();
+  $('new-name').focus();
 }
 function fecharCriarAdversario() { $('new-back').classList.remove('show'); }
 

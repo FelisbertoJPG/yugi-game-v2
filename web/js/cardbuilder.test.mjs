@@ -1653,6 +1653,32 @@ t('"sempre tratada como um card Toon": EFFECT_ADD_SETCODE permanente, com o setc
   assert.equal(CB.normalizarCarta({ ...BICKURI, arquetipo: { setcode: '0x10000' } }).arquetipo.setcode, null);
 });
 
+// ------------------------- Maiden of White With Eyes of Blue (950000015)
+
+t('a Maiden: Monstro Normal Regulador (Tuner) do arquétipo "Blue-Eyes"', () => {
+  const MAIDEN = {
+    ...CB.novaCarta(), id: 950000015, nome: 'Maiden of White With Eyes of Blue', tipo: 'monstro-normal',
+    atributo: 'LIGHT', raca: 'Spellcaster', nivel: 1, atk: 0, def: 0, efeitos: [],
+    tuner: true, arquetipo: { setcode: '0xdd', nome: 'Blue Eyes' },
+  };
+  const { TYPE_MONSTER, TYPE_NORMAL, TYPE_TUNER, TYPE_EFFECT } = CB.BITS_DE_TIPO;
+  assert.deepEqual(CB.problemasDaCarta(MAIDEN), []);
+  assert.equal(CB.dadosDoMotor(MAIDEN).type, TYPE_MONSTER | TYPE_NORMAL | TYPE_TUNER);
+  assert.equal(CB.entradaDoIndice(MAIDEN).tl, 'Tuner/Normal Monster');
+  // O nome é o do ÍNDICE ("Blue Eyes", sem hífen): o filtro do Deck Builder compara por ele.
+  assert.deepEqual(CB.entradaDoIndice(MAIDEN).a, ['Blue Eyes']);
+  assert.match(ler(new URL('archetype_setcode_constants.lua', SCRIPTS)), /^SET_BLUE_EYES\s*=\s*0xdd\b/m);
+  // O Lua que o motor joga no `--test-card-builder` é o que o gerador escreve.
+  const cs = ler(new URL('../../duel-server/src/TestCardBuilder.cs', import.meta.url));
+  const doTeste = cs.match(/LUA_MAIDEN =\s*@"([\s\S]*?)";/)[1].replace(/""/g, '"');
+  assert.equal(doTeste.replace(/\r\n/g, '\n'), CB.gerarLua(MAIDEN));
+  // Regulador é bit, não Lua; e desligado nada muda nas cartas já salvas.
+  assert.equal(CB.gerarLua({ ...MAIDEN, tuner: false }), CB.gerarLua(MAIDEN));
+  assert.equal(CB.dadosDoMotor({ ...MAIDEN, tuner: undefined }).type, TYPE_MONSTER | TYPE_NORMAL);
+  assert.equal(CB.entradaDoIndice({ ...MAIDEN, tipo: 'monstro-fusao' }).tl, 'Fusion/Tuner/Effect Monster');
+  assert.equal(CB.dadosDoMotor({ ...MAIDEN, tipo: 'magia', subtipo: 'normal' }).type & (TYPE_TUNER | TYPE_EFFECT), 0);
+});
+
 // ------------------------------------ Battletested Curse of Dragon (950000014)
 //
 // A carta do usuário (11/12/2026). Cinco peças novas, todas genéricas: a

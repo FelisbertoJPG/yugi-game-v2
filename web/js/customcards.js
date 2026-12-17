@@ -123,12 +123,13 @@ export const SUBTYPES = Object.values(SUBTYPE);
 const EXTRA_KINDS = new Set(['Fusion', 'Synchro', 'Xyz', 'Link']);
 
 /** Monta o typeLabel no formato que o resto do sistema entende (isExtraDeck). */
-export function buildTypeLabel(cat, { kind, subtype } = {}) {
+export function buildTypeLabel(cat, { kind, subtype, tuner } = {}) {
   if (cat === 'Spell') return `${subtype || 'Normal'} Spell`;
   if (cat === 'Trap') return `${subtype || 'Normal'} Trap`;
   // Monstro
   const parts = [];
   if (kind && kind !== 'Normal' && kind !== 'Effect') parts.push(kind);
+  if (tuner) parts.push('Tuner');   // a ordem do índice: Fusion/Tuner/Effect, Tuner/Normal
   parts.push(kind === 'Normal' ? 'Normal' : 'Effect');
   return `${parts.join('/')} Monster`;
 }
@@ -319,7 +320,7 @@ export function renderCardOnFrame(fields, artDataUrl, frameDataUrl, { w = 480, q
     if (isMonster) {
       ctx.font = `bold ${Math.round(h * 0.024)}px Georgia, serif`;
       const especie = { Normal: 'Normal', Effect: 'Efeito', Fusion: 'Fusão', Ritual: 'Ritual' }[fields.kind] ?? 'Efeito';
-      ctx.fillText(`[ ${fields.race || '?'} / ${especie} ]`, X(0.08), topo);
+      ctx.fillText(`[ ${fields.race || '?'} / ${fields.tuner ? 'Regulador / ' : ''}${especie} ]`, X(0.08), topo);
       topo = Y(0.793);
     }
     const fundo = isMonster ? Y(0.905) : Y(0.935);
@@ -458,7 +459,7 @@ export function renderFramedCard(fields, artDataUrl, { w = 400, quality = 0.85 }
       ctx.font = `bold ${Math.round(w * 0.03)}px Georgia, serif`;
       const lvl = fields.level != null && fields.level !== '' ? ` · Nv ${fields.level}` : '';
       const typeLine = isMonster
-        ? `[ ${fields.race || '?'} / ${fields.kind}${fields.attribute ? ' · ' + fields.attribute : ''}${lvl} ]`
+        ? `[ ${fields.race || '?'} / ${fields.tuner ? 'Tuner / ' : ''}${fields.kind}${fields.attribute ? ' · ' + fields.attribute : ''}${lvl} ]`
         : `[ ${fields.subtype || 'Normal'} ${fields.cat === 'Spell' ? 'Spell' : 'Trap'} ]`;
       ctx.fillText(typeLine, artX, ty);
 

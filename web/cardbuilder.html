@@ -353,6 +353,8 @@ function pintarTipo() {
       campo('nível', numero(carta.nivel, (v) => { carta.nivel = v; atualizar(); }, { min: 1, max: 12 })),
       campo('ATK', numero(carta.atk, (v) => { carta.atk = v; atualizar(); }, { min: 0, max: 9999, step: 50 })),
       campo('DEF', numero(carta.def, (v) => { carta.def = v; atualizar(); }, { min: 0, max: 9999, step: 50 })),
+      // O BIT `TYPE_TUNER`: serve de Regulador numa Invocação-Sincro.
+      marcar('Regulador (Tuner)', carta.tuner, (v) => { carta.tuner = v; atualizar(); }),
       // Vira o BIT `TYPE_NORMAL` no banco, e nenhuma linha de Lua: a carta passa
       // a casar com todo filtro de "monstro Normal", em qualquer zona — inclusive
       // os filtros dela mesma. Ver `dadosDoMotor`.

@@ -466,6 +466,7 @@ end
             EvilDragon(sa);
             EvilKnight(sa);
             Battletested(sa);
+            ArquetipoNoNormal(sa);
             Log.Info($"\n=== {_pass} passaram, {_fail} falharam ===");
             return _fail == 0 ? 0 : 1;
         }
@@ -3007,6 +3008,83 @@ end
         struct ResultadoDragias
         {
             public bool ativou, descartouDoisTipos, invocou, destruiu, atacouUmaVez, atacouDuasVezes, unsupported;
+        }
+
+        // ------------------------------- arquétipo num Monstro NORMAL (Maiden, 950000015)
+
+        const uint MAIDEN = 950000015;    // Maiden of White With Eyes of Blue — Normal/Tuner Nv1 0/0
+        const uint SONDA = 950000090;     // Magia que só ativa se houver o alvo no Deck
+
+        /// <summary>O Lua do gerador para a Maiden: só o arquétipo, sem efeito nenhum.</summary>
+        const string LUA_MAIDEN =
+@"--Maiden of White With Eyes of Blue
+--Classic Duels · Card Builder · Monstro Normal
+--Gerado a partir dos dados da carta: edite no Card Builder, não aqui.
+local s,id=GetID()
+function s.initial_effect(c)
+	--Monstro Normal: sem efeito. O script existe para o motor achar a carta.
+	--sempre tratada como um card ""Blue Eyes"" (arquétipo 0xdd)
+	local ea=Effect.CreateEffect(c)
+	ea:SetType(EFFECT_TYPE_SINGLE)
+	ea:SetCode(EFFECT_ADD_SETCODE)
+	ea:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE)
+	ea:SetValue(0xdd)
+	c:RegisterEffect(ea)
+end
+";
+
+        /// <summary>
+        /// A pergunta das cartas oficiais de suporte (`IsSetCard(SET_BLUE_EYES)`),
+        /// feita ao DECK, que é onde uma busca procura: a Magia só é oferecida se
+        /// o motor achar a carta lá.
+        /// </summary>
+        static string LuaSonda(string filtro) =>
+$@"local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetCode(EVENT_FREE_CHAIN)
+  e1:SetTarget(s.alvo)
+  c:RegisterEffect(e1)
+end
+function s.filtro(c) return {filtro} end
+function s.alvo(e,tp,eg,ep,ev,re,r,rp,chk)
+  if chk==0 then return Duel.IsExistingMatchingCard(s.filtro,tp,LOCATION_DECK,0,1,nil) end
+end
+";
+
+        static bool SondaOferecida(string sa, uint type, string luaMaiden, string filtro)
+        {
+            var cartas = CartaCustom.Ler(Corpo(
+                new { id = MAIDEN, nome = "Maiden", type, level = 1, attribute = 0x10, race = 0x2, atk = 0, def = 0, lua = luaMaiden },
+                Magia(SONDA, LuaSonda(filtro))));
+            var deck = Enumerable.Repeat(SONDA, 20).Concat(Enumerable.Repeat(MAIDEN, 20)).ToArray();
+            using var duel = new InteractiveDuel(sa, deck, 7, 0x1000000UL, npc: true,
+                                                 npcDeck: Enumerable.Repeat(OX, 40).ToArray(), cartasCustom: cartas);
+            var r = duel.Advance();
+            for (int guard = 0; guard < 60 && !r.ended && r.question != null; guard++)
+            {
+                var q = r.question;
+                if (q.kind == "idle" && q.player == 0) return q.activatable.Any(a => a.code == SONDA);
+                r = Padrao(duel, q);
+            }
+            return false;
+        }
+
+        static void ArquetipoNoNormal(string sa)
+        {
+            Log.Info("\n-- arquétipo num Monstro Normal (Maiden of White With Eyes of Blue) --");
+            const uint NORMAL_TUNER = 0x1 | 0x10 | 0x1000;
+            Check("a sonda funciona: acha a Maiden no Deck pelo código",
+                  SondaOferecida(sa, NORMAL_TUNER, LUA_MAIDEN, $"c:IsCode({MAIDEN})"));
+            Check("o motor a trata como \"Blue-Eyes\" no Deck (IsSetCard 0xdd)",
+                  SondaOferecida(sa, NORMAL_TUNER, LUA_MAIDEN, "c:IsSetCard(0xdd)"));
+            Check("ela é Normal e Tuner ao mesmo tempo",
+                  SondaOferecida(sa, NORMAL_TUNER, LUA_MAIDEN, "c:IsType(TYPE_NORMAL) and c:IsType(TYPE_TUNER)"));
+            Check("controle: sem a linha do arquétipo ela NÃO é \"Blue-Eyes\"",
+                  !SondaOferecida(sa, NORMAL_TUNER, LUA_MONSTRO, "c:IsSetCard(0xdd)"));
+            Check("controle: ela não vira de outro arquétipo (Toon, 0x62)",
+                  !SondaOferecida(sa, NORMAL_TUNER, LUA_MAIDEN, "c:IsSetCard(0x62)"));
         }
 
         static IReadOnlyList<int> Selecao(InteractiveDuel.Question q) =>

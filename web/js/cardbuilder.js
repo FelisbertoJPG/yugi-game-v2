@@ -82,7 +82,7 @@ export const BITS_DE_TIPO = {
   TYPE_MONSTER: 0x1, TYPE_SPELL: 0x2, TYPE_TRAP: 0x4, TYPE_NORMAL: 0x10,
   TYPE_EFFECT: 0x20, TYPE_FUSION: 0x40, TYPE_RITUAL: 0x80, TYPE_QUICKPLAY: 0x10000,
   TYPE_CONTINUOUS: 0x20000, TYPE_EQUIP: 0x40000, TYPE_FIELD: 0x80000,
-  TYPE_COUNTER: 0x100000,
+  TYPE_COUNTER: 0x100000, TYPE_TUNER: 0x1000,
 };
 
 /** [nome no índice de cartas, rótulo, constante Lua, valor] */
@@ -657,6 +657,7 @@ export function novaCarta() {
     versao: 1, id: null, nome: '',
     tipo: 'monstro-efeito', subtipo: 'normal', visual: 'desenhada',
     atributo: 'DARK', raca: 'Spellcaster', nivel: 4, atk: 1000, def: 1000,
+    tuner: false,
     tratadoComoNormal: false,
     normalNoCemiterio: false,
     tratadoComo: { codigo: null, nome: '' },
@@ -869,6 +870,10 @@ export function normalizarCarta(bruta) {
     nivel: int(b.nivel, 1, 12, 4),
     atk: int(b.atk, 0, 9999, 0),
     def: int(b.def, 0, 9999, 0),
+    // REGULADOR (Tuner): o BIT `TYPE_TUNER` em `dadosDoMotor`, e nenhuma linha de
+    // Lua — é característica da carta, como nas oficiais. Vale em qualquer tipo de
+    // monstro, inclusive no Normal (`Tuner/Normal Monster` no índice).
+    tuner: !!b.tuner,
     // "Este card é sempre tratado como um monstro Normal". Vira o BIT
     // `TYPE_NORMAL` em `dadosDoMotor`, e não um efeito registrado: assim vale em
     // TODA zona (mão, Deck, campo, Cemitério, banidas) e para todo filtro que
@@ -3481,6 +3486,7 @@ export function dadosDoMotor(bruta) {
   // "monstro Normal" que ela mesma escreve. O `TYPE_EFFECT` continua: ela TEM
   // efeito, e sem ele o motor não rodaria o script dela.
   if (m && c.tratadoComoNormal) type |= B.TYPE_NORMAL;
+  if (m && c.tuner) type |= B.TYPE_TUNER;
 
   return {
     id: c.id, alias: 0, setcode: 0, type,
@@ -3502,6 +3508,7 @@ export function camposDaPrevia(bruta) {
     // A "espécie" que a moldura desenhada (cor) e o índice (`tl` → Extra Deck) leem.
     kind: m ? ({ 'monstro-normal': 'Normal', 'monstro-fusao': 'Fusion', 'monstro-ritual': 'Ritual' }[c.tipo] ?? 'Effect') : null,
     subtype: m ? null : SUBTIPO_EN[c.subtipo],
+    tuner: m && c.tuner,
     attribute: m ? c.atributo : null,
     race: m ? RACA.get(c.raca)[1] : null,
     level: m ? c.nivel : null,
@@ -3524,7 +3531,7 @@ export function entradaDoIndice(bruta, arteDesenhada = null) {
     id: c.id,
     name: c.nome,
     t: p.cat === 'Monster' ? 'M' : p.cat === 'Spell' ? 'S' : 'T',
-    tl: buildTypeLabel(p.cat, { kind: p.kind, subtype: p.subtype }),
+    tl: buildTypeLabel(p.cat, { kind: p.kind, subtype: p.subtype, tuner: p.tuner }),
     at: p.cat === 'Monster' ? c.atributo : null,
     r: p.cat === 'Monster' ? c.raca : p.subtype,
     lv: p.level,

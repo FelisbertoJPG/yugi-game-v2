@@ -237,8 +237,11 @@ namespace DuelServer
             // acordando a arena, ou carregando a tela): o contato "nasce" no futuro.
             s.Contato[0] = s.Contato[1] = agora + (_tempoPvp.Entrada - _tempoPvp.Queda);
 
+            // `local: true` como no duelo contra NPC (WebServer.Arena.cs): o corpo foi
+            // montado AQUI, do banco, e nada nele veio do navegador. Com `false` o
+            // `StartDuel` jogava fora o Lua das cartas do Card Builder.
             var corpoMotor = m.CorpoDoStart();
-            var tarefa = ComPrazo(() => StartDuel(corpoMotor, local: false, salaDaArena: s.Motor), _tetos.PrazoDaJogada);
+            var tarefa = ComPrazo(() => StartDuel(corpoMotor, local: true, salaDaArena: s.Motor), _tetos.PrazoDaJogada);
             if (!tarefa.IsCompleted)
             {
                 Interlocked.Increment(ref _travadas);
@@ -583,6 +586,13 @@ namespace DuelServer
         public uint[] DeckA = Array.Empty<uint>(), ExtraA = Array.Empty<uint>();
         public uint[] DeckB = Array.Empty<uint>(), ExtraB = Array.Empty<uint>();
         public long? Seed;
+        /// <summary>
+        /// As cartas do Card Builder dos dois decks (migration 0080), no formato de
+        /// `CartaCustom.Ler`. Sem elas o motor trata a carta como inexistente: sem
+        /// tipo, só dá para BAIXAR, e sem Lua não há efeito — o relato de 17/12/2026
+        /// com a Battletested Curse of Dragon. Banco sem a 0080 = lista vazia.
+        /// </summary>
+        public JsonElement Cartas = JsonDocument.Parse("[]").RootElement.Clone();
 
         public static MontagemPvp De(JsonElement j)
         {
@@ -593,13 +603,15 @@ namespace DuelServer
             (m.DeckB, m.ExtraB, _) = Ydk.Ler(Texto(j, "deck_b"));
             if (j.TryGetProperty("seed", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt64(out long seed))
                 m.Seed = seed;
+            if (j.TryGetProperty("cartas", out var cartas) && cartas.ValueKind == JsonValueKind.Array)
+                m.Cartas = cartas.Clone();
             return m;
         }
 
         /// <summary>
         /// O mesmo corpo que a ponte monta no `duel.html` (`startMultiplayer`):
         /// o deck do A como `deck`, o do B como `npcDeck`, `multiplayer: true`
-        /// (nenhum NPC decide nada) e a semente da partida.
+        /// (nenhum NPC decide nada), a semente da partida e as cartas do builder.
         /// </summary>
         public JsonElement CorpoDoStart() => JsonSerializer.SerializeToElement(new
         {
@@ -609,6 +621,7 @@ namespace DuelServer
             npcExtra = ExtraB,
             seed = Seed,
             multiplayer = true,
+            customCards = Cartas,
         });
 
         static string Texto(JsonElement el, string prop) =>

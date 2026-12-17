@@ -2610,10 +2610,22 @@ async function startMultiplayer() {
     return;   // a primeira visão chega pela ponte
   }
 
+  // As cartas do CARD BUILDER dos DOIS decks, como no duelo contra NPC: sem
+  // elas o motor trata a carta como inexistente (sem tipo, só dá para baixar, e
+  // nenhum efeito). Faltou alguma, recusa aqui — igual ao `start()`.
+  const cartasBuilder = await cartasCustomDoDuelo([...deckA.main, ...deckA.extra, ...deckB.main, ...deckB.extra]);
+  if (cartasBuilder.faltam.length) {
+    warn(`Não consegui carregar ${cartasBuilder.faltam.length} carta(s) do Card Builder `
+       + `(${cartasBuilder.faltam.map((id) => nameOf(id)).join(', ')}). `
+       + 'Confira a conexão, ou se a carta ainda existe, e tente de novo.');
+    return;
+  }
+
   try {
     const corpo = { deck: deckA.main, npcDeck: deckB.main, seed: Number(sala.seed) || undefined };
     if (deckA.extra.length) corpo.extra = deckA.extra;
     if (deckB.extra.length) corpo.npcExtra = deckB.extra;
+    if (cartasBuilder.cartas.length) corpo.customCards = cartasBuilder.cartas;
     await ponte.iniciarComoAnfitriao(corpo);
     conn(true);
     log('● duelo online — você é o anfitrião (o motor roda nesta máquina)', true);

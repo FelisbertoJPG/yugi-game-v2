@@ -434,6 +434,17 @@ namespace DuelServer
             var cartas = CartaCustom.Ler(corpoMotor);
             Checa(cartas.Length == 1 && cartas[0].Code == 950000001 && cartas[0].Type == 33 && cartas[0].Atk == 2500,
                   "as cartas do Card Builder do banco chegam ao motor no formato de sempre");
+            // O PVP esqueceu isto até 17/12/2026 (0080): a carta do builder chegava
+            // ao motor sem dados — só dava para BAIXAR, e nenhum efeito aparecia.
+            var cartasPvp = CartaCustom.Ler(MontagemPvp.De(JsonSerializer.SerializeToElement(new
+            {
+                jogador_a = Guid.NewGuid().ToString(), jogador_b = Guid.NewGuid().ToString(),
+                deck_a = YdkDe(BATTLE_OX, 40), deck_b = YdkDe(KAMAKIRI, 40), seed = 1L,
+                cartas = new[] { new { id = 950000014, type = 33, level = 7, attribute = 32, race = 8192,
+                                       atk = 2000, def = 1500, nome = "Curse", lua = "local s,id=GetID()" } },
+            })).CorpoDoStart());
+            Checa(cartasPvp.Length == 1 && cartasPvp[0].Code == 950000014 && cartasPvp[0].Type == 33,
+                  "PVP: as cartas do Card Builder da partida chegam ao motor (o monstro do builder deixa de ser so' 'baixar')");
             Checa(Montagem.De(JsonSerializer.SerializeToElement(new { nivel = "chefe" })).Nivel == "iniciante",
                   "nivel desconhecido e' iniciante (a mesma regra do `npcLevel` do front)");
 

@@ -66,6 +66,91 @@ export function abrirDeckInicial({ deck, arte }) {
 }
 
 /**
+ * O popup de um PRESENTE do admin (0082): as cartas (já na Coleção), o deck
+ * (já nos decks) e o recado, no mesmo molde do deck inicial. Resolve no
+ * [Receber]. `presente` = {id, cartas: [{id, qtd, nome}], deck, mensagem}.
+ */
+export function abrirPresente({ presente, arte }) {
+  return new Promise((resolve) => {
+    document.getElementById('dk-camada')?.remove();
+    const cartas = Array.isArray(presente.cartas) ? presente.cartas : [];
+    const deck = presente.deck ?? null;
+    const total = cartas.reduce((s, c) => s + (Number(c.qtd) || 1), 0);
+
+    const camada = el('div', 'di-camada');
+    camada.id = 'dk-camada';
+    camada.setAttribute('role', 'dialog');
+    camada.setAttribute('aria-modal', 'true');
+    camada.setAttribute('aria-labelledby', 'dk-tit');
+    const caixa = el('div', 'di-caixa bonus');
+    const topo = el('div', 'di-topo');
+    const t = el('span', 'di-t');
+    const unico = cartas.length + (deck ? 1 : 0) === 1;
+    const titulo = unico
+      ? (deck ? deck.nome : (cartas[0].nome || `Carta ${cartas[0].id}`))
+      : [total ? `${total} ${total === 1 ? 'carta' : 'cartas'}` : null, deck ? '1 deck' : null].filter(Boolean).join(' e ');
+    const h2 = el('h2', null, titulo);
+    h2.id = 'dk-tit';
+    t.append(el('span', 'di-chamada', 'Você ganhou um presente'), h2);
+    topo.append(el('span', 'di-sinal'), t);
+
+    const corpo = el('div', 'di-corpo');
+    // O recado é texto de outra pessoa: entra por textContent (o `el` já faz).
+    if (presente.mensagem) corpo.append(el('p', null, `“${presente.mensagem}”`));
+    const onde = [total ? 'as cartas já estão na sua Coleção' : null, deck ? 'o deck já está nos seus decks' : null]
+      .filter(Boolean).join(', e ');
+    corpo.append(el('p', null, `É seu, de presente: ${onde}.`));
+
+    const ul = el('ul', 'di-lista');
+    const linha = ({ img, nome, detalhe, chip }) => {
+      const li = el('li', 'di-culpada');
+      if (img) {
+        const i = el('img');
+        i.src = img;
+        i.alt = '';
+        li.append(i);
+      } else li.append(el('span', 'di-pts', chip.toUpperCase()));
+      const q = el('span', 'di-q');
+      q.append(el('b', null, nome), el('small', null, detalhe));
+      li.append(q, el('span', 'di-chip', chip));
+      ul.append(li);
+    };
+    if (deck) {
+      const n = Number(deck.cartas) || 0;
+      linha({ img: deck.capa ? arte(deck.capa) : null, nome: deck.nome, detalhe: `${n} cartas · pronto para duelar`, chip: 'deck' });
+    }
+    for (const c of cartas) {
+      const q = Number(c.qtd) || 1;
+      linha({ img: arte(c.id), nome: c.nome || `Carta ${c.id}`, detalhe: `${q} ${q === 1 ? 'cópia' : 'cópias'} · na Coleção`, chip: 'carta' });
+    }
+    corpo.append(ul);
+
+    const botoes = el('div', 'di-botoes');
+    const receber = el('button', 'di-btn prim', 'Receber');
+    botoes.append(receber);
+    corpo.append(botoes);
+    caixa.append(topo, corpo);
+    camada.append(caixa);
+    document.body.append(camada);
+    receber.onclick = () => { camada.remove(); resolve(); };
+    receber.focus({ preventScroll: true });
+  });
+}
+
+/** Os presentes do admin ainda não avisados (0082). Sem a migration ou sem rede: lista vazia. */
+export async function presentesPendentes() {
+  try {
+    const r = await req('rpc/presentes_pendentes', { method: 'POST', body: {} });
+    return r?.ok && Array.isArray(r.dados) ? r.dados : [];
+  } catch { return []; }
+}
+
+/** [Receber] do presente. Falhou, o popup volta no próximo boot. */
+export async function marcarPresenteVisto(id) {
+  try { await req('rpc/presente_visto', { method: 'POST', body: { p_id: id } }); } catch { /* volta depois */ }
+}
+
+/**
  * Pede ao servidor os decks iniciais (ele entrega o que faltar) e devolve os
  * que ainda não foram avisados. Sem a 0079 no banco, ou sem rede: lista vazia.
  */

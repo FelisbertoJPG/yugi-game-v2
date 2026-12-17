@@ -608,7 +608,10 @@ import { RULES } from './js/deck.js';
 import { getDP, totalCards, hydrateWallet } from './js/wallet.js';
 import { requireLogin, logout, desviarParaRecuperacao } from './js/auth.js';
 import { contaAtual } from './js/supabase.js';
-import { decksIniciaisPendentes, abrirDeckInicial, marcarDeckInicialVisto } from './js/deckinicial.js';
+import {
+  decksIniciaisPendentes, abrirDeckInicial, marcarDeckInicialVisto,
+  presentesPendentes, abrirPresente, marcarPresenteVisto,
+} from './js/deckinicial.js';
 import { montarDoca, abrirConversa, fecharTudo as fecharChats, chegouAlgo } from './js/chatdoca.js';
 import {
   meuPerfil, amigos as listarAmigos, desafiarJogador, meusDecks,
@@ -1374,7 +1377,9 @@ meusDecks().then((d) => { decksDoBanco = d; });
  */
 (async () => {
   const chegaram = await decksIniciaisPendentes();
-  if (!chegaram.length) return;
+  // Os PRESENTES do admin (0082) vêm no mesmo boot, depois dos decks iniciais.
+  const presentes = await presentesPendentes();
+  if (!chegaram.length && !presentes.length) return;
   await tolerar('a carteira', hydrateWallet);
   await tolerar('os decks', hydrateDecks);
   render();
@@ -1382,6 +1387,10 @@ meusDecks().then((d) => { decksDoBanco = d; });
   for (const deck of chegaram) {
     await abrirDeckInicial({ deck, arte: ART });
     await marcarDeckInicialVisto(deck.id);
+  }
+  for (const presente of presentes) {
+    await abrirPresente({ presente, arte: ART });
+    await marcarPresenteVisto(presente.id);
   }
 })();
 pintarAmigos();

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presentes — Classic Duels</title>
+<link rel="icon" href="img/icone.png?v=2">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  /* Ferramenta de ADMIN (Área de Teste), na roupa da própria Área de Teste. */
+  body {
+    display: flex; justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #2a2033 0%, var(--bg) 60%);
+  }
+  .home { width: min(760px, 94vw); padding: 24px 0 40px; }
+  .title { text-align: center; margin-bottom: 18px; border-bottom: 2px solid var(--line); padding-bottom: 14px; }
+  .title h1 { margin: 0; font-size: 24px; letter-spacing: 4px; color: #c9a6e0; }
+  .title p { margin: 6px 0 0; color: var(--dim); font-size: 11px; letter-spacing: 1px; }
+  .caixa { background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; margin-bottom: 12px; }
+  .caixa h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; color: #c9a6e0; }
+  .caixa h2 small { color: var(--dim); letter-spacing: 0; font-weight: normal; }
+  .linha-busca { display: flex; gap: 8px; }
+  .linha-busca input, .caixa select, #recado {
+    flex: 1; width: 100%; box-sizing: border-box; background: var(--bg2); color: var(--ink);
+    border: 1px solid var(--line); font-size: 13px; padding: 6px 8px;
+  }
+  .lista { display: grid; gap: 4px; margin-top: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 1px solid var(--line); font-size: 12px; background: var(--bg2); }
+  .item img { width: 32px; height: 46px; object-fit: cover; }
+  .item .nome { flex: 1; }
+  .item .nome small { display: block; color: var(--dim); font-size: 10px; }
+  .item button, .item select { font-size: 11px; padding: 3px 8px; }
+  .escolhido { color: var(--gold); font-size: 13px; margin-top: 8px; }
+  .vazio { color: var(--dim); font-size: 11px; }
+  .acoes { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  #status { font-size: 12px; color: var(--dim); }
+  #status.erro { color: #e07a7a; }
+  #status.ok { color: #8fd18f; }
+  .back { margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="home">
+  <div class="title">
+    <h1>PRESENTES</h1>
+    <p>dar cartas e/ou um Deck Estrutural a um jogador · ele recebe o popup de presente ao abrir a home</p>
+  </div>
+
+  <div class="caixa">
+    <h2>PARA QUEM</h2>
+    <div class="linha-busca">
+      <input id="jog-termo" placeholder="nome do jogador ou etiqueta (#)" autocomplete="off">
+      <button id="jog-buscar">buscar</button>
+    </div>
+    <div class="lista" id="jog-lista"></div>
+    <div class="escolhido" id="jog-escolhido" hidden></div>
+  </div>
+
+  <div class="caixa">
+    <h2>CARTAS <small>— até 3 cópias de cada · vão direto para a Coleção</small></h2>
+    <div class="linha-busca">
+      <input id="carta-termo" placeholder="nome da carta" autocomplete="off">
+    </div>
+    <div class="lista" id="carta-lista"></div>
+    <h2 style="margin-top:12px">NO PRESENTE</h2>
+    <div class="lista" id="escolhidas"><span class="vazio">nenhuma carta ainda</span></div>
+  </div>
+
+  <div class="caixa">
+    <h2>DECK ESTRUTURAL <small>— opcional · 1 por conta</small></h2>
+    <select id="deck"><option value="">— nenhum —</option></select>
+  </div>
+
+  <div class="caixa">
+    <h2>RECADO <small>— opcional · aparece no popup</small></h2>
+    <input id="recado" maxlength="200" placeholder="ex.: valeu por testar o jogo!" autocomplete="off">
+  </div>
+
+  <div class="acoes">
+    <button id="dar" class="btn-primary">Dar presente</button>
+    <span id="status"></span>
+  </div>
+
+  <button class="back" id="btn-voltar">← voltar para a Área de Teste</button>
+</div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">
+import { requireAdmin } from './js/auth.js';
+import { req } from './js/supabase.js';
+import { buscar as buscarJogador } from './js/multiplayer.js';
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+
+// Ferramenta de ADMIN: quem não é admin volta para a home. A trava de verdade
+// é `admin_presentear` (migration 0082), que confere `eh_admin()` no servidor.
+if (!(await requireAdmin())) throw new Error('Presentes: só admin');
+
+const $ = (id) => document.getElementById(id);
+const artes = new Map();
+const ART = (id) => artes.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+const status = (txt, tipo = '') => { $('status').textContent = txt; $('status').className = tipo; };
+
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
+
+// ------------------------------------------------------------------ jogador
+let jogador = null;   // {id, usuario, etiqueta}
+
+async function procurarJogador() {
+  const lista = $('jog-lista');
+  lista.replaceChildren(el('span', 'vazio', 'procurando…'));
+  const r = await buscarJogador($('jog-termo').value);
+  lista.replaceChildren();
+  if (!r?.ok) return void lista.append(el('span', 'vazio', `não consegui buscar: ${r?.erro ?? r?.error ?? 'erro'}`));
+  if (!r.dados?.length) return void lista.append(el('span', 'vazio', 'ninguém com esse nome (mínimo 2 letras)'));
+  for (const j of r.dados) {
+    const it = el('div', 'item');
+    it.append(el('span', 'nome', `${j.usuario} #${j.etiqueta}`));
+    const b = el('button', null, 'escolher');
+    b.onclick = () => {
+      jogador = j;
+      $('jog-escolhido').hidden = false;
+      $('jog-escolhido').textContent = `Presente para: ${j.usuario} #${j.etiqueta}`;
+      lista.replaceChildren();
+    };
+    it.append(b);
+    lista.append(it);
+  }
+}
+$('jog-buscar').onclick = procurarJogador;
+$('jog-termo').onkeydown = (e) => { if (e.key === 'Enter') procurarJogador(); };
+
+// ------------------------------------------------------------------ cartas
+const escolhidas = new Map();   // id -> {id, nome, qtd}
+const db = await YgoDB.load('../ygo-data/data', { full: false });
+await registrarCartasDoBuilder(db, { arte: artes }).catch(() => 0);
+
+function pintarEscolhidas() {
+  const lista = $('escolhidas');
+  lista.replaceChildren();
+  if (!escolhidas.size) return void lista.append(el('span', 'vazio', 'nenhuma carta ainda'));
+  for (const c of escolhidas.values()) {
+    const it = el('div', 'item');
+    const img = el('img'); img.src = ART(c.id); img.alt = '';
+    const qtd = el('select');
+    for (const n of [1, 2, 3]) {
+      const o = el('option', null, `${n}x`); o.value = n; o.selected = n === c.qtd; qtd.append(o);
+    }
+    qtd.onchange = () => { c.qtd = Number(qtd.value); };
+    const tirar = el('button', null, 'tirar');
+    tirar.onclick = () => { escolhidas.delete(c.id); pintarEscolhidas(); };
+    it.append(img, el('span', 'nome', c.nome), qtd, tirar);
+    lista.append(it);
+  }
+}
+
+let espera = null;
+$('carta-termo').oninput = () => {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    const lista = $('carta-lista');
+    lista.replaceChildren();
+    const termo = $('carta-termo').value;
+    if (termo.trim().length < 2) return;
+    for (const c of db.search(termo, { limit: 10 })) {
+      const it = el('div', 'item');
+      const img = el('img'); img.src = ART(c.id); img.alt = ''; img.loading = 'lazy';
+      const nome = el('span', 'nome', c.name);
+      nome.append(el('small', null, `${c.tl ?? ''} · ${c.id}`));
+      const b = el('button', null, '+ pôr');
+      b.onclick = () => {
+        if (!escolhidas.has(c.id)) escolhidas.set(c.id, { id: c.id, nome: c.name, qtd: 1 });
+        pintarEscolhidas();
+      };
+      it.append(img, nome, b);
+      lista.append(it);
+    }
+  }, 150);
+};
+
+// ------------------------------------------------------------------ deck
+{
+  const r = await req('decks_estruturais?select=id,nome&order=nome');
+  for (const d of (r.ok && Array.isArray(r.dados) ? r.dados : [])) {
+    const o = el('option', null, d.nome); o.value = d.id; $('deck').append(o);
+  }
+}
+
+// ------------------------------------------------------------------ dar
+$('dar').onclick = async () => {
+  if (!jogador) return status('escolha para quem é o presente', 'erro');
+  const cartas = [...escolhidas.values()].map(({ id, nome, qtd }) => ({ id, nome, qtd }));
+  const deck = $('deck').value || null;
+  if (!cartas.length && !deck) return status('escolha ao menos uma carta ou um deck', 'erro');
+
+  $('dar').disabled = true;
+  status('enviando…');
+  const r = await req('rpc/admin_presentear', {
+    method: 'POST',
+    body: { p_usuario: jogador.id, p_cartas: cartas, p_deck: deck, p_mensagem: $('recado').value || null },
+  });
+  $('dar').disabled = false;
+  if (!r.ok) return status(`não deu: ${r.error}`, 'erro');
+
+  status(`presente entregue a ${jogador.usuario} — ele vê o popup ao abrir a home`, 'ok');
+  escolhidas.clear(); pintarEscolhidas();
+  $('deck').value = ''; $('recado').value = '';
+};
+</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

@@ -31,6 +31,7 @@ import { montarAuto } from './automontagem.js';
 import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './banlist.js';
 import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
 import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './boosters.js';
+import { carregarRaridades, completarIndice } from './raridades.js';
 import { ordenarPool } from './poolordem.js';
 // A ordem DENTRO do deck (Ritual → Efeito → Normal → Magia → Armadilha, e as
 // de 3 cópias na frente). Mora fora daqui porque erra calada: carta na gaveta
@@ -155,16 +156,19 @@ let rarEstrutural = null;
 let gravarLivre = false;
 
 /**
- * Quantas cópias desta carta o jogador pode usar no deck.
+ * Quantas cópias desta carta o jogador pode usar no deck — a MESMA conta de
+ * `copias_disponiveis` no servidor (migration 0083):
  *   • Área de Teste (sem Coleção): a regra normal, 3.
- *   • Coleção, carta Normal (ou sem raridade): sempre 3 — possuir 1 vale por 3.
- *   • Coleção, carta R/SR/UR: as cópias EXATAS que possui (no teto de 3).
- * Assim UR/SR viram colecionáveis de verdade e Normais são fartas.
+ *   • Coleção, carta Normal: sempre 3 — possuir 1 vale por 3.
+ *   • Coleção, carta R/SR/UR, ou SEM raridade (vale como UR): as cópias EXATAS
+ *     que possui (no teto de 3).
+ * Até 17/12/2026 "sem raridade" era livre como a N, e uma carta da Lista 1 fora
+ * de qualquer booster entrava 3 vezes no deck de quem tinha 1 (ou nenhuma).
  */
 function availableCopies(id) {
   if (!ownedMode) return RULES.MAX_COPIES;
   const rar = rarIdx.get(Number(id))?.rarity;
-  if (!rar || rar === 'N') return RULES.MAX_COPIES;
+  if (rar === 'N') return RULES.MAX_COPIES;
   return Math.min(RULES.MAX_COPIES, ownedCount(id));
 }
 let npcCover = null;      // carta que ilustra o deck (só visual)
@@ -410,7 +414,8 @@ function renderPool() {
     const copies = deck.copies(c.id);
     const avail = availableCopies(c.id);       // quantas o jogador pode usar
     const full = copies >= avail;
-    const rar = rarIdx.get(c.id)?.rarity;
+    // No Deck Builder da Coleção a carta sem raridade é UR (0083): o selo diz isso.
+    const rar = rarIdx.get(c.id)?.rarity ?? (ownedMode ? 'UR' : undefined);
     const paraDrop = abaAtual === 'drops' && !!dropAberto;   // clique alimenta o pool de drop
     const el = document.createElement('div');
     el.className = 'thumb' + (full ? ' full' : '') + (c.custom ? ' custom' : '')
@@ -1956,6 +1961,9 @@ for (const { entrada } of await carregarCartasDoBuilder()) injectCustom(entrada)
 // Marca as cartas com a raridade/booster salvos (tags + selo).
 annotateDb(db);
 rarIdx = rarityIndex();
+// A raridade do SERVIDOR por cima da dos boosters: drop e estrutural também
+// contam (0083), e a conta de cópias tem de ser a do `salvar_deck`.
+completarIndice(rarIdx, await carregarRaridades());
 briefCache.clear();
 refreshTagSelect();
 

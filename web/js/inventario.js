@@ -15,6 +15,7 @@
 
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import { rarityIndex, RARITIES, hydrateBoosters } from './boosters.js';
+import { carregarRaridades, completarIndice } from './raridades.js';
 import { listCustom } from './customcards.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { ehIdDoBuilder } from './cardbuilder.js';
@@ -101,11 +102,11 @@ function listaCards() {
   let itens = Object.entries(col)
     .map(([id, qtd]) => ({ id: Number(id), qtd: Number(qtd) }))
     .filter((c) => c.qtd > 0)
-    .map((c) => ({ ...c, rar: rarOf(c.id), nome: nameOf(c.id) }));
+    .map((c) => ({ ...c, rar: rarOf(c.id) ?? 'UR', nome: nameOf(c.id) }));   // sem raridade = UR (0083)
 
   if (termo) itens = itens.filter((c) => c.nome.toLowerCase().includes(termo));
-  // O filtro "N" precisa pegar também as cartas sem raridade nenhuma: elas
-  // valem como Normal na venda, então esconder-las aqui seria inconsistente.
+  // Carta sem raridade nenhuma já chega aqui como UR (0083: ela exige posse como
+  // uma UR), então o filtro "UR" a mostra. O preço de venda segue N (desligada).
   if (rarFiltro) {
     itens = itens.filter((c) => (c.rar ?? 'N') === rarFiltro);
   }
@@ -617,7 +618,7 @@ for (const c of listCustom()) if (c.art) customArt.set(c.id, c.art);
 // texto vêm do banco — sem isto a Coleção as mostra em branco, com o id cru.
 const customDesc = new Map();
 await registrarCartasDoBuilder(db, { arte: customArt, texto: customDesc });
-rarIdx = rarityIndex();
+rarIdx = completarIndice(rarityIndex(), await carregarRaridades());   // + drop e estrutural (0083)
 
 configureCardDetail({
   db,

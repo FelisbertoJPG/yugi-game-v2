@@ -103,10 +103,10 @@ namespace DuelServer
                   p.Action == "summon" && p.Index == 1, $"(veio {p.Action} idx {p.Index})");
 
             // regra 2: oponente com ATK maior que tudo na mao
-            campo.Clear(); campo.Add(GAIA);   // 2300 em campo
-            p = brain.Decide(Idle(new[] { CELTIC, BATTLE_OX },
+            campo.Clear(); campo.Add(BATTLE_OX);   // 1700 em campo: os 2000 da Elf seguram
+            p = brain.Decide(Idle(new[] { CELTIC },
                                   settable: new[] { CELTIC, BATTLE_OX, MYSTICAL_ELF }), 1);
-            Check("regra 2: com ameaca 2300, seta o de maior DEF (Mystical Elf 2000)",
+            Check("regra 2: com ameaca 1700, seta o de maior DEF (Mystical Elf 2000)",
                   p.Action == "setmonster" && p.Index == 2, $"(veio {p.Action} idx {p.Index})");
 
             // regra 2 nao dispara quando a mao supera a ameaca
@@ -272,9 +272,15 @@ namespace DuelServer
                   p.Action == "summon", $"(veio {p.Action})");
 
             // ofensivo perde para a ameaca -> volta a defender
+            // Desde 17/12/2026, se NENHUMA DEF segura, baixa o que faz menos falta
+            // (o Battle Ox, e não a parede de 2000): `NpcBrain.DefensorQueSeBaixa`.
             campo.Clear(); campo.Add(GAIA);            // 2300
+            p = brain.Decide(Idle(new[] { BATTLE_OX }, settable: new[] { MYSTICAL_ELF, BATTLE_OX }), 1);
+            Check("2300 passa por cima de tudo: baixa o Battle Ox e guarda a parede de 2000",
+                  p.Action == "setmonster" && p.Index == 1, $"(veio {p.Action} idx {p.Index})");
+            campo.Clear(); campo.Add(MYSTERY_SHELL_DRAGON);   // 2000
             p = brain.Decide(Idle(new[] { BATTLE_OX }, settable: new[] { BATTLE_OX, MYSTICAL_ELF }), 1);
-            Check("atacante fraco diante de 2300: seta o de maior DEF",
+            Check("atacante fraco diante de 2000: seta o de maior DEF, que segura",
                   p.Action == "setmonster" && p.Index == 1, $"(veio {p.Action} idx {p.Index})");
 
             // --- o campo a' vista desmente o statline -----------------------

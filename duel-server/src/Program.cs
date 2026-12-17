@@ -389,6 +389,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-cerebro-darklord") >= 0)
                 return TestCerebroDarklord.Run(streamingAssets, args);
 
+            // As jogadas novas do CEREBRO COMUM (NpcBrain.Melhorias.cs): virar quem rouba,
+            // gastar o corpo que some hoje, contar com o equipamento que esta' na mao…
+            if (Array.IndexOf(args, "--test-cerebro-comum") >= 0)
+                return TestCerebroComum.Run(streamingAssets);
+
             // Teste de aceitacao da Invocacao-Xyz (Extra Deck via spsummon).
             if (Array.IndexOf(args, "--test-xyz") >= 0)
                 return TestXyz.Run(streamingAssets);

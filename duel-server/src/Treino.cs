@@ -60,9 +60,9 @@ namespace DuelServer
             // `--leitura` joga no nível avançado (o do Bakura).
             cerebro = Valor(args, "--cerebro") ?? cerebro;
             bool leitura = Array.IndexOf(args, "--leitura") >= 0;
-            CerebroDarklord.Desligado.Clear();
+            CerebroDarklord.Desligado.Clear(); NpcBrain.Desligado.Clear();
             foreach (var r in (Valor(args, "--sem") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
-                CerebroDarklord.Desligado.Add(r.Trim());
+            { CerebroDarklord.Desligado.Add(r.Trim()); NpcBrain.Desligado.Add(r.Trim()); }
 
             using var db = new DatabaseManager(sa);
             var usos = new Dictionary<uint, Uso>();

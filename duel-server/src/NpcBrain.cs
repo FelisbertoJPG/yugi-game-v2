@@ -20,7 +20,7 @@ namespace DuelServer
     /// (face para baixo). Por isso a regra 2 vira um Set, que é a única forma
     /// legal de colocar um monstro em defesa no próprio turno.
     /// </summary>
-    public sealed class NpcBrain : ICerebroNpc
+    public sealed partial class NpcBrain : ICerebroNpc
     {
         public const uint POT_OF_GREED = 55144522;
 
@@ -1510,6 +1510,14 @@ namespace DuelServer
                 }
             }
 
+            // 0.07 VIRAR quem rouba ou destrói ao ser virado, e, na Main Phase 2, gastar
+            //      o corpo que não chega ao turno dele (NpcBrain.Melhorias.cs).
+            _pagaComZona = -1;
+            {
+                var vira = ViraParaUsar(q, me, foe) ?? GastaQuemSome(q, me);
+                if (vira.HasValue) return vira.Value;
+            }
+
             // 0. BUSCA ESPECÍFICA antes da compra. Comprar primeiro pode trazer a
             //    carta que a busca traria — e aí a busca vira carta morta. Buscar
             //    primeiro nunca desperdiça. O Pote continua logo abaixo, então na
@@ -1547,10 +1555,21 @@ namespace DuelServer
             //     `Duel.Draw` no Lua da carta — ver `DatabaseManager.Perfil`).
             //     Toda carta de compra que entrar em qualquer deck, hoje ou
             //     depois, passa a ser usada sem uma linha nova aqui.
-            var compraLimpa = AtivavelSe(q, c => Perfil(c).Compra && !Perfil(c).Descarta);
+            //     Quem cobra um CORPO meu (White Elephant's Gift) não é limpa: enquanto
+            //     houver batalha pela frente, o corpo bate antes de virar carta.
+            var compraLimpa = AtivavelSe(q, c => Perfil(c).Compra && !Perfil(c).Descarta
+                && !(Ligado("elefante") && _cards.CustaCorpoMeu(c) && GuardaOCorpo(q, me, foe)));
             if (compraLimpa.code != 0)
                 return new Play("activate", compraLimpa.index,
                     $"compra limpa ({compraLimpa.code}): mais carta na mao sem custo nenhum");
+
+            // 0.12 DE VOLTA DO CEMITÉRIO (Salvage): duas cartas por uma, sem custo.
+            if (Ligado("recupera"))
+            {
+                var volta = AtivavelSe(q, c => _cards.RecuperaDoCemiterio(c) && !COM_REGRA_PROPRIA.Contains(c));
+                if (volta.code != 0)
+                    return new Play("activate", volta.index, $"{volta.code}: traz do meu cemiterio para a mao, sem custo");
+            }
 
             // 0.15 COMPRA COM DESCARTE — Graceful Charity, Dark World Dealings,
             //      Trade-In. Aqui a compra CUSTA, então ativar por ativar é trocar
@@ -1824,7 +1843,11 @@ namespace DuelServer
             //     Reconhecida pela CLASSE (`Perfil().Fusao`), e não só pela lista:
             //     The Eye of Timaeus funde um Dark Magician que já está em campo
             //     sem gastar Polymerization nenhuma, e entra aqui de graça.
-            var fusao = AtivavelSe(q, c => FUSAO.Contains(c) || (Perfil(c).Fusao && !COM_REGRA_PROPRIA.Contains(c)));
+            //     A que traz um corpo CONDENADO (Instant/Ready Fusion) só vale com uso para
+            //     ele neste turno: ver `CorpoCondenadoServe`.
+            bool serveCondenado = CorpoCondenadoServe(q, me);
+            var fusao = AtivavelSe(q, c => (FUSAO.Contains(c) || (Perfil(c).Fusao && !COM_REGRA_PROPRIA.Contains(c)))
+                                        && (serveCondenado || !Perfil(c).TrazCorpoCondenado));
             if (fusao.code != 0)
                 return new Play("activate", fusao.index,
                     $"Fusao: corpo grande em campo e materiais no cemiterio p/ o Reborn ({fusao.code})");
@@ -1839,7 +1862,10 @@ namespace DuelServer
             //      5.7 (Mago do Tempo em ataque pela moeda): força a carta pra
             //      cima na hora certa, antes que a lógica de defesa a esconda.
             var petitParaCasulo = q.summonable.FirstOrDefault(a => a.code == PETIT_MOTH);
-            if (petitParaCasulo.code == PETIT_MOTH && NaMao(me, COCOON_OF_EVOLUTION))
+            // De pé e com 0 de ATK (é o que o casulo faz), o Petit Moth é um ataque de
+            // graça para o outro lado, e vão as duas cartas: só com a mesa dele calma.
+            if (petitParaCasulo.code == PETIT_MOTH && NaMao(me, COCOON_OF_EVOLUTION)
+                && (!Ligado("casulo") || MaiorAtkEmCampo(foe) <= 0))
                 return new Play("summon", petitParaCasulo.index,
                     "Petit Moth em ataque (nao setado): tenho Cocoon of Evolution na mao " +
                     "e o alvo do equip precisa estar com a face para cima");
@@ -1848,7 +1874,9 @@ namespace DuelServer
             //     motor só oferece a ativação quando existe alvo válido, então
             //     não é preciso checar "tenho inseto em campo" aqui). Marca
             //     `_proximoAlvoEquipFraco` para o DecideSelect que vem em seguida.
-            if (!_casuloJaEquipado && Ativavel(q, COCOON_OF_EVOLUTION))
+            if (!_casuloJaEquipado && Ativavel(q, COCOON_OF_EVOLUTION)
+                && (!Ligado("casulo") || MaiorAtkEmCampo(foe) <= 0
+                    || AbertosDe(me).Any(m => m.code == PETIT_MOTH && (m.pos & POS_ATAQUE) == 0)))
             {
                 _proximoAlvoEquipFraco = true;
                 _casuloJaEquipado = true;
@@ -2193,7 +2221,10 @@ namespace DuelServer
             if (Ativavel(q, INSECT_IMITATION))
             {
                 var sai = CorpoMaisBarato(me);
-                bool equipado = sai.code != 0 && sai.valor > ValorImpressoNaPosicao(sai.code, sai.pos);
+                // O casulo ZERA o ATK do Petit Moth: pelo número ele parece o mais barato,
+                // e tributá-lo leva o casulo junto.
+                bool equipado = sai.code != 0 && (sai.valor > ValorImpressoNaPosicao(sai.code, sai.pos)
+                    || (Ligado("casulo") && sai.code == PETIT_MOTH && _faceUpStOf(me).Contains(COCOON_OF_EVOLUTION)));
                 bool seguraSozinho = QtdMonstros(me) == 1 && ameaca > 0 && sai.valor >= ameaca;
                 if (!equipado && !seguraSozinho)
                 {
@@ -2900,16 +2931,26 @@ namespace DuelServer
                 .Where(c => c.St.Level >= 5 && TributoCompensa(me, c.St, setando: false))
                 .ToList();
             var setsQueCompensam = setaveis
-                .Where(c => c.St.Level >= 5 && TributoCompensa(me, c.St, setando: true))
+                .Where(c => c.St.Level >= 5 && TributoCompensa(me, c.St, setando: true)
+                            && !GrandeQueMorreBaixada(c, setaveis, ameaca))
                 .ToList();
             var jogadaAlta = Escolher(
                 altasQueCompensam,
                 setsQueCompensam,
                 ameaca, "nivel maior", me);
+            // O roubado que bate mais que a grande ataca primeiro: a invocação (e a
+            // baixa, que gastaria a Normal) ficam para a Main Phase 2.
+            bool esperaABatalha = jogadaAlta.HasValue && EsperaABatalha(q, me, foe, jogadaAlta.Value, altasQueCompensam);
+            if (esperaABatalha)
+                return new Play("battle", 0, "ataca antes com o corpo que some hoje; ele paga o tributo na Main Phase 2");
             if (jogadaAlta.HasValue) return jogadaAlta.Value;
 
+            var liga = InvocaQuemLiga(q, me, foe);
+            if (liga.HasValue) return liga.Value;
+
             var jogadaBaixa = Escolher(
-                invocaveis.Where(c => c.St.Level <= 4).ToList(),
+                invocaveis.Where(c => c.St.Level <= 4
+                    && !(SoValeVirado(c.Act.code) && setaveis.Any(s => s.Act.code == c.Act.code))).ToList(),
                 setaveis.Where(c => c.St.Level <= 4).ToList(),
                 ameaca, "nivel 1-4", me);
             if (jogadaBaixa.HasValue) return jogadaBaixa.Value;
@@ -2936,6 +2977,8 @@ namespace DuelServer
             if (q.canBattle && _fieldOf(me).Count > 0)
                 return new Play("battle", 0, "ir para a Battle Phase");
 
+            var deitaNoFim = DeitaNoFim(q, me, foe);
+            if (deitaNoFim.HasValue) return deitaNoFim.Value;
             return new Play("endturn", 0, "nada a fazer");
         }
 
@@ -3533,6 +3576,12 @@ namespace DuelServer
                                           || (c.location == MZONE && c.controller == me));
                 if (ehCustoDosDois)
                 {
+                    if (need == 1 && _pagaComZona >= 0 && meusNoCampo.Any(c => c.sequence == _pagaComZona))
+                    {
+                        picks.Add(meusNoCampo.First(c => c.sequence == _pagaComZona).index);
+                        _pagaComZona = -1;
+                        return picks;
+                    }
                     foreach (var c in naMao.OrderByDescending(c => ValorDescarte(me, c)))
                     {
                         if (picks.Count >= need) break;
@@ -4168,6 +4217,8 @@ namespace DuelServer
             // O ROUBADO até a End Phase também: volta ao dono de qualquer jeito, e
             // tributado vai para o cemitério DELE (17/12/2026).
             if (_voltaAoDono(me, seq)) return 0;
+            // E o que morre na End Phase (Swing of Memories).
+            if (Ligado("condenado") && _morreNoFim(me, seq)) return 0;
 
             foreach (var m in _todoFieldPosOf(me))
                 if (m.seq == seq && m.code == code)
@@ -4406,7 +4457,7 @@ namespace DuelServer
             _atacanteAtk = -1;
 
             if (q.attackers.Count == 0)
-                return new BattlePlay(false, 0, "sem atacantes");
+                return FimDaBatalha(q, me, "sem atacantes");
 
             // LEITURA: armadilha que varre o campo todo ao primeiro ataque
             // (Mirror Force). Com mais de um atacante, atacar entrega todos eles.
@@ -4527,7 +4578,7 @@ namespace DuelServer
                     (punidora != 0 ? $" [o mais barato que ainda vence: ele tem {punidora} baixada]" : ""));
             }
 
-            return new BattlePlay(false, 0,
+            return FimDaBatalha(q, me,
                 $"meu melhor ATK ({AtkEmCampo(maisForte.code, me, maisForte.sequence)}) nao vence nem o alvo mais fraco " +
                 $"({maisFraco.code} vale {maisFraco.valor}) — encerra o combate");
         }
@@ -4660,7 +4711,14 @@ namespace DuelServer
             // de isca — que já rodou antes desta e teria devolvido uma jogada.
             if (SetadaDele(foe, PUNE_O_CAMPO_TODO) != 0) return null;
 
-            int ameaca = MonstrosDele(foe).Select(m => m.valor).DefaultIfEmpty(0).Max();
+            // A ameaça é quem ATACA (o ATK de quem está aberto, em qualquer posição), e
+            // não a DEF de uma parede: um Big Shield Gardna deitado (2600) prendia o meu
+            // 1900 em defesa a partida inteira. Ainda preciso vencer ALGUÉM dele.
+            int ameaca = Ligado("levanta")
+                ? Math.Max(MaiorAtkEmCampo(foe), MonstrosDele(foe).Select(m => m.valor).DefaultIfEmpty(0).Min())
+                : MonstrosDele(foe).Select(m => m.valor).DefaultIfEmpty(0).Max();
+            int ComAMao(InteractiveDuel.Act a) => AtkEmCampo(a.code, me, a.sequence)
+                + (Ligado("reforco") ? ReforcoTotalNaMao(a.code, me) : 0);
 
             // Só os que estão em DEFESA (setado ou com a face para cima): quem já
             // está em ataque não tem o que levantar.
@@ -4683,13 +4741,13 @@ namespace DuelServer
             var alvo = q.repositionable
                 .Where(a => a.location == MZONE
                             && emDefesa.Any(m => m.seq == a.sequence)
-                            && AtkEmCampo(a.code, me, a.sequence) > ameaca)
-                .OrderByDescending(a => AtkEmCampo(a.code, me, a.sequence))
+                            && !GuardaOVirado(a, me) && ComAMao(a) > ameaca)
+                .OrderByDescending(ComAMao)
                 .FirstOrDefault();
             if (alvo.code == 0) return null;
 
             return new Play("reposition", alvo.index,
-                $"levanta {alvo.code} (ATK {AtkEmCampo(alvo.code, me, alvo.sequence)}) para atacar — " +
+                $"levanta {alvo.code} (ATK {ComAMao(alvo)}) para atacar — " +
                 (ameaca > 0 ? $"supera a maior ameaca ({ameaca})" : "o campo dele esta vazio"));
         }
 
@@ -4871,7 +4929,21 @@ namespace DuelServer
                 .Where(c => c.Ofensivo)
                 .OrderByDescending(c => c.St.AtkValue)
                 .FirstOrDefault();
-            string porqueAtaca = atacante.Ok
+            // Com o que está na minha MÃO (equipamento, reforço, magia de campo), um
+            // corpo pequeno pode ser o atacante: 1200 + 700 + 300 passa de um 1900.
+            int comAMao = 0;
+            if (Ligado("reforco") && ameaca > (atacante.Ok ? atacante.St.AtkValue : -1))
+            {
+                var forte = invocaveis.OrderByDescending(c => AtkComAMao(c, me)).FirstOrDefault();
+                if (forte.Ok && AtkComAMao(forte, me) > ameaca && AtkComAMao(forte, me) > forte.St.AtkValue)
+                {
+                    atacante = forte;
+                    comAMao = AtkComAMao(forte, me);
+                }
+            }
+            string porqueAtaca = comAMao > 0
+                ? $"ATK {atacante.St.AtkValue} vira {comAMao} com o que tenho na mao, e passa dos {ameaca} dele"
+                : atacante.Ok
                 ? $"ATK {atacante.St.AtkValue} > DEF {atacante.St.DefValue}, vale atacar"
                 : null;
 
@@ -4882,7 +4954,7 @@ namespace DuelServer
                 .Where(c => !c.Ofensivo)
                 .OrderByDescending(c => c.St.AtkValue)
                 .FirstOrDefault();
-            if (parede.Ok && parede.St.AtkValue > (atacante.Ok ? atacante.St.AtkValue : -1))
+            if (comAMao == 0 && parede.Ok && parede.St.AtkValue > (atacante.Ok ? atacante.St.AtkValue : -1))
             {
                 var (bate, porque) = BaterRendeMaisQueAParede(
                     parede.St.AtkValue, parede.St.DefValue, foe);
@@ -4896,11 +4968,9 @@ namespace DuelServer
                 }
             }
 
-            var defensor = setaveis
-                .OrderByDescending(c => c.St.DefValue)
-                .FirstOrDefault();
+            var defensor = DefensorQueSeBaixa(setaveis, ameaca, me);
 
-            int meuAtk = atacante.Ok ? atacante.St.AtkValue : -1;
+            int meuAtk = comAMao > 0 ? comAMao : atacante.Ok ? atacante.St.AtkValue : -1;
 
             // etapa 2: campo. Ameaça maior que meu melhor atacante -> defende.
             if (defensor.Ok && ameaca > meuAtk)
@@ -5842,7 +5912,7 @@ namespace DuelServer
             // qualquer jeito, e tributá-lo o manda para o cemitério DELE — é a
             // jogada clássica do Change of Heart (17/12/2026).
             var sacrificados = AbertosDe(me)
-                .Select(m => _voltaAoDono(me, m.seq) ? 0
+                .Select(m => _voltaAoDono(me, m.seq) || (Ligado("condenado") && SomeHoje(me, m.seq)) ? 0
                            : setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
                                      : ValorNaBatalha(m.code, m.pos, me, m.seq))
                 .OrderBy(v => v)                           // os mais baratos vão primeiro

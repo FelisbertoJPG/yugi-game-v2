@@ -1384,6 +1384,108 @@ public class DatabaseManager : IDisposable
         return TomaControle(code) && lua.Contains("IsTurnPlayer(1-tp)");
     }
 
+    /// <summary>O que um monstro de FLIP faz ao ser virado.</summary>
+    public enum EfeitoDeVirar { Nada, Rouba, Destroi, Carta }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, EfeitoDeVirar> _aoVirar = new();
+
+    /// <summary>
+    /// O efeito de FLIP, lido do bloco do Lua que o registra (EFFECT_TYPE_FLIP):
+    /// tomar o controle (Brain Jacker), destruir (Man-Eater Bug) ou render carta.
+    /// </summary>
+    public EfeitoDeVirar AoVirar(uint code) => _aoVirar.GetOrAdd(code, c =>
+    {
+        string lua = LuaDaCarta(c) ?? "";
+        foreach (string bloco in lua.Split("Effect.CreateEffect").Skip(1))
+        {
+            int fim = bloco.IndexOf("RegisterEffect", StringComparison.Ordinal);
+            string b = fim < 0 ? bloco : bloco.Substring(0, fim);
+            if (!b.Contains("EFFECT_TYPE_FLIP")) continue;
+            if (b.Contains("CATEGORY_CONTROL")
+                || System.Text.RegularExpressions.Regex.IsMatch(lua, @"EFFECT_SET_CONTROL\)\s*\w+:SetValue\(tp\)"))
+                return EfeitoDeVirar.Rouba;
+            if (b.Contains("CATEGORY_DESTROY") && lua.Contains("LOCATION_MZONE")) return EfeitoDeVirar.Destroi;
+            if (b.Contains("CATEGORY_DRAW") || b.Contains("CATEGORY_TOHAND")) return EfeitoDeVirar.Carta;
+        }
+        return EfeitoDeVirar.Nada;
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, System.Collections.Generic.HashSet<uint>> _nomesPedidos = new();
+
+    /// <summary>
+    /// Os NOMES que a condição de ativação pede abertos no MEU campo (a Elegant
+    /// Egotist: `c:IsFaceup() and c:IsCode(CARD_HARPIE_LADY)`). Vazio = não pede, ou
+    /// a forma é outra que este leitor não conhece.
+    /// </summary>
+    public System.Collections.Generic.HashSet<uint> NomesPedidosEmCampo(uint code) => _nomesPedidos.GetOrAdd(code, c =>
+    {
+        var nomes = new System.Collections.Generic.HashSet<uint>();
+        string lua = LuaDaCarta(c) ?? "";
+        var cond = System.Text.RegularExpressions.Regex.Match(lua,
+            @"function s\.condition\([^)]*\)\s*return Duel\.IsExistingMatchingCard\(s\.(\w+)\s*,\s*tp\s*,\s*LOCATION_(?:ONFIELD|MZONE)\s*,[^,]+,\s*1\s*,");
+        if (!cond.Success) return nomes;
+        var filtro = System.Text.RegularExpressions.Regex.Match(lua,
+            @"function s\." + cond.Groups[1].Value + @"\(c\)\s*return c:IsFaceup\(\) and c:IsCode\(([^)]*)\)\s*end");
+        if (!filtro.Success) return nomes;
+        foreach (string parte in filtro.Groups[1].Value.Split(','))
+        {
+            long v = Valor(parte);
+            if (v > 0) nomes.Add((uint)v);
+        }
+        return nomes;
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, int> _reforcoAtk = new();
+
+    /// <summary>Quanto de ATK um reforço permanente dá (Banner of Courage: 200). 0 = só DEF, ou não sei.</summary>
+    public int ReforcoDeAtk(uint code) => _reforcoAtk.GetOrAdd(code, c =>
+    {
+        foreach (string bloco in (LuaDaCarta(c) ?? "").Split("Effect.CreateEffect").Skip(1))
+        {
+            if (!bloco.Contains("EFFECT_UPDATE_ATTACK")) continue;
+            var m = System.Text.RegularExpressions.Regex.Match(bloco, @"SetValue\((\d+)\)");
+            if (m.Success) return int.Parse(m.Groups[1].Value);
+        }
+        return 0;
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, bool> _custaCorpo = new();
+
+    /// <summary>O CUSTO é um monstro meu que está em campo, e só de lá (White Elephant's Gift).</summary>
+    public bool CustaCorpoMeu(uint code) => _custaCorpo.GetOrAdd(code, c =>
+    {
+        string lua = LuaDaCarta(c) ?? "";
+        var m = System.Text.RegularExpressions.Regex.Match(lua, @"function s\.cost\([\s\S]*?\nend");
+        return m.Success && m.Value.Contains("LOCATION_MZONE") && !m.Value.Contains("LOCATION_HAND")
+            && (m.Value.Contains("SendtoGrave") || m.Value.Contains("Duel.Release"));
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, bool> _recupera = new();
+
+    /// <summary>Magia que devolve cartas do MEU cemitério para a mão, sem cobrar nada (Salvage).</summary>
+    public bool RecuperaDoCemiterio(uint code) => _recupera.GetOrAdd(code, c =>
+    {
+        string lua = LuaDaCarta(c) ?? "";
+        return Stats(c).IsSpell && lua.Contains("SetCategory(CATEGORY_TOHAND)") && !lua.Contains(":SetCost(")
+            && lua.Contains("Duel.SendtoHand(")
+            && System.Text.RegularExpressions.Regex.IsMatch(lua, @"Duel\.Select(?:Target|MatchingCard)\([^)]*tp,\s*LOCATION_GRAVE\s*,\s*0\s*,");
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, uint> _nomeComo = new();
+
+    /// <summary>O nome que a carta TEM em jogo: a Harpie Lady 1 é sempre tratada como "Harpie Lady".</summary>
+    public uint NomeComo(uint code) => _nomeComo.GetOrAdd(code, c =>
+    {
+        if (db == IntPtr.Zero) return c;
+        uint alias = 0;
+        if (sqlite3_prepare_v2(db, $"SELECT alias FROM datas WHERE id = {c}", -1, out IntPtr stmt, IntPtr.Zero) == 0)
+        {
+            if (sqlite3_step(stmt) == 100) alias = (uint)sqlite3_column_int(stmt, 0);
+            sqlite3_finalize(stmt);
+        }
+        return alias != 0 ? alias : c;
+    });
+
     /// <summary>
     /// A magia DEPENDE DO EXTRA DECK (Polymerization, Fusion Reserve, Fusion
     /// Conscription): sem Monstro de Fusão sobrando no Extra, não há mais o que ela

@@ -2720,6 +2720,28 @@ function selectionQuestion() {
     ? question : null;
 }
 
+/**
+ * **Os tributos marcados já pagam a invocação?** (selecttribute)
+ *
+ * Cada opção traz o `release` do motor: quantos tributos AQUELA carta vale — 2
+ * para o Light Effigy diante de um Normal de LUZ, o Double Coston para DARK, o
+ * Kaiser Sea Horse para LUZ. O botão contava CARTAS (`picked.size`), e o Light
+ * Effigy sozinho dava "1 de 2" para o Blue-Eyes: o jogador era obrigado a
+ * tributar dois monstros (relato de 17/12/2026). Sem `release` (servidor
+ * antigo) cada carta vale 1, que é a conta de antes.
+ *
+ * Mesma regra do ritual (`somaValida`): soma o bastante E nenhum tributo
+ * sobrando — o Effigy com mais um monstro gastaria o segundo à toa.
+ */
+function tributosMarcados(q) {
+  let soma = 0, menor = Infinity, n = 0;
+  for (const c of q.choices || []) if (picked.has(c.index)) {
+    const v = Math.max(1, c.release || 1);
+    soma += v; menor = Math.min(menor, v); n++;
+  }
+  return { soma, n, sobrando: n > 0 && soma - menor >= (q.selMin || 1) };
+}
+
 /** Soma dos níveis das cartas marcadas (usado no ritual). */
 function somaMarcada(q) {
   let s = 0;
@@ -2894,7 +2916,10 @@ function renderSelection() {
          : ' — tem tributo sobrando');
   } else {
     const alvo = `${need}${q.selMax > need ? ` a ${q.selMax}` : ''}`;
-    $('sel-info').textContent = naMesa
+    $('sel-info').textContent = q.kind === 'selecttribute'
+      ? `${naMesa ? 'clique no TABULEIRO — ' : ''}tributos: ${tributosMarcados(q).soma} de ${need}`
+        + (tributosMarcados(q).sobrando ? ' — tem tributo sobrando' : '')
+      : naMesa
       ? (incremental || q.selMax === 1
           ? 'clique na carta no TABULEIRO'
           : `clique no TABULEIRO — ${picked.size} de ${alvo}`)
@@ -2944,9 +2969,14 @@ function renderSelection() {
   ok.hidden = incremental || !!(naMesa && q.selMax === 1);
   // No ritual o que libera não é a quantidade, é a SOMA ser válida (exata ou
   // "ou mais", conforme o modo que o motor pediu).
+  // No tributo, o que libera é o VALOR das cartas marcadas (`release`), não a
+  // quantidade — ver `tributosMarcados`.
+  const trib = q.kind === 'selecttribute' ? tributosMarcados(q) : null;
   ok.disabled = soma
     ? !somaValida(q)
-    : picked.size < need || (q.selMax > 0 && picked.size > q.selMax);
+    : trib
+      ? trib.soma < need || trib.sobrando || (q.selMax > 0 && trib.n > q.selMax)
+      : picked.size < need || (q.selMax > 0 && picked.size > q.selMax);
   ok.onclick = () => {
     const list = [...picked];
     picked.clear();

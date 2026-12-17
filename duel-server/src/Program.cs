@@ -384,6 +384,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-cerebro-majestic") >= 0)
                 return TestCerebroMajestic.Run(streamingAssets, args);
 
+            // O CEREBRO DARKLORD (`#cerebro darklord`): o Fallen Angel do Bakura. Cada
+            // efeito do deck conferido pelo que o motor FEZ, e o placar contra o comum.
+            if (Array.IndexOf(args, "--test-cerebro-darklord") >= 0)
+                return TestCerebroDarklord.Run(streamingAssets, args);
+
             // Teste de aceitacao da Invocacao-Xyz (Extra Deck via spsummon).
             if (Array.IndexOf(args, "--test-xyz") >= 0)
                 return TestXyz.Run(streamingAssets);

@@ -45,6 +45,10 @@ export function normalizarDificuldade(valor) {
  * que embrulha o de Sincro e planeja a Sincro de receita Majestic (Majestic
  * Dragon + Stardust Dragon + 1 não-Tuner → Majestic Star Dragon): medido em
  * 100 duelos do Majestic Road do Yusei, 33 Majestic contra 12 do `'sincro'`.
+ * `'darklord'` é o `CerebroDarklord` (`duel-server/src/CerebroDarklord.cs`), do
+ * Fallen Angel do Bakura: tomar o controle e gastar o corpo tomado, o Darklord
+ * Zerato, a fusão e as Darklord que copiam Magia do cemitério. Só serve a um deck
+ * dessas cartas.
  *
  * Diferente da dificuldade, ISTO muda como o adversário joga. Fica por DECK, e
  * não por NPC, porque o mesmo adversário pode ter um deck de Sincro e outro
@@ -58,6 +62,7 @@ export const CEREBROS = Object.freeze([
   { id: '', rotulo: 'padrão' },
   { id: 'sincro', rotulo: 'sincro' },
   { id: 'majestic', rotulo: 'majestic' },
+  { id: 'darklord', rotulo: 'darklord' },
 ]);
 
 /** O cérebro em forma: um id de `CEREBROS`, ou `''` (o padrão). */

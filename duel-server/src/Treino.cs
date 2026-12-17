@@ -56,6 +56,13 @@ namespace DuelServer
             var seeds = Enumerable.Range(1, n).Select(k => (ulong)(k * 1111)).ToArray();
             if (ulong.TryParse(Valor(args, "--seed"), out ulong uma)) seeds = new[] { uma };
             bool diag = Array.IndexOf(args, "--diag") >= 0;
+            // `--cerebro x` troca o do .ydk; `--sem a,b` desliga regras do Darklord;
+            // `--leitura` joga no nível avançado (o do Bakura).
+            cerebro = Valor(args, "--cerebro") ?? cerebro;
+            bool leitura = Array.IndexOf(args, "--leitura") >= 0;
+            CerebroDarklord.Desligado.Clear();
+            foreach (var r in (Valor(args, "--sem") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                CerebroDarklord.Desligado.Add(r.Trim());
 
             using var db = new DatabaseManager(sa);
             var usos = new Dictionary<uint, Uso>();
@@ -66,7 +73,7 @@ namespace DuelServer
                      + (cerebro != null ? $", cerebro {cerebro}" : "") + $") — {seeds.Length} duelo(s) ===");
             foreach (var seed in seeds)
             {
-                var (res, turnos, lpNpc, lpBoneco) = Jogar(sa, db, seed, main, extra, cerebro, diag, U);
+                var (res, turnos, lpNpc, lpBoneco) = Jogar(sa, db, seed, main, extra, cerebro, leitura, diag, U);
                 if (res == 1) vitorias++; else if (res == 0) derrotas++; else outros++;
                 Log.Info($"  seed {seed}: {(res == 1 ? "NPC venceu" : res == 0 ? "NPC perdeu" : "sem vencedor")} em {turnos} turno(s) — LP npc {lpNpc} x boneco {lpBoneco}");
             }
@@ -87,14 +94,11 @@ namespace DuelServer
 
         /// <summary>Um duelo. Devolve o vencedor do ponto de vista do NPC (1 = ele).</summary>
         static (int res, int turnos, int lpNpc, int lpBoneco) Jogar(string sa, DatabaseManager db, ulong seed,
-            List<uint> main, List<uint> extra, string cerebro, bool diag, Func<uint, Uso> U)
+            List<uint> main, List<uint> extra, string cerebro, bool leitura, bool diag, Func<uint, Uso> U)
         {
-            var boneco = Enumerable.Repeat(BATTLE_OX, 8).Concat(Enumerable.Repeat(VORSE_RAIDER, 6))
-                                   .Concat(Enumerable.Repeat(MYSTICAL_ELF, 6)).Concat(Enumerable.Repeat(ZOMBYRA, 8))
-                                   .Concat(Enumerable.Repeat(SPEAR_DRAGON, 6)).Concat(Enumerable.Repeat(BIG_SHIELD_GARDNA, 6)).ToArray();
-            using var duel = new InteractiveDuel(sa, boneco, seed, 0x1000000UL, npc: true,
+            using var duel = new InteractiveDuel(sa, DeckDoBoneco(), seed, 0x1000000UL, npc: true,
                                                  npcDeck: main.ToArray(), extra: null,
-                                                 npcExtra: extra.ToArray(), npcCerebro: cerebro);
+                                                 npcExtra: extra.ToArray(), npcLeitura: leitura, npcCerebro: cerebro);
             var r = duel.Advance();
             int turno = 0, vencedor = -1;
             int[] lp = { 8000, 8000 };
@@ -158,8 +162,13 @@ namespace DuelServer
             return (vencedor == 1 ? 1 : vencedor == 0 ? 0 : -1, turno, lp[1], lp[0]);
         }
 
+        internal static uint[] DeckDoBoneco() =>
+            Enumerable.Repeat(BATTLE_OX, 8).Concat(Enumerable.Repeat(VORSE_RAIDER, 6))
+                      .Concat(Enumerable.Repeat(MYSTICAL_ELF, 6)).Concat(Enumerable.Repeat(ZOMBYRA, 8))
+                      .Concat(Enumerable.Repeat(SPEAR_DRAGON, 6)).Concat(Enumerable.Repeat(BIG_SHIELD_GARDNA, 6)).ToArray();
+
         /// <summary>O boneco: invoca o que der, ataca com tudo, nunca encadeia.</summary>
-        static InteractiveDuel.Result Boneco(InteractiveDuel duel, InteractiveDuel.Question q) => q.kind switch
+        internal static InteractiveDuel.Result Boneco(InteractiveDuel duel, InteractiveDuel.Question q) => q.kind switch
         {
             "idle" => q.summonable.Count > 0 ? duel.Respond("summon", q.summonable[0].index)
                     : q.canBattle ? duel.Respond("battle", 0)
@@ -168,7 +177,9 @@ namespace DuelServer
                       : duel.Respond("endbattle", 0),
             "place" => duel.Respond("place", q.zones.Count > 0 ? q.zones[0] : 0),
             "position" => duel.Respond("position", 0x1),
-            "chain" => duel.Respond("chain", -1),
+            // O gatilho OBRIGATÓRIO (dois Zombyra de uma vez) não se passa: o motor
+            // recusa o −1 e o duelo fica no laço até o guarda (era o seed 19998).
+            "chain" => duel.Respond("chain", q.chainForced && q.choices.Count > 0 ? q.choices[0].index : -1),
             "yesno" => duel.Respond("yesno", 0),
             "selectcard" or "selecttribute" or "selectsum" => duel.Respond("select", 0,
                 q.choices.Take(Math.Max(1, q.selMin)).Select(c => c.index).ToList()),

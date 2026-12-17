@@ -71,6 +71,12 @@ namespace DuelServer
 
         /// <summary>De quem é o turno (MSG_NEW_TURN); −1 antes do primeiro.</summary>
         int _vezDe = -1;
+        int _turnos;   // quantos turnos já começaram (o cérebro zera o que vale por um)
+        // A BATALHA em curso (do MSG_ATTACK até o fim do Damage Step): quem ataca
+        // quem. O `CerebroDarklord` precisa das duas pontas para saber se o Dark
+        // Honest vale — a janela de corrente só diz o código do atacante.
+        internal readonly record struct Batalha(bool Ativa, int AtkCtrl, int AtkSeq, int DefCtrl, int DefSeq, bool Direto);
+        Batalha _batalhaAtual;
 
         /// <summary>
         /// O que AINDA ESTÁ no deck e no Extra do NPC — a lista de construção
@@ -574,9 +580,15 @@ namespace DuelServer
                                       // A decklist de construção: o que ainda pode
                                       // estar no deck para o tutor e a Illumination.
                                       ListaDoDeck)
+                : cerebro == Cerebros.DARKLORD
+                ? new CerebroDarklord(nucleo, _s.Cards, m => Log.Info($"[npc] {m}"),
+                                      npcLeitura ? AllMonstersPos : MonstrosHonestos,
+                                      npcLeitura ? HandOf : HandHonesta,
+                                      CemiterioDe, DeckRestante, FaceUpStOf, SetStOf, StatsEmCampo, LpOf,
+                                      VoltaAoDono, () => _turnos, () => _batalhaAtual)
                 : nucleo;
             Log.Info($"[npc] nivel: {(npcLeitura ? "AVANCADO (le a mao e as cartas baixadas)" : "iniciante (so' o que esta com a face para cima)")}");
-            Log.Info($"[npc] cerebro: {(_npc is CerebroMajestic ? "majestic (planeja o Majestic Star Dragon sobre o de Sincro)" : _npc is CerebroSincro ? "sincro (planeja Invocacao-Sincro; o resto e' o nucleo)" : "padrao (NpcBrain)")}");
+            Log.Info($"[npc] cerebro: {(_npc is CerebroDarklord ? "darklord (rouba, varre com o Zerato e reanima as Darklord)" : _npc is CerebroMajestic ? "majestic (planeja o Majestic Star Dragon sobre o de Sincro)" : _npc is CerebroSincro ? "sincro (planeja Invocacao-Sincro; o resto e' o nucleo)" : "padrao (NpcBrain)")}");
             // `DuelSession` já colocou a carta no motor (antes de OCG_StartDuel),
             // mas isso não gera MSG_MOVE — o front só sabe de campo por evento.
             // Sem isto, o Bônus de Campo funciona (o motor aplica o efeito) mas
@@ -908,6 +920,12 @@ namespace DuelServer
                 var q = _pending;
                 if (q == null) { _s.Respond(I32(-1)); continue; }         // desconhecido: recusa
 
+                // A ORDEM dos efeitos OBRIGATÓRIOS que entram juntos (Toll + Toll
+                // Hike cobrando o mesmo ataque, dois gatilhos forçados): um byte -1
+                // aceita a ordem do motor. Era "pergunta não suportada" — o duelo
+                // PARAVA ali, do NPC e do jogador (17/12/2026).
+                if (q.kind == "sortchain") { _s.Respond(new byte[] { 0xff }); continue; }
+
                 // Enquanto uma cadeia está sendo MONTADA só aparecem janelas de
                 // corrente; qualquer outra pergunta significa que ela já resolveu.
                 // É esse o sinal que zera a memória do NPC de "já encadeei" —
@@ -1158,6 +1176,14 @@ namespace DuelServer
                 _events?.Add(new { type = "npc", action = "activate", why = play.Why });
                 Log.Info($"[npc] activate (battle) -> {play.Why}");
                 return I32(play.Index << 16);   // battlecmd, comando 0 = ativar
+            }
+            // MAIN PHASE 2 — só quando o cérebro pede (17/12/2026). O `NpcBrain`
+            // nunca pede: para ele o fim da batalha continua sendo a End Phase.
+            if (play.Main2 && !play.Attack && q.canMain2)
+            {
+                _events?.Add(new { type = "npc", action = "main2", why = play.Why });
+                Log.Info($"[npc] main2 -> {play.Why}");
+                return I32(2);
             }
             _events?.Add(new { type = "npc", action = play.Attack ? "attack" : "endbattle", why = play.Why });
             Log.Info($"[npc] {(play.Attack ? "attack" : "endbattle")} -> {play.Why}");
@@ -1467,6 +1493,8 @@ namespace DuelServer
                 case 40:
                     ev.Add(new { type = "turn", player = d[o + 1] });
                     _vezDe = d[o + 1] <= 1 ? d[o + 1] : -1;
+                    _turnos++;
+                    _batalhaAtual = default;
                     _voltaAoDono.Clear();
                     LimpaGatilho();
                     // Virou o turno: o corpo condenado ja' morreu na End Phase que
@@ -1723,6 +1751,8 @@ namespace DuelServer
                     // A janela de resposta que abre DEPOIS desta mensagem está
                     // respondendo a este ataque — e era a única sem nome.
                     MarcaGatilhoDoAtaque(atkCtrl, atkSeq);
+                    _batalhaAtual = new Batalha(true, atkCtrl, atkSeq, d[o + 11],
+                                                BitConverter.ToInt32(d, o + 13), d[o + 12] == 0);
                     break;
                 }
                 // MSG_ATTACK_DISABLED (112) — o ataque foi ANULADO (Negate
@@ -1735,6 +1765,7 @@ namespace DuelServer
                 case 112:
                     ev.Add(new { type = "attackcancel" });
                     LimpaGatilho();
+                    _batalhaAtual = default;
                     break;
                 // MSG_DAMAGE_STEP_START (113) / MSG_DAMAGE_STEP_END (114) — a
                 // ETAPA DE DANO, medida com `--probe-battle`: um byte cada, e o
@@ -1749,6 +1780,7 @@ namespace DuelServer
                 case 114:
                     ev.Add(new { type = "damagestep", etapa = "fim" });
                     LimpaGatilho();
+                    _batalhaAtual = default;
                     break;
                 case 111: // MSG_BATTLE — o CÁLCULO DE DANO, já resolvido
                 {
@@ -1833,6 +1865,9 @@ namespace DuelServer
                 // `Duel.SortDecktop`/`SortDeckbottom` da Card Advance e de outras
                 // ~80 cartas ("olhe as N de cima e devolva na ordem que quiser").
                 case 25: _pending = ParseSortCard(d, o, mlen); break;
+                // MSG_SORT_CHAIN (21): a ordem dos efeitos obrigatórios simultâneos.
+                // Mesmo layout do 25; quem responde é o laço do `Advance`.
+                case 21: _pending = new Question { kind = "sortchain", player = d[o + 1], rawType = type }; break;
                 // MSG_ANNOUNCE_NUMBER (143): DECLARAR um numero entre os que o
                 // script oferece (`AnnounceNumber`, `AnnounceNumberRange`, `AnnounceLevel`).
                 // A Card Advance pede "quantas cartas do topo olhar".

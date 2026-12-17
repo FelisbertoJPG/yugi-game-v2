@@ -849,6 +849,11 @@ declarados — ⚠️ NÃO o índice, ao contrário da 143: com exatamente `coun
 dentro da oferecida, senão RETRY. A pergunta chega na ATIVAÇÃO (função de alvo), e o
 MSG_CHAINING já chegou antes dela: quem pergunta é o último elo ativado
 (`QuemPergunta`), não o `_resolvendo`. Coberto por `--test-genex-changer`.
+**MSG_SORT_CHAIN (21):** a ordem de dois gatilhos do MESMO jogador que disparam
+juntos (Toll + Toll Hike no mesmo ataque). Sem `case` ela caía em "não suportada"
+e o duelo acabava ali, para o NPC e para quem joga. Hoje o `Advance` responde
+sozinho com `{0xff}` ("a ordem do motor serve"), nos dois lados (17/12/2026).
+
 **MSG_SORT_CARD (25):** `player(1) count(4)` + por carta **13 bytes**:
 `code(4) ctrl(1) loc(4) seq(4)` — ⚠️ NÃO é o `loc_info` de 10 das outras perguntas
 (loc em 4 bytes, sem posição). Medido: len **45** para 3 cartas. No topo do deck a

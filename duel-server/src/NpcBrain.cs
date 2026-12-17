@@ -1387,8 +1387,10 @@ namespace DuelServer
             public readonly int Index;
             public readonly string Why;
             public readonly bool Ativar;
-            public BattlePlay(bool attack, int index, string why, bool ativar = false)
-            { Attack = attack; Index = index; Why = why; Ativar = ativar; }
+            /// <summary>Encerrar a batalha indo para a Main Phase 2 (só o `CerebroDarklord` pede).</summary>
+            public readonly bool Main2;
+            public BattlePlay(bool attack, int index, string why, bool ativar = false, bool main2 = false)
+            { Attack = attack; Index = index; Why = why; Ativar = ativar; Main2 = main2; }
         }
 
         /// <summary>Uma carta candidata, já com os stats resolvidos.</summary>

@@ -70,11 +70,14 @@ namespace DuelServer
         /// <summary>O `CerebroMajestic`: o de Sincro mais o plano do Majestic Star
         /// Dragon (a Sincro de três materiais com nome — ver o arquivo dele).</summary>
         public const string MAJESTIC = "majestic";
+        /// <summary>O `CerebroDarklord`: o deck Fallen Angel do Bakura (roubar, o
+        /// Zerato, as Darklord reanimadas).</summary>
+        public const string DARKLORD = "darklord";
 
         public static string Normalizar(string nome)
         {
             string n = (nome ?? "").Trim().ToLowerInvariant();
-            return n == SINCRO || n == MAJESTIC ? n : PADRAO;
+            return n == SINCRO || n == MAJESTIC || n == DARKLORD ? n : PADRAO;
         }
     }
 }

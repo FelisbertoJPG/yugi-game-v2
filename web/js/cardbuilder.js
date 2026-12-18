@@ -658,9 +658,11 @@ export function novaCarta() {
     tipo: 'monstro-efeito', subtipo: 'normal', visual: 'desenhada',
     atributo: 'DARK', raca: 'Spellcaster', nivel: 4, atk: 1000, def: 1000,
     tuner: false,
+    racaTambem: '',
     tratadoComoNormal: false,
     normalNoCemiterio: false,
     tratadoComo: { codigo: null, nome: '' },
+    nomeEmCampo: { codigo: null, nome: '' },
     arquetipo: { setcode: null, nome: '' },
     invocacaoEspecial: { ligado: false, umaVezPorTurno: false, custoFiltros: [], destruir: [] },
     invocacaoSemTributo: { ligado: false, semMonstros: false, umaVezPorTurno: false, duploTributo: false, duploFiltros: [] },
@@ -874,6 +876,11 @@ export function normalizarCarta(bruta) {
     // Lua — é característica da carta, como nas oficiais. Vale em qualquer tipo de
     // monstro, inclusive no Normal (`Tuner/Normal Monster` no índice).
     tuner: !!b.tuner,
+    // "Sempre tratado como Dragão e Mago": um SEGUNDO Tipo de monstro, que vira
+    // mais um BIT no `race` de `dadosDoMotor` — zero Lua, valendo em toda zona,
+    // como o `tuner`. O motor pergunta `IsRace` por máscara (`race & X`), então a
+    // carta casa com os dois. Igual ao Tipo principal não soma nada: vazio.
+    racaTambem: RACA.has(b.racaTambem) && b.racaTambem !== b.raca ? b.racaTambem : '',
     // "Este card é sempre tratado como um monstro Normal". Vira o BIT
     // `TYPE_NORMAL` em `dadosDoMotor`, e não um efeito registrado: assim vale em
     // TODA zona (mão, Deck, campo, Cemitério, banidas) e para todo filtro que
@@ -892,6 +899,14 @@ export function normalizarCarta(bruta) {
     tratadoComo: {
       codigo: intOuNulo(b.tratadoComo?.codigo, 1, 4294967295),
       nome: String(b.tratadoComo?.nome ?? '').replace(QUEBRAS, ' ').trim().slice(0, 80),
+    },
+    // "No campo e no Cemitério, o nome desta carta se torna <outra>" — o
+    // `EFFECT_CHANGE_CODE` com alcance MZONE+GRAVE do Cyber Dragon Core
+    // (`c1142880`). Diferente do `tratadoComo` (ADD_CODE): aqui ela PERDE o nome
+    // próprio nessas zonas, e na mão/Deck segue com o dela.
+    nomeEmCampo: {
+      codigo: intOuNulo(b.nomeEmCampo?.codigo, 1, 4294967295),
+      nome: String(b.nomeEmCampo?.nome ?? '').replace(QUEBRAS, ' ').trim().slice(0, 80),
     },
     // "Este card é sempre tratado como um card 'Toon'" — o ARQUÉTIPO (setcode),
     // que é o que `IsSetCard` pergunta. Não é o tipo `TYPE_TOON`: esse traria as
@@ -1190,6 +1205,9 @@ export function problemasDaCarta(bruta) {
   }
   if (!carta.tratadoComo.codigo && carta.tratadoComo.nome) {
     card(`"tratada como ${carta.tratadoComo.nome}": falta o id da carta`);
+  }
+  if (!carta.nomeEmCampo.codigo && carta.nomeEmCampo.nome) {
+    card(`"o nome se torna ${carta.nomeEmCampo.nome}": falta o id da carta`);
   }
   const st = carta.invocacaoSemTributo;
   if (st.ligado && podeSemTributo(carta)) {
@@ -2952,6 +2970,19 @@ export function gerarLua(bruta) {
       `${T(1)}ec:SetValue(${carta.tratadoComo.codigo})`,
       `${T(1)}c:RegisterEffect(ec)`);
   }
+  // "No campo e no Cemitério, o nome se torna <outra carta>": a forma exata do
+  // Cyber Dragon Core (`c1142880`) — SINGLE com `SINGLE_RANGE` em MZONE+GRAVE.
+  if (ehMonstro(carta) && carta.nomeEmCampo.codigo) {
+    const quem = carta.nomeEmCampo.nome ? ` "${carta.nomeEmCampo.nome}"` : '';
+    corpo.push(`${T(1)}--no campo e no Cemitério o nome se torna${quem} (${carta.nomeEmCampo.codigo})`,
+      `${T(1)}local en=Effect.CreateEffect(c)`,
+      `${T(1)}en:SetType(EFFECT_TYPE_SINGLE)`,
+      `${T(1)}en:SetProperty(EFFECT_FLAG_SINGLE_RANGE)`,
+      `${T(1)}en:SetCode(EFFECT_CHANGE_CODE)`,
+      `${T(1)}en:SetRange(LOCATION_MZONE|LOCATION_GRAVE)`,
+      `${T(1)}en:SetValue(${carta.nomeEmCampo.codigo})`,
+      `${T(1)}c:RegisterEffect(en)`);
+  }
   // "Sempre tratada como um card <arquétipo>": `EFFECT_ADD_SETCODE` no
   // `initial_effect`, SINGLE e SEM alcance — vale em toda zona (Deck, mão,
   // campo, Cemitério), que é o que "sempre" quer dizer e o que uma busca por
@@ -3377,6 +3408,13 @@ export function textoDosEfeitos(bruta) {
     const quem = carta.tratadoComo.nome ? `"${carta.tratadoComo.nome}"` : `a carta ${carta.tratadoComo.codigo}`;
     frases.push(`(Esta carta é sempre tratada como ${quem}.)`);
   }
+  if (ehMonstro(carta) && carta.racaTambem) {
+    frases.push(`(Esta carta é sempre tratada como ${RACA.get(carta.raca)[1]} e ${RACA.get(carta.racaTambem)[1]}.)`);
+  }
+  if (ehMonstro(carta) && carta.nomeEmCampo.codigo) {
+    const quem = carta.nomeEmCampo.nome ? `"${carta.nomeEmCampo.nome}"` : `o da carta ${carta.nomeEmCampo.codigo}`;
+    frases.push(`O nome desta carta se torna ${quem} enquanto estiver no campo ou no Cemitério.`);
+  }
   if (ehMonstro(carta) && carta.arquetipo.setcode) {
     const quem = carta.arquetipo.nome ? `"${carta.arquetipo.nome}"` : `do arquétipo 0x${carta.arquetipo.setcode.toString(16)}`;
     frases.push(`(Esta carta é sempre tratada como um card ${quem}.)`);
@@ -3492,7 +3530,8 @@ export function dadosDoMotor(bruta) {
     id: c.id, alias: 0, setcode: 0, type,
     level: m ? c.nivel : 0,
     attribute: m ? ATRIBUTO.get(c.atributo)[3] : 0,
-    race: m ? RACA.get(c.raca)[3] : 0,
+    // O segundo Tipo ("sempre tratado como Dragão e Mago") é mais um bit aqui.
+    race: m ? RACA.get(c.raca)[3] | (c.racaTambem ? RACA.get(c.racaTambem)[3] : 0) : 0,
     atk: m ? c.atk : 0,
     def: m ? c.def : 0,
   };

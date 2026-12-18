@@ -350,6 +350,10 @@ function pintarTipo() {
     filhos.push(
       campo('atributo', seletor(CB.ATRIBUTOS.map((a) => [a[0], a[1]]), carta.atributo, (v) => { carta.atributo = v; atualizar(); })),
       campo('tipo de monstro', seletor(CB.RACAS.map((r) => [r[0], r[1]]), carta.raca, (v) => { carta.raca = v; atualizar(); })),
+      // "Sempre tratada como Dragão e Mago": mais um bit no `race` do motor
+      // (zero Lua, toda zona). Ver `dadosDoMotor`.
+      campo('também é do tipo', seletor([['', '(nenhum)'], ...CB.RACAS.map((r) => [r[0], r[1]])], carta.racaTambem ?? '',
+        (v) => { carta.racaTambem = v; atualizar(); })),
       campo('nível', numero(carta.nivel, (v) => { carta.nivel = v; atualizar(); }, { min: 1, max: 12 })),
       campo('ATK', numero(carta.atk, (v) => { carta.atk = v; atualizar(); }, { min: 0, max: 9999, step: 50 })),
       campo('DEF', numero(carta.def, (v) => { carta.def = v; atualizar(); }, { min: 0, max: 9999, step: 50 })),
@@ -370,6 +374,14 @@ function pintarTipo() {
       campo('tratada como (id)', numero(carta.tratadoComo.codigo, (v) => { carta.tratadoComo.codigo = v; atualizar(); },
         { min: 1, placeholder: 'ex.: 46986414' })),
       campo('nome dela', textoCurto(carta.tratadoComo.nome, (v) => { carta.tratadoComo.nome = v; atualizar(); },
+        { placeholder: 'só para o texto da carta' })),
+      // "No campo e no Cemitério, o nome se torna <outra>" — EFFECT_CHANGE_CODE
+      // (Cyber Dragon Core). Na mão e no Deck ela segue com o nome dela.
+      campo('no campo e no Cemitério o nome vira (id)', numero(carta.nomeEmCampo?.codigo ?? null,
+        (v) => { (carta.nomeEmCampo ??= { codigo: null, nome: '' }).codigo = v; atualizar(); },
+        { min: 1, placeholder: 'ex.: 89631139' })),
+      campo('nome dela', textoCurto(carta.nomeEmCampo?.nome ?? '',
+        (v) => { (carta.nomeEmCampo ??= { codigo: null, nome: '' }).nome = v; atualizar(); },
         { placeholder: 'só para o texto da carta' })),
       // "Sempre tratada como um card 'Toon'" — o ARQUÉTIPO (setcode, o que
       // `IsSetCard` pergunta), e não o tipo Toon. O setcode sai de

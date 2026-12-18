@@ -973,6 +973,53 @@ public class DatabaseManager : IDisposable
         return _arquetiposCache[code] = lista.ToArray();
     }
 
+    /// <summary>Todas as cartas do cards.cdb, lidas só na primeira declaração do duelo.</summary>
+    private System.Collections.Generic.List<DuelServer.DeclararCarta.Dados> _todasAsCartas;
+
+    /// <summary>
+    /// **As cartas que se pode DECLARAR** sob o filtro de uma MSG_ANNOUNCE_CARD
+    /// (ver <see cref="DuelServer.DeclararCarta"/>): o cards.cdb inteiro e as
+    /// cartas do Card Builder deste duelo, que o motor lê pelo mesmo
+    /// `CardReaderCallback`. Lido uma vez (13 mil linhas) e guardado pela vida do
+    /// banco: a segunda declaração do duelo não volta ao SQLite.
+    /// </summary>
+    public System.Collections.Generic.List<uint> Declaraveis(System.Collections.Generic.IReadOnlyList<ulong> filtro)
+    {
+        if (_todasAsCartas == null)
+        {
+            var todas = new System.Collections.Generic.List<DuelServer.DeclararCarta.Dados>(14000);
+            if (db != IntPtr.Zero
+                && sqlite3_prepare_v2(db, "SELECT id, alias, type, race, attribute, setcode FROM datas", -1, out IntPtr stmt, IntPtr.Zero) == 0)
+            {
+                while (sqlite3_step(stmt) == 100)
+                {
+                    long sc = sqlite3_column_int64(stmt, 5);
+                    var sets = new System.Collections.Generic.List<ushort>(4);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        ushort s = (ushort)((sc >> (i * 16)) & 0xffff);
+                        if (s != 0) sets.Add(s);
+                    }
+                    todas.Add(new DuelServer.DeclararCarta.Dados(
+                        (uint)sqlite3_column_int64(stmt, 0), (uint)sqlite3_column_int64(stmt, 1),
+                        (uint)sqlite3_column_int64(stmt, 2), (ulong)sqlite3_column_int64(stmt, 3),
+                        (uint)sqlite3_column_int64(stmt, 4), sets.ToArray()));
+                }
+                sqlite3_finalize(stmt);
+            }
+            _todasAsCartas = todas;
+        }
+        var ok = new System.Collections.Generic.List<uint>();
+        foreach (var cd in _todasAsCartas)
+            if (!_custom.ContainsKey(cd.code) && DuelServer.DeclararCarta.Declaravel(cd, filtro)) ok.Add(cd.code);
+        foreach (var c in _custom.Values)
+        {
+            var cd = new DuelServer.DeclararCarta.Dados(c.Code, 0, c.Type, c.Race, c.Attribute, Array.Empty<ushort>());
+            if (DuelServer.DeclararCarta.Declaravel(cd, filtro)) ok.Add(c.Code);
+        }
+        return ok;
+    }
+
     /// <summary>
     /// A regra do motor para `IsSetCard(pedido)`: os 12 bits baixos são o
     /// arquétipo e os 4 altos o SUB-arquétipo — "Synchron" (0x1017) é um

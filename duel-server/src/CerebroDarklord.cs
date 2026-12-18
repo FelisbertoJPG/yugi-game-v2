@@ -884,6 +884,7 @@ namespace DuelServer
         public (bool sim, string porque) DecideSimNao(uint askCode, int me) => _nucleo.DecideSimNao(askCode, me);
         public int DecideNumber(InteractiveDuel.Question q, int me) => _nucleo.DecideNumber(q, me);
         public int DecideAttribute(InteractiveDuel.Question q, int me) => _nucleo.DecideAttribute(q, me);
+        public uint DecideCard(InteractiveDuel.Question q, int me) => _nucleo.DecideCard(q, me);
 
         // =================================================================
         // Batalha

@@ -556,6 +556,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-genex-changer") >= 0)
                 return TestGenexChanger.Run(streamingAssets);
 
+            // A PRIMITE HOWL: declarar o nome de uma carta (MSG_ANNOUNCE_CARD, 142).
+            // Era "acao nao suportada", e o duelo de um jogador parou ali (18/12/2026).
+            if (Array.IndexOf(args, "--test-primite-howl") >= 0)
+                return TestPrimiteHowl.Run(streamingAssets);
+
             // OS GATILHOS DO JOGADOR: o efeito de gatilho que a janela de
             // corrente oferece (e o modo `auto` passava sozinho), e o efeito
             // ativavel no CEMITERIO, que a tela nao tinha onde mostrar.

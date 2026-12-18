@@ -52,6 +52,8 @@ namespace DuelServer
         int DecideOption(InteractiveDuel.Question q, int me);
         int DecideNumber(InteractiveDuel.Question q, int me);
         int DecideAttribute(InteractiveDuel.Question q, int me);
+        /// <summary>Declarar o nome de uma carta (MSG_ANNOUNCE_CARD): devolve o CÓDIGO.</summary>
+        uint DecideCard(InteractiveDuel.Question q, int me);
     }
 
     /// <summary>

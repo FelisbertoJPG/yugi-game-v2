@@ -97,6 +97,7 @@ namespace DuelServer
         public int DecideOption(InteractiveDuel.Question q, int me) => _nucleo.DecideOption(q, me);
         public int DecideNumber(InteractiveDuel.Question q, int me) => _nucleo.DecideNumber(q, me);
         public int DecideAttribute(InteractiveDuel.Question q, int me) => _nucleo.DecideAttribute(q, me);
+        public uint DecideCard(InteractiveDuel.Question q, int me) => _nucleo.DecideCard(q, me);
 
         // =================================================================
         // Main Phase

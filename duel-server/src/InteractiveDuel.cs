@@ -337,6 +337,13 @@ namespace DuelServer
             public List<string> optionTexts = new();
             public List<Sel> choices = new();    // cartas oferecidas na seleção
             public int rawType;                  // tipo bruto da mensagem (p/ "unsupported")
+            // announcecard: os CÓDIGOS que o filtro do script deixa declarar (ver
+            // ParseAnnounceCard). Nulo nas outras perguntas.
+            public List<uint> declaraveis;
+            // announcecard: o filtro cru, a pilha de OPCODE. Fica no servidor: os
+            // opcodes passam de 2^53 e chegariam tortos ao JS.
+            [System.Text.Json.Serialization.JsonIgnore]
+            public List<ulong> filtro;
         }
         /// <summary>
         /// Uma opção do idle. `location`/`sequence` dizem ONDE a carta está —
@@ -947,6 +954,7 @@ namespace DuelServer
                 if (q.kind == "sortcard" && q.choices.Count == 1) { _s.Respond(EncodeSort(new[] { 0 })); continue; }
                 if (q.kind == "announcenumber" && q.options.Count == 1) { _s.Respond(I32(0)); continue; }
                 if (q.kind == "announceattrib" && q.options.Count == q.selMin) { _s.Respond(I32(MascaraDosPrimeiros(q))); continue; }
+                if (q.kind == "announcecard" && q.declaraveis?.Count == 1) { _s.Respond(I32((int)q.declaraveis[0])); continue; }
 
                 // Sem gente do outro lado, o motor joga por ele (NPC ou auto-passe).
                 // Com gente, a pergunta sobe e o duelo ESPERA — inclusive quando é a
@@ -1240,6 +1248,7 @@ namespace DuelServer
             ["option"] = new[] { "option" },
             ["announcenumber"] = new[] { "number" },
             ["announceattrib"] = new[] { "attrib" },
+            ["announcecard"] = new[] { "card" },
             ["sortcard"] = new[] { "sort" },
         };
 
@@ -1301,6 +1310,17 @@ namespace DuelServer
                 return fora;
             }
 
+            // A carta declarada tambem: fora do filtro do script o core responde
+            // RETRY. Recusar aqui devolve a MESMA pergunta, com o motivo.
+            if (action == "card" && !CartaDeclaravel(arg, _pending))
+            {
+                Log.Err($"[respond] carta {arg} nao passa no filtro da declaracao " +
+                        $"({_pending?.declaraveis?.Count ?? 0} declaraveis) — recusada");
+                var fora = new Result { question = _pending };
+                fora.events.Add(new { type = "refused", action, reason = "carta invalida" });
+                return fora;
+            }
+
             _s.Respond(action switch
             {
                 "select" => EncodeSelect(args ?? new[] { arg }),  // lista de uma vez
@@ -1344,6 +1364,7 @@ namespace DuelServer
             "option" => I32(arg),                      // SELECT_OPTION: índice da opção escolhida
             "number" => I32(arg),                      // ANNOUNCE_NUMBER: índice do número declarado
             "attrib" => I32(arg),                      // ANNOUNCE_ATTRIB: a MÁSCARA dos atributos declarados — não um índice
+            "card" => I32(arg),                        // ANNOUNCE_CARD: o CÓDIGO da carta declarada — nem índice, nem máscara
             // Posição escolhida: 0x1 ataque, 0x4 defesa com a FACE PARA CIMA.
             // Faltava aqui: "position" já constava em AcoesValidas, mas caía no
             // `_ => I32(-1)` e o motor recusava tudo. Passou despercebido porque
@@ -1415,6 +1436,15 @@ namespace DuelServer
                     if (!AtributoValido(m, q)) m = MascaraDosPrimeiros(q);
                     _events?.Add(new { type = "npc", action = "attrib", why = $"declara o atributo 0x{m:x}" });
                     _s.Respond(I32(m));
+                    break;
+                }
+                case "announcecard":
+                {
+                    uint c = _npcEnabled ? _npc.DecideCard(q, q.player) : q.declaraveis[0];
+                    // Mesma trava da tela: a regra do NPC nunca e' a ultima palavra.
+                    if (!CartaDeclaravel((int)c, q)) c = q.declaraveis[0];
+                    _events?.Add(new { type = "npc", action = "card", why = $"declara {_s.Cards.Nome(c)}" });
+                    _s.Respond(I32((int)c));
                     break;
                 }
                 case "sortcard":
@@ -1876,6 +1906,11 @@ namespace DuelServer
                 // Changer ("declare 1 Atributo"), por `Duel.AnnounceAttribute` ou
                 // pelo `AnnounceAnotherAttribute` do utility.lua.
                 case 141: _pending = ParseAnnounceAttrib(d, o, mlen); break;
+                // MSG_ANNOUNCE_CARD (142): DECLARAR o nome de uma carta — a Primite
+                // Howl ("declare 1 Monstro Normal"), a Prohibition, a Mind Crush, por
+                // `Duel.AnnounceCard`. Era "nao suportada", e o duelo do jogador
+                // parava ali (18/12/2026).
+                case 142: _pending = ParseAnnounceCard(d, o, mlen); break;
                 default:
                     // qualquer PERGUNTA que ainda não trato: marca como não suportada
                     // em vez de deixar o _pending velho travar tudo em silêncio.
@@ -1889,8 +1924,8 @@ namespace DuelServer
                     // respondia igual, e o duelo morria em 5000 RETRY no `[guard]`.
                     // Foi exatamente a Card Advance (a 143 respondida com o -1 de
                     // uma janela de corrente).
-                    // A 141 (atributo) e a 143 (numero) ja' tem traducao acima;
-                    // sobram a 140 (raca) e a 142 (carta).
+                    // A 141 (atributo), a 142 (carta) e a 143 (numero) ja' tem
+                    // traducao acima; sobra a 140 (raca).
                     if ((type >= 10 && type <= 29) || (type >= 140 && type <= 143))
                     {
                         _pending = new Question { kind = "unsupported", player = d[o + 1], rawType = type };
@@ -2002,6 +2037,55 @@ namespace DuelServer
                      $"quantos={count} disponiveis=0x{disponiveis:x}");
             return q;
         }
+
+        /// <summary>
+        /// MSG_ANNOUNCE_CARD (142) — "declare o nome de uma carta".
+        ///
+        ///   type(1) player(1) quantidade(1) + um item do FILTRO por vez
+        ///
+        /// Os itens sao a pilha que o script passa ao `Duel.AnnounceCard` (a Primite
+        /// Howl manda `{TYPE_NORMAL, OPCODE_ISTYPE}`), e cada um tem 8 bytes neste
+        /// core: os OPCODE_* do constant.lua passam de 32 bits. Conferido EXATO
+        /// (o que nao fechar vira "nao suportada" com os bytes no log), pela licao do
+        /// SELECT_OPTION: layout errado devolve uma lista plausivel, e ninguem acusa.
+        /// Medido na Primite Howl (`--test-primite-howl`).
+        ///
+        /// O filtro NAO sobe para a tela. Quem o avalia e' o servidor
+        /// (`DeclararCarta`), carta a carta do cards.cdb como o motor faria, e a
+        /// pergunta leva o que se pode declarar em `declaraveis`. A resposta e' o
+        /// CODIGO da carta (int32), conferido por `CartaDeclaravel` antes de ir ao
+        /// motor, que recusaria o resto com RETRY.
+        /// </summary>
+        Question ParseAnnounceCard(byte[] d, int o, int mlen)
+        {
+            int count = d[o + 2];
+            if (mlen != 3 + count * 8) return LayoutDesconhecido(d, o, mlen, "announce card");
+            var filtro = new List<ulong>(count);
+            for (int i = 0, p = o + 3; i < count; i++, p += 8) filtro.Add(BitConverter.ToUInt64(d, p));
+
+            var q = new Question
+            {
+                kind = "announcecard", player = d[o + 1], askCode = QuemPergunta(),
+                filtro = filtro, declaraveis = _s.Cards.Declaraveis(filtro),
+            };
+            string pilha = string.Join(",", filtro.Select(v => $"0x{v:x}"));
+            // Ninguem no filtro: a copia do `is_declarable` divergiu do motor, ou o
+            // filtro e' de um opcode que ela nao conhece. Perguntar sem opcao
+            // nenhuma deixaria a tela sem resposta possivel.
+            if (q.declaraveis.Count == 0)
+            {
+                Log.Err($"[announce card] nenhuma carta passa no filtro [{pilha}] — nao suportada");
+                return new Question { kind = "unsupported", player = q.player, rawType = d[o] };
+            }
+            Log.Info($"[announce card] p={q.player} de={q.askCode} len={mlen} filtro=[{pilha}] " +
+                     $"declaraveis={q.declaraveis.Count}");
+            return q;
+        }
+
+        /// <summary>A carta declarada esta' entre as que o filtro deixa? Fora disso o core responde RETRY.</summary>
+        internal static bool CartaDeclaravel(int code, Question q) =>
+            q != null && q.kind == "announcecard" && code > 0 && q.declaraveis != null
+            && q.declaraveis.Contains((uint)code);
 
         /// <summary>
         /// A carta que FAZ a pergunta. No meio da RESOLUCAO e' o elo que resolve

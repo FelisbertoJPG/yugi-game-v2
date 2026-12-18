@@ -952,6 +952,20 @@
   .chain-box .efeito-frase { color: var(--gold); font-size: 11px; margin-top: 5px; line-height: 1.35; }
   .chain-box .carta-frase { color: var(--dim); font-size: 10px; margin-top: 5px; line-height: 1.3; }
   .chain-acts { display: flex; gap: 8px; justify-content: flex-end; }
+  /* "Declare uma carta": a busca e os nomes ocupam a largura toda do quadro,
+     e a lista rola por dentro — a Prohibition aceita qualquer carta. */
+  .chain-acts:has(.declarar-busca) { flex-direction: column; align-items: stretch; }
+  .declarar-busca {
+    width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 13px;
+    background: var(--panel2); color: inherit; border: 2px solid var(--line);
+  }
+  .declarar-busca:focus { outline: none; border-color: var(--gold); }
+  .declarar-lista {
+    display: flex; flex-direction: column; gap: 4px;
+    max-height: 40vh; overflow-y: auto;
+  }
+  .declarar-lista button { text-align: left; }
+  .declarar-vazio { font-size: 11px; color: var(--dim); padding: 6px 2px; }
 
   /* ---------- popup de fim de duelo (vitória/derrota) ---------- */
   #end-overlay {
@@ -1632,6 +1646,9 @@ import { rotuloReposicao, estaVirada } from './js/posicao.js';
 // lugar de cada carta — ver o módulo.
 import { alternarNaOrdem, lugarNaOrdem, respostaDaOrdem, ordemDoMotor } from './js/ordenarcartas.js';
 import { atributosOferecidos, quantosDeclarar, alternarAtributo, respostaDoAtributo } from './js/atributos.js';
+// DECLARAR UMA CARTA (a Primite Howl): a busca pelo nome entre os códigos que o
+// servidor aceita, e a resposta (o CÓDIGO). `node web/js/declararcarta.test.mjs`.
+import { cartasDeclaraveis, buscarDeclaraveis, respostaDaCarta } from './js/declararcarta.js';
 // A pilha de cartas BANIDAS. Também é regra (a carta virada que entra sem
 // código e volta com ele), então mora fora do HTML e se prova em Node:
 // `node web/js/banimento.test.mjs`.
@@ -3179,9 +3196,13 @@ function renderChain() {
 // Os atributos marcados quando a carta manda declarar MAIS de um. Zera a cada
 // pergunta nova, em `apply`, junto do `picked`.
 let atributosMarcados = [];
+// O texto da busca do "declare uma carta". Zera a cada pergunta nova, em
+// `apply`; a lista com nome sai uma vez por pergunta (pode ter 13 mil cartas).
+let buscaDeclarar = '';
+let declaraveisDaPergunta = { q: null, lista: [] };
 
 function renderYesno() {
-  const q = (question && ['yesno', 'option', 'announcenumber', 'announceattrib'].includes(question.kind) && question.player === 0) ? question : null;
+  const q = (question && ['yesno', 'option', 'announcenumber', 'announceattrib', 'announcecard'].includes(question.kind) && question.player === 0) ? question : null;
   const box = $('yn-overlay');
   if (!q) { box.hidden = true; return; }
   box.hidden = false;
@@ -3289,6 +3310,61 @@ function renderYesno() {
       };
       frag.append(ok);
     }
+  } else if (q.kind === 'announcecard') {
+    // "Declare uma carta" (MSG_ANNOUNCE_CARD) — a Primite Howl pede o nome de um
+    // Monstro Normal. O filtro do script quem avalia é o SERVIDOR, que manda os
+    // códigos aceitos em `declaraveis`; aqui só se busca pelo nome entre eles
+    // (`web/js/declararcarta.js`, sem DOM e com teste). A resposta é o CÓDIGO.
+    $('yn-title').textContent = 'Declare uma carta';
+    $('yn-sub').textContent = q.askCode ? `${nameOf(q.askCode)} pede o nome de uma carta.` : 'O efeito pede o nome de uma carta.';
+    const impresso = q.askCode ? textoDaCarta(q.askCode) : '';
+    if (impresso) {
+      const tc = document.createElement('div');
+      tc.className = 'carta-frase';
+      tc.textContent = impresso;   // textContent: o texto da carta é dado, não marcação
+      $('yn-sub').append(tc);
+    }
+    if (declaraveisDaPergunta.q !== q) {
+      declaraveisDaPergunta = { q, lista: cartasDeclaraveis(q, (id) => db?.brief(id)?.name ?? null) };
+    }
+    const lista = declaraveisDaPergunta.lista;
+    // Repintar o quadro (o texto da carta chega depois, com o `dbFull`) recria o
+    // campo: o texto volta de `buscaDeclarar`, e o foco, se estava nele.
+    const tinhaFoco = document.activeElement?.classList?.contains('declarar-busca');
+    const campo = document.createElement('input');
+    campo.type = 'search';
+    campo.className = 'declarar-busca';
+    campo.autocomplete = 'off';
+    campo.placeholder = `digite o nome (${lista.length} cartas aceitas)`;
+    campo.value = buscaDeclarar;
+    const achados = document.createElement('div');
+    achados.className = 'declarar-lista';
+    const pintar = () => {
+      const f = document.createDocumentFragment();
+      for (const { id, nome } of buscarDeclaraveis(lista, buscaDeclarar, 40)) {
+        const b = document.createElement('button');
+        b.textContent = nome;   // textContent: nome de carta é dado, não marcação
+        b.onclick = () => {
+          const code = respostaDaCarta(id, q);
+          if (code == null) return;
+          box.hidden = true;
+          act('card', code, `declarar ${nome}`);
+        };
+        f.append(b);
+      }
+      if (!f.childNodes.length) {
+        const vazio = document.createElement('div');
+        vazio.className = 'declarar-vazio';
+        vazio.textContent = 'Nenhuma carta aceita com esse nome.';
+        f.append(vazio);
+      }
+      achados.replaceChildren(f);
+    };
+    campo.oninput = () => { buscaDeclarar = campo.value; pintar(); };
+    pintar();
+    frag.append(campo, achados);
+    // Com mouse, o cursor já vai para a busca; no celular o teclado só sobe no toque.
+    if (tinhaFoco || matchMedia('(pointer: fine)').matches) requestAnimationFrame(() => campo.focus());
   } else {
     $('yn-title').textContent = 'Escolha uma opção';
     const coin = (q.options || []).some((value) => value === 60 || value === 61);
@@ -4499,6 +4575,7 @@ async function apply(j) {
     picked.clear();
     ordemMarcada = [];      // a fila de ordenar vale por PERGUNTA, como o picked
     atributosMarcados = []; // idem os atributos marcados (declarar mais de um)
+    buscaDeclarar = '';     // idem o texto da busca do "declare uma carta"
     listaForcada = false;   // o [ver a lista] vale por ESCOLHA, não é preferência
     fecharMenuCarta();      // a pergunta mudou: o menu aberto é de outro momento
     extraPicker = null;     // idem para a escolha pendente no Extra Deck
@@ -6121,6 +6198,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
       : question && question.player === 0 && question.kind === 'sortcard' ? 'Sua vez: ordene as cartas.'
       : question && question.player === 0 && question.kind === 'announcenumber' ? 'Sua vez: declare um número.'
       : question && question.player === 0 && question.kind === 'announceattrib' ? 'Sua vez: declare um atributo.'
+      : question && question.player === 0 && question.kind === 'announcecard' ? 'Sua vez: declare uma carta.'
       : 'aguarde…'
   }));
   if (espadasNaMesa.length) recolocarEspadas();   // a mesa foi refeita: as espadas acompanham

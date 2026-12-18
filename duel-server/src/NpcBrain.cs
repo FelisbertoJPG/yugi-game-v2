@@ -4400,6 +4400,31 @@ namespace DuelServer
         }
 
         /// <summary>
+        /// "Declare o nome de uma carta" (MSG_ANNOUNCE_CARD). A Primite Howl pede
+        /// um Monstro Normal e invoca do deck/cemitério o que tiver aquele nome.
+        ///
+        /// Sem regra por carta, o NPC declara a primeira carta da PRÓPRIA decklist
+        /// que o filtro aceita — é o certo para a Primite Howl, e nenhum deck de NPC
+        /// tem hoje uma das 29 cartas que declaram (conferido em 18/12/2026). A
+        /// Prohibition e a Mind Crush querem uma carta do OUTRO deck: quando uma
+        /// delas entrar num deck de NPC, ganha regra própria. Sem carta própria que
+        /// sirva, a primeira declarável. Quem confere se o core aceita é
+        /// `InteractiveDuel` (`CartaDeclaravel`).
+        /// </summary>
+        public uint DecideCard(InteractiveDuel.Question q, int me)
+        {
+            var ok = q.declaraveis ?? new List<uint>();
+            if (ok.Count == 0) return 0;
+            var aceitas = new HashSet<uint>(ok);
+            uint escolha = _listaDoDeck(me).FirstOrDefault(aceitas.Contains);
+            bool doDeck = escolha != 0;
+            if (!doDeck) escolha = ok[0];
+            _log($"declara {_cards.Nome(escolha)} ({(doDeck ? "do proprio deck" : "a primeira que o filtro aceita")}" +
+                 (q.askCode != 0 ? $", pedido por {q.askCode})" : ")"));
+            return escolha;
+        }
+
+        /// <summary>
         /// Regra de batalha (SELECT_BATTLECMD). O motor pergunta uma vez por
         /// atacante disponível — quem já atacou sai da lista —, então basta
         /// decidir um ataque de cada vez:

@@ -79,7 +79,7 @@ t('pedindo dois, um só não vale', respostaDoAtributo([FIRE], dois) === null);
   t('duel.html importa a regra de web/js/atributos.js',
     /import\s*\{[^}]*respostaDoAtributo[^}]*\}\s*from\s*'\.\/js\/atributos\.js'/.test(html));
   t('o quadro do sim/não desenha a pergunta announceattrib',
-    /\['yesno',\s*'option',\s*'announcenumber',\s*'announceattrib'\]\.includes\(question\.kind\)/.test(html));
+    /\['yesno',\s*'option',\s*'announcenumber',\s*'announceattrib'[^\]]*\]\.includes\(question\.kind\)/.test(html));
   t('a resposta sai pela regra (a máscara), nunca pelo índice do botão',
     /respostaDoAtributo\(/.test(html) && /act\('attrib',\s*mascara,/.test(html)
     && !/act\('attrib',\s*index/.test(html));

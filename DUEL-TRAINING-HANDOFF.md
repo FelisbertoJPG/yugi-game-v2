@@ -865,8 +865,14 @@ repetido → RETRY. Coberto por `--test-card-advance`.
 **MSG_CHAIN_SOLVING (72):** `ct(1)` — o elo que começou a resolver (1 = o primeiro
 ativado). Com os códigos guardados no MSG_CHAINING (70), diz QUAL carta faz a
 pergunta que chega no meio da resolução (o `askCode` de 143 e 25).
-**Declarações 140 e 142 (raça, carta):** ainda sem tradução (a 141, atributo, ganhou a
-dela em 07/12/2026 — acima). Até 13/09/2026
+**MSG_ANNOUNCE_CARD (142):** `player(1) count(1) filtro(8×count)` — MEDIDO na Primite
+Howl: len 19, filtro `[0x10, 0x4000010200000000]` = `{TYPE_NORMAL, OPCODE_ISTYPE}`. O
+filtro é a pilha RPN que o script passou ao `Duel.AnnounceCard`; cada item tem 8 bytes
+porque os OPCODE_* passam de 32 bits. Resposta: o CÓDIGO da carta declarada (int32);
+fora do filtro, RETRY. O host avalia o filtro sobre o cards.cdb (`DeclararCarta.cs`) e
+manda à tela só os códigos aceitos. Coberto por `--test-primite-howl` (18/12/2026).
+**Declaração 140 (raça):** ainda sem tradução (a 141, atributo, ganhou a dela em
+07/12/2026 — acima; a 142, carta, em 18/12/2026). Até 13/09/2026
 caíam FORA da faixa do "não suportada" (10..30) e o duelo morria em RETRY no
 `[guard]`, sem aviso; hoje aparecem na faixa da tela. O 30 (CONFIRM_DECKTOP) é aviso
 e saiu da faixa.

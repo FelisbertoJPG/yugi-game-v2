@@ -303,6 +303,10 @@ button:disabled { opacity: .4; cursor: default; }
 .fala.mestre small { color: var(--red); }
 .fala.mestre { animation-name: fala-entra-m; }
 @keyframes fala-entra-m { from { opacity: 0; translate: -50% 6px; } }
+/* o chefe ameaçando: em cima, com a arte dele ao lado */
+.fala.chefe { left: 50%; top: 58px; width: min(92%, 460px); max-width: none; min-height: 104px; padding-left: 116px; translate: -50% 0; background: #2b100c; border-top: 3px solid var(--red); clip-path: var(--corte-p); animation-name: fala-entra-m; }
+.fala.chefe::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 102px; background: var(--arte) center / cover no-repeat; }
+.fala.chefe small { color: var(--mal); }
 .fala.heroi { padding-bottom: 24px; background: #ece7db; color: #0c0d0f;
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 8px) calc(100% - 12px), calc(var(--cauda, 30px) + 8px) calc(100% - 12px), var(--cauda, 30px) 100%, calc(var(--cauda, 30px) - 2px) calc(100% - 12px), 0 calc(100% - 12px), 0 8px); }
 .fala.heroi small { color: var(--cor-heroi, #6b6f74); }
@@ -596,6 +600,8 @@ summary { cursor: pointer; font: 700 20px/1 var(--titulo); }
 .acao .dentro { max-width: 532px; margin: 0 auto; display: flex; gap: 10px; align-items: stretch; }
 /* o acesso rápido: quatro botões iguais; resgatar e seguir, quando aparecem, ganham a linha inteira */
 .acao .linha-botoes.acesso { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.acesso #b-deck.ruim { box-shadow: inset 0 3px 0 var(--red); }
+.acesso #b-deck.ruim span { color: var(--mal); }
 .acesso #resgatar { grid-column: 1 / -1; }
 .acesso #resgatar[hidden] { display: none; }
 .acesso .rapido { min-height: 58px; flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 19px; line-height: 1; --furo: #2a2e33; }
@@ -840,6 +846,17 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .linha .btn { flex: none; min-height: 40px; font-size: 18px; }
 .grade { display: flex; flex-wrap: wrap; gap: 5px; }
 .grade img { width: 56px; }
+/* o deck do bosque: cada carta uma vez, com a conta no canto; tocar abre a carta grande */
+.deck-estado { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; background: #0c0d0f; box-shadow: inset 4px 0 0 var(--green); }
+.deck-estado b { font: 700 26px/1 var(--titulo); color: var(--green); }
+.deck-estado span { font: 700 22px/1 var(--titulo); white-space: nowrap; }
+.deck-estado.ruim { box-shadow: inset 4px 0 0 var(--red); }
+.deck-estado.ruim b { color: var(--mal); }
+.deck-bosque { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.deck-bosque button { position: relative; display: block; padding: 0; }
+.deck-bosque img { display: block; width: 100%; aspect-ratio: 59 / 86; background: #0c0d0f; }
+.deck-bosque b { position: absolute; right: 0; bottom: 0; min-width: 30px; padding: 4px 7px 3px; background: #0c0d0f; color: var(--ink); font: 700 20px/1 var(--titulo); text-align: center; }
+.carta-grande img { display: block; width: min(300px, 100%); margin: 0 auto 14px; }
 .regra { margin-bottom: 12px; }
 .regra label { display: block; margin-bottom: 4px; font: 700 18px/1 var(--titulo); }
 .regra select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 0; background: #0c0d0f; color: var(--ink); font: 500 16px "Barlow", sans-serif; }
@@ -962,6 +979,18 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .aviso-onda .arte img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; clip-path: var(--corte-p); }
 .lutador.inimigo.entra-onda { animation: entra-onda .6s cubic-bezier(.2, .8, .3, 1.1) backwards; }
 @keyframes entra-onda { from { translate: 70% 0; opacity: 0; } }
+/* ---- a fogueira: o descanso (a tela das brasas e a faixa que diz o que voltou) ---- */
+.fogo-descanso { left: 0; top: 0; width: 100%; height: 100%; }
+.aviso-fogueira { left: 0; right: 0; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: #14161af2; color: var(--ink); --furo: #14161a;
+  clip-path: polygon(0 10%, 100% 0, 100% 90%, 0 100%); }
+.aviso-fogueira::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: #ff9a3c; }
+.aviso-fogueira .ic { flex: none; width: 46px; height: 46px; padding: 8px; color: #ff9a3c; background: #ffffff0f; clip-path: var(--corte-p); }
+.aviso-fogueira .ic .icone { width: 100%; height: 100%; }
+.aviso-fogueira .txt { flex: 1; min-width: 0; }
+.aviso-fogueira small { display: block; font: 600 12px/1 "Barlow", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.aviso-fogueira b { display: block; margin-top: 4px; font: 700 clamp(26px, 8vw, 38px)/.95 var(--titulo); text-transform: uppercase; }
+.aviso-fogueira .mais { flex: none; text-align: center; font: 700 clamp(26px, 8vw, 38px)/.95 var(--titulo); color: var(--green); }
+.aviso-fogueira .mais small { margin-top: 4px; color: var(--green); }
 </style>
 </head>
 <body>
@@ -1044,14 +1073,15 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 
 <div class="acao"><div class="dentro">
   <div class="mestre" id="mestre"><svg class="icone"><use href="#i-dado"/></svg><div><small>O Mestre</small><p id="fala"></p></div></div>
-  <!-- A barra de baixo é ACESSO RÁPIDO (o dono, 15/12/2026): as duas poções, a mochila e a
-       troca (e o Resgatar, quando há um corpo na casa). Não há botão de andar: anda-se tocando
-       nas casas, a próxima área fica no menu, e quem caiu ouve do Mestre quando acorda. -->
+  <!-- A barra de baixo é ACESSO RÁPIDO (o dono, 15/12/2026): as duas poções, o deck e a
+       mochila (e o Resgatar, quando há um corpo na casa). A Troca fica dentro da Mochila e no
+       menu (19/12/2026). Não há botão de andar: anda-se tocando nas casas, a próxima área fica
+       no menu, e quem caiu ouve do Mestre quando acorda. -->
   <div class="linha-botoes acesso">
     <button class="btn rapido" id="pocao" aria-label="beber poção de vida"><svg class="icone"><use href="#i-pocao"/></svg><span id="pocao-n"></span><small>Vida</small></button>
     <button class="btn rapido" id="vigor" aria-label="beber poção de vigor"><svg class="icone"><use href="#i-pocao"/></svg><span id="vigor-n"></span><small>Vigor</small></button>
+    <button class="btn rapido" id="b-deck" aria-label="o seu deck do bosque"><svg class="icone"><use href="#i-deck"/></svg><span id="deck-n"></span><small>Deck</small></button>
     <button class="btn rapido" id="b-mochila"><svg class="icone"><use href="#i-mochila"/></svg><small>Mochila</small></button>
-    <button class="btn rapido" id="b-troca"><svg class="icone"><use href="#i-fichas"/></svg><small>Troca</small></button>
     <div class="dado" id="d-mov" hidden></div>
     <button class="btn" id="resgatar" hidden></button>
   </div>
@@ -1059,7 +1089,8 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 <div hidden><ol id="log"></ol></div>
 <template id="sobre-texto"><ul>
   <li><b>Um evento de todo mundo:</b> o Bosque Sombrio é o mesmo para todos. As miniaturas azuladas com apelido são outros jogadores, na última casa em que pararam, e só aparecem nas casas que você já viu.</li>
-  <li><b>A saída não aparece no mapa:</b> ela fica no fundo de algum caminho. O pergaminho do Mestre marca onde; em algumas áreas ela está selada, e só a Chave de Raiz abre. Quem guarda a saída é um chefe, que ainda dorme: acorda em breve.</li>
+  <li><b>A saída não aparece no mapa:</b> ela fica no fundo de algum caminho. O pergaminho do Mestre marca onde; em algumas áreas ela está selada, e só a Chave de Raiz abre. Quem guarda a saída é um chefe, e a pressão dele expulsa quem chega com o deck inválido.</li>
+  <li><b>O deck do bosque:</b> só vale aqui. Ele começa com 3 cópias do seu Game Master e o deck base, e precisa de 40 cartas para encarar um chefe. Veja no botão Deck, embaixo.</li>
   <li><b>Stamina e itens são poucos:</b> cada casa andada gasta 1 de stamina, que volta com o tempo. A poção de vida dá 8; a de vigor enche a stamina.</li>
   <li><b>Caiu?</b> O seu corpo fica na casa. Outro jogador pode te reviver ou te carregar até uma fogueira; senão você acorda sozinho em um dia, com 1 de vida. Quem carrega ganha uma poção de vigor.</li>
   <li>Cada monstro vencido dá fichas para a Troca e 5 DP para a carteira do jogo, e renasce uma hora depois.</li>
@@ -1147,10 +1178,15 @@ const nome = (id) => C[id]?.[0] ?? String(id);
 
 // Os decks de evento. Cada baú grande dá um deles; achar o mesmo deck de novo o deixa um ponto mais forte.
 const DECKS = {
+  base: { chave: 'base', nome: 'Deck do Bosque', cartas: [18756904, 33622465, 62271284] },
   insetos: { chave: 'insetos', nome: 'Deck dos Insetos', cartas: [89091579, 88979991, 16587243] },
   plantas: { chave: 'plantas', nome: 'Deck das Plantas', cartas: [14181608, 29802344, 82116191] },
   feras: { chave: 'feras', nome: 'Deck das Feras', cartas: [49417509, 49791927, 42035044] },
 };
+// O deck do bosque só vale com o mínimo do jogo (RULES.MAIN_MIN, deck.js). Abaixo disso ele
+// está inválido, e o chefe expulsa quem chega (expulsoPeloChefe).
+const DECK_MINIMO = 40;
+const deckVale = () => E.deck.length >= DECK_MINIMO;
 const meusDecks = () => Object.entries(E.decks ?? {}).map(([k, forca]) => ({ chave: k, nome: k, cartas: [], ...DECKS[k], forca }));
 
 // O Bosque Sombrio: dez áreas, cada uma com a saída escondida e um chefe de guarda nela.
@@ -1244,7 +1280,7 @@ const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? {}; } c
 // Das "regras em aberto" do protótipo sobrou só o som, que é escolha de quem joga.
 const regras = { anda: 'stamina', chefeAceita: 'evento', nevoa: 'sim', som: ler('mesa:som').som === 'nao' ? 'nao' : 'sim' };
 const NOVO = () => ({ area: 0, liberadas: 1, pos: [], anterior: [], vistas: [], passos: 0, limpas: [], fogueira: [], hp: 0, max: 0,
-  stamina: 0, staminaMax: 30, proximaEm: 0, fichas: 0, pocoes: 0, itens: {}, bencao: 0, dados: 1, decks: {}, chefes: [], mapas: [], chaves: [],
+  stamina: 0, staminaMax: 30, proximaEm: 0, fichas: 0, pocoes: 0, itens: {}, bencao: 0, dados: 1, decks: {}, deck: [], chefes: [], mapas: [], chaves: [],
   caido: null, carregando: null, acoes: [], completa: false, historia: ler('mesa:historia') });
 let E = NOVO();
 let ocupado = false;
@@ -1308,7 +1344,7 @@ function aplicarEstado(st) {
   E.stamina = c.stamina ?? 0; E.staminaMax = c.stamina_max ?? 30;
   E.proximaEm = c.proxima_s ? Date.now() + c.proxima_s * 1000 : 0;
   E.fichas = c.fichas ?? 0; E.itens = c.itens ?? {}; E.pocoes = E.itens.pocao ?? 0;
-  E.bencao = c.bencao ?? 0; E.decks = c.decks ?? {}; E.liberadas = c.liberadas ?? 1; E.completa = !!c.completa;
+  E.bencao = c.bencao ?? 0; E.decks = c.decks ?? {}; E.deck = c.deck ?? []; E.liberadas = c.liberadas ?? 1; E.completa = !!c.completa;
   E.caido = st.caido ?? null; E.carregando = st.carregando ?? null; E.acoes = st.acoes_no_corpo ?? [];
   const ar = st.area;
   if (!ar) return;
@@ -1374,7 +1410,9 @@ function desenharTopo() {
   $('d-mov').hidden = true;
   $('pocao').disabled = ocupado || !E.pocoes || E.hp >= hpMax() || !!E.caido;
   $('vigor').disabled = ocupado || !(E.itens?.vigor > 0) || E.stamina >= E.staminaMax || !!E.caido;
-  $('b-mochila').disabled = $('b-troca').disabled = ocupado;
+  $('b-mochila').disabled = $('b-deck').disabled = ocupado;
+  $('b-deck').classList.toggle('ruim', !deckVale());
+  $('deck-n').textContent = deckVale() ? E.deck.length : `${E.deck.length}/${DECK_MINIMO}`;
   pintarResgate();
 }
 
@@ -1385,12 +1423,12 @@ function descricao(c, feita) {
     case 'monstro': return `${nome(c.id)}, nível ${lv}, ${vidaDoMonstro(lv)} de vida${feita ? '. Vencido: ele renasce uma hora depois' : ''}.`;
     case 'mapa': return feita ? 'Aqui estava o pergaminho do Mestre.' : 'Um pergaminho no chão, com o lacre do Mestre.';
     case 'chave': return feita ? 'Aqui estava a Chave de Raiz.' : 'Uma chave velha, presa nas raízes.';
-    case 'chefe': return `A saída da área, e quem guarda: ${nome(c.id)}. ${CFG.chefe_duelo?.ligado ? 'Ele só aceita duelo com deck de evento.' : 'Ele ainda dorme: acorda em breve.'}`;
+    case 'chefe': return `A saída da área, e quem guarda: ${nome(c.id)}. ${!deckVale() ? 'A pressão dele expulsa quem chega com o deck inválido.' : CFG.chefe_duelo?.ligado ? 'Ele só aceita duelo com o deck do bosque.' : 'Ele ainda dorme: acorda em breve.'}`;
     case 'bau': return feita ? 'Um baú vazio.' : 'Um baú. Pode ter uma poção.';
     case 'mimico': return feita ? 'O baú que mordia. Vencido.' : 'Um baú. Pode ter uma poção.';
     case 'bauDeck': return feita ? 'O baú grande, já aberto.' : 'O baú grande. Dentro tem um deck de evento.';
     case 'sorte': return feita ? 'A sorte daqui já foi tirada.' : 'Sorte ou azar. Só pisando para saber.';
-    case 'descanso': return 'Uma fogueira. Enche a vida e vira o seu ponto de retorno.';
+    case 'descanso': return 'Uma fogueira. Enche a vida, devolve um pouco de stamina e vira o seu ponto de retorno.';
     case 'inicio': return 'O começo da área.';
     case 'bloqueio': return { mata: 'Mata fechada: não dá para passar.', agua: 'Água funda: não dá para passar.', pedra: 'Pedras: não dá para passar.' }[c.terreno];
     default: return 'Caminho livre.';
@@ -2565,7 +2603,8 @@ async function contar(roteiro) {
       const el = document.createElement('div');
       el.className = `fala ${f.quem}`;
       el.innerHTML = '<small></small><p><span class="dito"></span><span class="resto"></span></p><i class="segue"></i>';
-      el.querySelector('small').textContent = f.quem === 'heroi' ? (E.heroi?.nome ?? 'Você') : f.quem === 'mestre' ? 'O Mestre' : 'Narrador';
+      el.querySelector('small').textContent = f.quem === 'heroi' ? (E.heroi?.nome ?? 'Você') : f.quem === 'mestre' ? 'O Mestre' : f.quem === 'chefe' ? nome(AREAS[E.area].chefe.id) : 'Narrador';
+      if (f.quem === 'chefe') el.style.setProperty('--arte', `url("${ARTE(AREAS[E.area].chefe.id)}")`);
       if (f.quem === 'heroi' && E.heroi) el.style.setProperty('--cor-heroi', mistura(MAGIAS[E.heroi.attr][1], '#000000', 0.35));
       const dito = el.querySelector('.dito'), resto = el.querySelector('.resto');
       resto.textContent = texto;
@@ -2788,9 +2827,9 @@ async function tocarCasa(i) {
     desenharTabuleiro();
     const r = await S.andar(SEQ, i);
     if (!r.ok) { recusou(r); return; }
-    // A sorte da casa e o evento ao andar trazem o estado novo no MEIO do efeito
+    // A sorte da casa, o evento ao andar e a fogueira trazem o estado novo no MEIO do efeito
     // (contarEvento): o HUD não muda antes da hora, e a névoa abre quando o Mestre conta.
-    const conta = !!(r.casa?.sorte || r.casa?.evento);
+    const conta = !!(r.casa?.sorte || r.casa?.evento || r.casa?.tipo === 'descanso');
     if (!conta) aplicarEstado(r.estado);
     else if (Number.isInteger(r.estado?.seq)) SEQ = r.estado.seq;
     desenhar();
@@ -2843,7 +2882,7 @@ async function chegar(r, estado) {
   pintarStatus();
   if (!r) return;
   const t = r.tipo ?? c.tipo;
-  if (t === 'descanso') { fogueira(r); return; }
+  if (t === 'descanso') { await fogueira(r, estado); return; }
   if (r.limpa) {
     if (t === 'bau') mestre('Esse baú já está vazio.');
     else if (t === 'mimico') mestre('O baú que mordia ficou para trás.');
@@ -2879,17 +2918,130 @@ async function chegar(r, estado) {
   else if ((OUTROS[a] ?? []).some((o) => o.casa === i)) { const o = OUTROS[a].find((q) => q.casa === i); mestre(`${o.nome} parou aqui ${o.quando}. Para onde foi depois, só andando.`); }
   else if (Math.random() < 0.3) mestre(sorteia(FALAS_VAZIAS));
 }
-// A fogueira enche a vida e vira o ponto de retorno; com um corpo nas costas, é a entrega.
-function fogueira(r) {
+// A fogueira enche a vida, devolve um pouco de stamina e vira o ponto de retorno; com um corpo
+// nas costas, é a entrega. O que voltou quem diz é o servidor (`r.stamina`, e a vida do estado).
+async function fogueira(r, estado) {
+  const vigor = Number(r.stamina) || 0, curou = Math.max(0, (estado?.campanha?.hp ?? E.hp) - E.hp);
+  let feito = false;
+  const aplica = () => { if (feito) return; feito = true; if (estado) aplicarEstado(estado); desenhar(); };
+  // o passo já gastou a stamina dele: o contador mostra isso antes, para o "+1" aparecer
+  if (vigor && estado?.campanha) { E.stamina = Math.max(0, estado.campanha.stamina - vigor); pintarStatus(); }
+  try { await descansar(curou, vigor, aplica); } finally { aplica(); }
+  await avisoDoChefe();
   if (r.entregou) {
     mestre(`Você deixou ${r.entregou} junto do fogo. Daqui a pouco ele acorda, aquecido. Obrigado por não deixar ninguém para trás.`);
     log(`Levou ${r.entregou} até a fogueira.`);
   } else if (r.nao_conhece) {
     mestre(`Uma fogueira, mas ${r.nao_conhece} nunca passou por esta: não é aqui que ele acorda. Procure uma que ele já tenha visto.`);
   } else {
-    mestre('Uma fogueira. Descanse: a sua vida volta inteira, e é aqui que você acorda se cair.');
-    log('Fogueira: vida cheia, ponto de retorno marcado.');
+    mestre(`Descanse. A sua vida está inteira${vigor ? `, com mais ${vigor} de stamina` : ''}, e é aqui que você acorda se cair.`);
+    log(`Fogueira: vida restabelecida${vigor ? `, mais ${vigor} de stamina` : ''}, ponto de retorno marcado.`);
   }
+}
+
+// O descanso: o fogo sobe em volta da sua peça, as brasas giram para dentro dela ficando
+// verdes, e um punhado voa até a Vida e a Stamina. Quando chegam, os números mudam (`aplica`)
+// e a faixa diz o que voltou. A faixa sai sozinha, e não prende quem já quer andar.
+const DESCANSO_CHEGA = 1350;
+async function descansar(curou, vigor, aplica) {
+  const fx = camadaDeEvento(), mVida = $('m-vida'), mVigor = $('stamina').closest('.medidor'), alvos = [];
+  if (curou) alvos.push([mVida, 14]);
+  if (vigor) alvos.push([mVigor, 5]);
+  const fogo = fogoDoDescanso(fx, alvos);
+  if (!semMovimento) {
+    $('voce').querySelector('.figura')?.animate([{ scale: '1' }, { scale: '1.08', offset: 0.45 }, { scale: '1' }], { duration: 900, delay: 450, easing: 'ease-in-out' });
+    await espera(DESCANSO_CHEGA);
+  }
+  aplica();
+  if (curou) { reage(mVida, 'ganha'); numeroNoAr(fx, $('voce'), `+${curou}`, 'bom'); }
+  if (vigor) { reage(mVigor, 'ganha'); numeroNoAr(fx, mVigor, `+${vigor}`, 'bom'); }
+  Promise.all([fogo, curou || vigor ? avisoDaFogueira(fx, curou, vigor) : null]).then(() => fx.remove());
+  if (!semMovimento) await espera(900);
+}
+
+function avisoDaFogueira(fx, curou, vigor) {
+  const av = document.createElement('div');
+  av.className = 'aviso-fogueira';
+  av.setAttribute('role', 'status');
+  av.style.top = `${Math.round($('m-vida').closest('.status').getBoundingClientRect().bottom + 16)}px`;
+  av.innerHTML = `<span class="ic">${icone('fogueira')}</span><span class="txt"><small>Fogueira</small><b>${curou ? 'Vida restabelecida' : 'Você descansou'}</b></span>`
+    + (vigor ? `<span class="mais">+${vigor}<small>stamina</small></span>` : '');
+  fx.append(av);
+  if (semMovimento) return espera(2400);
+  return av.animate([{ translate: '-100% 0', easing: 'cubic-bezier(.2, .8, .3, 1)' }, { translate: '0 0', offset: 0.13 }, { translate: '0 0', offset: 0.88, easing: 'cubic-bezier(.6, 0, .9, .4)' }, { translate: '100% 0' }],
+    { duration: 2600, fill: 'both' }).finished;
+}
+
+// O fogo, quadro a quadro, com os mesmos moldes macios do Fogo das lutas. Tudo é guardado em
+// volta da base da peça, e não da tela: a câmera ainda pode estar andando. O que passa ATRÁS
+// da miniatura é desenhado primeiro e apagado no retângulo dela.
+function fogoDoDescanso(fx, alvos) {
+  if (semMovimento) return Promise.resolve();
+  const W = innerWidth, H = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1), r = Math.random, VOLTA = Math.PI * 2, DUR = 1900;
+  const tela = document.createElement('canvas'), g = tela.getContext('2d');
+  tela.className = 'fogo-descanso'; tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
+  fx.append(tela);
+  g.scale(dpr, dpr);
+  const NUCLEO = moldeMacio('fogo-nucleo', [[0, 'rgba(255,252,228,1)'], [0.25, 'rgba(255,228,124,.95)'], [0.6, 'rgba(255,162,52,.55)'], [1, 'rgba(255,124,32,0)']]);
+  const MEIO = moldeMacio('fogo-meio', [[0, 'rgba(255,176,64,.95)'], [0.45, 'rgba(236,102,30,.72)'], [1, 'rgba(204,62,20,0)']]);
+  const BRASA = moldeMacio('brasa', [[0, 'rgba(255,250,214,1)'], [0.4, 'rgba(255,192,84,.9)'], [1, 'rgba(255,122,32,0)']]);
+  const CURA = moldeMacio('cura', [[0, 'rgba(240,255,246,1)'], [0.4, 'rgba(143,220,176,.92)'], [1, 'rgba(84,170,124,0)']]);
+  const base = $('voce-base'), figura = $('voce').querySelector('.figura') ?? $('voce'), c0 = figura.getBoundingClientRect();
+  const alto = Math.max(56, c0.height), rx = Math.max(28, c0.width * 0.7), ry = rx * 0.42, esc = alto / 90;
+  const chamas = [];
+  const brasas = Array.from({ length: 48 }, (_, k) => ({ nasce: 0.1 + k / 48 * 0.8, dura: 0.8 + r() * 0.25, a: r() * VOLTA, voltas: 0.7 + r() * 0.6, s: (5 + r() * 5) * esc }));
+  const voos = alvos.flatMap(([el, n]) => Array.from({ length: n }, (_, k) => ({ el, nasce: 0.8 + k * 0.03, dura: 0.5, dx: (r() - 0.5) * rx, curva: (r() - 0.5) * 130, s: (8 + r() * 4) * esc })));
+  // uma brasa: âmbar ao nascer, verde no fim da vida dela
+  const ponto = (x, y, tam, u, alfa) => {
+    const verde = Math.max(0, Math.min(1, (u - 0.3) / 0.4));
+    if (verde < 1) { g.globalAlpha = alfa * (1 - verde); carimba(g, BRASA, x, y, tam); }
+    if (verde > 0) { g.globalAlpha = alfa * verde; carimba(g, CURA, x, y, tam); }
+  };
+  let sobra = 0;
+  return animaFx(DUR, (t, dt) => {
+    const s = t * DUR / 1000, [x, y] = centroDe(base), caixa = figura.getBoundingClientRect(), some = ateOFim(t);
+    if (s < 0.85) for (sobra += 230 * dt; sobra >= 1; sobra--) {
+      const a = r() * VOLTA, d = 0.85 + r() * 0.3;
+      chamas.push({ x: Math.cos(a) * rx * d, y: Math.sin(a) * ry * d, atras: Math.sin(a) < 0, vy: -(25 + r() * 45) * esc, rr: (5 + r() * 6) * esc, vida: 0, max: 0.4 + r() * 0.4, fase: r() * 6 });
+    }
+    for (let k = chamas.length - 1; k >= 0; k--) {
+      const c = chamas[k];
+      c.vida += dt; c.vy -= 110 * esc * dt; c.y += c.vy * dt; c.x += Math.sin(c.vida * 11 + c.fase) * 22 * esc * dt;
+      if (c.vida >= c.max) chamas.splice(k, 1);
+    }
+    const camada = (atras) => {
+      for (const [img, fator, ate, estica] of [[MEIO, 2.2, 1, 1.5], [NUCLEO, 1.25, 0.6, 1.7]]) for (const c of chamas) {
+        const u = c.vida / c.max;
+        if (c.atras !== atras || u >= ate) continue;
+        const tam = c.rr * fator * (1 - u * 0.6);
+        g.globalAlpha = (u < 0.12 ? u / 0.12 : 1 - u * 0.4) * some;
+        carimba(g, img, x + c.x, y + c.y - tam * 0.2, tam, tam * estica);
+      }
+      for (const b of brasas) {
+        const u = (s - b.nasce) / b.dura, a = b.a + u * VOLTA * b.voltas;
+        if (u <= 0 || u >= 1 || (Math.sin(a) < 0) !== atras) continue;
+        const raio = 1.4 - 0.75 * u;
+        ponto(x + Math.cos(a) * rx * raio, y + Math.sin(a) * ry * raio - alto * 1.1 * u, b.s * (1 - u * 0.35), u, Math.min(1, u / 0.12, (1 - u) / 0.2) * some);
+      }
+    };
+    g.clearRect(0, 0, W, H);
+    camada(true);
+    g.clearRect(caixa.left, caixa.top, caixa.width, caixa.height);
+    camada(false);
+    // as que voam até os medidores, cada uma com o rastro dela
+    for (const v of voos) {
+      const u = (s - v.nasce) / v.dura;
+      if (u <= 0 || u >= 1) continue;
+      const [x1, y1] = centroDe(v.el), x0 = x + v.dx, y0 = y - alto * 0.8, mx = (x0 + x1) / 2 + v.curva, my = (y0 + y1) / 2;
+      for (let j = 5; j >= 0; j--) {
+        const q = u - j * 0.035;
+        if (q <= 0) continue;
+        const e = q * q * (3 - 2 * q), f = 1 - e;
+        ponto(f * f * x0 + 2 * f * e * mx + e * e * x1, f * f * y0 + 2 * f * e * my + e * e * y1, v.s * (1 - j * 0.13), 0.35 + q * 0.5, (1 - j * 0.16) * some);
+      }
+    }
+    g.globalAlpha = 1;
+  });
 }
 
 // ---------- a batalha: as regras ----------
@@ -4495,7 +4647,55 @@ function irAoDuelo(duelo, deck) {
   if (B.deck) q.set('deck', B.deck);
   location.href = `duel.html?${q}`;
 }
+// O deck inválido na casa do chefe (o dono, 18/12/2026): o chefe ameaça, a pressão dele
+// empurra a peça de volta uma casa (mesa_chefe_recuar, que desfaz o encontro no servidor),
+// e o Mestre diz o que falta. Sem som, como os outros eventos da mesa.
+const AMEACAS = [
+  'Mais um passo e eu te parto no chifre. Volte para o mato de onde saiu.',
+  'Respire fundo, viajante. Cada fôlego que você toma aqui já é veneno meu.',
+  'Eu senti você chegar em cada fio da teia. Fuja enquanto ainda tem pernas.',
+  'Você fede a medo. A minha matilha nem precisa se levantar para acabar com você.',
+  'Que botão mais frágil. Eu arranco as pétalas antes que ele se abra.',
+  'De joelhos diante da rainha. Ou vire comida para as minhas larvas.',
+  'Eu já era velho quando este bosque nasceu. Você não dura nem uma estação.',
+  'Este covil só tem um rei. Dê meia-volta, ou fique aqui no meio dos ossos.',
+  'Uma batida das minhas asas, e você dorme no pó para sempre. Vá embora.',
+  'Tudo neste bosque nasceu de mim. Insista, e você volta para a terra com ele.',
+];
+const CONSELHOS = [
+  (nm) => `A pressão de ${nm} te expulsou antes de o duelo começar. Com o deck que você tem, essa barreira não cede. Explore melhor o bosque, atrás de suportes para atravessá-la.`,
+  (nm) => `Sentiu o peso? ${nm} nem precisou se mexer para te jogar para trás. O seu deck ainda não aguenta essa barreira: explore melhor o bosque e volte com suportes.`,
+];
+async function pressaoDoChefe(r) {
+  const fx = camadaDeEvento();
+  try {
+    noAr(fx, 'borda-dor', 0, 0).animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.7, offset: 0.5 }, { opacity: 0 }], { duration: 1100, fill: 'forwards' });
+    if (!semMovimento) $('mesa').animate([{ translate: '0 0' }, { translate: '-9px 3px' }, { translate: '8px -2px' }, { translate: '-5px 2px' }, { translate: '3px 0' }, { translate: '0 0' }], { duration: 520 });
+    await espera(260);
+    aplicarEstado(r.estado);
+    desenhar();
+    await espera(900);
+  } finally { fx.remove(); }
+}
+async function expulsoPeloChefe() {
+  const a = E.area, nm = nome(AREAS[a].chefe.id);
+  const roteiro = [
+    { quem: 'chefe', texto: AMEACAS[a] ?? AMEACAS[0] },
+    { faz: async () => {
+      const r = await S.chefeRecuar(SEQ);
+      // sem resposta do servidor ninguém foi expulso: o Mestre diz o porquê, e o conselho não vem
+      if (!r.ok) { roteiro.length = 2; recusou(r); return; }
+      await pressaoDoChefe(r);
+      log(`A pressão de ${nm} te expulsou da saída.`);
+    } },
+    { quem: 'mestre', texto: sorteia(CONSELHOS)(nm) },
+  ];
+  await contar(roteiro);
+  if (roteiro.length > 2) mestre('Explore o bosque atrás de suportes: com o deck de agora, a saída não abre.');
+}
 function chefe() {
+  const pendente = ESTADO?.chefe?.duelo && !ESTADO.chefe.resultado;
+  if (!pendente && !deckVale()) return expulsoPeloChefe();
   if (!CFG.chefe_duelo?.ligado) return chefeDormindo();
   return new Promise((fim) => {
     const a = E.area, A = AREAS[a], B = A.chefe, nm = nome(B.id);
@@ -4582,7 +4782,7 @@ const abrirTroca = () => folha('Troca de fichas', (p, pinta) => {
   }
 });
 
-const abrirMochila = () => folha('Mochila', (p, pinta) => {
+const abrirMochila = () => folha('Mochila', (p, pinta, fechar) => {
   const decks = meusDecks(), n = (k) => E.itens?.[k] ?? 0;
   p.insertAdjacentHTML('beforeend', (CFG.decks_evento?.ligado ? '<h3>Decks de evento</h3>' : '')
     + (!CFG.decks_evento?.ligado ? '' : decks.length ? decks.map((d) => `<div class="linha"><span class="mini">${d.cartas.map((id) => `<img src="${ART(id)}" alt="">`).join('')}</span><span class="txt"><b>${d.nome}</b><small>nível ${d.forca} · só vale aqui na mesa</small></span></div>`).join('')
@@ -4601,8 +4801,9 @@ const abrirMochila = () => folha('Mochila', (p, pinta) => {
     }
     p.append(it);
   }
-  p.insertAdjacentHTML('beforeend', `<div class="linha">${icone('fichas')}<span class="txt"><b>${E.fichas} fichas</b><small>para a Troca</small></span></div>`
+  p.insertAdjacentHTML('beforeend', `<div class="linha">${icone('fichas')}<span class="txt"><b>${E.fichas} fichas</b><small>viram poção, Reviver e stamina</small></span><button class="btn primario" data-m="troca">Trocar</button></div>`
     + '<a class="btn" href="loja.html?secao=mesa" style="display:block;margin-top:12px;text-align:center">Mais itens na Loja, por DP</a>');
+  p.querySelector('[data-m=troca]').onclick = () => { fechar(); abrirTroca(); };
 });
 
 async function beber(item) {
@@ -4627,7 +4828,7 @@ function trocarSom() {
 $('pocao').onclick = () => { if (!ocupado && E.pocoes && E.hp < hpMax()) beber('pocao'); };
 $('vigor').onclick = () => { if (!ocupado && E.itens?.vigor > 0 && E.stamina < E.staminaMax) beber('vigor'); };
 $('b-mochila').onclick = () => { if (!ocupado && !narrando) abrirMochila(); };
-$('b-troca').onclick = () => { if (!ocupado && !narrando) abrirTroca(); };
+$('b-deck').onclick = () => { if (!ocupado && !narrando) abrirDeck(); };
 
 // ---------- os monstros (conteudo/mesa-monstros, lido lá no topo) ----------
 const NORMAIS = (window.NORMAIS_MESA ?? []).map(([id, nome_, raca, attr, nv, atk, def, texto]) => ({ id, nome: nome_, raca, attr, nv, atk, def, texto }));
@@ -4772,6 +4973,7 @@ $('hud-heroi').onclick = () => abrirPersonagem();
 
 const MENU = [
   ['mochila', 'Mochila', 'itens, poções e decks de evento', () => abrirMochila()],
+  ['deck', 'Deck do Bosque', 'o que você leva contra os chefes; só vale aqui', () => abrirDeck()],
   ['fichas', 'Troca', 'fichas por poção, Reviver e stamina', () => abrirTroca()],
   ['mapa', 'Áreas do bosque', 'as dez áreas e o que já foi vencido', () => abrirAreas()],
   ['pessoa', 'Game Master', 'o seu monstro, a habilidade e a magia', () => abrirPersonagem()],
@@ -4785,6 +4987,7 @@ function abrirMenu() {
     const g = document.createElement('div');
     g.className = 'menu';
     for (const [ic, nm, sub, faz] of MENU) {
+      if (ic === 'deck' && !E.deck.length) continue;
       const b = document.createElement('button');
       b.className = 'item-menu';
       b.innerHTML = `${icone(ic)}<span><b>${nm}</b><small>${sub}</small></span>`;
@@ -4810,6 +5013,37 @@ function abrirAreas() {
       l.append(b);
     });
     p.append(l);
+  });
+}
+
+// O deck base do bosque (0084). Quem monta é o servidor: as cartas do deck `base` do NPC
+// `mesa_decks` e 3 cópias do Game Master. É a mesma lista que a arena usa no duelo.
+function abrirDeck() {
+  folha('Deck do Bosque', (p) => {
+    const conta = new Map();
+    for (const id of E.deck) conta.set(id, (conta.get(id) ?? 0) + 1);
+    const grade = (ids) => {
+      const g = document.createElement('div');
+      g.className = 'deck-bosque';
+      for (const id of ids) {
+        const b = document.createElement('button');
+        b.setAttribute('aria-label', 'ver a carta');
+        b.innerHTML = `<img src="${ART(id)}" alt="" loading="lazy"><b>${conta.get(id)}×</b>`;
+        b.onclick = () => {
+          const { caixa, fechar } = janela(`<div class="carta-grande"><img src="${ART(id)}" alt=""><div class="botoes"><button class="btn primario grande">Fechar</button></div></div>`);
+          caixa.querySelector('.primario').onclick = fechar;
+        };
+        g.append(b);
+      }
+      return g;
+    };
+    const gm = E.heroi?.id, resto = [...conta.keys()].filter((id) => id !== gm);
+    const vale = deckVale();
+    p.insertAdjacentHTML('beforeend', `<div class="deck-estado${vale ? '' : ' ruim'}"><b>${vale ? 'Deck válido' : 'Deck inválido'}</b><span>${E.deck.length} de ${DECK_MINIMO} cartas</span></div>
+      <p class="nota">${vale ? 'Ele aguenta a pressão dos chefes.' : `Um deck precisa de ${DECK_MINIMO} cartas. Com menos que isso, a pressão dos chefes te expulsa da saída.`} Este deck só vale no Bosque Sombrio. Toque numa carta para ler.</p>`);
+    if (conta.has(gm)) { p.insertAdjacentHTML('beforeend', '<h3>O seu Game Master</h3>'); p.append(grade([gm])); }
+    p.insertAdjacentHTML('beforeend', '<h3>Deck base</h3>');
+    p.append(grade(resto));
   });
 }
 

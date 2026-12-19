@@ -127,6 +127,23 @@ Onde o texto abaixo diz outra coisa, vale esta lista.
   custa 4 de vigor e 3 casas para trás (`mesa_recuar`, pelo caminho já visto). Na
   tela, a abertura mostra a ARTE dos monstros (nunca a carta inteira, pedido do
   dono), e a luta tem a faixa "Ondas · N de M" e o aviso "Lá vem mais um!".
+- **O deck base (0084, 18/12/2026)**: toda campanha tem o mesmo, com as 23 cartas que o
+  dono definiu (apoio a Monstro Normal) mais **3 cópias do Game Master** da conta. Mora
+  em `decks_npc` como `mesa_decks`/`base` (edita no Deck Builder); as 3 cópias não estão
+  no .ydk, quem as põe é `mesa_ydk_do_deck`, lida pela tela (`campanha.deck`) e pela
+  arena. As cartas que o jogador vai achar pelo bosque o dono ainda vai definir. O duelo
+  do chefe continua desligado.
+- **Deck inválido expulsa (18/12/2026)**: abaixo de 40 cartas o deck do bosque está
+  inválido (`deckVale`, `web/mesa.html`). O botão Deck da barra de baixo mostra isso, e
+  quem pisa na casa do chefe ouve a ameaça dele, é empurrado uma casa para trás
+  (`mesa_chefe_recuar`) e ouve o Mestre mandar explorar atrás de suportes. Ao LIGAR o
+  duelo do chefe, `mesa_chefe_iniciar` ainda precisa recusar deck com menos de 40: hoje só
+  a tela confere, e quem barra é a chave desligada. Prévia: `node tools/demo-mesa-deck.mjs`.
+- **A fogueira devolve stamina (0087, 19/12/2026)**: pisar nela enche a vida e dá mais 1
+  de stamina, até o máximo (`stamina.fogueira` em conteudo/mesa). A resposta da casa traz
+  `stamina` (o que entrou), e é dela que a tela tira o "+1". O descanso (`descansar`, em
+  `web/mesa.html`) segura o estado novo até as brasas chegarem nos medidores. Prévia:
+  `node tools/demo-mesa-deck.mjs`, `#fogueira`.
 - **Os nomes são SLUG (0069)**: os NPCs do evento são `mesa_chefe_1` a
   `mesa_chefe_10` e `mesa_decks`, e o nível do deck do evento vai com sublinhado
   (`insetos_2`, que é o que o Deck Builder grava para "Insetos 2"). A primeira

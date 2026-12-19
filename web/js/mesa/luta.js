@@ -15,15 +15,18 @@
 import {
   dadosDe, recargaDe, ATRIBUTOS, TIPOS, tipoDe, ENERGIA_MAX, CUSTO_DA_MAGIA, MAIS_DA_VANTAGEM, vida,
 } from './batalha.js';
+import { CHEFES, PLACAS_MAX, golpeDoChefe } from './chefes.js';
 
 /** Só muda quando o FORMATO da chamada muda (a tela diz "atualize a página"). */
 export const PROTOCOLO = 1;
 
 // ---------- as regras ----------
-export function lutador({ id, nome, attr, raca, nv, atk, def, hp, max, heroi = false, extra = 0, flat = 0 }) {
+export function lutador({ id, nome, attr, raca, nv, atk, def, hp, max, heroi = false, extra = 0, flat = 0, chefe = null, rival = 0 }) {
+  const B = CHEFES[chefe];
   return { id, nome, attr, raca: tipoDe(raca), nv, atk, def, heroi, hp, max, ataque: dadosDe(atk) + extra, defesa: dadosDe(def), flat,
     energia: 1, recarga: 0, escudo: 0, queima: 0, veneno: 0, raizes: 0, preso: 0, blindado: 0,
-    cego: false, impulso: false, bolha: false, espelho: false, atordoado: false, confuso: false, cova: false, covaUsada: false };
+    cego: false, impulso: false, bolha: false, espelho: false, atordoado: false, confuso: false, cova: false, covaUsada: false,
+    ...(B ? { chefe, ataque: B.ataque, defesa: B.defesa, placas: B.placas, furia: false, bruto: rival >= 7, conta: 0 } : {}) };
 }
 
 // O começo do turno: a bolha cura com o escudo que sobrou, o escudo cai (menos o
@@ -53,11 +56,11 @@ export function levanta(l, d) {
 export function motivos(de, em, tipo) {
   const l = [], bate = tipo === 'atacar' || (tipo === 'hab' && TIPOS[de.raca].ataca);
   if (bate && de !== em) {
-    const v = (TIPOS[de.raca].vence.includes(em.raca) ? 1 : 0) - (TIPOS[em.raca].vence.includes(de.raca) ? 1 : 0);
+    const v = de.chefe ? 0 : (TIPOS[de.raca].vence.includes(em.raca) ? 1 : 0) - (TIPOS[em.raca].vence.includes(de.raca) ? 1 : 0);
     if (v) l.push([v, `${TIPOS[de.raca].nome} contra ${TIPOS[em.raca].nome}`]);
   } else if (tipo === 'magia') {
     // luz e trevas se vencem: os dois lados têm vantagem
-    const v = ATRIBUTOS[de.attr].vence.includes(em.attr) ? 1 : ATRIBUTOS[em.attr].vence.includes(de.attr) ? -1 : 0;
+    const v = de.chefe ? 0 : ATRIBUTOS[de.attr].vence.includes(em.attr) ? 1 : ATRIBUTOS[em.attr].vence.includes(de.attr) ? -1 : 0;
     if (v) l.push([v, `${ATRIBUTOS[de.attr].nome} contra ${ATRIBUTOS[em.attr].nome}`]);
   } else if (!bate) return l;
   if (de.impulso) l.push([1, 'impulso']);
@@ -76,8 +79,8 @@ export const ficaram = (r) => r.dados.filter((_, k) => !r.fora.includes(k));
 export const HABILIDADE = {
   Warrior: (j) => { j.golpe(j.de.ataque); if (j.em.hp > 0) j.golpe(j.de.ataque); },
   Dragon: (j) => j.golpe(j.de.ataque + 1),
-  Dinosaur: (j) => { if (j.em.escudo) j.nota(`quebrou ${j.em.escudo} de escudo`); j.em.escudo = 0; j.em.blindado = 0; j.golpe(j.de.ataque, { lado: 1 }); },
-  'Sea Serpent': (j) => { j.golpe(j.de.ataque); j.em.preso = 3; j.nota('sem defesa por 2 turnos'); },
+  Dinosaur: (j) => { if (j.em.escudo) j.nota(`quebrou ${j.em.escudo} de escudo`); j.em.escudo = 0; j.em.blindado = 0; if (j.em.placas > 0) { j.em.placas--; j.nota('uma placa quebrou'); } j.golpe(j.de.ataque, { lado: 1 }); },
+  'Sea Serpent': (j) => { j.golpe(j.de.ataque); if (j.em.chefe) { const q = Math.min(2, j.em.placas); j.em.placas -= q; if (q) j.nota(q > 1 ? 'duas placas quebraram' : 'uma placa quebrou'); return; } j.em.preso = 3; j.nota('sem defesa por 2 turnos'); },
   Pyro: (j) => { j.golpe(j.de.ataque + 2); j.fere(1); },
   Plant: (j) => { j.cura(1); j.de.raizes = 1; j.nota('mais cura no próximo turno'); },
   Aqua: (j) => { j.escudo(2); j.de.bolha = true; j.nota('o escudo que sobrar vira vida'); },
@@ -105,12 +108,15 @@ export function jogada(de, em, tipo, d) {
     if (lado) porque.push([lado, TIPOS[de.raca].hab]);
     // o Enxame só conta os pares (e pode não acertar nada)
     if (pares) { r.fora = r.dados.flatMap((v, k) => (v % 2 ? [k] : [])); r.soma = ficaram(r).reduce((a, b) => a + b, 0); }
-    const mod = pende(porque) * MAIS_DA_VANTAGEM, bn = de.flat, total = Math.max(pares && !r.soma ? 0 : 1, r.soma + bn + mod);
+    const mod = pende(porque) * MAIS_DA_VANTAGEM, bn = de.flat;
+    let total = Math.max(pares && !r.soma ? 0 : 1, r.soma + bn + mod);
     const p = { r, bn, mod, total, rotulo: 'de dano', alvo, magia, dano: 0, segurou: 0, volta: 0 };
     de.flat = 0;
+    if (alvo.placas > 0 && alvo !== de && !fura && !magia) { p.couraca = Math.max(0, Math.min(alvo.placas, total - 1)); total -= p.couraca; }
     p.segurou = fura || magia ? 0 : Math.min(alvo.escudo, total);
     alvo.escudo -= p.segurou;
     p.dano = total - p.segurou; alvo.hp -= p.dano;
+    if (magia && p.dano && alvo.placas > 0 && alvo !== de) { alvo.placas--; p.placa = 1; j.nota('uma placa quebrou'); }
     if (alvo.espelho && p.segurou && alvo !== de) { p.volta = p.segurou; de.hp -= p.volta; }
     de.impulso = de.cego = false;
     j.passos.push(p);
@@ -123,6 +129,14 @@ export function jogada(de, em, tipo, d) {
 
   // Dominado: a próxima jogada de ataque dele acerta ele mesmo.
   if (de.confuso && tipo !== 'defender') { de.confuso = false; j.nota('acertou a si mesmo'); j.golpe(de.ataque, { alvo: de }); return j; }
+  const G = golpeDoChefe(de, tipo);
+  if (G) {
+    if (tipo === 'hab') de.recarga = CHEFES[de.chefe].recarga + 1;
+    if (tipo === 'magia') de.energia -= CUSTO_DA_MAGIA;
+    if (tipo === 'defender') de.energia = Math.min(ENERGIA_MAX, de.energia + 1);
+    G.joga(j);
+    return j;
+  }
   if (tipo === 'atacar') j.golpe(de.ataque);
   else if (tipo === 'defender') { j.escudo(de.defesa); de.energia = Math.min(ENERGIA_MAX, de.energia + 1); }
   else if (tipo === 'hab') { de.recarga = recargaDe(de.nv); HABILIDADE[de.raca](j); }
@@ -144,6 +158,7 @@ export function jogada(de, em, tipo, d) {
 // `sorte` (um número em [0, 1)) é OBRIGATÓRIO: um `Math.random` padrão aqui
 // escaparia do rastro (`mesa_lances`) e o teste com dado fixo deixaria de ser fixo.
 export function plano(l, antes, sorte) {
+  if (l.chefe) return CHEFES[l.chefe].plano(l, antes, sorte);
   const pode = [['atacar', 5]];
   if (antes && antes !== 'defender' && !l.preso) pode.push(['defender', l.defesa > l.ataque ? 3 : 1.5]);
   if (l.energia + 1 >= CUSTO_DA_MAGIA && antes !== 'magia') pode.push(['magia', 2.5]);
@@ -167,11 +182,11 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
  * fugir. Nada rola aqui: a primeira chamada de `aplicar(estado, [])` abre a vez.
  */
 export function novaLuta({ heroi, monstro, cfg, pocoes = 0, fuga = true }) {
-  const max = vida(monstro.nv, cfg);
+  const max = CHEFES[monstro.chefe]?.vida(heroi) ?? vida(monstro.nv, cfg);
   return {
     v: 1, fase: 'nova', desfecho: null, turno: 0, vem: null, vez: { item: false, defesa: false },
     eu: lutador({ ...heroi, heroi: true }),
-    ele: lutador({ ...monstro, heroi: false, extra: 0, flat: 0, hp: max, max }),
+    ele: lutador({ ...monstro, rival: heroi.nv, heroi: false, extra: 0, flat: 0, hp: max, max }),
     pocoes, fuga: !!fuga, cfg: { pocao_cura: cfg.pocao_cura },
   };
 }
@@ -227,6 +242,10 @@ function minhaVez(e, t, rng) {
   e.turno++;
   comeca(e, t, 'eu', rng);
   if (acabou(e, t, rng)) return;
+  if (e.ele.chefe && !e.ele.furia && e.ele.hp <= e.ele.max / 2) {
+    Object.assign(e.ele, { furia: true, placas: Math.min(PLACAS_MAX, e.ele.placas + 2), queima: 0, veneno: 0, cego: false, confuso: false });
+    t.push({ ev: 'furia', quem: 'ele', ...foto(e) });
+  }
   e.vem = plano(e.ele, e.vem, rng.sorte);
   e.vez = { item: false, defesa: false };
   t.push({ ev: 'plano', vem: e.vem, ...foto(e) });

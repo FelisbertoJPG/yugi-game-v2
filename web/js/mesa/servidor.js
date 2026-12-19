@@ -39,6 +39,8 @@ export const resgatar = (seq, corpo, modo) => chamar('mesa_resgatar', { p_seq: s
 export const largarCorpo = (seq) => chamar('mesa_largar_corpo', { p_seq: seq });
 export const chefeIniciar = (seq, deck) => chamar('mesa_chefe_iniciar', { p_seq: seq, p_deck: deck });
 export const chefeRecuar = (seq) => chamar('mesa_chefe_recuar', { p_seq: seq });
+export const chefeDados = (seq) => chamar('mesa_chefe_dados', { p_seq: seq });
+export const desenhar = (seq) => chamar('mesa_desenhar', { p_seq: seq });
 export const outros = (area) => chamar('mesa_outros', { p_area: area });
 
 /**
@@ -117,5 +119,9 @@ export const MOTIVOS = {
   deck_nao_montado: 'Esse deck do evento ainda não foi montado. Volte em breve.',
   chefe_nao_configurado: 'O chefe desta área ainda não chegou. Volte em breve.',
   chefe_dormindo: 'O chefe ainda dorme. Ele acorda em breve.',
+  // a Moldura (0088)
+  sem_moldura: 'Você não tem nenhuma Moldura.',
+  nada_a_desenhar: 'A luta já passou. Só dá para desenhar logo depois de vencer.',
+  tres_copias: 'Você já tem 3 cópias desta carta no deck.',
 };
 export const motivo = (r) => MOTIVOS[r?.motivo] ?? (r?.erro ? `Algo deu errado: ${r.erro}` : 'Algo deu errado. Tente de novo.');

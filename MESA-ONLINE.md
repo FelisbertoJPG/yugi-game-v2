@@ -144,6 +144,25 @@ Onde o texto abaixo diz outra coisa, vale esta lista.
   `stamina` (o que entrou), e é dela que a tela tira o "+1". O descanso (`descansar`, em
   `web/mesa.html`) segura o estado novo até as brasas chegarem nos medidores. Prévia:
   `node tools/demo-mesa-deck.mjs`, `#fogueira`.
+- **A Moldura e o chefe nos dados (0088, 19/12/2026)**:
+  - **a Moldura** (`itens.moldura`) é rara: quem vence uma luta pode gastar uma e desenhar o
+    inimigo, e 1 cópia dele entra no deck da campanha (`mesa_campanhas.desenhos`), até 3 por
+    carta. Só logo depois da vitória: `a_desenhar` guarda quem caiu, e o próximo passo no mapa
+    apaga. Quem gasta e põe é `mesa_desenhar`; quem soma ao deck é `mesa_ydk_do_deck`, a mesma
+    conta da tela e da arena. Sai de um lugar só: 1 garantida ao vencer o chefe da área
+    (`moldura.chefe` em conteudo/mesa), nos dados ou no duelo (`mesa_chefe_caiu`). A tela só fala
+    da Moldura para quem já teve uma;
+  - **o chefe nos dados** está pronto e DESLIGADO (o dono ainda não quer liberar): com
+    `chefe_dados.ligado` falso ele segue empurrando, e `mesa_chefe_dados` recusa. Para abrir, é só
+    essa chave; `chefe_dados.areas` diz qual chefe é de cada área. Os golpes moram em
+    `web/js/mesa/chefes.js` (couraça, Golpe do Rei, Fúria), dentro das regras que a Edge
+    `mesa-luta` roda: mudou um número ali, `node tools/mesa-classico.mjs` e deploy de novo. Com ele
+    ligado, o deck de 40 cartas deixa de ser a porta daquela área;
+  - **o equilíbrio** (1.500 lutas simuladas por caso, Game Master de nível 4): só atacando 0%;
+    jogando bem, 17% com 1 poção, 51% com 3, 73% com 5. Serpente Marinha (2%) e Peixe (20%)
+    ficam para trás: rever antes de ligar;
+  - perder para ele é a regra de morte (§6), mas o corpo fica na casa de FORA: na do chefe, quem
+    viesse resgatar seria empurrado. Prévia com ele ligado: `node tools/demo-mesa-deck.mjs`.
 - **Os nomes são SLUG (0069)**: os NPCs do evento são `mesa_chefe_1` a
   `mesa_chefe_10` e `mesa_decks`, e o nível do deck do evento vai com sublinhado
   (`insetos_2`, que é o que o Deck Builder grava para "Insetos 2"). A primeira

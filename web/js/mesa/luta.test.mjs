@@ -188,7 +188,7 @@ teste('comando desconhecido ou demais é recusado', () => {
 });
 
 teste('nenhum Math.random nas regras, e o plano exige a sorte', () => {
-  for (const arq of ['luta.js', 'batalha.js']) {
+  for (const arq of ['luta.js', 'batalha.js', 'chefes.js']) {
     const src = readFileSync(join(aqui, arq), 'utf8').replace(/\/\/.*$/gm, '');
     assert.ok(!/Math\.random|Date\.now|new Date/.test(src), `${arq} usa aleatório ou relógio próprio`);
   }
@@ -215,6 +215,40 @@ teste('toda dupla de Tipo e Atributo luta até o fim, só pelo que a porta ofere
     fins[r.desfecho]++;
   }
   assert.equal(fins.vitoria + fins.derrota, tipos.length * attrs.length);
+});
+
+// ---------- o chefe de dados (19/12/2026) ----------
+const REI = { id: 52584282, nome: 'Hercules Beetle', raca: 'Insect', attr: 'EARTH', nv: 5, atk: 1500, def: 2000, chefe: 'hercules' };
+const contraORei = (muda = {}, pocoes = 0) => {
+  const e = aplicar(novaLuta({ heroi: { ...HEROI, raca: 'Warrior', attr: 'EARTH', nv: 4, atk: 1400, hp: 20, max: 20 }, monstro: REI, cfg: CFG, pocoes }), [], fixo([], [0])).estado;
+  return { ...e, ...muda, eu: { ...e.eu, ...muda.eu }, ele: { ...e.ele, ...muda.ele } };
+};
+teste('o chefe: a couraça tira 1 por placa do ataque, e só a magia quebra placa', () => {
+  const e = contraORei();
+  assert.equal(e.ele.placas, 3);
+  assert.equal(e.ele.max, 22 + 4 * 4, 'a vida cresce com quem chega, não com o nível dele');
+  const atq = aplicar(e, ['atacar'], fixo([6, 1], [0])).turnos.find((x) => x.ev === 'jogada' && x.quem === 'eu');
+  assert.equal(atq.passos[0].dano, 3); assert.equal(atq.depois.ele.placas, 3);
+  const mag = aplicar({ ...e, eu: { ...e.eu, energia: 2 } }, ['magia'], fixo([5, 1], [0])).turnos.find((x) => x.ev === 'jogada' && x.quem === 'eu');
+  assert.equal(mag.passos[0].dano, 5); assert.equal(mag.depois.ele.placas, 2);
+});
+teste('o chefe: depois de erguer o chifre vem o Golpe do Rei; com escudo, o chifre crava e ele perde a vez', () => {
+  const rei = aplicar(contraORei({ vem: 'ergue' }), ['atacar'], fixo([1], [0])).estado;
+  assert.equal(rei.vem, 'rei');
+  const semEscudo = aplicar(rei, ['atacar'], fixo([1, 6, 6, 6, 6], [0]));
+  assert.equal(semEscudo.desfecho, 'derrota');
+  const comEscudo = aplicar(rei, ['defender'], fixo([6, 3, 3], [0]));
+  assert.equal(comEscudo.estado.eu.hp, 20); assert.equal(comEscudo.estado.ele.atordoado, true); assert.equal(comEscudo.estado.ele.placas, 2);
+});
+teste('o chefe: na metade da vida vem a Fúria, uma vez só', () => {
+  const r = aplicar(contraORei({ vem: 'ergue', ele: { hp: 20, placas: 0 } }), ['atacar'], fixo([6], [0]));
+  assert.equal(r.turnos.filter((x) => x.ev === 'furia').length, 1);
+  assert.equal(r.estado.ele.furia, true); assert.equal(r.estado.ele.placas, 2);
+  assert.equal(aplicar({ ...r.estado, vem: 'ergue' }, ['atacar'], fixo([6], [0])).turnos.filter((x) => x.ev === 'furia').length, 0);
+});
+teste('quem não é chefe não ganha nada dele', () => {
+  const e = aberta();
+  for (const k of ['chefe', 'placas', 'furia', 'conta']) assert.ok(!(k in e.ele), k);
 });
 
 teste('as raridades do sorteio, na régua do protótipo', () => {

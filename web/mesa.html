@@ -991,6 +991,56 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 .aviso-fogueira b { display: block; margin-top: 4px; font: 700 clamp(26px, 8vw, 38px)/.95 var(--titulo); text-transform: uppercase; }
 .aviso-fogueira .mais { flex: none; text-align: center; font: 700 clamp(26px, 8vw, 38px)/.95 var(--titulo); color: var(--green); }
 .aviso-fogueira .mais small { margin-top: 4px; color: var(--green); }
+/* ---- o chefe de dados ---- */
+.lutador.chefao { --cor: #e8c46a; }
+/* ele maior e quem joga um pouco menor: as duas placas (com os status) cabem sem se cobrir */
+.lutador.chefao .corpo { width: min(42cqw, 27cqh); margin-bottom: 18px; }
+.campo:has(.chefao) .lutador.eu .corpo { width: min(36cqw, 23cqh); }
+.lutador.chefao .intencao { position: relative; z-index: 2; }
+.aviso-onda.da-furia small { font-size: 13px; letter-spacing: .02em; }
+.aviso-onda.da-furia b { margin-top: 5px; }
+.lutador.chefao.furioso { --cor: var(--red); }
+/* o chifre erguido: ele fica para trás, tremendo, até o Golpe do Rei cair */
+.lutador.chefao.erguido .fig { animation: chifre-treme .16s linear infinite; }
+@keyframes chifre-treme { 0%, 100% { transform: rotate(6deg) translate(-3px, -4px) scale(1.03); } 50% { transform: rotate(6deg) translate(-1px, -3px) scale(1.03); } }
+.bandeja:has(.dado:nth-child(4)) .dado { --s: 40px; }
+.intencao.rei { font-size: 23px; animation: rei-pulsa .5s ease-in-out infinite alternate; }
+@keyframes rei-pulsa { to { background: #a82a14; } }
+.estados .placas { background: #e8c46a38; color: #f3dda2; }
+.pop.casca { top: 74%; font-size: 27px; color: #f3dda2; }
+.golpes-chefe { display: grid; gap: 6px; margin: 14px 0 0; }
+.golpes-chefe div { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 10px; align-items: center; padding: 8px 10px; background: #ffffff0d; clip-path: var(--corte-p); }
+.golpes-chefe .icone { width: 22px; height: 22px; grid-row: span 2; color: #e8c46a; }
+.golpes-chefe b { font: 700 20px/1.05 var(--titulo); }
+.golpes-chefe small { font-size: 14px; line-height: 1.3; color: #c3c7cb; }
+.leva-chefe { margin: 10px 0 0; padding: 8px 12px; background: #0c0d0f; box-shadow: inset 4px 0 0 var(--green); font-size: 15px; }
+.leva-chefe.ruim { box-shadow: inset 4px 0 0 var(--red); }
+@media (prefers-reduced-motion: reduce) { .lutador.chefao.erguido .fig, .intencao.rei { animation: none; } }
+
+/* ---- a moldura: o item, a oferta na placa da vitória e o desenho ---- */
+#i-moldura .f { fill: var(--furo, #16181b); }
+#i-moldura .v { fill: none; stroke: var(--furo, #16181b); stroke-width: 2.2; stroke-linecap: round; }
+.oferta-moldura { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; align-items: center; width: 100%; margin-top: 14px; padding: 11px 12px; text-align: left; color: var(--ink);
+  background: #e8c46a21; box-shadow: inset 0 0 0 2px #e8c46a; clip-path: var(--corte-p); --furo: #2a2e33; }
+.oferta-moldura .icone { width: 32px; height: 32px; grid-row: span 2; color: #e8c46a; }
+.oferta-moldura b { font: 700 25px/1 var(--titulo); }
+.oferta-moldura small { margin-top: 3px; font: 500 14px/1.25 "Barlow", sans-serif; color: #c9ccce; }
+.oferta-moldura:disabled { opacity: .5; }
+.sem-moldura { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--dim); }
+.desenho { position: fixed; inset: 0; z-index: 40; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 20px 18px; background: #0c0d0ff5; animation: aparece .25s ease-out; }
+.desenho .papel-carta { position: relative; width: min(66vw, 39vh, 300px); aspect-ratio: 813 / 1185; animation: papel-cai .45s cubic-bezier(.2, .9, .3, 1.25) both; }
+@keyframes papel-cai { from { translate: 0 -60px; rotate: -7deg; opacity: 0; } }
+.desenho svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.desenho .pronta { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.desenho.fim .pronta { opacity: 1; transition: opacity .5s; }
+.desenho.fim .papel-carta { animation: carta-pronta .55s ease-out; }
+@keyframes carta-pronta { 45% { scale: 1.07; rotate: 1.5deg; } }
+.desenho .dizer { width: min(100%, 400px); min-height: 168px; text-align: center; }
+.desenho .dizer small { font: 600 13px/1 "Barlow", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #e8c46a; }
+.desenho .dizer h2 { margin: 6px 0 0; font: 700 32px/1 var(--titulo); }
+.desenho .dizer p { margin: 8px 0 0; color: #c9ccce; font-size: 16px; line-height: 1.35; }
+.desenho .dizer .conta-deck { color: var(--green); font: 700 24px/1 var(--titulo); }
+.desenho .dizer .btn { width: 100%; min-height: 54px; margin-top: 14px; font-size: 26px; }
 </style>
 </head>
 <body>
@@ -1001,6 +1051,7 @@ body.lutando :is(#pecas, #casas), body.lutando :is(#pecas, #casas) * { visibilit
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-bau" viewBox="0 0 30 30"><path d="M4 13h22v12H4z"/><path d="M4 12c0-4 3-7 7-7h8c4 0 7 3 7 7z"/><path class="v" d="M4 13.2h22"/><path class="f" d="M13 11h4v6.5h-4z"/></symbol>
   <symbol id="i-deck" viewBox="0 0 30 30"><path d="M11 3h14v19H11z"/><path d="M5 8h14v19H5z"/><path class="v" d="M5 8h14v19H5z"/><path class="f" d="M9 12h6v6H9z"/></symbol>
+  <symbol id="i-moldura" viewBox="0 0 30 30"><path d="M5 2h20v26H5z"/><path class="f" d="M8 7.5h14v12H8z"/><path d="M8 19.5l4.5-6 3 3.6 2.2-2.6 4.3 5z"/><path class="v" d="M9 23.6h12"/></symbol>
   <symbol id="i-fogueira" viewBox="0 0 30 30"><path d="M15 2.5c1.2 4.2 6.2 6.4 6.2 12.2a6.2 6.2 0 0 1-12.4 0c0-3 1.6-4.8 3-6.6.4 2.4 1.4 3.6 3 4-1-3.6-.8-6.4.2-9.6z"/><path class="t" d="M6 23.5l18 3.5M24 23.5 6 27"/></symbol>
   <symbol id="i-sorte" viewBox="0 0 30 30"><path d="M15 2l13 13-13 13L2 15z"/><path class="v" d="M11.6 12.2a3.5 3.5 0 1 1 5 3.1c-1.1.6-1.6 1.3-1.6 2.6M15 20.6v.6"/></symbol>
   <symbol id="i-inicio" viewBox="0 0 30 30"><path d="M7 3h2.6v24H7z"/><path d="M9.6 4H25l-3.6 5.5L25 15H9.6z"/></symbol>
@@ -1127,6 +1178,7 @@ window.SONS_MESA = {
 <script type="module">
 import * as BAT from './js/mesa/batalha.js';
 import * as LUTA from './js/mesa/luta.js';
+import * as CHEF from './js/mesa/chefes.js';
 import * as S from './js/mesa/servidor.js';
 import { requireLogin } from './js/auth.js';
 import { req } from './js/supabase.js';
@@ -1163,7 +1215,7 @@ window.BATALHA = {
   RARIDADES: BAT.CFG_DO_PROTOTIPO.raridades.map((r) => ({ ...r, serve: (m) => BAT.serveRaridade(r, m) })),
   ATRIBUTOS: BAT.ATRIBUTOS, TIPOS: BAT.TIPOS, PARENTE: BAT.PARENTE, tipoDe: BAT.tipoDe,
 };
-window.MESA_LUTA = { ...BAT, ...LUTA };
+window.MESA_LUTA = { ...BAT, ...CHEF, ...LUTA };
 const ART = (id) => `https://images.ygoprodeck.com/images/cards/${id}.jpg`;
 const ARTE = (id) => `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
 const $ = (id) => document.getElementById(id);
@@ -1344,7 +1396,7 @@ function aplicarEstado(st) {
   E.stamina = c.stamina ?? 0; E.staminaMax = c.stamina_max ?? 30;
   E.proximaEm = c.proxima_s ? Date.now() + c.proxima_s * 1000 : 0;
   E.fichas = c.fichas ?? 0; E.itens = c.itens ?? {}; E.pocoes = E.itens.pocao ?? 0;
-  E.bencao = c.bencao ?? 0; E.decks = c.decks ?? {}; E.deck = c.deck ?? []; E.liberadas = c.liberadas ?? 1; E.completa = !!c.completa;
+  E.bencao = c.bencao ?? 0; E.decks = c.decks ?? {}; E.deck = c.deck ?? []; E.desenhos = c.desenhos ?? []; E.liberadas = c.liberadas ?? 1; E.completa = !!c.completa;
   E.caido = st.caido ?? null; E.carregando = st.carregando ?? null; E.acoes = st.acoes_no_corpo ?? [];
   const ar = st.area;
   if (!ar) return;
@@ -1423,7 +1475,7 @@ function descricao(c, feita) {
     case 'monstro': return `${nome(c.id)}, nível ${lv}, ${vidaDoMonstro(lv)} de vida${feita ? '. Vencido: ele renasce uma hora depois' : ''}.`;
     case 'mapa': return feita ? 'Aqui estava o pergaminho do Mestre.' : 'Um pergaminho no chão, com o lacre do Mestre.';
     case 'chave': return feita ? 'Aqui estava a Chave de Raiz.' : 'Uma chave velha, presa nas raízes.';
-    case 'chefe': return `A saída da área, e quem guarda: ${nome(c.id)}. ${!deckVale() ? 'A pressão dele expulsa quem chega com o deck inválido.' : CFG.chefe_duelo?.ligado ? 'Ele só aceita duelo com o deck do bosque.' : 'Ele ainda dorme: acorda em breve.'}`;
+    case 'chefe': return `A saída da área, e quem guarda: ${nome(c.id)}. ${chefeNosDados(E.area) ? 'Ele luta nos dados, e só cai para quem chega preparado.' : !deckVale() ? 'A pressão dele expulsa quem chega com o deck inválido.' : CFG.chefe_duelo?.ligado ? 'Ele só aceita duelo com o deck do bosque.' : 'Ele ainda dorme: acorda em breve.'}`;
     case 'bau': return feita ? 'Um baú vazio.' : 'Um baú. Pode ter uma poção.';
     case 'mimico': return feita ? 'O baú que mordia. Vencido.' : 'Um baú. Pode ter uma poção.';
     case 'bauDeck': return feita ? 'O baú grande, já aberto.' : 'O baú grande. Dentro tem um deck de evento.';
@@ -2645,7 +2697,7 @@ async function avisoDoChefe() {
   const a = E.area, ch = CASAS[a].findIndex((c) => c.tipo === 'chefe');
   if (ch < 0 || !visto(a, ch) || E.chefes.includes(a) || E.historia[`chefe${a}`]) return;
   E.historia[`chefe${a}`] = true; salvar();
-  await contar([{ quem: 'mestre', texto: `É aqui a saída. ${nome(CASAS[a][ch].id)} guarda a passagem, e com ele não tem dado: é duelo.${selada(a) ? ' Mas as raízes fecham o caminho: falta a Chave de Raiz.' : ''}` }]);
+  await contar([{ quem: 'mestre', texto: `É aqui a saída. ${nome(CASAS[a][ch].id)} guarda a passagem, ${chefeNosDados(a) ? 'e os dados dele são de rei: chegue com poção e com um plano.' : 'e com ele não tem dado: é duelo.'}${selada(a) ? ' Mas as raízes fecham o caminho: falta a Chave de Raiz.' : ''}` }]);
 }
 
 function desenhar() { desenharTopo(); desenharTabuleiro(); }
@@ -3060,12 +3112,14 @@ const { ENERGIA_MAX, CUSTO_DA_MAGIA, MAIS_DA_VANTAGEM, motivos, pende } = L;
 // ---------- a batalha: a tela ----------
 const reage = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 const SOM_DO_ATRIBUTO = { FIRE: 'golpe-fogo', WATER: 'golpe-agua', EARTH: 'golpe-terra', WIND: 'golpe-vento', LIGHT: 'golpe-luz', DARK: 'golpe-trevas' };
-const nomeDaJogada = (l, tipo) => (tipo === 'magia' ? ATRIBUTOS[l.attr].magia : tipo === 'hab' ? TIPOS[l.raca].hab : tipo === 'atacar' ? 'Atacar' : 'Defender');
+const nomeDaJogada = (l, tipo) => golpeDele(l, tipo)?.nome ?? (tipo === 'magia' ? ATRIBUTOS[l.attr].magia : tipo === 'hab' ? TIPOS[l.raca].hab : tipo === 'atacar' ? 'Atacar' : 'Defender');
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 // O que cada status faz, para a dica (passar o mouse, ou tocar).
 function estadosDe(l) {
   const sua = l.heroi ? 'sua' : 'dele';
   return [
+    l.placas > 0 && ['placas', `Couraça ${l.placas}`, `Cada placa tira 1 de todo ataque. Magia quebra uma, e o chifre cravado no seu escudo também.`],
+    l.furia && ['ruim', 'Fúria', 'Mais 1 dado em tudo, até o fim da luta.'],
     l.escudo && ['bom', `Escudo ${l.escudo}`, `Segura ${l.escudo} de dano de ataque antes da vida. A magia passa por cima. ${l.blindado ? 'Blindado: dura mais um turno.' : `Cai no começo da próxima vez ${sua}.`}`],
     l.espelho && ['bom', 'Couraça', 'O dano que o escudo segurar volta para quem bateu.'],
     l.bolha && ['bom', 'Bolha', `O escudo que sobrar até a próxima vez ${sua} vira vida.`],
@@ -3142,6 +3196,7 @@ async function lutar(id, i, mimico = false, ondas = null) {
         <div class="menores"><button data-m="pocao"></button><button data-m="encerrar">Encerrar a vez</button><button data-m="fugir">${LUTA_DE_TESTE ? 'Trocar' : ondas ? 'Fugir · −4 vigor' : 'Fugir'}</button><button data-m="regras">Regras</button></div></div>
       <div class="flash"></div>`;
     $('camada').append(tela);
+    if (ele.chefe) vestirChefe(tela, ele);
     const q = (s) => tela.querySelector(s), campo = q('.campo'), caixa = new Map([[eu, q('.lutador.eu')], [ele, q('.lutador.inimigo')]]);
     for (const [l, el] of caixa) {
       const rec = el.querySelector('.recorte');
@@ -3183,6 +3238,7 @@ async function lutar(id, i, mimico = false, ondas = null) {
         it.dataset.dica = vem === 'atacar' ? `Rola ${plural(ele.ataque, 'dado', 'dados')} de dano. O seu escudo segura primeiro.` : vem === 'defender' ? `Rola ${plural(ele.defesa, 'dado', 'dados')} de escudo e ganha 1 de energia.` : vem === 'hab' ? `${TIPOS[ele.raca].hab}: ${TIPOS[ele.raca].faz}.` : `${ATRIBUTOS[ele.attr].magia}: ${ATRIBUTOS[ele.attr].faz}. Passa pelo escudo.`;
         it.innerHTML = `${icone(ic)}${vem === 'atacar' ? `Vai atacar: ${plural(ele.ataque, 'dado', 'dados')}` : vem === 'defender' ? 'Vai se defender' : vem === 'hab' ? `Vai usar ${TIPOS[ele.raca].hab}` : `Vai usar ${ATRIBUTOS[ele.attr].magia}`}`;
       }
+      if (ele.chefe) intencaoDoChefe(tela, it, ele, vem);
       pintarStatus();
     };
 
@@ -3199,8 +3255,9 @@ async function lutar(id, i, mimico = false, ondas = null) {
       q('.jogadas').replaceChildren(...opcoes.map(([tipo, ic, rotulo, conta, trava]) => {
         const b = document.createElement('button'), porque = trava ? [] : motivos(eu, ele, tipo), lado = pende(porque);
         const aviso = lado ? `<small class="${lado > 0 ? 'vant' : 'desv'}">${lado > 0 ? '+' : '−'}${Math.abs(lado) * MAIS_DA_VANTAGEM} de ${lado > 0 ? 'vantagem' : 'fraqueza'}: ${porque.filter(([n]) => Math.sign(n) === Math.sign(lado)).map(([, t]) => t).join(', ')}</small>` : '';
+        const casca = !trava && ele.placas > 0 ? avisoDaCouraca(eu, ele, tipo) : '';
         b.className = `j-${tipo}`; b.disabled = !livre || !!trava;
-        b.innerHTML = `${icone(ic)}<span><b>${rotulo}</b><small>${(typeof trava === 'string' && trava) || conta}</small>${aviso}</span>`;
+        b.innerHTML = `${icone(ic)}<span><b>${rotulo}</b><small>${(typeof trava === 'string' && trava) || conta}</small>${aviso}${casca}</span>`;
         b.onclick = () => joga([tipo]);
         return b;
       }));
@@ -3264,7 +3321,7 @@ async function lutar(id, i, mimico = false, ondas = null) {
       p.r.fora.forEach((k) => ds[k].classList.add('fora'));
       const s = document.createElement('div');
       s.className = 'soma';
-      const extra = [p.bn && `+ ${p.bn} da bênção`, p.mod && `${p.mod > 0 ? '+' : '−'} ${Math.abs(p.mod)} de ${p.mod > 0 ? 'vantagem' : 'fraqueza'}`].filter(Boolean);
+      const extra = [p.bn && `+ ${p.bn} ${de.chefe ? 'do chifre' : 'da bênção'}`, p.mod && `${p.mod > 0 ? '+' : '−'} ${Math.abs(p.mod)} de ${p.mod > 0 ? 'vantagem' : 'fraqueza'}`].filter(Boolean);
       s.innerHTML = `${p.total ?? p.r.soma}<small>${p.rotulo}${extra.length ? `: ${p.r.soma} nos dados ${extra.join(' ')}` : ''}</small>`;
       b.append(s);
       await espera(240);
@@ -3277,6 +3334,7 @@ async function lutar(id, i, mimico = false, ondas = null) {
       if (dano) partes.push(`${dano} de dano em ${j.em.heroi ? 'você' : j.em.nome}`);
       else if (segurou && !proprio) partes.push('o escudo segurou tudo');
       if (dano && segurou) partes.push(`o escudo segurou ${segurou}`);
+      if (soma('couraca')) partes.push(`a couraça tirou ${soma('couraca')}`);
       if (proprio) partes.push(`${proprio} de dano em ${de.heroi ? 'você mesmo' : 'si mesmo'}`);
       if (escudo) partes.push(`escudo de ${escudo}`);
       if (cura) partes.push(`${cura} de cura`);
@@ -3303,6 +3361,8 @@ async function lutar(id, i, mimico = false, ondas = null) {
           // no golpe final a quebra começa no instante do impacto, e não depois que quem bateu volta ao lugar
           if (p === golpeFinal) { pop(ele, `-${p.dano}`); quebra = destruirMolde(caixa.get(ele), eu.raca, eu.attr); }
           else if (p.dano) apanha(p.alvo, p.dano);
+          if (de.chefe && p.alvo === eu && p.dano >= 8) tremeAMesa(tela, p.dano >= 13 ? 1.6 : 1);
+          if (p.couraca) pop(p.alvo, `Couraça −${p.couraca}`, 'casca'); else if (p.placa) pop(p.alvo, 'Placa quebrada', 'casca');
           if (p.segurou) pop(p.alvo, `Escudo ${p.segurou}`, 'escudo');
           if (p.volta) setTimeout(() => apanha(de, p.volta), 250);
         }
@@ -3318,7 +3378,7 @@ async function lutar(id, i, mimico = false, ondas = null) {
     };
 
     // ---- a vez de cada um: quem decide é o módulo (aplicar), a tela só anima ----
-    const textoDoPlano = () => (vem === 'defender' ? `${nm} vai se proteger. Aproveite.` : vem === 'hab' ? `${nm} vai usar ${TIPOS[ele.raca].hab}: ${TIPOS[ele.raca].faz.toLowerCase()}.` : `${nm} vai ${vem === 'magia' ? 'usar magia' : 'atacar'}. O que você faz?`);
+    const textoDoPlano = () => ele.chefe ? falaDoPlano(ele, vem) : (vem === 'defender' ? `${nm} vai se proteger. Aproveite.` : vem === 'hab' ? `${nm} vai usar ${TIPOS[ele.raca].hab}: ${TIPOS[ele.raca].faz.toLowerCase()}.` : `${nm} vai ${vem === 'magia' ? 'usar magia' : 'atacar'}. O que você faz?`);
     // Cada turno traz a foto dos dois lados depois dele: copia, e anima o que aconteceu.
     const reproduz = async (turnos) => {
       for (const t of turnos) {
@@ -3334,6 +3394,8 @@ async function lutar(id, i, mimico = false, ondas = null) {
           pinta();
         } else if (t.ev === 'levanta') {
           pop(l, `+${t.n}`, 'cura'); tocaEfeito('renascer'); relato(`${quem(l)} caiu, e voltou da cova com ${t.n} de vida!`); pinta();
+        } else if (t.ev === 'furia') {
+          pinta(); await furiaDoChefe(tela, ele, nm); pinta();
         } else if (t.ev === 'plano') {
           vem = t.vem; pinta();
         } else if (t.ev === 'atordoado') {
@@ -3430,9 +3492,9 @@ async function lutar(id, i, mimico = false, ondas = null) {
       log(`Venceu ${nm}${ganhos ? `: ${ganhos}` : ''}.`);
       mestre(sorteia(['Bela rolagem.', 'A mesa sorri para você.', 'Mais um para o diário.']));
       // o prêmio: a placa (a opção A, aprovada pelo dono em 15/12/2026); o botão dela volta à mesa
-      await premioDaVitoria({ id: ele.id, nome: nm, nv: ele.nv, fichas: p.fichas ?? 0, dp: (p.dp ?? 0) + dpDasOndas, mimico });
+      const novo = await premioDaVitoria({ id: ele.id, nome: nm, nv: ele.nv, fichas: p.fichas ?? 0, dp: (p.dp ?? 0) + dpDasOndas, mimico, itens: p.itens, mesa: r.mesa });
       await sair();
-      if (r.mesa) aplicarEstado(r.mesa);
+      if (novo ?? r.mesa) aplicarEstado(novo ?? r.mesa);
       desenhar();
       fim();
     };
@@ -4571,12 +4633,176 @@ function premioDaVitoria(c) {
       <div class="vit-corpo"><span class="vit-arte"><img src="${ARTE(c.id)}" alt=""></span><div class="vit-itens">
         ${linha(0, icone('fichas'), c.fichas, 'fichas', 'para a Troca')}
         ${c.dp ? linha(1, icDp, c.dp, 'DP', 'na carteira do jogo') : `<div class="vit-item apagado" style="--k:1">${icDp}<span>Sem DP<small>o DP vem só na primeira vitória de cada casa</small></span></div>`}
+        ${c.itens?.moldura ? linha(2, icone('moldura'), c.itens.moldura, 'Moldura', 'item raro') : ''}
       </div></div><div class="botoes"><button class="btn primario grande">Voltar à aventura</button></div></div>`);
     caixa.classList.add('janela-vitoria');
     caixa.querySelector('h2').textContent = c.nome;
     caixa.querySelector('.vit-cab small').textContent = c.mimico ? 'o baú que mordia' : `nível ${c.nv}`;
     contaPremios(caixa);
-    caixa.querySelector('.primario').onclick = () => { fechar(); ok(); };
+    caixa.querySelector('.primario').onclick = () => { fechar(); ok(null); };
+    ofereceMoldura(caixa, c, (estado) => { fechar(); ok(estado); });
+  });
+}
+
+// ---------- o chefe de dados (19/12/2026) ----------
+// Os golpes e os números dele moram nas regras (js/mesa/chefes.js); aqui só se desenha e se explica.
+// A chave é do servidor: conteudo/mesa, `chefe_dados` = {ligado, areas: {"0": "hercules"}}. Desligada,
+// o chefe segue como era: com o deck incompleto, ele te empurra para a casa de onde você veio.
+const chefeNosDados = (a) => (CFG.chefe_dados?.ligado ? CFG.chefe_dados.areas?.[a] : undefined);
+const golpeDele = (l, tipo) => L.golpeDoChefe(l, tipo);
+function vestirChefe(tela, ele) {
+  const B = L.CHEFES[ele.chefe], cx = tela.querySelector('.lutador.inimigo');
+  cx.classList.add('chefao');
+  cx.classList.toggle('furioso', !!ele.furia);
+  const t = cx.querySelector('.tipo'), m = cx.querySelector('.mao');
+  t.textContent = `Chefe · ${B.titulo}`;
+  t.dataset.dica = `Golpes só dele, no lugar dos do Tipo. ${Object.values(B.golpes).map((g) => `${g.nome}: ${g.faz(ele)}`).join(' ')}`;
+  m.hidden = true;
+}
+function intencaoDoChefe(tela, it, ele, vem) {
+  const cx = tela.querySelector('.lutador.inimigo'), G = golpeDele(ele, vem), solto = !!vem && !ele.atordoado;
+  cx.classList.toggle('erguido', solto && vem === 'rei');
+  cx.classList.toggle('furioso', !!ele.furia);
+  it.classList.toggle('rei', solto && vem === 'rei');
+  if (!vem || !G) return;
+  it.classList.toggle('forte', solto && (vem === 'rei' || vem === 'hab'));
+  if (ele.atordoado) { it.dataset.dica = 'O chifre cravou: ele perde a próxima vez. Bata agora.'; it.innerHTML = `${icone('sorte')}Atordoado: perde a vez`; return; }
+  const n = G.dados(ele);
+  it.dataset.dica = `${G.nome}: ${G.faz(ele)}`;
+  it.innerHTML = `${icone(G.ic)}${G.nome}${vem !== 'ergue' && vem !== 'defender' ? `: ${plural(n, 'dado', 'dados')}${G.bonus ? ` +${G.bonus}` : ''}` : ''}`;
+}
+const falaDoPlano = (ele, vem) => (ele.atordoado ? 'O chifre está cravado. Ele perde a vez: aproveite.' : `${golpeDele(ele, vem).nome}: ${golpeDele(ele, vem).faz(ele).replace(/^./, (x) => x.toLowerCase())}`);
+// O que a couraça faz com cada jogada sua, dito no próprio botão.
+function avisoDaCouraca(eu, ele, tipo) {
+  const quebra = '<small class="vant">quebra uma placa</small>', tira = `<small class="desv">−${ele.placas} da couraça</small>`;
+  if (tipo === 'magia') return quebra;
+  if (tipo === 'atacar') return tira;
+  if (tipo !== 'hab' || !TIPOS[eu.raca].ataca || ['Thunder', 'Winged Beast'].includes(eu.raca)) return '';
+  return eu.raca === 'Dinosaur' ? quebra : eu.raca === 'Sea Serpent' ? `${tira}<small class="vant">quebra até 2 placas</small>` : tira;
+}
+const tremeAMesa = (tela, forca = 1) => { if (!semMovimento) tela.querySelector('.campo').animate([0, -12, 10, -7, 4, 0].map((x, k) => ({ translate: `${x * forca}px ${(k % 2 ? 5 : -3) * forca}px` })).concat({ translate: '0 0' }), { duration: 460 }); };
+async function furiaDoChefe(tela, ele, nm) {
+  const av = document.createElement('div');
+  av.className = 'aviso-onda da-furia';
+  av.innerHTML = `<span class="arte"><img src="${ARTE(ele.id)}" alt=""></span><span><small>Couraça refeita, +1 dado em tudo</small><b>Fúria do Rei</b></span>`;
+  tela.append(av);
+  tremeAMesa(tela, 1.3);
+  log(`${nm} entrou em fúria.`);
+  if (semMovimento) await espera(1600);
+  else await av.animate([{ clipPath: 'polygon(0 12%, 0 0, 0 88%, 0 100%)' }, { clipPath: 'polygon(0 12%, 100% 0, 100% 88%, 0 100%)', offset: 0.16 },
+    { clipPath: 'polygon(0 12%, 100% 0, 100% 88%, 0 100%)', opacity: 1, offset: 0.84 }, { opacity: 0 }], { duration: 2100, easing: 'ease-out', fill: 'forwards' }).finished;
+  av.remove();
+}
+// A porta do chefe: o que ele faz, o que você leva, e a escolha de encarar ou recuar.
+async function chefeDeDados(chave) {
+  const a = E.area, B = L.CHEFES[chave], id = AREAS[a].chefe.id, nm = nome(id), casa = E.pos[a];
+  await contar([{ quem: 'chefe', texto: 'Você cheira a coragem. Já parti muita coragem no chifre. Mostre os dados, ou volte para o mato.' }]);
+  const vai = await new Promise((ok) => {
+    const cara = { bruto: E.heroi.nv >= 7 }, dados = (t) => B.golpes[t].dados(cara);
+    const ferido = E.hp < hpMax(), sem = !E.pocoes;
+    const { caixa: m, fechar } = janela(`<div class="chefe">
+      <div class="cab"><img class="carta" src="${ART(id)}" alt=""><div><span class="sub"></span><h2></h2>
+        <div class="chips"><span>Luta de dados</span><span>${B.vida(E.heroi)} de vida</span><span>${B.placas} placas</span></div></div></div>
+      <div class="golpes-chefe">
+        <div>${icone('tanque')}<b>Couraça</b><small>Cada placa tira 1 de todo ataque. Magia quebra uma.</small></div>
+        <div>${icone('atacante')}<b>Golpe do Rei</b><small>Num turno ele ergue o chifre, no outro bate com ${dados('rei')} dados. Com escudo de pé, o chifre crava e ele perde a vez.</small></div>
+        <div>${icone('sorte')}<b>Enxame Real</b><small>${dados('hab')} dados, e só os pares contam.</small></div>
+        <div>${icone('fogo')}<b>Fúria</b><small>Com metade da vida, refaz a couraça e ganha 1 dado em tudo.</small></div></div>
+      <p class="leva-chefe${ferido || sem ? ' ruim' : ''}"></p>
+      <div class="botoes"><button class="btn" data-a="voltar">Recuar</button><button class="btn primario grande" data-a="encarar">Encarar</button></div></div>`);
+    m.querySelector('h2').textContent = nm;
+    m.querySelector('.sub').textContent = `Chefe · ${B.titulo}`;
+    m.querySelector('.leva-chefe').textContent = `Você leva ${E.hp} de ${hpMax()} de vida e ${plural(E.pocoes, 'poção', 'poções')}.${ferido ? ' Passe na fogueira antes.' : ''}${sem ? ' Sem poção, quase ninguém volta.' : ''}`;
+    m.querySelector('[data-a=voltar]').onclick = () => { fechar(); ok(false); };
+    m.querySelector('[data-a=encarar]').onclick = () => { fechar(); ok(true); };
+  });
+  const r = vai ? await S.chefeDados(SEQ) : await S.chefeRecuar(SEQ);
+  if (!r.ok) { recusou(r); return; }
+  if (!vai) { aplicarEstado(r.estado); desenhar(); mestre('Você recua uma casa. Prepare-se e volte.'); return; }
+  if (Number.isInteger(r.seq)) SEQ = r.seq;
+  await lutar(id, casa);
+  if (E.chefes.includes(a)) mestre(`O ${B.titulo} caiu, e a saída está aberta. A próxima área está em "Áreas do bosque", no menu.`);
+}
+
+// ---------- a moldura: desenhar o inimigo vencido (19/12/2026) ----------
+// Item raro. Depois da vitória, quem tem uma pode gastá-la: o inimigo vira carta, e 1 cópia
+// dele entra no Deck do Bosque. Quem desconta o item e põe a carta é o servidor (S.desenhar).
+const COPIAS_MAX = 3;
+function ofereceMoldura(caixa, c, acaba) {
+  const k = c.mesa?.campanha, tem = k?.itens?.moldura;
+  if (tem === undefined) return;   // servidor que ainda não conhece o item
+  const antes = caixa.querySelector('.botoes'), copias = (k.deck ?? []).filter((id) => id === c.id).length;
+  if (!tem || copias >= COPIAS_MAX) {
+    antes.insertAdjacentHTML('beforebegin', '<p class="sem-moldura"></p>');
+    caixa.querySelector('.sem-moldura').textContent = tem ? `Você já tem ${COPIAS_MAX} cópias de ${c.nome} no deck.` : 'Com uma Moldura, este inimigo viraria carta no seu deck.';
+    return;
+  }
+  const b = document.createElement('button');
+  b.className = 'oferta-moldura';
+  b.innerHTML = `${icone('moldura')}<b>Desenhar na moldura</b><small></small>`;
+  b.querySelector('small').textContent = `Gasta 1 Moldura (você tem ${tem}) e põe 1 cópia de ${c.nome} no seu deck.`;
+  antes.before(b);
+  b.onclick = async () => {
+    const outro = caixa.querySelector('.primario');
+    b.disabled = outro.disabled = true;
+    const r = await S.desenhar(SEQ);
+    if (Number.isInteger(r.seq)) SEQ = r.seq;
+    if (!r.ok) { b.querySelector('small').textContent = S.motivo(r); outro.disabled = false; return; }
+    caixa.parentNode.hidden = true; caixa.parentNode.style.display = 'none';
+    log(`Desenhou ${c.nome} numa moldura: 1 cópia no deck.`);
+    await desenharNaMoldura(c, r.estado.campanha.deck.length);
+    acaba(r.estado);
+  };
+}
+
+// O desenho: uma moldura em branco, o lápis risca o contorno, depois vem a cor, e vira carta.
+// As medidas são as da carta de verdade (813 x 1185): no fim ela aparece em cima, no mesmo lugar.
+const rabisco = (x, y, w, h, n, desce) => `M${Array.from({ length: n + 1 }, (_, k) => {
+  const u = k / n, treme = () => (Math.random() - 0.5) * 26;
+  return desce ? `${(k % 2 ? x + w + 30 : x - 30) + treme()} ${y + h * u + treme()}` : `${x + w * u + treme()} ${(k % 2 ? y - 30 : y + h + 30) + treme()}`;
+}).join(' L')}`;
+function desenharNaMoldura(c, total) {
+  return new Promise((fim) => {
+    const el = document.createElement('div'), [x, y, w, h] = [98, 217, 617, 617], cor = MAGIAS[MONSTROS.find((m) => m[0] === c.id)?.[3]]?.[1] ?? '#c09a62';
+    el.className = 'desenho';
+    el.innerHTML = `<div class="papel-carta"><svg viewBox="0 0 813 1185" aria-hidden="true">
+        <defs><filter id="so-contorno" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feGaussianBlur stdDeviation="1.1"/>
+            <feConvolveMatrix order="3" kernelMatrix="1 1 1 1 -8 1 1 1 1" divisor="1" bias="0" preserveAlpha="true"/>
+            <feColorMatrix values="-4 0 0 0 .95  -4 0 0 0 .9  -4 0 0 0 .8  0 0 0 1 0"/></filter>
+          <mask id="m-lapis" maskUnits="userSpaceOnUse" x="0" y="0" width="813" height="1185"><path d="${rabisco(x, y, w, h, 15, true)}" fill="none" stroke="#fff" stroke-width="74" stroke-linejoin="round"/></mask>
+          <mask id="m-cor" maskUnits="userSpaceOnUse" x="0" y="0" width="813" height="1185"><path d="${rabisco(x, y, w, h, 13, false)}" fill="none" stroke="#fff" stroke-width="84" stroke-linejoin="round"/></mask>
+          <clipPath id="janela-arte"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs>
+        <rect width="813" height="1185" rx="16" fill="#1a1714"/><rect x="26" y="26" width="761" height="1133" fill="#c9a563"/>
+        <rect x="58" y="60" width="697" height="92" fill="#dcc08a"/><rect x="62" y="888" width="689" height="238" fill="#ecdfc0"/>
+        <g stroke="#b79a64" stroke-width="5"><path d="M92 940H720M92 984H720M92 1028H560"/></g>
+        <rect x="${x - 8}" y="${y - 8}" width="${w + 16}" height="${h + 16}" fill="#7d6232"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#efe6d0"/>
+        <g clip-path="url(#janela-arte)"><g mask="url(#m-lapis)"><image href="${ARTE(c.id)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" filter="url(#so-contorno)"/></g>
+          <g mask="url(#m-cor)"><image href="${ARTE(c.id)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/></g></g>
+        <g class="lapis"><path d="M0 0 26 -62 66 -38z" fill="#e6cfa0"/><path d="M0 0 10 -24 25 -15z" class="ponta" fill="#2b2b2b"/><path d="M26 -62 186 -330 226 -306 66 -38z" fill="#c23a26"/><path d="M186 -330 204 -360 244 -336 226 -306z" fill="#d9d4c8"/></g>
+      </svg><img class="pronta" src="${ART(c.id)}" alt=""></div>
+      <div class="dizer" aria-live="polite"><small>Inspiração</small><h2>A luta ainda está nos seus olhos</h2><p>Você pega uma moldura e começa a desenhar...</p></div>`;
+    $('camada').append(el);
+    const [pl, pc] = el.querySelectorAll('mask path'), lapis = el.querySelector('.lapis'), ponta = el.querySelector('.ponta'), Ll = pl.getTotalLength(), Lc = pc.getTotalLength();
+    pl.style.strokeDasharray = Ll; pc.style.strokeDasharray = Lc;
+    const risca = (p, total_, u) => { p.style.strokeDashoffset = total_ * (1 - u); const q = p.getPointAtLength(total_ * u); lapis.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`); };
+    risca(pc, Lc, 0); risca(pl, Ll, 0);
+    const acabou = () => {
+      pl.style.strokeDashoffset = pc.style.strokeDashoffset = 0; lapis.remove();
+      el.classList.add('fim');
+      const d = el.querySelector('.dizer');
+      d.innerHTML = `<small>Você desenhou o seu adversário</small><h2></h2><p>Ganhou <b>1 cópia</b> no Deck do Bosque.</p><p class="conta-deck">${total} de ${DECK_MINIMO} cartas</p><button class="btn primario grande">Guardar no deck</button>`;
+      d.querySelector('h2').textContent = c.nome;
+      d.querySelector('.btn').onclick = () => { el.remove(); fim(); };
+    };
+    if (semMovimento) { acabou(); return; }
+    (async () => {
+      await espera(500);
+      await animaFx(1500, (t) => risca(pl, Ll, t));
+      ponta.setAttribute('fill', cor);
+      await animaFx(1300, (t) => risca(pc, Lc, t));
+      await espera(180);
+      acabou();
+    })();
   });
 }
 
@@ -4586,6 +4812,7 @@ const ITENS = {
   pocao: ['Poção de vida', () => `mais ${CFG.pocao_cura ?? 8} de vida, no mapa ou no meio de uma luta`],
   vigor: ['Poção de vigor', () => 'enche a stamina'],
   reviver: ['Reviver', () => 'levanta na hora um jogador caído'],
+  moldura: ['Moldura', () => 'rara. Vença uma luta e desenhe o inimigo: 1 cópia dele entra no seu deck'],
 };
 async function bau(b) {
   mestre('Um baú. Vamos ver o que a mesa te deu.');
@@ -4694,6 +4921,7 @@ async function expulsoPeloChefe() {
   if (roteiro.length > 2) mestre('Explore o bosque atrás de suportes: com o deck de agora, a saída não abre.');
 }
 function chefe() {
+  if (chefeNosDados(E.area)) return chefeDeDados(chefeNosDados(E.area));
   const pendente = ESTADO?.chefe?.duelo && !ESTADO.chefe.resultado;
   if (!pendente && !deckVale()) return expulsoPeloChefe();
   if (!CFG.chefe_duelo?.ligado) return chefeDormindo();
@@ -4788,11 +5016,11 @@ const abrirMochila = () => folha('Mochila', (p, pinta, fechar) => {
     + (!CFG.decks_evento?.ligado ? '' : decks.length ? decks.map((d) => `<div class="linha"><span class="mini">${d.cartas.map((id) => `<img src="${ART(id)}" alt="">`).join('')}</span><span class="txt"><b>${d.nome}</b><small>nível ${d.forca} · só vale aqui na mesa</small></span></div>`).join('')
       : '<div class="vazio">Nenhum ainda. Cada área tem um baú grande: um deck novo, ou um que você já tem, mais forte.</div>')
     + '<h3>Itens</h3>');
-  for (const k of ['pocao', 'vigor', 'reviver']) {
+  for (const k of ['pocao', 'vigor', 'reviver', ...(E.itens?.moldura === undefined ? [] : ['moldura'])]) {
     const [titulo, faz] = ITENS[k], it = document.createElement('div');
     it.className = 'linha';
-    it.innerHTML = `${icone(k === 'reviver' ? 'pessoa' : 'pocao')}<span class="txt"><b>${n(k)} × ${titulo}</b><small>${faz()}</small></span>`;
-    if (k !== 'reviver') {
+    it.innerHTML = `${icone(k === 'reviver' ? 'pessoa' : k === 'moldura' ? 'moldura' : 'pocao')}<span class="txt"><b>${n(k)} × ${titulo}</b><small>${faz()}</small></span>`;
+    if (k === 'pocao' || k === 'vigor') {
       const b = document.createElement('button');
       b.className = 'btn primario'; b.textContent = 'Beber';
       b.disabled = ocupado || !n(k) || (k === 'pocao' ? E.hp >= hpMax() : E.stamina >= E.staminaMax);
@@ -5037,11 +5265,16 @@ function abrirDeck() {
       }
       return g;
     };
-    const gm = E.heroi?.id, resto = [...conta.keys()].filter((id) => id !== gm);
+    const gm = E.heroi?.id, feitos = [...new Set(E.desenhos)].filter((id) => id !== gm), resto = [...conta.keys()].filter((id) => id !== gm && !feitos.includes(id));
     const vale = deckVale();
     p.insertAdjacentHTML('beforeend', `<div class="deck-estado${vale ? '' : ' ruim'}"><b>${vale ? 'Deck válido' : 'Deck inválido'}</b><span>${E.deck.length} de ${DECK_MINIMO} cartas</span></div>
       <p class="nota">${vale ? 'Ele aguenta a pressão dos chefes.' : `Um deck precisa de ${DECK_MINIMO} cartas. Com menos que isso, a pressão dos chefes te expulsa da saída.`} Este deck só vale no Bosque Sombrio. Toque numa carta para ler.</p>`);
     if (conta.has(gm)) { p.insertAdjacentHTML('beforeend', '<h3>O seu Game Master</h3>'); p.append(grade([gm])); }
+    // a Moldura é rara: a parte das desenhadas só aparece para quem já desenhou ou tem uma
+    if (feitos.length || E.itens?.moldura) {
+      p.insertAdjacentHTML('beforeend', '<h3>Desenhados por você</h3>');
+      if (feitos.length) p.append(grade(feitos)); else p.insertAdjacentHTML('beforeend', '<p class="nota">Nenhum ainda. Vença uma luta e use a Moldura: o inimigo vira carta aqui.</p>');
+    }
     p.insertAdjacentHTML('beforeend', '<h3>Deck base</h3>');
     p.append(grade(resto));
   });

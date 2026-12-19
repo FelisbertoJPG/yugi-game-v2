@@ -27,7 +27,7 @@ import {
   npcLevel,
 } from './npcs.js';
 import {
-  getDP, hydrateWallet, npcsVencidos, decksVencidos, vitoriasPorNpc,
+  getDP, hydrateWallet, npcsVencidos, decksVencidos, vitoriasPorNpc, ownedCount,
 } from './wallet.js';
 import {
   carregarDrops, dropsDoDeck, chancesDe, totalDoPool,
@@ -45,6 +45,11 @@ import { hydrateCardLists, getCardList, foraDaLista } from './cardlists.js';
 import { perfilAtual } from './supabase.js';
 import { resumoDoDeck } from './meusdecks.js';
 import { problemasDoDeck, abrirDeckInvalido, abrirSeletorDeDecks } from './deckinvalido.js';
+import { montarSugestoes } from './sugestoes.js';
+import { carregarRaridades } from './raridades.js';
+import { hydrateBoosters, listShopBoosters } from './boosters.js';
+import { listarEstruturais } from './estruturais.js';
+import { configureCardDetail, showCardDetail } from './carddetail.js';
 
 const $ = (id) => document.getElementById(id);
 // A carta do CARD BUILDER não existe no ygoprodeck: a arte dela é a carta
@@ -172,6 +177,7 @@ function mostrarPainel(npc) {
          : venceu ? '<span style="color:var(--green,#3fd68a)">✔ adversário já vencido</span>' : '')
       + placarDe(npc)
     + '</div>'
+    + '<button class="sug-faixa" id="pn-sug" type="button" hidden></button>'
     + '<div class="acoes">'
       + `<button class="btn-primary" id="pn-duelar" ${temDeck ? '' : 'disabled'}>`
         + (temDeck ? 'duelar' : 'sem deck (monte na Área de Teste)')
@@ -201,6 +207,7 @@ function mostrarPainel(npc) {
     duelarCom(npc, deck);
   };
   $('pn-drops').onclick = () => abrirDrops(npc, cfg, deck?.name);
+  pintarFaixa();
   $('pn-fechar').onclick = fecharAdversario;
 }
 
@@ -319,6 +326,86 @@ function abrirDrops(npc, cfg, nomeDoDeck) {
     + fraseDaColecao(resumo);
 
   $('drops-back').classList.add('show');
+}
+
+// ----------------------------------------------------------- cards sugeridos
+/**
+ * Raridade, Loja e Decks Estruturais vêm em segundo plano: a trilha não espera
+ * por eles. O popup aberto antes disso já mostra as cartas (a curadoria mora no
+ * código), e a faixa se refaz quando o resto chega.
+ */
+let raridades = null;
+let naLoja = { boosters: [], estruturais: [] };
+const RARIDADE = { N: 'Normal', R: 'Rara', SR: 'Super Rara', UR: 'Ultra Rara' };
+
+async function prepararSugestoes() {
+  const [rar, , est] = await Promise.all([
+    carregarRaridades(), hydrateBoosters().catch(() => false), listarEstruturais().catch(() => []),
+    prepararDeck(),   // a banlist: é ela que diz quantas cópias cabem
+  ]);
+  raridades = rar;
+  naLoja = { boosters: listShopBoosters(), estruturais: est };
+  if (noPainel) pintarFaixa();
+}
+
+/** As sugestões contra o deck que o popup mostra, com os dados vivos por cima. */
+function sugestoesDo(npc) {
+  const limites = getBanlist()?.cardLimits ?? {};
+  // Quem está liberado em CADA campanha: só esse adversário ganha nome no
+  // "onde pegar" — o trancado é "???" na trilha, e continua sendo aqui.
+  const npcs = campanhas.flatMap((nome) => {
+    const lista = daCampanha(nome);
+    const abertos = liberados(lista, vencidos);
+    return lista.map((n, i) => ({ id: n.id, name: n.name, aberto: abertos[i] }));
+  });
+  return montarSugestoes(npc.id, deckAtual(npc)?.name, {
+    raridades, tenho: ownedCount,
+    limiteDe: (id) => Math.min(3, Number(limites[String(id)] ?? 3)),
+    fontes: { ...naLoja, drops, npcs },
+  });
+}
+
+function pintarFaixa() {
+  const faixa = $('pn-sug');
+  if (!faixa || !noPainel) return;
+  const lista = sugestoesDo(noPainel);
+  faixa.hidden = !lista.length;
+  faixa.innerHTML = '<span class="cab">Cards sugeridos <u>ver por quê</u></span>'
+    + lista.map((s) => `<span class="linha-sug"><img src="${ART_P(s.id)}" alt="">x${s.copias} ${esc(nameOf(s.id))}</span>`).join('');
+  const npc = noPainel;
+  faixa.onclick = () => abrirSugestoes(npc);
+}
+
+const raridadeDe = (s) => (s.raridade ? RARIDADE[s.raridade] : '');
+/** "Rara · você já tem 3" — o verde só quando já dá para montar o que se sugere. */
+function metaDa(s) {
+  const posse = s.tenho >= s.copias ? `<span class="tem">você já tem ${s.tenho}</span>`
+    : s.tenho ? `você tem ${s.tenho}` : 'você ainda não tem';
+  return [raridadeDe(s), posse].filter(Boolean).join(' · ');
+}
+
+function abrirSugestoes(npc) {
+  const lista = sugestoesDo(npc);
+  if (!lista.length) return;
+  $('sug-sub').textContent = `Para vencer o deck ${deckAtual(npc)?.name ?? ''}, de ${npc.name}. Toque numa carta para ler o efeito.`;
+  $('sug-corpo').innerHTML = lista.map((s) => {
+    const mais = s.onde.length - 3;
+    return '<section class="sug"><div class="alto">'
+      + `<button type="button" data-carta="${s.id}" aria-label="ler ${esc(nameOf(s.id))}"><img src="${ART(s.id)}" alt=""></button>`
+      + `<div><h3>x${s.copias} ${esc(nameOf(s.id))}</h3><div class="meta">${metaDa(s)}</div><p>${esc(s.porque)}</p>`
+      + (s.onde.length ? `<div class="onde">Onde pegar: <b>${esc(s.onde.slice(0, 3).join(', '))}</b>${mais > 0 ? ` e mais ${mais}` : ''}</div>` : '')
+      + '</div></div>'
+      + (s.parecidas.length ? '<h4>Também servem</h4><div class="par">' + s.parecidas.map((p) =>
+        `<button type="button" data-carta="${p.id}"><img src="${ART_P(p.id)}" alt=""><span><span class="nm">${esc(nameOf(p.id))}</span>`
+        + `<span class="nota">${esc(p.porque)}</span>`
+        + `<span class="de">${esc([raridadeDe(p), p.onde[0], p.tenho ? `você tem ${p.tenho}` : ''].filter(Boolean).join(' · '))}</span></span></button>`).join('') + '</div>' : '')
+      + '</section>';
+  }).join('');
+  for (const b of $('sug-corpo').querySelectorAll('[data-carta]')) {
+    b.onclick = () => showCardDetail(b.dataset.carta, { enxuto: true });
+  }
+  $('sug-back').classList.add('show');
+  $('sug-back').firstElementChild.scrollTop = 0;
 }
 
 // ------------------------------------------------------------------ trilha
@@ -445,6 +532,8 @@ prepararDeck();
 $('btn-home').onclick = () => { location.href = 'modos.html'; };
 $('drops-fechar').onclick = () => $('drops-back').classList.remove('show');
 $('drops-back').onclick = (e) => { if (e.target === $('drops-back')) $('drops-back').classList.remove('show'); };
+$('sug-fechar').onclick = () => $('sug-back').classList.remove('show');
+$('sug-back').onclick = (e) => { if (e.target === $('sug-back')) $('sug-back').classList.remove('show'); };
 $('camp-ant').onclick = () => { iCampanha = (iCampanha - 1 + campanhas.length) % campanhas.length; render(); };
 $('camp-prox').onclick = () => { iCampanha = (iCampanha + 1) % campanhas.length; render(); };
 // Tocar FORA do popup o fecha (o vidro escuro em volta dele).
@@ -453,6 +542,9 @@ $('adv-back').onclick = (e) => { if (e.target === $('adv-back')) fecharAdversari
 // popup, e fechá-la tem de devolver o popup — não levar os dois juntos.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // A carta ampliada é um <dialog>, e quem a fecha no Esc é o navegador.
+  if (document.querySelector('dialog[open]')) return;
+  if ($('sug-back').classList.contains('show')) return void $('sug-back').classList.remove('show');
   if ($('drops-back').classList.contains('show')) $('drops-back').classList.remove('show');
   else if ($('adv-back').classList.contains('show')) fecharAdversario();
 });
@@ -493,6 +585,7 @@ function agendarRedesenho() {
 
 try { db = await YgoDB.load('../ygo-data/data', { full: false }); } catch { /* sem arte/nome */ }
 await registrarCartasDoBuilder(db, { arte: customArt });
+configureCardDetail({ db, artOf: (id) => customArt.get(Number(id)) });
 
 /**
  * O carregamento morria CALADO. Este bloco é `await`-atrás-de-`await` num
@@ -554,6 +647,7 @@ async function carregar() {
 
 try {
   await carregar();
+  prepararSugestoes().catch((e) => console.warn('[trilha] sugestões sem os dados da Loja:', e));
   /**
    * O observador entra **aqui**, e não lá em cima com os outros ouvintes: ele
    * dispara uma vez sozinha ao começar a observar, e naquele instante

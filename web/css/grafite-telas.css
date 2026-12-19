@@ -25,6 +25,7 @@
     --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
     --seta-volta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
     --seta-vai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+    --barras: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ece7db'%3E%3Cpath d='M4 5.200h16v2.800H4zM4 10.600h16v2.800H4zM4 16h16v2.800H4z'/%3E%3C/svg%3E");
     --xis: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5 5 19' fill='none' stroke='%23ece7db' stroke-width='2.8'/%3E%3C/svg%3E");
     --visto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5 9.5 17.5 19.5 6.5' fill='none' stroke='%230c0d0f' stroke-width='3.4'/%3E%3C/svg%3E");
     --cadeado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237d838a'%3E%3Cpath d='M6 10V7.5a6 6 0 0 1 12 0V10h1.5v12h-15V10zm2.6 0h6.8V7.5a3.4 3.4 0 0 0-6.8 0z'/%3E%3C/svg%3E");
@@ -377,7 +378,9 @@
   .grafite.grafite .workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .grafite.grafite:has(.workspace) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   .grafite.grafite .col.deck { flex: none; border: 0; background: none; }
-  .grafite.grafite :is(.deck-scroll, .drop-scroll) { flex: 0 1 auto; max-height: 38dvh; overflow-y: auto; padding: 8px 14px 12px; }
+  /* O deck fica com o que sobra da tela depois do cabeçalho, da busca e de umas
+     duas fileiras de cartas do pool (421px); em tela baixa, 44% da altura. */
+  .grafite.grafite :is(.deck-scroll, .drop-scroll) { flex: 0 1 auto; max-height: max(44dvh, calc(100dvh - 421px)); overflow-y: auto; padding: 4px 14px 6px; }
   .grafite.grafite .col-pool { flex: 1; min-height: 0; border-top: 2px solid #ffffff14; }
   .grafite.grafite .pool-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 14px 20px; }
   /* A divisão entre os dois se ARRASTA pelo [BUSCA E FILTROS] (`builder.js`):
@@ -385,20 +388,34 @@
      a busca. A faixinha no alto do botão diz que ele se pega. */
   .grafite.grafite .workspace.deck-medido :is(.deck-scroll, .drop-scroll) { flex: none; height: var(--altura-deck); max-height: none; }
   .grafite.grafite .workspace.deck-recolhido :is(.deck-scroll, .drop-scroll) { padding-block: 0; }
+  /* Com os filtros ABERTOS quem cede altura é o deck: sem isto a barra empurrava
+     as cartas da busca para fora da tela, e filtrar não mostrava resultado. */
+  .grafite.grafite .workspace:has(.filtros-abertos) .col.deck { flex: 0 1 auto; min-height: 0; }
+  .grafite.grafite .workspace:has(.filtros-abertos) :is(.deck-scroll, .drop-scroll) { flex: 0 1 auto; }
+  .grafite.grafite .col-pool.filtros-abertos { flex: 1 0 auto; }
+  .grafite.grafite .col-pool.filtros-abertos .pool-scroll { flex: 1 1 130px; }
   .grafite.grafite .filtros-toggle { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
   .grafite.grafite .filtros-toggle::before {
-    content: ''; position: absolute; top: 4px; left: 50%; width: 44px; height: 4px; margin-left: -22px;
+    content: ''; position: absolute; top: 3px; left: 50%; width: 44px; height: 4px; margin-left: -22px;
     border-radius: 2px; background: #ffffff38;
   }
 
   .grafite.grafite .topbar input.deck-name {
-    padding: 4px 2px; border: 0; border-bottom: 2px solid #42474e; background: none;
-    font: 700 26px/1 var(--titulo); color: var(--ink);
+    padding: 2px; border: 0; border-bottom: 2px solid #42474e; background: none;
+    font: 700 22px/1 var(--titulo); color: var(--ink);
   }
-  .grafite.grafite .topbar:has(.deck-name) { flex-wrap: wrap; padding-bottom: 12px; }
+  /* O cabeçalho do builder é BAIXO de propósito (19/12/2026): cada pixel aqui sai
+     da altura do deck. Engordou um botão, o deck perde uma fileira. */
+  .grafite.grafite .topbar:has(.deck-name) { flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px 6px; }
+  .grafite.grafite .topbar:has(.deck-name) #btn-home { width: 36px; height: 36px; background-size: 18px; }
   .grafite.grafite .topbar:has(.deck-name)::after { display: none; }
-  .grafite.grafite .topbar:has(.deck-name) button:not(#btn-home) { min-height: 42px; font-size: 19px; }
-  .grafite.grafite #status { padding: 0 14px 6px; background: none; font-size: 14px; color: var(--dim); }
+  .grafite.grafite .topbar:has(.deck-name) button:not(#btn-home) { min-height: 32px; padding-block: 4px; font-size: 17px; }
+  /* O [≡] e o menu dele: a mesma placa do menu do canto da home. */
+  .grafite.grafite .topbar #btn-mais { flex: none; width: 36px; height: 36px; padding: 0; background: #0c0d0fc7 var(--barras) center / 20px no-repeat; }
+  .grafite.grafite .topbar #btn-mais:is(:hover, [aria-expanded="true"]) { background: #2a2e33 var(--barras) center / 20px no-repeat; }
+  .grafite.grafite .menu-deck { padding: 4px 0 6px; border-top: 3px solid var(--ink); background: var(--placa); clip-path: var(--corte); }
+  .grafite.grafite .topbar:has(.deck-name) .menu-deck button:not(#btn-home) { width: 100%; min-height: 42px; padding: 4px 16px; background: none; clip-path: none; font-size: 19px; text-align: left; }
+  .grafite.grafite #status { padding: 0 14px 2px; background: none; font-size: 13px; line-height: 1.3; color: var(--dim); }
 
   .grafite.grafite .sec-head {
     gap: 8px; padding: 8px 14px; border: 0; background: none; font: 600 14px/1.2 "Barlow", sans-serif; letter-spacing: 0; color: #c9ccce;
@@ -410,6 +427,24 @@
     font: 700 16px/1 var(--titulo); color: var(--ink);
   }
   .grafite.grafite .sec-head .mini.btn-danger { color: var(--mal); }
+  .grafite.grafite :is(#aba-deck, #col-pool) .sec-head { padding-block: 2px; }
+  .grafite.grafite #aba-deck .sec-head .n { font-size: 20px; }
+  /* O Extra é só um traço com a contagem: a divisão não pode custar uma fileira. */
+  .grafite.grafite #aba-deck .sec-extra { margin: 5px 0 3px; padding: 2px 0 0; border-top: 1px solid #ffffff1f; font-size: 12px; line-height: 1; }
+  .grafite.grafite #aba-deck .sec-extra .n { font-size: 15px; }
+  .grafite.grafite :is(#aba-deck, #col-pool) .sec-head .mini { min-height: 28px; font-size: 15px; }
+  .grafite.grafite .sec-head .carta-tam .mini { width: 34px; padding: 0; }
+  .grafite.grafite .sec-head .carta-tam .mini:disabled { opacity: .4; }
+  /* O [−][+] do pool divide a linha com a contagem: sem largura, sai a dica. */
+  @media (max-width: 540px) { .grafite.grafite #col-pool .sec-head .rot-cel { display: none; } }
+  /* Celular estreito: o cabeçalho do deck numa linha só. O "40–60" sai, e a linha
+     de cima já diz quando o tamanho está errado. */
+  @media (max-width: 400px) {
+    .grafite.grafite .sec-head { gap: 6px; }
+    .grafite.grafite .sec-head .mini { padding: 4px 8px; white-space: nowrap; }
+    .grafite.grafite .sec-head .carta-tam .mini { width: 33px; padding: 0; }
+    .grafite.grafite #main-rule { display: none; }
+  }
   .grafite.grafite .zone-empty { font-size: 14px; }
   .grafite.grafite .deck-grid { gap: 5px; }
   .grafite.grafite :is(.deck-grid, .pool-grid) .thumb { border: 0; border-radius: 2px; }
@@ -417,23 +452,39 @@
     min-width: 18px; padding: 2px 4px; border-radius: 0; background: var(--ink); color: #0c0d0f;
     font: 700 15px/1 var(--titulo); text-align: center;
   }
+  /* Com sete ou oito por fileira a carta tem uns 45px: os selos encolhem junto. */
+  .grafite.grafite .cartas-miudas :is(.deck-grid, .pool-grid) { gap: 4px; }
+  .grafite.grafite .cartas-miudas .thumb .count { min-width: 14px; padding: 1px 2px; font-size: 13px; }
+  .grafite.grafite .cartas-miudas .thumb.erro::after { font-size: min(8.5px, 2.1vw); letter-spacing: 0; white-space: nowrap; }
 
   .grafite.grafite .filtros-toggle {
-    width: auto; min-height: 46px; margin: 10px 14px 2px; padding: 0 14px; border: 0; clip-path: var(--corte-p);
-    background: #ffffff12; font: 700 20px/1 var(--titulo); letter-spacing: 0; color: var(--ink);
+    width: auto; min-height: 32px; margin: 6px 14px 0; padding: 0 12px; border: 0; clip-path: var(--corte-p);
+    background: #ffffff12; font: 700 17px/1 var(--titulo); letter-spacing: 0; color: var(--ink);
   }
   .grafite.grafite .filtros-toggle .seta { color: var(--ink); }
-  .grafite.grafite .fb-barra { background: none; border: 0; padding: 8px 14px; }
-  .grafite.grafite .fb-barra :is(input, select) { min-height: 42px; border: 0; border-bottom: 2px solid #42474e; background: #0c0d0f; color: var(--ink); }
-  .grafite.grafite .fb-fam { min-height: 40px; padding: 4px 12px; border: 0; background: #ffffff12; font: 700 18px/1 var(--titulo); color: var(--ink); }
+  .grafite.grafite .fb-barra { background: none; border: 0; padding: 6px 14px 4px; }
+  .grafite.grafite .fb-barra :is(input, select) { min-height: 32px; border: 0; border-bottom: 2px solid #42474e; background: #0c0d0f; color: var(--ink); }
+  .grafite.grafite .fb-fam { min-height: 32px; gap: 5px; padding: 4px 7px; border: 0; background: #ffffff12; font: 700 16px/1 var(--titulo); color: var(--ink); }
+  /* Aberta, a barra gasta o mínimo de linhas: sem os traços entre os grupos, os
+     seletores dividindo a largura e os números do tamanho do que cabe neles. */
+  .grafite.grafite .fb-barra .fb-sep { display: none; }
+  .grafite.grafite .fb-barra .fb-linha { gap: 5px; }
+  .grafite.grafite .fb-fams { gap: 5px; }
+  .grafite.grafite .fb-linha #f-name { flex: 1 1 100%; }
+  .grafite.grafite .fb-junto { display: inline-flex; align-items: center; gap: 5px; }
+  .grafite.grafite .fb-linha select { flex: 1 1 130px; min-width: 0; max-width: none; }
+  .grafite.grafite .fb-linha input[type="number"] { width: 54px; padding: 4px; }
+  .grafite.grafite .fb-linha :is(#f-lvmin, #f-lvmax) { width: 38px; }
+  .grafite.grafite .fb-linha .chk { min-height: 32px; gap: 2px; }
+  .grafite.grafite .fb-linha .chk input { min-height: 0; }
   .grafite.grafite .fb-fam.on { background: var(--ink); color: #0c0d0f; }
-  .grafite.grafite .fb-btn-det { min-height: 40px; border: 0; background: #ffffff12; font: 700 18px/1 var(--titulo); color: var(--ink); }
+  .grafite.grafite .fb-btn-det { min-height: 32px; border: 0; background: #ffffff12; font: 700 16px/1 var(--titulo); color: var(--ink); }
   .grafite.grafite :is(.fb-btn-det.aberto, .fb-btn-det.marcado) { background: #ffffff26; color: var(--ink); }
   .grafite.grafite .fb-badge { background: var(--red); color: #fff; }
 
   /* O deck do ADVERSÁRIO (`?npc=`, ferramenta do admin) é o mesmo builder, com a
      linha dele e as abas DECK e DROPS a mais: o deck cede um pouco de altura. */
-  .grafite.grafite.modo-npc :is(.deck-scroll, .drop-scroll) { max-height: 30dvh; }
+  .grafite.grafite.modo-npc :is(.deck-scroll, .drop-scroll) { max-height: max(34dvh, calc(100dvh - 521px)); }
   .grafite.grafite #npc-bar { gap: 8px 12px; padding: 4px 14px 8px; border: 0; background: none; font-size: 14px; }
   .grafite.grafite #npc-bar b { font: 700 24px/1 var(--titulo); }
   .grafite.grafite :is(#npc-bar, .drop-topo, .bonus-itens-topo) button {

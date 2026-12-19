@@ -189,10 +189,17 @@ t('o CSS do celular vem DEPOIS das regras do PC (cascata)', () => {
   }
 });
 
-t('no celular: só [←][nome][novo][excluir deck][salvar deck] em cima', () => {
-  for (const sai of ['#deck-select', '#btn-auto', '#btn-import', '#btn-export', '.topbar h1']) {
+t('no celular: só [←][nome][≡] e [novo][excluir deck][salvar deck] em cima', () => {
+  for (const sai of ['#deck-select', '.menu-deck:not(.aberto)', '.topbar h1']) {
     assert.ok(CELULAR.texto.includes(`body.grafite ${sai}`), `${sai} continua no topo do celular`);
   }
+  // as quatro do menu: fora dele, uma voltaria a tomar uma fileira do deck
+  const menu = /<div class="menu-deck" id="menu-deck">([\s\S]*?)<\/div>/.exec(PAGINA)?.[1] ?? '';
+  for (const id of ['btn-animacoes', 'btn-auto', 'btn-import', 'btn-export']) {
+    assert.ok(menu.includes(`id="${id}"`), `${id} saiu do menu`);
+  }
+  // sem o display do layout largo, as quatro sumiriam dele
+  assert.match(CSS.slice(0, CELULAR.inicio), /\.menu-deck[^{]*\{ display: contents; \}/);
   assert.match(PAGINA, /id="btn-delete" class="btn-danger">excluir deck</);
   assert.match(BUILDER, /npcMode \? 'salvar NPC' : 'salvar deck'/);
 });

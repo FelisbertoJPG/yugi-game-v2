@@ -386,6 +386,9 @@ function renderDeck() {
   const st = deckStatus({ ignoreBanlist: npcMode && $('npc-ignore-banlist').checked });
   $('status').textContent = st.message;
   $('status').style.color = st.color;
+  // No layout de celular a linha só aparece quando há o que dizer: com o deck
+  // válido ela some (`.certo`) e a altura fica para as cartas.
+  $('status').classList.toggle('certo', st.ok && !st.aviso);
 
   // Desabilita os botões de salvar em vez de só recusar no clique — o
   // usuário vê ANTES de tentar que o deck não bate com as regras.
@@ -1663,6 +1666,7 @@ $('btn-auto').onclick = async () => {
   if (!confirmDiscard()) return;
 
   const antes = $('btn-auto').textContent;
+  toast('montando o deck…');   // no celular o botão está dentro do menu, já fechado
   $('btn-auto').disabled = true;
   $('btn-auto').textContent = 'montando…';
   try {
@@ -1778,7 +1782,9 @@ let arrastouODivisor = false;
   if (!alca || !ws || !deckScroll || !poolEl) return;
   // No deck do adversário, a aba DROPS fica no lugar do deck.
   const alturaDeCima = () => ($('aba-drops').hidden ? deckScroll : $('drop-scroll')).getBoundingClientRect().height;
-  const CHAVE = 'deck-builder:altura-deck';
+  // O `-2`: a altura guardada antes do menu do [≡] (19/12/2026) foi medida com
+  // três fileiras de botões em cima, e prenderia o deck no tamanho antigo.
+  const CHAVE = 'deck-builder:altura-deck-2';
   const aplicar = (px) => {
     ws.style.setProperty('--altura-deck', `${Math.round(px)}px`);
     ws.classList.add('deck-medido');
@@ -1816,6 +1822,42 @@ let arrastouODivisor = false;
   alca.addEventListener('pointerup', soltar);
   alca.addEventListener('pointercancel', soltar);
 })();
+
+// O MENU do [≡], no layout de celular: animações, auto montagem, importar e
+// exportar. Escolher uma fecha; tocar fora ou o Esc também.
+(() => {
+  const menu = $('menu-deck'), botao = $('btn-mais');
+  const abrir = (sim) => { menu.classList.toggle('aberto', sim); botao.setAttribute('aria-expanded', String(sim)); };
+  botao.onclick = () => abrir(!menu.classList.contains('aberto'));
+  document.addEventListener('click', (e) => { if (!botao.contains(e.target)) abrir(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('aberto')) { abrir(false); botao.focus(); }
+  });
+})();
+
+// O TAMANHO das cartas, no layout de celular: quantas cabem por fileira, uma conta
+// para o deck e outra para o pool. [−] diminui a carta (cabem mais), [+] aumenta.
+// É preferência, fica no aparelho.
+function tamanhoDasCartas(aba, menor, maior, CHAVE, PADRAO) {
+  const MIN = 4, MAX = 8;
+  let n = Math.trunc(Number(localStorage.getItem(CHAVE))) || PADRAO;
+  const aplicar = (novo) => {
+    n = Math.min(MAX, Math.max(MIN, novo));
+    aba.style.setProperty('--por-fileira', n);
+    aba.classList.toggle('cartas-miudas', n >= 7);
+    menor.disabled = n === MAX;
+    maior.disabled = n === MIN;
+  };
+  const mudar = (passo) => {
+    aplicar(n + passo);
+    try { localStorage.setItem(CHAVE, String(n)); } catch { /* preferência, não dado */ }
+  };
+  menor.onclick = () => mudar(+1);
+  maior.onclick = () => mudar(-1);
+  aplicar(n);
+}
+tamanhoDasCartas($('aba-deck'), $('btn-carta-menor'), $('btn-carta-maior'), 'deck-builder:por-fileira', 6);
+tamanhoDasCartas($('col-pool'), $('btn-pool-menor'), $('btn-pool-maior'), 'deck-builder:pool-por-fileira', 8);
 
 // Limpar deck: tira todas as cartas (Main + Extra), mas mantém o deck aberto.
 $('btn-clear').onclick = () => {

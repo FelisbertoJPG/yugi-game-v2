@@ -54,6 +54,10 @@
   .deck-grid.extra { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
   /* Os dois botões pequenos do cabeçalho do deck ([limpar] e [organizar]). */
   .sec-head .mini { font-size: 10px; padding: 2px 8px; }
+  .sec-head.sec-extra { margin: 16px -12px 8px; border-top: 1px solid var(--line); }
+  /* O menu e o [−][+] são do layout de celular (ver o fim da folha). */
+  #btn-mais, .carta-tam { display: none; }
+  .menu-deck, .fb-junto { display: contents; }
   .zone-empty {
     color: var(--dim); font-size: 11px; padding: 14px 4px; font-style: italic;
   }
@@ -308,9 +312,9 @@
   /* --------------------------------- o Deck Builder no CELULAR (11/12/2026)
      Baseado no builder do Duel Links: UMA coluna que rola inteira — o deck em
      cima, a busca e os filtros recolhidos num dropdown, e o pool embaixo. Em
-     cima só [←][nome do deck][novo][excluir deck][salvar deck]: escolher o deck
-     é a tela Meus Decks (`decks.html`), e importar, exportar e a auto montagem
-     ficam no PC.
+     cima só [←][nome do deck][≡] e [novo][excluir deck][salvar deck]: escolher
+     o deck é a tela Meus Decks (`decks.html`), e animações, auto montagem,
+     importar e exportar moram no menu do [≡] (19/12/2026).
      Vale também para o deck do adversário (o `?npc=` do admin), desde 19/12/2026:
      a linha dele mostra o nome e a moldura, e o resto abre em [ajustes].
      Fica no FIM da folha de propósito: mesma especificidade, quem vem depois
@@ -322,27 +326,32 @@
     body.grafite .topbar h1,
     body.grafite .topbar .spacer,
     body.grafite #deck-select,
-    body.grafite #btn-auto,
-    body.grafite #btn-import,
-    body.grafite #btn-export,
+    body.grafite .menu-deck:not(.aberto),
+    body.grafite #status.certo,
     body.grafite .rot-pc { display: none; }
     body.grafite .rot-cel { display: inline; }
-    /* Duas linhas: [←][nome] e, embaixo, os três botões dividindo a largura. */
+    /* Duas linhas: [←][nome][≡] e, embaixo, os três botões dividindo a largura. */
     body.grafite #btn-home { order: -1; }
-    /* `calc(100% - 60px)`: o nome toma a linha toda com o [←]. Com uma base
-       menor o [novo] cabia ao lado dele, e a fileira de baixo ficava com dois. */
-    body.grafite .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 60px); width: auto; min-width: 0; }
+    /* `calc(100% - 120px)`: o nome toma a linha toda com o [←] e o [≡]. Com uma
+       base menor o [novo] cabia ao lado deles, e a fileira de baixo ficava com dois. */
+    body.grafite .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 120px); width: auto; min-width: 0; }
+    body.grafite #btn-mais { display: block; }
+    body.grafite .menu-deck.aberto { display: block; position: absolute; z-index: 60; top: 48px; right: 14px; width: 220px; }
     body.grafite #btn-new { order: 1; flex: 1 1 26%; }
     body.grafite #btn-delete { order: 2; flex: 1 1 26%; }
     body.grafite #btn-save { order: 3; flex: 1 1 26%; }
-    body.grafite #btn-animacoes { order: 4; flex: 1 1 100%; }
 
     body.grafite .workspace { display: block; }
     body.grafite .col.deck { border-right: 0; border-bottom: 2px solid var(--line); }
     body.grafite .deck-scroll,
     body.grafite .pool-scroll { overflow: visible; flex: none; }
-    /* Seis por fileira, como no Duel Links: o deck inteiro cabe em poucas telas. */
-    body.grafite .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    /* Seis por fileira, como no Duel Links: o deck inteiro cabe em poucas telas.
+       O pool começa em oito. Cada um tem o seu [−][+] (de 4 a 8), e os drops
+       ficam nos seis. A lupa da barra de filtros sai: o [−][+] é o lugar dela. */
+    body.grafite .deck-grid { grid-template-columns: repeat(var(--por-fileira, 6), minmax(0, 1fr)); }
+    body.grafite .pool-grid { grid-template-columns: repeat(var(--por-fileira, 8), minmax(0, 1fr)); }
+    body.grafite .fb-lupa { display: none; }
+    body.grafite .carta-tam { display: flex; gap: 2px; }
 
     body.grafite .filtros-toggle { display: flex; }
     body.grafite .col-pool:not(.filtros-abertos) > .fb-barra { display: none; }
@@ -374,10 +383,18 @@
   <select id="deck-select" title="trocar de deck"></select>
   <span class="spacer"></span>
   <button id="btn-new">novo</button>
-  <button id="btn-auto" title="monta um deck de 40 com as cartas que você tem — prioriza ATK sem tributo, leva a magia junto do Ritual e só põe Fusão que dá para invocar">⚡ auto montagem</button>
-  <button id="btn-animacoes" title="como este deck invoca e como destrói as cartas do adversário">animações</button>
-  <button id="btn-import">importar .ydk</button>
-  <button id="btn-export">exportar .ydk</button>
+  <!-- O que não é do dia a dia mora num MENU no layout de celular (19/12/2026, a
+       pedido): três fileiras de botões comiam a altura do deck. O [≡] fica no fim
+       da linha do nome, acima do [salvar deck]. No layout largo o menu é só um
+       embrulho (`display: contents`) e os quatro continuam na fileira. -->
+  <button type="button" id="btn-mais" aria-expanded="false" aria-controls="menu-deck"
+          aria-label="mais ações do deck" title="animações, auto montagem, importar e exportar"></button>
+  <div class="menu-deck" id="menu-deck">
+    <button id="btn-animacoes" title="como este deck invoca e como destrói as cartas do adversário">animações</button>
+    <button id="btn-auto" title="monta um deck de 40 com as cartas que você tem — prioriza ATK sem tributo, leva a magia junto do Ritual e só põe Fusão que dá para invocar">auto montagem</button>
+    <button id="btn-import">importar .ydk</button>
+    <button id="btn-export">exportar .ydk</button>
+  </div>
   <button id="btn-delete" class="btn-danger">excluir deck</button>
   <button id="btn-save" class="btn-primary" title="grava o deck na sua conta">salvar deck</button>
   <button id="btn-home" title="voltar para Meus Decks">← <span class="rot-pc">meus decks</span></button>
@@ -450,12 +467,17 @@
 
     <div class="aba" id="aba-deck">
     <div class="sec-head">
-      <span>MAIN DECK</span>
+      <span>MAIN<span class="rot-pc"> DECK</span></span>
       <span class="n" id="main-count">0</span>
       <button id="btn-clear" class="btn-danger mini"
               title="remover todas as cartas deste deck">limpar deck</button>
       <button id="btn-organizar" class="mini"
               title="pôr o deck em ordem: Ritual, Monstro de Efeito, Monstro Normal, Magia e Armadilha — e, dentro de cada um, as de 3 cópias primeiro (o Extra vai junto: Fusão, Sincro, Xyz, Link)">organizar deck</button>
+      <!-- Quantas cartas por fileira, só no layout de celular (`builder.js`). -->
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas do deck">
+        <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
       <span id="main-rule">40–60</span>
     </div>
@@ -470,8 +492,8 @@
         </div>
       </div>
 
-      <div class="sec-head" style="margin:16px -12px 8px; border-top:1px solid var(--line)">
-        <span>EXTRA DECK</span>
+      <div class="sec-head sec-extra">
+        <span>EXTRA<span class="rot-pc"> DECK</span></span>
         <span class="n" id="extra-count">0</span>
         <span class="spacer"></span>
         <span>máx 15</span>
@@ -649,9 +671,11 @@
         <option value="lv-asc">menor nível</option>
       </select>
       <span class="fb-sep"></span>
-      <span class="fb-rot">NV</span>
-      <input type="number" id="f-lvmin" placeholder="⩾" min="0" max="12" title="nível mínimo">
-      <input type="number" id="f-lvmax" placeholder="⩽" min="0" max="12" title="nível máximo">
+      <span class="fb-junto">
+        <span class="fb-rot">NV</span>
+        <input type="number" id="f-lvmin" placeholder="⩾" min="0" max="12" title="nível mínimo">
+        <input type="number" id="f-lvmax" placeholder="⩽" min="0" max="12" title="nível máximo">
+      </span>
       <span class="fb-sep"></span>
       <input type="number" id="f-atk" placeholder="ATK =" min="0" step="50" title="ATK exato (vazio = qualquer)">
       <input type="number" id="f-def" placeholder="DEF =" min="0" step="50" title="DEF exato (vazio = qualquer)">
@@ -669,6 +693,10 @@
       <span class="spacer"></span>
       <span class="rot-pc">clique = adicionar · segurar = detalhes · para remover, arraste do deck para cá</span>
       <span class="rot-cel">toque numa carta: ver, adicionar ou remover</span>
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas da busca">
+        <button type="button" class="mini" id="btn-pool-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-pool-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
     </div>
     <div class="pool-scroll dropzone" id="pool-zone">
       <div class="pool-grid" id="pool-grid"></div>

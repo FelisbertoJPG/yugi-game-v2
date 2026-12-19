@@ -5,11 +5,6 @@
    A folha é linkada por ÚLTIMO: ela desfaz um `display: none` de mesma
    especificidade, e antes dele perderia a cascata calada. */
 @media (max-width: 880px) and (pointer: fine) {
-  /* Deck Builder: auto montagem, importar e exportar, numa fileira própria. */
-  body.grafite #btn-auto,
-  body.grafite #btn-import,
-  body.grafite #btn-export { display: inline-block; order: 5; flex: 1 1 26%; }
-
   /* Coleção: a limpeza das cartas sem booster, na linha de baixo dos filtros. */
   .grafite #filtros-cards { flex-wrap: wrap; }
   .grafite #btn-orfas { display: block; flex: 1 1 100%; }

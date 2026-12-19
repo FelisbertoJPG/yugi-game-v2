@@ -567,6 +567,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-gatilhos") >= 0)
                 return TestGatilhos.Run(streamingAssets);
 
+            // A Champion's Vigilance: o que ela nega, o que nao pode negar e a
+            // condicao do monstro Normal Nv7+ (o Gemini conta ate' a segunda Normal).
+            if (Array.IndexOf(args, "--test-vigilancia") >= 0)
+                return TestVigilancia.Run(streamingAssets);
+
             // O GEMINI (Darkstorm Dragon): a segunda Invocacao-Normal, feita do
             // CAMPO, que a tela nao tinha onde mostrar.
             if (Array.IndexOf(args, "--test-gemini") >= 0)

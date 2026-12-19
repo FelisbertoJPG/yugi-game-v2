@@ -276,6 +276,34 @@ export function raraUr(r = semente(29)) {
   return ate(s);
 }
 
+// D E A T H, a palavra do Destiny Board se completando (19/12/2026, `web/js/death.js`).
+
+/** O espectro chegando: um vento grave que cresce, com duas vozes quase iguais batendo uma na outra. */
+export function deathSussurro(r = semente(31)) {
+  const dur = 1.5, vento = filtro(ruido(dur, r), 'bp', (t) => 260 + 520 * (t / dur) ** 2, 1.6), y = vazio(dur);
+  envelope(vento, [[0, -60], [0.9, -15], [1.25, -14], [dur, -60]]); soma(y, vento);
+  for (const f of [98, 103.5]) soma(y, envelope(tom(dur, (t) => f * (1 + 0.03 * Math.sin(t * 5))), [[0, -60], [0.8, -21], [1.2, -21], [dur, -60]]));
+  return y;
+}
+/** Uma letra: a pancada na madeira da tábua, um sino rachado e o fogo que pega. */
+export function deathLetra(r = semente(32)) {
+  const s = webAudio(1.25);
+  s.baque(0, 0.34); s.ruido(0, 0.03, 1500, 0.16, r);
+  [[220, 1.1, 0.12], [311, 0.9, 0.075], [587, 0.6, 0.04], [932, 0.35, 0.02]].forEach(([f, d, g]) => s.tom(0.004, f, d, g, 0.003));
+  const fogo = filtro(ruido(0.6, r), 'bp', (t) => 500 + 900 * t, 0.8);
+  soma(s.y, envelope(fogo, [[0, -40], [0.08, -17], [0.25, -24], [0.6, -60]]), 0.02);
+  return ate(s);
+}
+/** A palavra inteira: o baque mais fundo, o acorde de trítono que fica e o fogo subindo. */
+export function deathPalavra(r = semente(33)) {
+  const s = webAudio(2.4);
+  s.baque(0, 0.5); s.baque(0.07, 0.22); s.ruido(0, 0.09, 900, 0.2, r);
+  [[55, 2.2, 0.2], [110, 2, 0.13], [155.6, 1.9, 0.1], [220, 1.6, 0.06], [311, 1.3, 0.035]].forEach(([f, d, g]) => s.tom(0.002, f, d, g, 0.006));
+  const fogo = filtro(ruido(2, r), 'bp', (t) => 1100 * Math.exp(-t * 0.9) + 180, 0.7);
+  soma(s.y, envelope(fogo, [[0, -30], [0.1, -12], [0.7, -18], [2, -60]]), 0.01);
+  return ate(s);
+}
+
 /** O que está no jogo: o arquivo de `web/sons/` e quem o faz. */
 export const SONS_SINTETIZADOS = [
   { arquivo: 'destruicao-rachada', nome: 'Estouro', aprovado: '13/12/2026', gerar: () => estouro() },
@@ -291,6 +319,9 @@ export const SONS_SINTETIZADOS = [
   { arquivo: 'drop-pousa', nome: 'O drop: a carta pousando', aprovado: '14/12/2026', gerar: () => dropPousa() },
   { arquivo: 'rara-sr', nome: 'A SR virando', aprovado: '14/12/2026', gerar: () => raraSr() },
   { arquivo: 'rara-ur', nome: 'A UR virando', aprovado: '14/12/2026', gerar: () => raraUr() },
+  { arquivo: 'death-sussurro', nome: 'D E A T H: o espectro chega', aprovado: '19/12/2026', gerar: () => deathSussurro() },
+  { arquivo: 'death-letra', nome: 'D E A T H: uma letra', aprovado: '19/12/2026', gerar: () => deathLetra() },
+  { arquivo: 'death-palavra', nome: 'D E A T H: a palavra', aprovado: '19/12/2026', gerar: () => deathPalavra() },
 ];
 
 /** WAV mono de 16 bits. */

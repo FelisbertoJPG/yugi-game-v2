@@ -101,13 +101,13 @@ function carregar(nome) {
   return prontos.get(nome);
 }
 
-/** Toca um efeito. `vario` muda um pouco a altura: carta de verdade nunca soa igual. */
-export async function tocar(nome, { volume = 1, vario = 0.05 } = {}) {
+/** Toca um efeito. `vario` muda um pouco a altura: carta de verdade nunca soa igual. `altura` a muda de propósito (menos que 1 é mais grave). */
+export async function tocar(nome, { volume = 1, vario = 0.05, altura = 1 } = {}) {
   if (!preferencias().sons || contexto()?.state !== 'running') return;
   const pedido = performance.now(), s = await carregar(nome);
   if (!s || performance.now() - pedido > 400) return;   // chegou tarde: a jogada já passou
   const f = ctx.createBufferSource(), g = ctx.createGain();
-  f.buffer = s.b; f.playbackRate.value = 1 + (Math.random() * 2 - 1) * vario; g.gain.value = volume;
+  f.buffer = s.b; f.playbackRate.value = altura * (1 + (Math.random() * 2 - 1) * vario); g.gain.value = volume;
   f.connect(g).connect(saidaSons); f.start(0, s.de);
 }
 

@@ -1610,6 +1610,7 @@ import { comprar, invocar, invocarComOnda, golpear, ativar, destruir, espera, en
 import { quemInverteuACura } from './js/continuas.js';
 // A carta que entra na mão sem ser compra e a mão que embaralha depois (13/12/2026).
 import { entraNaMao, ordemNova, reordenar, vagaDaMao } from './js/mao.js';
+import { tabuleiroCompleto, escreverDeath, LETRAS } from './js/death.js';
 import { ESPADAS, ativacaoDasEspadas, correnteResolvida, passoDasEspadas, saiuDaZona, faltamDepoisDoFim, viradaDasEspadas } from './js/espadas.js';
 import { elementoDe } from './js/elementos.js';
 import { ligarSom, tocar, musica } from './js/sons.js';
@@ -1626,7 +1627,7 @@ import { requireLogin, contaAtual } from './js/auth.js';
 import { perfilAtual, tokenValido, sessao } from './js/supabase.js';
 // JOGAR NO SERVIDOR (a URL): o motor é a ARENA, e ela só aceita o id do duelo —
 // o resto ela lê do banco. Ver `web/js/arena.js` e o SAIR-DO-EXE.md (F2).
-import { ehWeb } from './js/hospedagem.js';
+import { ehWeb, temDisco } from './js/hospedagem.js';
 import { corpoDaArena, corpoDoAdeus, TIPO_DO_ADEUS, motivoDaRecusa, acordarArena } from './js/arena.js';
 import { lerDesfecho } from './js/desfecho.js';
 import { separarBonus, abrirBonusVitoria } from './js/bonusvitoria.js';
@@ -1683,6 +1684,14 @@ const RETRATO = matchMedia(CONSULTA_RETRATO);
 let retrato = RETRATO.matches;
 document.body.classList.toggle('retrato', retrato);
 let estiloDoCampo = vestir(document.body, estiloGuardado());
+// `?ver=death` (lá embaixo) numa janela de PC: a mesma página dentro de um celular
+// de 412 por 915, que é o layout do jogo. O resto desta página nem começa.
+if (temDisco() && !retrato && window.top === window && new URLSearchParams(location.search).get('ver') === 'death') {
+  document.body.innerHTML = '<iframe title="A cena no celular" style="position:fixed;left:50%;top:50%;width:412px;height:915px;border:0;outline:10px solid #26292d;border-radius:4px"></iframe>';
+  const celular = document.querySelector('iframe'), cabe = () => { celular.style.transform = `translate(-50%,-50%) scale(${Math.min(1, (innerHeight - 30) / 915)})`; };
+  cabe(); addEventListener('resize', cabe); celular.src = location.href;
+  await new Promise(() => {});
+}
 
 // Com ou sem `?npc=`, o duelo sempre usa SEU deck/wallet — as duas coisas
 // agora são dado de conta. Gate incondicional, diferente do deck.html (lá
@@ -1696,7 +1705,7 @@ baterPonto();
 musica.faixaDe = faixaPronta;
 ligarSom(['comprar', 'levantar', 'fase', 'ativar', 'invocacao-mesa', 'destruicao-rachada', 'embaralhar',
           'espadas-surgem', 'espada-crava', 'espadas-lembram', 'espadas-racham', 'espadas-quebram', 'alvo', 'renascer',
-          'drop-pousa', 'rara-sr', 'rara-ur']);
+          'drop-pousa', 'rara-sr', 'rara-ur', 'death-sussurro', 'death-letra', 'death-palavra']);
 
 // Modo Adversário: duel.html?npc=<id>. Sem npc = Treino (Área de Teste, sem
 // recompensa). Com npc, o NPC usa o próprio deck e vencer dá o prêmio em DP
@@ -4025,6 +4034,27 @@ function recolocarEspadas() {
   }
 }
 
+/**
+ * D E A T H (19/12/2026): o duelo acabou com o Destiny Board completo do lado de
+ * quem venceu, seja quem for. As cinco cartas saem da mesa e a palavra se escreve
+ * antes da tela de fim. Devolve uma promessa que nunca falha: cena nenhuma pode
+ * segurar o resultado do duelo.
+ */
+async function cenaDoTabuleiro(vencedor) {
+  const cinco = tabuleiroCompleto(field[vencedor]);
+  if (!cinco) return;
+  const ancoras = cinco.map((c) => locAnchor(vencedor, c.loc, c.seq)), cartas = ancoras.map(anchorRect);
+  log('☠ D E A T H: o Destiny Board se completou', true);
+  ancoras.forEach(erguer);
+  $('fx').style.zIndex = 89;   // cobre o menu e os botões; a tela de fim (90) vem por cima
+  try {
+    await escreverDeath($('fx'), { cartas, artes: cinco.map((c) => ART(c.code)), aoTocar: tocar, quieto: prefersReduced,
+      grande: `https://images.ygoprodeck.com/images/cards/${cinco[0].code}.jpg` });
+  } catch (e) { console.warn('[death]', e); }
+  $('fx').style.zIndex = '';
+  ancoras.forEach(pousar);
+}
+
 function erguer(ancora) { noAr.add(ancora); elDaAncora(ancora)?.classList.add('no-ar'); }
 function pousar(ancora) { noAr.delete(ancora); elDaAncora(ancora)?.classList.remove('no-ar'); }
 
@@ -4981,6 +5011,8 @@ async function handle(ev) {
       const empate = w === 2 || w < 0;
       const venci = w === 0;
       log(`=== ${empate ? 'duelo encerrado' : venci ? 'você venceu!' : 'oponente venceu'} ===`, true);
+      // A cena corre JUNTO com a gravação do resultado: quem espera por ela é só a tela de fim.
+      const cena = empate ? null : cenaDoTabuleiro(w);
 
       // MULTIPLAYER: fecha a partida no servidor. Sem isto ela ficava em
       // 'em_andamento' para sempre — e como toda porta de entrada recusa quem
@@ -5008,6 +5040,7 @@ async function handle(ev) {
       }
 
       const premio = await concederRecompensa(venci, empate);
+      await cena;
       const fim = () => mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
       // O bônus de primeira vitória vem ANTES da tela de fim; [Receber] a abre.
       if (premio?.bonus) {
@@ -7184,7 +7217,17 @@ if (partidaId) {
 }
 
 mostrarRostos().catch((e) => console.warn('[duelo] rostos:', e));
-if (!multiplayerSemMotor) start();
+// VER A CENA SEM JOGAR O DUELO, só na máquina (nunca na URL): `duel.html?ver=death`
+// põe o tabuleiro completo do lado do adversário (`&lado=0`, do meu; `&santuario`,
+// com duas letras na zona de monstros) e cada toque toca a cena (é o toque que
+// libera o som). Nada é registrado, porque duelo nenhum começou.
+if (temDisco() && paramsTeste.get('ver') === 'death') {
+  const lado = paramsTeste.get('lado') === '0' ? 0 : 1, santuario = paramsTeste.has('santuario');
+  LETRAS.forEach(([code], i) => { if (santuario && i > 2) field[lado].m[i - 2] = { code, pos: 1 }; else field[lado].s[i] = { code, pos: 1 }; });
+  render();
+  warn('Toque para ver a cena. Toque de novo para repetir.');
+  (async () => { for (;;) { await new Promise((r) => addEventListener('pointerup', r, { once: true })); await cenaDoTabuleiro(lado); } })();
+} else if (!multiplayerSemMotor) start();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou

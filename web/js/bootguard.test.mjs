@@ -232,5 +232,62 @@ await ta('par CONTROLE: o ruido nao gasta o tiro unico — a falha SEGUINTE apar
     assert.match(faixaDe(corpo) ?? '', /a falha de verdade/);
   }));
 
+// ------------------------------------------------- a versão misturada (19/12/2026)
+
+/** O `comDomFalso` dentro de um site: endereço, cache e sessão de mentira. */
+const comSite = async (href, guardado, fn) => {
+  const url = new URL(href), baixados = []; let recargas = 0;
+  const nomes = ['location', 'sessionStorage', 'fetch', 'performance'];
+  const antes = nomes.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  const por = (n, value) => Object.defineProperty(globalThis, n, { value, configurable: true, writable: true });
+  por('location', { href, origin: url.origin, protocol: url.protocol, pathname: url.pathname, reload: () => { recargas++; } });
+  por('sessionStorage', { getItem: (k) => guardado.get(k) ?? null, setItem: (k, v) => guardado.set(k, v) });
+  por('fetch', async (u, o) => { baixados.push([u, o?.cache]); });
+  por('performance', { getEntriesByType: () => ['js/builder.js', 'css/ui.css', 'img/icone.png'].map((f) => ({ name: new URL(f, href).href }))
+    .concat({ name: 'https://outro.site/a.js' }) });
+  try {
+    await comDomFalso(async (dom) => {
+      await fn(dom);
+      await new Promise((r) => setTimeout(r, 5));
+      dom.conferir?.({ baixados, recargas });
+    });
+  } finally { for (const [n, d] of antes) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } }
+};
+
+const DECK = 'https://x.github.io/jogo/web/deck.html?owned=1';
+const NULO = new TypeError("Cannot set properties of null (setting 'onclick')");
+
+await ta('página velha com código novo: baixa tudo de novo e recarrega, sem faixa', () => comSite(DECK, new Map(), (dom) => {
+  dom.conferir = ({ baixados, recargas }) => {
+    assert.equal(recargas, 1);
+    assert.deepEqual(baixados.map(([u]) => u.split('/web/')[1]).sort(), ['css/ui.css', 'deck.html?owned=1', 'js/builder.js']);
+    assert.ok(baixados.every(([, c]) => c === 'reload'), 'sem cache: reload o navegador devolveria o arquivo velho');
+    assert.equal(faixaDe(dom.corpo), null);
+  };
+  dom.ouvintes.get('unhandledrejection')({ reason: NULO });
+}));
+
+await ta('o erro VOLTOU depois de recarregar: aí é defeito, e a faixa aparece', async () => {
+  const sessao = new Map();
+  await comSite(DECK, sessao, (dom) => { dom.ouvintes.get('unhandledrejection')({ reason: NULO }); });
+  await comSite(DECK, sessao, (dom) => {
+    dom.conferir = ({ recargas }) => { assert.equal(recargas, 0, 'recarregaria sem fim'); assert.match(faixaDe(dom.corpo) ?? '', /onclick/); };
+    dom.ouvintes.get('unhandledrejection')({ reason: NULO });
+  });
+});
+
+for (const [caso, href, erro, gesto] of [
+  ['no meio de um duelo', DECK.replace('deck.html', 'duel.html'), NULO],
+  ['no jogo instalado (localhost)', 'http://localhost:8770/deck.html', NULO],
+  ['numa falha de rede', DECK, new TypeError('Failed to fetch')],
+  ['depois que a pessoa tocou na tela', DECK, NULO, true],
+]) {
+  await ta(`não recarrega ${caso}: mostra a faixa`, () => comSite(href, new Map(), (dom) => {
+    dom.conferir = ({ recargas }) => { assert.equal(recargas, 0); assert.ok(faixaDe(dom.corpo)); };
+    if (gesto) dom.ouvintes.get('pointerdown')();
+    dom.ouvintes.get('unhandledrejection')({ reason: erro });
+  }));
+}
+
 console.log(`\n  ${pass} passaram, ${fail} falharam`);
 process.exit(fail === 0 ? 0 : 1);

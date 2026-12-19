@@ -68,9 +68,59 @@ const DE_PROPOSITO = /redirecionando|recuperacao|indo para/i;
  */
 const RUIDO_DO_NAVEGADOR = /ResizeObserver loop/i;
 
-function mostrar(motivo) {
+/**
+ * **A VERSÃO MISTURADA, que se conserta sozinha** (19/12/2026).
+ *
+ * O GitHub Pages manda o navegador guardar cada arquivo por 10 minutos, um por
+ * um. Logo depois de uma publicação dá para ter a página VELHA com o código NOVO:
+ * ele procura um botão que aquela página não tem, e a tela para em "Cannot set
+ * properties of null". Aconteceu com o Deck Builder minutos depois de subir, e
+ * fechar e abrir não resolvia — o navegador devolvia a mesma página guardada.
+ *
+ * Então, na URL, a falha que tem essa cara baixa os arquivos da tela de novo, por
+ * fora do cache, e recarrega. UMA vez: se o erro volta, é defeito de verdade, e a
+ * faixa aparece. Fica de fora:
+ *   • depois do primeiro toque ou tecla — recarregar jogaria fora o que a pessoa fez;
+ *   • o duelo, que seria aberto duas vezes no motor;
+ *   • a falha de rede, que não é versão e repetiria à toa.
+ */
+const REFEITO_POR = 15 * 60 * 1000;
+let mexeu = false;
+for (const gesto of ['pointerdown', 'keydown']) window.addEventListener(gesto, () => { mexeu = true; }, true);
+
+function pareceVersaoMisturada(x) {
+  return (x instanceof TypeError || x instanceof ReferenceError || x instanceof SyntaxError)
+    && !/fetch|network|load failed/i.test(x.message);
+}
+
+/** Pode tentar de novo? Responde `true` uma vez por tela a cada 15 minutos. */
+function podeRefazer(x) {
+  const l = globalThis.location;
+  if (mexeu || l?.protocol !== 'https:' || /duel\.html$/.test(l.pathname) || !pareceVersaoMisturada(x)) return false;
+  try {
+    const chave = `ygo:boot-refeito:${l.pathname}`;
+    if (Date.now() - Number(sessionStorage.getItem(chave) ?? 0) < REFEITO_POR) return false;
+    sessionStorage.setItem(chave, String(Date.now()));
+    return true;
+  } catch { return false; }   // sem onde anotar, seria um laço
+}
+
+async function refazer(motivo) {
+  mostrado = true;
+  console.warn('[boot] versao misturada, buscando os arquivos de novo:', motivo);
+  const daqui = new Set([location.href.split('#')[0]]);
+  for (const { name } of performance.getEntriesByType('resource')) {
+    if (new URL(name).origin === location.origin && /\.(js|css)(\?|$)/.test(name)) daqui.add(name);
+  }
+  const baixar = Promise.all([...daqui].map((u) => fetch(u, { cache: 'reload' }).catch(() => null)));
+  await Promise.race([baixar, new Promise((r) => setTimeout(r, 8000))]);
+  location.reload();
+}
+
+function mostrar(motivo, erro) {
   if (mostrado) return;
   if (RUIDO_DO_NAVEGADOR.test(motivo)) { console.warn('[boot]', motivo); return; }
+  if (podeRefazer(erro)) return void refazer(motivo);
   mostrado = true;
 
   const faixa = document.createElement('div');
@@ -111,7 +161,7 @@ function motivoDe(x) {
 window.addEventListener('unhandledrejection', (e) => {
   const motivo = motivoDe(e?.reason);
   if (DE_PROPOSITO.test(motivo)) return;
-  mostrar(motivo);
+  mostrar(motivo, e?.reason);
 });
 
 // Erro SÍNCRONO — inclusive o `import` que não resolveu, que é como uma página
@@ -122,5 +172,5 @@ window.addEventListener('error', (e) => {
   // Imagem/arte que não carregou dispara `error` com `target` sendo o elemento,
   // e não é uma falha de boot: as artes vêm da internet e faltam o tempo todo.
   if (e?.target && e.target !== window) return;
-  mostrar(motivoDe(e?.error ?? e?.message));
+  mostrar(motivoDe(e?.error ?? e?.message), e?.error);
 });

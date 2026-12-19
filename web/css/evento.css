@@ -1,0 +1,24 @@
+/* A FAIXA DO EVENTO (a Mesa do Mestre), a mesma nos dois lugares: grudada no [Jogar]
+   da home e na tela Jogar (`modos.html`). Nasceu no <style> da home; com duas cópias,
+   o próximo evento apareceria trocado num lugar e velho no outro.
+
+   As cores são fixas porque a faixa é escura em qualquer roupa da tela. */
+.evento-mesa { position: relative; display: block; width: 100%; min-height: 132px; padding: 0; border: 0; overflow: hidden; cursor: pointer; text-align: left; text-decoration: none;
+  color: #ece7db; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); background: #101411; }
+.evento-mesa .chao { position: absolute; inset: 0; background: url('../mesa/chao/oga_h1.png') center / 260px; filter: brightness(.42) saturate(.85); }
+.evento-mesa .veu { position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d0ff2 0 34%, #0c0d0f99 60%, #0c0d0f33); }
+.evento-mesa .chefes { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: flex; }
+.evento-mesa .chefes i { width: 78px; aspect-ratio: 1; margin-left: -22px; padding: 2px; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: var(--fundo) center / cover no-repeat content-box, #ece7db border-box; }
+.evento-mesa .chefes i:nth-child(1) { rotate: -8deg; translate: 0 8px; } .evento-mesa .chefes i:nth-child(2) { rotate: 2deg; z-index: 1; } .evento-mesa .chefes i:nth-child(3) { rotate: 9deg; translate: 0 6px; }
+.evento-mesa .txt { position: relative; display: block; padding: 16px 16px 16px 18px; max-width: 62%; }
+.evento-mesa .selo { display: inline-block; padding: 3px 8px 2px; background: #e8472f; color: #fff; font: 700 14px/1 "Barlow", sans-serif; letter-spacing: .06em;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+.evento-mesa b { display: block; margin-top: 7px; font: 700 40px/.95 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
+.evento-mesa small { display: block; margin-top: 5px; font: 500 14px/1.3 "Barlow", sans-serif; color: #c9ccce; }
+.evento-mesa:hover .chao, button:hover > .evento-mesa .chao { filter: brightness(.5) saturate(.9); }
+@media (max-width: 879px) {
+  .evento-mesa { min-height: 120px; }
+  .evento-mesa .chefes i { width: 64px; }
+  .evento-mesa b { font-size: 36px; }
+}

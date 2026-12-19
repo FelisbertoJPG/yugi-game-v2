@@ -83,11 +83,14 @@ const celular = (sel) => {
   return m[1];
 };
 
-t('no celular: a arte do deck, o [Duelar], as três portas e os amigos no pé', () => {
+t('no celular: a arte do deck, o [Jogar], as três portas e os amigos no pé', () => {
   const ordem = (sel) => Number(celular(sel).match(/order:\s*(-?\d+)/)?.[1]);
   assert.ok(ordem('.heroi') < ordem('.menu') && ordem('.menu') < ordem('.btn-amigos') && ordem('.btn-amigos') < ordem('.lateral > .amigos-cartao'));
-  assert.equal(ordem('.menu #btn-adv'), -1, 'o [Duelar] é o primeiro');
-  assert.match(MARKUP, /id="btn-adv">[\s\S]*?class="so-cel">Duelar</);
+  assert.equal(ordem('.menu #btn-adv'), -1, 'o [Jogar] é o primeiro');
+  // o evento e o duelo são UM botão (19/12/2026), e quem os separa é a tela Jogar
+  assert.match(MARKUP, /<button id="btn-adv" class="jogar">\s*<span class="evento-mesa">[\s\S]*?class="jogar-nome">Jogar</);
+  assert.doesNotMatch(MARKUP, /id="evento-mesa"/, 'a faixa solta voltou: seriam duas portas');
+  assert.match(JS, /\$\('btn-adv'\)\.onclick = \(\) => \(location\.href = 'modos\.html'\)/);
   // a lista de amigos nasce fechada e abre só com a classe
   assert.match(celular('.lateral > .amigos-cartao'), /display: none/);
   assert.match(celular('.lateral.amigos-aberto > .amigos-cartao'), /display: flex/);

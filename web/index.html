@@ -390,28 +390,14 @@
 <link rel="stylesheet" href="css/home-celular.css">
 <link rel="stylesheet" href="css/duelistas.css">
 <link rel="stylesheet" href="css/deckinvalido.css">
+<!-- A faixa do evento, a mesma da tela Jogar (`modos.html`). -->
+<link rel="stylesheet" href="css/evento.css">
 <style>
-/* O EVENTO da Mesa do Mestre (web/mesa.html): a faixa acima do menu, a opção A da bancada
-   tools/bancada-home-mesa.mjs. No celular ela desce para baixo do deck em uso (order). */
-.evento-mesa { position: relative; display: block; width: 100%; min-height: 132px; margin: 0 0 14px; padding: 0; border: 0; overflow: hidden; cursor: pointer; text-align: left;
-  color: var(--ink, #ece7db); clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); background: #101411; }
-.evento-mesa .chao { position: absolute; inset: 0; background: url('mesa/chao/oga_h1.png') center / 260px; filter: brightness(.42) saturate(.85); }
-.evento-mesa .veu { position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d0ff2 0 34%, #0c0d0f99 60%, #0c0d0f33); }
-.evento-mesa .chefes { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: flex; }
-.evento-mesa .chefes i { width: 78px; aspect-ratio: 1; margin-left: -22px; padding: 2px; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
-  background: var(--fundo) center / cover no-repeat content-box, #ece7db border-box; }
-.evento-mesa .chefes i:nth-child(1) { rotate: -8deg; translate: 0 8px; } .evento-mesa .chefes i:nth-child(2) { rotate: 2deg; z-index: 1; } .evento-mesa .chefes i:nth-child(3) { rotate: 9deg; translate: 0 6px; }
-.evento-mesa .txt { position: relative; display: block; padding: 16px 16px 16px 18px; max-width: 62%; }
-.evento-mesa .selo { display: inline-block; padding: 3px 8px 2px; background: #e8472f; color: #fff; font: 700 14px/1 "Barlow", sans-serif; letter-spacing: .06em;
-  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
-.evento-mesa b { display: block; margin-top: 7px; font: 700 40px/.95 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
-.evento-mesa small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.3; color: #c9ccce; }
-.evento-mesa:hover .chao { filter: brightness(.5) saturate(.9); }
-@media (max-width: 879px) {
-  .evento-mesa { order: 2; margin: 12px 0 2px; min-height: 120px; }
-  .evento-mesa .chefes i { width: 64px; }
-  .evento-mesa b { font-size: 36px; }
-}
+/* [JOGAR] (19/12/2026): a faixa do evento e o botão de duelar são UM botão só, que abre a
+   tela Jogar. A faixa vem grudada em cima do nome; o corte na diagonal é o do botão. */
+.menu .jogar { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.menu .jogar .evento-mesa { min-height: 118px; clip-path: none; }
+.menu .jogar .jogar-nome { display: block; padding: 11px 0 9px; text-align: center; font: 700 44px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
 </style>
 <link rel="stylesheet" href="css/efeitos.css">
 </head>
@@ -526,10 +512,6 @@
       <span class="heroi-nome" id="heroi-nome">…</span>
     </button>
 
-    <!-- O EVENTO: a Mesa do Mestre, para todo mundo (MESA-ONLINE.md §12) -->
-    <button class="evento-mesa" id="evento-mesa"><span class="chao"></span><span class="veu"></span><span class="chefes"><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/52584282.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/5818798.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/48579379.jpg')"></i></span>
-      <span class="txt"><span class="selo">EVENTO · NOVO</span><b>Bosque Sombrio</b><small>A Mesa do Mestre: a sorte escolhe quem joga por você, e o bosque se abre na névoa.</small></span></button>
-
     <div class="menu">
       <button id="btn-shop">
         <span class="k">1</span>
@@ -549,10 +531,11 @@
         <span class="so-pc">Inventário</span><span class="so-cel">Coleção</span>
         <span class="why">suas cartas e decks · vender cópias por DP</span>
       </button>
-      <button id="btn-adv">
-        <span class="k">4</span>
-        <span class="so-pc">Trilha de Duelos</span><span class="so-cel">Duelar</span>
-        <span class="why">a campanha em trilha · cada vitória libera o próximo adversário</span>
+      <!-- JOGAR: o evento grudado no botão. Quem separa evento e trilha é `modos.html`. -->
+      <button id="btn-adv" class="jogar">
+        <span class="evento-mesa"><span class="chao"></span><span class="veu"></span><span class="chefes"><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/52584282.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/5818798.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/48579379.jpg')"></i></span>
+          <span class="txt"><span class="selo">EVENTO · NOVO</span><b>Bosque Sombrio</b></span></span>
+        <span class="jogar-nome">Jogar</span>
       </button>
       <!-- O MUNDO SAIU DO MENU (08/09/2026). A tela (`mundo3d.html`) continua
            inteira e continua alcançável pela Área de Teste — o que saiu foi a
@@ -773,8 +756,8 @@ $('btn-shop').onclick = () => (location.href = 'loja.html');
 $('btn-deck').onclick = () => (location.href = 'decks.html');
 $('heroi').onclick = () => (location.href = 'decks.html');
 $('btn-inv').onclick = () => (location.href = 'inventario.html');
-$('btn-adv').onclick = () => (location.href = 'trilha.html');
-$('evento-mesa').onclick = () => (location.href = 'mesa.html');
+// Os eventos e as trilhas de duelo se escolhem na tela Jogar.
+$('btn-adv').onclick = () => (location.href = 'modos.html');
 $('btn-test').onclick = () => (location.href = 'teste.html');
 
 // [Amigos], no celular: abre e fecha a lista como um dropdown. Quem a mostra é o

@@ -34,6 +34,39 @@ export function ordenarCampanha(daCampanha, idsPublicados) {
     .map((x) => x.n);
 }
 
+/** A trilha de quem ainda não tem campanha: continua jogável, sempre por último. */
+export const SEM_CAMPANHA = 'Sem campanha';
+
+/**
+ * As trilhas do jogo: `[{ nome, lista }]`, as campanhas na ordem em que aparecem e
+ * cada lista já na ordem publicada. Quem desenha são a Trilha (uma por vez) e a tela
+ * Jogar (uma placa cada): com a conta em dois lugares, a placa abriria outra campanha.
+ *
+ * @param {Array<{id: string, campaign?: string}>} npcs os adversários do jogo
+ * @param {Record<string, string[]>} [ordem] `conteudo/npc-trilha`
+ */
+export function trilhas(npcs, ordem) {
+  const por = new Map();
+  for (const n of npcs) {
+    const nome = n.campaign || SEM_CAMPANHA;
+    if (!por.has(nome)) por.set(nome, []);
+    por.get(nome).push(n);
+  }
+  const soltos = por.get(SEM_CAMPANHA);
+  if (soltos) { por.delete(SEM_CAMPANHA); por.set(SEM_CAMPANHA, soltos); }
+  return [...por].map(([nome, lista]) => ({ nome, lista: ordenarCampanha(lista, ordem?.[nome]) }));
+}
+
+/** Quantos já caíram, e quem é o próximo LIBERADO (ou null, com a trilha completa). */
+export function resumoDaTrilha(lista, vencidos) {
+  const abertos = liberados(lista, vencidos);
+  return {
+    total: lista.length,
+    feitos: lista.filter((n) => vencidos.has(n.id)).length,
+    proximo: lista.find((n, i) => abertos[i] && !vencidos.has(n.id)) ?? null,
+  };
+}
+
 /**
  * Quais adversários estão LIBERADOS: o primeiro sempre, e cada um que vier
  * depois de uma vitória. Vencer fora de ordem (por um link direto, ou porque a

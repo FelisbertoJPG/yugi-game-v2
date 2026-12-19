@@ -89,10 +89,9 @@
   .menu .k, .menu .why { display: none; }
   .menu .ic-menu { display: block; width: 34px; height: 35px; }
   .menu #btn-adv {
-    order: -1; grid-column: 1 / -1; min-height: 60px; background: var(--ink); color: #0c0d0f; font-size: 34px;
+    order: -1; grid-column: 1 / -1; min-height: 60px; background: var(--ink); color: #0c0d0f;
   }
   .menu #btn-adv:hover { background: #fffaf0; color: #0c0d0f; }
-  .menu #btn-adv .ic-menu { display: none; }
 
   /* ---------------------------------------------- os amigos, no pé */
   .btn-amigos { order: 4; margin-top: 14px; }

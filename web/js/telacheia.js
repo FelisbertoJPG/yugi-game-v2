@@ -64,7 +64,7 @@ export function telaDoCaminho({ pathname = '', search = '' } = {}) {
 
 /** As telas do JOGADOR: as que têm layout de celular. O resto é ferramenta do admin. */
 const DO_JOGADOR = [
-  'index.html', 'login.html', 'recuperar.html', 'decks.html', 'trilha.html', 'loja.html',
+  'index.html', 'login.html', 'recuperar.html', 'decks.html', 'modos.html', 'trilha.html', 'loja.html',
   'inventario.html', 'duel.html', 'mesa.html', 'multiplayer.html',
 ];
 

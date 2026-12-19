@@ -34,7 +34,7 @@ const ler = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
 const semComentario = (s) => s.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
 
 const FOLHA = semComentario(ler('css/grafite-telas.css'));
-const PAGINAS = ['decks.html', 'deck.html', 'trilha.html', 'loja.html'];
+const PAGINAS = ['decks.html', 'deck.html', 'trilha.html', 'loja.html', 'modos.html'];
 const PREFIXO = '.grafite:not(.modo-npc)';
 
 /** O miolo do `@media (max-width: 880px) { … }`, e o que sobra fora dele. */

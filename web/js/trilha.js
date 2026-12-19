@@ -24,7 +24,7 @@
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   NPCS, npcsDoJogo, loadNpcDecks, getNpcActiveDeck, getNpcDecks, hydrateCustomNpcs,
-  listCampaignNames, npcLevel,
+  npcLevel,
 } from './npcs.js';
 import {
   getDP, hydrateWallet, npcsVencidos, decksVencidos, vitoriasPorNpc,
@@ -35,7 +35,7 @@ import {
 import { renderGavetas, fraseDaColecao } from './gavetas.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { pullFile } from './projectstore.js';
-import { ordenarCampanha, liberados } from './trilhaordem.js';
+import { trilhas, ordenarCampanha, liberados, SEM_CAMPANHA } from './trilhaordem.js';
 import { quantosCabem } from './serpentina.js';
 import { decksLiberados } from './decksnpc.js';
 import { requireLogin } from './auth.js';
@@ -442,7 +442,7 @@ function render() {
 if (!(await requireLogin())) throw new Error('sem sessão');
 prepararDeck();
 
-$('btn-home').onclick = () => { location.href = 'index.html'; };
+$('btn-home').onclick = () => { location.href = 'modos.html'; };
 $('drops-fechar').onclick = () => $('drops-back').classList.remove('show');
 $('drops-back').onclick = (e) => { if (e.target === $('drops-back')) $('drops-back').classList.remove('show'); };
 $('camp-ant').onclick = () => { iCampanha = (iCampanha - 1 + campanhas.length) % campanhas.length; render(); };
@@ -543,9 +543,11 @@ async function carregar() {
 
   // "Sem campanha" entra como uma trilha própria — quem ainda não organizou os
   // adversários continua conseguindo jogar.
-  campanhas = listCampaignNames();
-  if (npcsDoJogo().some((n) => !n.campaign)) campanhas.push('Sem campanha');
-  if (!campanhas.length) campanhas = ['Sem campanha'];
+  campanhas = trilhas(npcsDoJogo()).map((tr) => tr.nome);
+  if (!campanhas.length) campanhas = [SEM_CAMPANHA];
+  // A tela Jogar abre direto na campanha da placa (`?campanha=`). Nome que não
+  // existe mais cai na primeira, como sempre foi.
+  iCampanha = Math.max(0, campanhas.indexOf(new URLSearchParams(location.search).get('campanha')));
 
   render();
 }

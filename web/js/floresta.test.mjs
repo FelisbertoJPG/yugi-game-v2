@@ -412,8 +412,8 @@ await ta('o boneco tem altura de gente e o rosto para +Z', async () => {
  *   • **o botão não pode voltar sozinho** — quem reabrir a home e "consertar"
  *     um menu com quatro opções recoloca no caminho do jogador uma tela que
  *     saiu dele de propósito;
- *   • **a Área de Teste é a única porta que sobrou** — perdê-la deixa a
- *     feature escrita no disco e inalcançável por qualquer caminho.
+ *   • **a Área de Teste também não leva mais a ela** (19/12/2026, pedido do
+ *     dono): a tela fica no disco, e só se abre pelo endereço.
  *
  * `requireAdmin` continua **fora** de `mundo3d.js`: a tela seguiu pedindo só
  * sessão. Não é descuido — quem guarda a porta é o `teste.html`, que é de
@@ -424,7 +424,7 @@ await ta('o boneco tem altura de gente e o rosto para +Z', async () => {
  * depois de perguntar ao servidor é o guarda de sempre; nascer visíveis os faz
  * piscar na tela de quem chegar sem ser admin, entre o boot e a resposta.
  */
-t('o Mundo saiu do menu da home, e a porta dele é a Área de Teste', () => {
+t('o Mundo saiu do menu da home e da Área de Teste', () => {
   const html = readFileSync(new URL('../mundo3d.html', import.meta.url), 'utf8');
   assert.ok(/src="js\/mundo3d\.js"/.test(html), 'a página não carrega o módulo');
   assert.ok(/src="js\/bootguard\.js"/.test(html), 'sem bootguard, um erro de boot é uma tela em branco');
@@ -460,8 +460,8 @@ t('o Mundo saiu do menu da home, e a porta dele é a Área de Teste', () => {
     'o Mundo voltou ao menu da home — ele saiu de lá de propósito');
 
   const teste = readFileSync(new URL('../teste.html', import.meta.url), 'utf8');
-  assert.ok(/mundo3d\.html/.test(teste),
-    'a tela saiu da Área de Teste — era a última porta, e agora não há nenhuma');
+  assert.ok(!/mundo3d\.html/.test(teste),
+    'o Mundo voltou à Área de Teste — o dono o tirou de lá em 19/12/2026');
 });
 
 /**

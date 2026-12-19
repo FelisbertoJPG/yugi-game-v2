@@ -13,7 +13,7 @@
      uma placa por trilha de duelos (campanha). O nome do arquivo é `modos` porque
      `jogar.html` já é a casca do celular. O que cada placa diz mora em `js/modos.js`. */
   .secao { margin: 22px 0 10px; font: 700 27px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; color: #ece7db; }
-  .secao:first-of-type { margin-top: 4px; }
+  [data-secao-eventos] .secao { margin-top: 4px; }
   .placas { display: grid; gap: 12px; }
 
   .placa {
@@ -49,11 +49,13 @@
     <span class="spacer"></span>
   </div>
 
+  <section data-secao-eventos>
   <h2 class="secao">Eventos</h2>
   <div class="placas">
-    <a class="evento-mesa" href="mesa.html"><span class="chao"></span><span class="veu"></span><span class="chefes"><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/52584282.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/5818798.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/48579379.jpg')"></i></span>
+    <a class="evento-mesa" data-evento="bosque" href="mesa.html"><span class="chao"></span><span class="veu"></span><span class="chefes"><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/52584282.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/5818798.jpg')"></i><i style="--fundo:url('https://images.ygoprodeck.com/images/cards_cropped/48579379.jpg')"></i></span>
       <span class="txt"><span class="selo">EVENTO · NOVO</span><b>Bosque Sombrio</b><small>A Mesa do Mestre: a sorte escolhe quem joga por você, e o bosque se abre na névoa.</small></span></a>
   </div>
+  </section>
 
   <h2 class="secao">Trilhas de duelo</h2>
   <div class="placas" id="trilhas"><div class="recado">carregando as trilhas…</div></div>
@@ -65,6 +67,7 @@
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
+<script type="module">import { aplicarEventos } from './js/eventos.js'; aplicarEventos();</script>
 <script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
 <script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
 <script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>

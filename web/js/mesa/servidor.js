@@ -82,6 +82,7 @@ export const MOTIVOS = {
   carregando: 'Largue o corpo antes de trocar de área.',
   area_fechada: 'Essa área ainda está fechada.',
   area_sem_mapa: 'Essa área ainda não abriu. Volte em breve.',
+  evento_desligado: 'O Bosque Sombrio está fechado no momento. A sua campanha fica guardada e continua daqui quando ele reabrir.',
   campanha_nova_em_breve: 'Campanha nova: em breve.',
   ja_tem_campanha: 'Você já tem uma campanha em andamento.',
   ja_resorteou: 'O sorteio de novo já foi usado: este é o seu Game Master.',

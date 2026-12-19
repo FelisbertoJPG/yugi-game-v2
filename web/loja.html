@@ -212,7 +212,7 @@
         <span class="porta-txt"><span class="porta-nome">Animações</span>
         <span class="porta-sub" id="sub-animacoes">carregando…</span></span>
       </a>
-      <a class="porta larga" id="porta-mesa" href="loja.html?secao=mesa">
+      <a class="porta larga" id="porta-mesa" data-evento="bosque" href="loja.html?secao=mesa">
         <span class="ic-mesa"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M16 4h8v4l-1 1v5c5 2 9 6 9 12 0 7-5 11-12 11S8 33 8 26c0-6 4-10 9-12V9l-1-1z" fill="#2a2e33" stroke="#ece7db" stroke-width="1.5"/><path d="M10.2 25c.5-2.6 2.3-4.4 4.3-5h11c2 .6 3.8 2.4 4.3 5 .9 5.6-3.4 10-9.8 10s-10.7-4.4-9.8-10z" fill="#c84a72"/></svg></span>
         <span class="porta-txt"><span class="porta-nome">Mesa do Mestre</span>
         <span class="porta-sub">poções e Reviver para a sua campanha</span></span>
@@ -333,6 +333,7 @@
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou
      aqui". Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
      reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
+<script type="module">import { aplicarEventos } from './js/eventos.js'; aplicarEventos();</script>
 <script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
 <script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
 <script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>

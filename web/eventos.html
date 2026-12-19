@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventos — Classic Duels</title>
+<link rel="icon" href="img/icone.png?v=2">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  .wrap { width: min(760px, 94vw); margin: 0 auto; padding: 18px 0 60px; }
+  .topo { border-bottom: 2px solid var(--line); padding-bottom: 14px; margin-bottom: 18px; }
+  .topo h1 { margin: 0; font-size: 22px; letter-spacing: 4px; color: var(--gold); }
+  .topo p { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--dim); }
+
+  .lista { display: grid; gap: 10px; }
+  .evento { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--panel); border: 2px solid var(--line); }
+  .evento .arte { flex: none; width: 64px; height: 64px; background: var(--bg2) center / cover no-repeat; }
+  .evento .txt { flex: 1; min-width: 0; }
+  .evento .nome { font-size: 16px; font-weight: bold; color: var(--ink); }
+  .evento .resumo { margin-top: 3px; font-size: 12px; color: var(--dim); }
+  .evento .estado { margin-top: 6px; font-size: 12px; font-weight: bold; color: var(--green); }
+  .evento.desligado .estado { color: var(--red); }
+  .evento.desligado .arte { filter: grayscale(1) brightness(.6); }
+  .evento button { flex: none; min-width: 104px; padding: 10px 14px; }
+
+  .aviso { min-height: 18px; margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .aviso.erro { color: var(--red); }
+  .back { margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo">
+    <h1>EVENTOS</h1>
+    <p>Desligar tira o evento da home, da tela Jogar e da Loja, para todo mundo e na hora.
+       O progresso de quem já começou fica guardado e volta quando você ligar de novo.</p>
+  </div>
+  <div class="lista" id="lista"></div>
+  <div class="aviso" id="aviso">carregando…</div>
+  <button class="back" id="btn-voltar">← Área de Teste</button>
+</div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">
+import { requireAdmin } from './js/auth.js';
+import { EVENTOS, ligado, lerEventos, ligarEvento } from './js/eventos.js';
+const $ = (id) => document.getElementById(id);
+
+$('btn-voltar').onclick = () => (location.href = 'teste.html');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('btn-voltar').click(); });
+
+if (!(await requireAdmin())) throw new Error('Eventos: só admin');
+
+function aviso(texto, erro) {
+  $('aviso').textContent = texto;
+  $('aviso').className = `aviso${erro ? ' erro' : ''}`;
+}
+
+function pintar(dados) {
+  $('lista').replaceChildren(...EVENTOS.map((ev) => {
+    const on = ligado(dados, ev.id);
+    const el = document.createElement('div');
+    el.className = `evento${on ? '' : ' desligado'}`;
+    el.innerHTML = '<div class="arte"></div><div class="txt"><div class="nome"></div><div class="resumo"></div>'
+      + '<div class="estado"></div></div><button></button>';
+    el.querySelector('.arte').style.backgroundImage = `url('https://images.ygoprodeck.com/images/cards_cropped/${ev.arte}.jpg')`;
+    el.querySelector('.nome').textContent = ev.nome;
+    el.querySelector('.resumo').textContent = ev.resumo;
+    el.querySelector('.estado').textContent = on ? 'LIGADO' : 'DESLIGADO';
+    const b = el.querySelector('button');
+    b.textContent = on ? 'desligar' : 'ligar';
+    if (!on) b.className = 'btn-primary';
+    b.onclick = async () => {
+      b.disabled = true;
+      aviso('salvando…');
+      const r = await ligarEvento(ev.id, !on);
+      if (!r.ok) { b.disabled = false; return void aviso(`Não salvou, continua como estava: ${r.error}`, true); }
+      pintar(r.dados);
+      aviso(`${ev.nome}: ${on ? 'desligado' : 'ligado'} para todo mundo.`);
+    };
+    return el;
+  }));
+}
+
+// Sem ler o banco não se oferece o botão: ele mostraria um estado adivinhado.
+const { alcancou, dados } = await lerEventos();
+if (alcancou) { pintar(dados); aviso(''); } else aviso('Não consegui ler os eventos no banco. Recarregue a página.', true);
+</script>
+<!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
+     Toda tela de web/ precisa desta linha — `web/js/vivo.test.mjs`
+     reprova quem a esquecer. Ver o cabecalho de `web/js/vivo.js`. -->
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

@@ -63,7 +63,7 @@ await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nun
 await t('no computador: as telas do jogador no quadro de tablet, as ferramentas na janela toda', () => {
   for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html?owned=1&deck=2', 'modos.html', 'trilha.html', 'loja.html?secao=boosters',
     'inventario.html', 'duel.html?npc=weevil', 'mesa.html', 'multiplayer.html', '']) assert.equal(telaLarga(p), false, p);
-  for (const p of ['teste.html', 'deck.html', 'deck.html?npc=weevil', 'npcs.html', 'booster.html', 'cardbuilder.html', 'mundo3d.html']) {
+  for (const p of ['teste.html', 'eventos.html', 'deck.html', 'deck.html?npc=weevil', 'npcs.html', 'booster.html', 'cardbuilder.html', 'mundo3d.html']) {
     assert.equal(telaLarga(p), true, p);
   }
 });

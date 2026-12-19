@@ -7,7 +7,9 @@
 <link rel="icon" href="img/icone.png?v=2">
 <link rel="stylesheet" href="css/ui.css">
 <style>
+  /* `height: auto`: com os 100% do ui.css, o que passa da janela some em cima, sem rolagem. */
   body {
+    height: auto; min-height: 100%; padding: 20px 0;
     display: flex; align-items: center; justify-content: center;
     background: radial-gradient(ellipse at 50% 0%, #2a2033 0%, var(--bg) 60%);
   }
@@ -25,13 +27,6 @@
   .menu .k { color: #c9a6e0; font-weight: bold; min-width: 18px; }
   .menu .why { margin-left: auto; font-size: 10px; color: var(--dim); }
   .back { margin-top: 16px; }
-  /* Decks no banco (admin) */
-  .banco { background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; margin-bottom: 16px; }
-  .banco h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; color: #c9a6e0; }
-  .banco .linha { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12px; }
-  .banco .linha:first-child { border-top: 0; }
-  .banco .qtd { color: var(--dim); font-size: 10px; }
-  .banco button { font-size: 10px; padding: 3px 8px; }
 </style>
 </head>
 <body>
@@ -59,20 +54,6 @@
     <span id="dp-nota" style="font-size:10px; color:var(--dim)">DP só pela Loja e por vencer Adversários</span>
   </div>
 
-  <!-- Decks NO BANCO desta conta. Não é a lista do Deck Builder (aquela vem
-       do localStorage hidratado): é o que está gravado em `decks_jogador`,
-       que é o que vale no Multiplayer e em outra máquina. Ver as duas lado a
-       lado é justamente o ponto — quando discordam, é aqui que se vê. -->
-  <div class="banco" id="admin-decks" hidden>
-    <h2>DECKS NO BANCO <span style="color:var(--dim); letter-spacing:0">(esta conta)</span></h2>
-    <div id="decks-lista"></div>
-    <div style="display:flex; align-items:center; gap:8px; margin-top:8px">
-      <span id="decks-nota" style="font-size:10px; color:var(--dim)">carregando…</span>
-      <span style="flex:1"></span>
-      <button id="btn-decks-recarregar">recarregar</button>
-    </div>
-  </div>
-
   <div class="menu">
     <button id="btn-deck">
       <span class="k">1</span>
@@ -94,15 +75,10 @@
       <span>Adversários (NPCs) — editor</span>
       <span class="why">montar os decks dos NPCs</span>
     </button>
-    <button id="btn-train">
-      <span class="k">4</span>
-      <span>Testar Duelo</span>
-      <span class="why">seu deck × um adversário, escolhendo a mão inicial · sem prêmio · exige o duel-server</span>
-    </button>
-    <button id="btn-cards">
+    <button id="btn-eventos">
       <span class="k">5</span>
-      <span>Navegador de cartas</span>
-      <span class="why">banco completo</span>
+      <span>Eventos</span>
+      <span class="why">ligar e desligar · vale na hora para todo mundo</span>
     </button>
     <button id="btn-campo">
       <span class="k">6</span>
@@ -127,12 +103,7 @@
     <button id="btn-presentes">
       <span class="k">·</span>
       <span>Presentes</span>
-      <span class="why">dar cartas e/ou um Deck Estrutural a um jogador · ele recebe o popup ao abrir a home</span>
-    </button>
-    <button id="btn-itens">
-      <span class="k">·</span>
-      <span>Criar item</span>
-      <span class="why">sleeve, playmat, deck box e o genérico · o ícone tem editor próprio</span>
+      <span class="why">dar cartas, DP, itens ou um Deck Estrutural · o jogador recebe o popup ao abrir a home</span>
     </button>
     <button id="btn-cardbuilder">
       <span class="k">B</span>
@@ -144,30 +115,10 @@
       <span>Card Maker (layout)</span>
       <span class="why">desenhar a carta: moldura, arte e texto · o efeito é no Card Builder</span>
     </button>
-    <button id="btn-mundo">
-      <span class="k">9</span>
-      <span>Mundo andável (mapa mundi)</span>
-      <span class="why">em standby · fora do fluxo do jogador, que usa a Trilha de Duelos</span>
-    </button>
-    <button id="btn-mundo3d">
-      <span class="k">F</span>
-      <span>Mundo andável em 3D (floresta)</span>
-      <span class="why">prova de conceito em three.js · cenário procedural, sem arquivo de arte</span>
-    </button>
-    <button id="btn-cena">
-      <span class="k">C</span>
-      <span>Editor de Cena (3D)</span>
-      <span class="why">montar um lugar movendo pecas · a biblioteca sai de tools/tagforce/pecas.mjs</span>
-    </button>
     <button id="btn-ordenar">
       <span class="k">T</span>
       <span>Ordenar Trilha</span>
       <span class="why">quem libera quem na Trilha de Duelos · por campanha, publicado por id</span>
-    </button>
-    <button id="btn-adv-grade">
-      <span class="k">0</span>
-      <span>Adversários em grade (tela antiga)</span>
-      <span class="why">aposentada pela Trilha de Duelos · sem trilha e sem cadeado, útil para testar um duelo direto</span>
     </button>
   </div>
 
@@ -178,8 +129,6 @@
 <script type="module">
 import { getDP, hydrateWallet, creditarDP } from './js/wallet.js';
 import { requireAdmin } from './js/auth.js';
-import { listarDecksNoBanco, apagarDeckNoBanco, playerDeckPath } from './js/projectdecks.js';
-import { esquecerDeckLocal } from './js/storage.js';
 const $ = (id) => document.getElementById(id);
 
 // A Área de Teste inteira é de admin: as ferramentas daqui publicam conteúdo
@@ -194,9 +143,6 @@ renderDP();
 
 if (perfil?.admin) {
   $('admin-dp').hidden = false;
-  $('admin-decks').hidden = false;
-  $('btn-decks-recarregar').onclick = () => renderDecksDoBanco();
-  renderDecksDoBanco();
   $('dp-nota').textContent = `admin (${perfil.usuario ?? ''}) — pode creditar direto`;
   $('btn-dp').onclick = async () => {
     const valor = Number($('dp-valor').value);
@@ -211,96 +157,28 @@ if (perfil?.admin) {
   };
 }
 
-// ------------------------------------------------------------ decks no banco
-//
-// Apagar aqui chama `apagar_deck`, que filtra por `usuario_id = auth.uid()`:
-// nem sendo admin dá para apagar o deck de outra pessoa. Por isso a lista é
-// sempre "esta conta", nunca "todas".
-async function renderDecksDoBanco() {
-  const alvo = $('decks-lista');
-  const nota = $('decks-nota');
-  nota.textContent = 'carregando…';
-  const r = await listarDecksNoBanco();
-  if (!r.ok) {
-    alvo.replaceChildren();
-    nota.textContent = `não consegui ler: ${r.error ?? 'erro'}`;
-    return;
-  }
-  if (!r.decks.length) {
-    alvo.replaceChildren();
-    nota.textContent = 'nenhum deck no banco — salve um pelo Deck Builder';
-    return;
-  }
-
-  const frag = document.createDocumentFragment();
-  for (const d of r.decks) {
-    const linha = document.createElement('div');
-    linha.className = 'linha';
-
-    const nome = document.createElement('b');
-    nome.textContent = d.nome;
-    const qtd = document.createElement('span');
-    qtd.className = 'qtd';
-    qtd.textContent = `main ${d.main} · extra ${d.extra}`;
-    const espaco = document.createElement('span');
-    espaco.style.flex = '1';
-
-    const btn = document.createElement('button');
-    btn.textContent = 'excluir';
-    btn.onclick = async () => {
-      if (!confirm(`Apagar "${d.nome}" do banco? Isto não tem volta.`)) return;
-      btn.disabled = true;
-      const x = await apagarDeckNoBanco(d.nome);
-      // A cópia de trabalho deste navegador também some, senão o Deck Builder
-      // continuaria mostrando um deck que já não existe no banco.
-      if (x.ok) esquecerDeckLocal(playerDeckPath(d.nome));
-      // Redesenha ANTES de escrever o recado: o redesenho reescreve a nota
-      // com a contagem, e na ordem inversa o "apagado" some sem ninguem ler.
-      await renderDecksDoBanco();
-      nota.textContent = x.ok ? `"${d.nome}" apagado` : `não apagou: ${x.error}`;
-    };
-
-    linha.append(nome, qtd, espaco, btn);
-    frag.append(linha);
-  }
-  alvo.replaceChildren(frag);
-  nota.textContent = `${r.decks.length} deck(s) — o que vale no Multiplayer e em outra máquina`;
-}
-
 $('btn-deck').onclick = () => (location.href = 'deck.html');
 $('btn-booster').onclick = () => (location.href = 'booster.html');
 $('btn-estrutural').onclick = () => (location.href = 'estrutural.html');
 $('btn-npcs').onclick = () => (location.href = 'npcs.html');
-// O Treino antigo (`duel.html` sem nada) punha o NPC jogando com o SEU deck;
-// o Testar Duelo escolhe o deck, o adversário e a mão inicial.
-$('btn-train').onclick = () => (location.href = 'testarduelo.html');
-$('btn-cards').onclick = () => (location.href = '../ygo-data/examples/web-demo.html');
+$('btn-eventos').onclick = () => (location.href = 'eventos.html');
 $('btn-campo').onclick = () => (location.href = 'campo.html');
 $('btn-banlist').onclick = () => (location.href = 'banlist.html');
 $('btn-listas').onclick = () => (location.href = 'listas.html');
 $('btn-icones').onclick = () => (location.href = 'icones.html');
-$('btn-itens').onclick = () => (location.href = 'itens.html');
 $('btn-presentes').onclick = () => (location.href = 'presentes.html');
 $('btn-cardbuilder').onclick = () => (location.href = 'cardbuilder.html');
 $('btn-cardmaker').onclick = () => (location.href = 'cardmaker.html');
-$('btn-mundo').onclick = () => (location.href = 'mundo.html');
-$('btn-mundo3d').onclick = () => (location.href = 'mundo3d.html');
-$('btn-cena').onclick = () => (location.href = 'cena.html');
 $('btn-ordenar').onclick = () => (location.href = 'ordenar.html');
-$('btn-adv-grade').onclick = () => (location.href = 'adversario.html');
 $('btn-home').onclick = () => (location.href = 'index.html');
 document.addEventListener('keydown', (e) => {
   if (e.key === '1') $('btn-deck').click();
   if (e.key === '2') $('btn-booster').click();
   if (e.key === '3') $('btn-npcs').click();
-  if (e.key === '4') $('btn-train').click();
-  if (e.key === '5') $('btn-cards').click();
+  if (e.key === '5') $('btn-eventos').click();
   if (e.key === '6') $('btn-campo').click();
   if (e.key === '7') $('btn-banlist').click();
   if (e.key === '8') $('btn-listas').click();
-  if (e.key === '9') $('btn-mundo').click();
-  if (e.key === 'f' || e.key === 'F') $('btn-mundo3d').click();
-  if (e.key === 'c' || e.key === 'C') $('btn-cena').click();
   if (e.key === 'b' || e.key === 'B') $('btn-cardbuilder').click();
   if (e.key === 'l' || e.key === 'L') $('btn-cardmaker').click();
   if (e.key === 'Escape') $('btn-home').click();

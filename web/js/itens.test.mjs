@@ -107,10 +107,9 @@ teste('a tela de item NÃO tem uma segunda cópia do editor de ícones', () => {
     'a tela de itens importou o recorte circular — isso é o editor de ícones, e ele já existe');
 });
 
-teste('o menu da Área de Teste leva ao cadastro', () => {
+teste('o cadastro saiu do menu da Área de Teste (19/12/2026, pedido do dono)', () => {
   const teste_html = readFileSync(join(aqui, '..', 'teste.html'), 'utf8');
-  assert.match(teste_html, /itens\.html/);
-  assert.match(teste_html, /Criar item/i);
+  assert.doesNotMatch(teste_html, /itens\.html/);
 });
 
 console.log(`\n${n} testes ok`);

@@ -27,6 +27,14 @@
   .lista { display: grid; gap: 4px; margin-top: 8px; }
   .item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 1px solid var(--line); font-size: 12px; background: var(--bg2); }
   .item img { width: 32px; height: 46px; object-fit: cover; }
+  .item img.quadrada { height: 32px; }
+  .item.posto { border-color: var(--gold); }
+  /* todos os jogadores: a lista rola dentro da caixa */
+  #jog-lista { max-height: 300px; overflow-y: auto; }
+  button.item { width: 100%; padding: 9px 10px; text-align: left; font-size: 13px; cursor: pointer; }
+  button.item:hover { border-color: var(--ink); }
+  button.item.posto { border-color: var(--gold); color: var(--gold); }
+  #dp { max-width: 160px; }
   .item .nome { flex: 1; }
   .item .nome small { display: block; color: var(--dim); font-size: 10px; }
   .item button, .item select { font-size: 11px; padding: 3px 8px; }
@@ -43,17 +51,26 @@
 <div class="home">
   <div class="title">
     <h1>PRESENTES</h1>
-    <p>dar cartas e/ou um Deck Estrutural a um jogador · ele recebe o popup de presente ao abrir a home</p>
+    <p>cartas, DP, itens e Deck Estrutural, em qualquer combinação · o jogador recebe o popup ao abrir a home</p>
   </div>
 
   <div class="caixa">
-    <h2>PARA QUEM</h2>
+    <h2>PARA QUEM <small id="jog-conta"></small></h2>
     <div class="linha-busca">
-      <input id="jog-termo" placeholder="nome do jogador ou etiqueta (#)" autocomplete="off">
-      <button id="jog-buscar">buscar</button>
+      <input id="jog-termo" placeholder="procurar por nome ou etiqueta (#)" autocomplete="off">
     </div>
     <div class="lista" id="jog-lista"></div>
     <div class="escolhido" id="jog-escolhido" hidden></div>
+  </div>
+
+  <div class="caixa">
+    <h2>DP <small>— opcional · até 1.000.000, direto no saldo</small></h2>
+    <div class="linha-busca"><input id="dp" type="number" min="0" max="1000000" step="100" placeholder="0"></div>
+  </div>
+
+  <div class="caixa">
+    <h2>ITENS <small>— opcional · ícone é um por conta · item da Mesa só para quem já começou a campanha</small></h2>
+    <div class="lista" id="itens"><span class="vazio">carregando…</span></div>
   </div>
 
   <div class="caixa">
@@ -88,12 +105,14 @@
 <script type="module">
 import { requireAdmin } from './js/auth.js';
 import { req } from './js/supabase.js';
-import { buscar as buscarJogador } from './js/multiplayer.js';
 import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
 import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { catalogo as catalogoDeIcones } from './js/icones.js';
+import { catalogo as catalogoDeItens, ROTULO_DO_TIPO } from './js/itens.js';
+import { ITENS_DA_MESA, arteDoItemDaMesa } from './js/itensdamesa.js';
 
 // Ferramenta de ADMIN: quem não é admin volta para a home. A trava de verdade
-// é `admin_presentear` (migration 0082), que confere `eh_admin()` no servidor.
+// é `admin_presentear` (migrations 0082 e 0086), que confere `eh_admin()` no servidor.
 if (!(await requireAdmin())) throw new Error('Presentes: só admin');
 
 const $ = (id) => document.getElementById(id);
@@ -112,29 +131,53 @@ $('btn-voltar').onclick = () => (location.href = 'teste.html');
 // ------------------------------------------------------------------ jogador
 let jogador = null;   // {id, usuario, etiqueta}
 
-async function procurarJogador() {
-  const lista = $('jog-lista');
-  lista.replaceChildren(el('span', 'vazio', 'procurando…'));
-  const r = await buscarJogador($('jog-termo').value);
-  lista.replaceChildren();
-  if (!r?.ok) return void lista.append(el('span', 'vazio', `não consegui buscar: ${r?.erro ?? r?.error ?? 'erro'}`));
-  if (!r.dados?.length) return void lista.append(el('span', 'vazio', 'ninguém com esse nome (mínimo 2 letras)'));
-  for (const j of r.dados) {
-    const it = el('div', 'item');
-    it.append(el('span', 'nome', `${j.usuario} #${j.etiqueta}`));
-    const b = el('button', null, 'escolher');
+let jogadores = [];
+
+// Todos os perfis: a RLS deixa o admin ler a tabela inteira. Em páginas, porque o banco
+// corta a resposta em 1000 linhas sem avisar.
+async function carregarJogadores() {
+  const todos = [];
+  for (;;) {
+    const r = await req(`perfis?select=id,usuario,etiqueta&order=usuario,id&limit=1000&offset=${todos.length}`);
+    if (!r.ok || !Array.isArray(r.dados)) return { ok: false, error: r.error };
+    todos.push(...r.dados);
+    if (r.dados.length < 1000) break;
+  }
+  todos.sort((a, b) => a.usuario.localeCompare(b.usuario, 'pt-BR', { sensitivity: 'base' }));
+  return { ok: true, todos };
+}
+
+/** Sem acento e sem maiúscula: "joao" acha "João". */
+const simples = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function pintarJogadores() {
+  const termo = simples($('jog-termo').value).trim().replace(/^#/, '');
+  const achados = jogadores.filter((j) => simples(j.usuario).includes(termo) || String(j.etiqueta).startsWith(termo));
+  $('jog-conta').textContent = termo ? `— ${achados.length} de ${jogadores.length} jogadores` : `— ${jogadores.length} jogadores`;
+  $('jog-lista').replaceChildren(...achados.map((j) => {
+    const b = el('button', `item${jogador?.id === j.id ? ' posto' : ''}`);
+    b.type = 'button';
+    b.append(el('span', 'nome', `${j.usuario} #${j.etiqueta}`));
     b.onclick = () => {
       jogador = j;
       $('jog-escolhido').hidden = false;
       $('jog-escolhido').textContent = `Presente para: ${j.usuario} #${j.etiqueta}`;
-      lista.replaceChildren();
+      for (const x of $('jog-lista').children) x.classList.toggle('posto', x === b);
     };
-    it.append(b);
-    lista.append(it);
-  }
+    return b;
+  }));
+  if (!achados.length) $('jog-lista').append(el('span', 'vazio', 'nenhum jogador com esse nome ou etiqueta'));
 }
-$('jog-buscar').onclick = procurarJogador;
-$('jog-termo').onkeydown = (e) => { if (e.key === 'Enter') procurarJogador(); };
+
+$('jog-lista').append(el('span', 'vazio', 'carregando os jogadores…'));
+{
+  const r = await carregarJogadores();
+  if (r.ok) {
+    jogadores = r.todos;
+    pintarJogadores();
+    $('jog-termo').oninput = pintarJogadores;
+  } else $('jog-lista').replaceChildren(el('span', 'vazio', `não consegui carregar os jogadores: ${r.error ?? 'erro'}. Recarregue a página.`));
+}
 
 // ------------------------------------------------------------------ cartas
 const escolhidas = new Map();   // id -> {id, nome, qtd}
@@ -192,25 +235,71 @@ $('carta-termo').oninput = () => {
   }
 }
 
+// ------------------------------------------------------------------ itens
+// Três origens: os ícones de perfil, o catálogo `itens` e os da Mesa do Mestre. Só o da
+// Mesa tem quantidade: os outros são um por conta.
+const postos = new Map();   // "tipo:id" -> {tipo, id, nome, qtd}
+let itensDisponiveis = [];
+{
+  const [icones, itens] = await Promise.all([catalogoDeIcones().catch(() => []), catalogoDeItens().catch(() => [])]);
+  itensDisponiveis = [
+    ...Object.entries(ITENS_DA_MESA).map(([id, i]) => ({ tipo: 'mesa', id, nome: i.nome, sobre: `Mesa do Mestre · ${i.faz}`, img: arteDoItemDaMesa(id) })),
+    ...(icones ?? []).filter((i) => !i.gratuito).map((i) => ({ tipo: 'icone', id: i.id, nome: i.nome, sobre: 'ícone de perfil', img: i.imagem })),
+    ...(itens ?? []).filter((i) => ROTULO_DO_TIPO[i.tipo]).map((i) => ({ tipo: i.tipo, id: i.id, nome: i.nome, sobre: ROTULO_DO_TIPO[i.tipo], img: i.imagem })),
+  ];
+}
+
+function pintarItens() {
+  $('itens').replaceChildren(...itensDisponiveis.map((i) => {
+    const chave = `${i.tipo}:${i.id}`, posto = postos.get(chave);
+    const it = el('div', `item${posto ? ' posto' : ''}`);
+    if (i.img) { const img = el('img', 'quadrada'); img.src = i.img; img.alt = ''; it.append(img); }
+    const nome = el('span', 'nome', i.nome);
+    nome.append(el('small', null, i.sobre));
+    it.append(nome);
+    if (posto && i.tipo === 'mesa') {
+      const qtd = el('select');
+      for (let n = 1; n <= 20; n++) { const o = el('option', null, `${n}x`); o.value = n; o.selected = n === posto.qtd; qtd.append(o); }
+      qtd.onchange = () => { posto.qtd = Number(qtd.value); };
+      it.append(qtd);
+    }
+    const b = el('button', null, posto ? 'tirar' : '+ pôr');
+    b.onclick = () => {
+      if (posto) postos.delete(chave); else postos.set(chave, { tipo: i.tipo, id: i.id, nome: i.nome, qtd: 1 });
+      pintarItens();
+    };
+    it.append(b);
+    return it;
+  }));
+}
+pintarItens();
+
 // ------------------------------------------------------------------ dar
 $('dar').onclick = async () => {
   if (!jogador) return status('escolha para quem é o presente', 'erro');
   const cartas = [...escolhidas.values()].map(({ id, nome, qtd }) => ({ id, nome, qtd }));
   const deck = $('deck').value || null;
-  if (!cartas.length && !deck) return status('escolha ao menos uma carta ou um deck', 'erro');
+  const dp = Number($('dp').value || 0), itens = [...postos.values()];
+  if (!Number.isInteger(dp) || dp < 0 || dp > 1000000) return status('DP: um número inteiro, de 0 a 1.000.000', 'erro');
+  if (!cartas.length && !deck && !dp && !itens.length) return status('escolha carta, deck, DP ou item', 'erro');
 
   $('dar').disabled = true;
   status('enviando…');
   const r = await req('rpc/admin_presentear', {
     method: 'POST',
-    body: { p_usuario: jogador.id, p_cartas: cartas, p_deck: deck, p_mensagem: $('recado').value || null },
+    body: {
+      p_usuario: jogador.id, p_cartas: cartas, p_deck: deck, p_mensagem: $('recado').value || null,
+      // só quando usados: sem a 0086 no banco, carta e deck continuam indo
+      ...(dp ? { p_dp: dp } : {}), ...(itens.length ? { p_itens: itens } : {}),
+    },
   });
   $('dar').disabled = false;
   if (!r.ok) return status(`não deu: ${r.error}`, 'erro');
 
   status(`presente entregue a ${jogador.usuario} — ele vê o popup ao abrir a home`, 'ok');
   escolhidas.clear(); pintarEscolhidas();
-  $('deck').value = ''; $('recado').value = '';
+  postos.clear(); pintarItens();
+  $('deck').value = ''; $('recado').value = ''; $('dp').value = '';
 };
 </script>
 <script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>

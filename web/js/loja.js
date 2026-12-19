@@ -32,6 +32,7 @@ import {
 } from './wallet.js';
 import { req } from './supabase.js';
 import { meusItens } from './itens.js';
+import { ITENS_DA_MESA } from './itensdamesa.js';
 import { animacaoDoItem, TITULO } from './efeitosduelo.js';
 import { montarPrevia } from './previaefeito.js';
 import { ligarSom, tocar } from './sons.js';
@@ -267,11 +268,6 @@ $('pp-comprar-animacao').onclick = async () => {
 // Por DP, para a mochila da campanha aberta (migration 0073). Quem diz o preço e quem
 // cobra é o servidor (`mesa_comprar_com_dp`, `conteudo/mesa.loja_dp`): aqui, a vitrine
 // e o pedido. Sem popup: o primeiro toque escolhe, o segundo compra.
-const ITENS_DA_MESA = {
-  pocao: { nome: 'Poção de vida', faz: 'mais 8 de vida, no mapa ou na luta', svg: "<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M16 4h8v4l-1 1v5c5 2 9 6 9 12 0 7-5 11-12 11S8 33 8 26c0-6 4-10 9-12V9l-1-1z\" fill=\"#2a2e33\" stroke=\"#ece7db\" stroke-width=\"1.5\"/><path d=\"M10.2 25c.5-2.6 2.3-4.4 4.3-5h11c2 .6 3.8 2.4 4.3 5 .9 5.6-3.4 10-9.8 10s-10.7-4.4-9.8-10z\" fill=\"#c84a72\"/></svg>" },
-  vigor: { nome: 'Poção de vigor', faz: 'a stamina cheia de uma vez', svg: "<svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M16 4h8v4l-1 1v5c5 2 9 6 9 12 0 7-5 11-12 11S8 33 8 26c0-6 4-10 9-12V9l-1-1z\" fill=\"#2a2e33\" stroke=\"#ece7db\" stroke-width=\"1.5\"/><path d=\"M10.2 25c.5-2.6 2.3-4.4 4.3-5h11c2 .6 3.8 2.4 4.3 5 .9 5.6-3.4 10-9.8 10s-10.7-4.4-9.8-10z\" fill=\"#6fbf8e\"/></svg>" },
-  reviver: { nome: 'Reviver', faz: 'levanta na hora um jogador caído', svg: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="11" r="6" fill="none" stroke="#e8c46a" stroke-width="3.5"/><path d="M20 17v19M12 23h16" stroke="#e8c46a" stroke-width="3.5"/></svg>' },
-};
 let mesa = { aberta: false, itens: {}, loja: [] }, escolhido = null;
 async function carregarMesa() {
   const r = await req('rpc/mesa_estado', { method: 'POST', body: {} });

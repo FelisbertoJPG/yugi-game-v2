@@ -1099,6 +1099,7 @@ import * as LUTA from './js/mesa/luta.js';
 import * as S from './js/mesa/servidor.js';
 import { requireLogin } from './js/auth.js';
 import { req } from './js/supabase.js';
+import { lerEventos, ligado } from './js/eventos.js';
 
 // A tela de carregamento (no HTML, por cima de tudo): cada etapa do boot anda a barra.
 // `respira` deixa o navegador desenhar o texto antes de uma etapa que trava a tela.
@@ -4929,13 +4930,17 @@ carregando(40, 'Trazendo o chão do bosque…');
 await Promise.all(AREAS.map((_, a) => carregaChao(a)));
 pintarDado($('d-mov'), 1);
 carregando(70, 'Falando com o Mestre…');
-const primeiro = await S.estado();
+// O evento desligado pelo admin (`eventos.html`) fecha a porta aqui; a trava é do servidor (0085).
+const [eventos, resposta] = await Promise.all([lerEventos(), S.estado()]);
+const fechado = !ligado(eventos.dados, 'bosque');
+const primeiro = fechado ? { ok: false, motivo: 'evento_desligado' } : resposta;
 if (!primeiro || primeiro.ok === false) {
   // sem o servidor não há mesa: diz o porquê, e deixa tentar de novo
   const { caixa: m } = janela('<div class="premio"><h2>A mesa não respondeu</h2><p></p><div class="botoes"><button class="btn" data-a="sair">Voltar ao jogo</button><button class="btn primario grande" data-a="de-novo">Tentar de novo</button></div></div>');
   m.querySelector('p').textContent = S.motivo(primeiro);
+  if (fechado) { m.querySelector('h2').textContent = 'O bosque está fechado'; m.querySelector('[data-a=de-novo]').remove(); }
   m.querySelector('[data-a=sair]').onclick = () => { location.href = 'index.html'; };
-  m.querySelector('[data-a=de-novo]').onclick = () => location.reload();
+  if (!fechado) m.querySelector('[data-a=de-novo]').onclick = () => location.reload();
   fimDoCarregando();
 } else {
   aplicarEstado(primeiro);

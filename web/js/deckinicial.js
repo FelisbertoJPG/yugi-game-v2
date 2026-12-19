@@ -9,6 +9,7 @@
  * com o verde do prêmio).
  */
 import { req } from './supabase.js';
+import { arteDoItemDaMesa } from './itensdamesa.js';
 
 const el = (tag, cls, txt) => {
   const e = document.createElement(tag);
@@ -65,10 +66,14 @@ export function abrirDeckInicial({ deck, arte }) {
   });
 }
 
+/** "a, b e c", pulando o que não veio. */
+const emLista = (partes) => new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(partes.filter(Boolean));
+
 /**
- * O popup de um PRESENTE do admin (0082): as cartas (já na Coleção), o deck
- * (já nos decks) e o recado, no mesmo molde do deck inicial. Resolve no
- * [Receber]. `presente` = {id, cartas: [{id, qtd, nome}], deck, mensagem}.
+ * O popup de um PRESENTE do admin (0082, 0086): as cartas (já na Coleção), o
+ * deck (já nos decks), os DP (já no saldo), os itens e o recado, no mesmo molde
+ * do deck inicial. Resolve no [Receber]. `presente` = {id, cartas: [{id, qtd,
+ * nome}], deck, dp, itens: [{tipo, id, nome, qtd, imagem}], mensagem}.
  */
 export function abrirPresente({ presente, arte }) {
   return new Promise((resolve) => {
@@ -76,6 +81,10 @@ export function abrirPresente({ presente, arte }) {
     const cartas = Array.isArray(presente.cartas) ? presente.cartas : [];
     const deck = presente.deck ?? null;
     const total = cartas.reduce((s, c) => s + (Number(c.qtd) || 1), 0);
+    const dp = Number(presente.dp) || 0;
+    const itens = Array.isArray(presente.itens) ? presente.itens : [];
+    const nItens = itens.reduce((s, i) => s + (Number(i.qtd) || 1), 0);
+    const daMesa = itens.some((i) => i.tipo === 'mesa'), daConta = itens.some((i) => i.tipo !== 'mesa');
 
     const camada = el('div', 'di-camada');
     camada.id = 'dk-camada';
@@ -85,10 +94,11 @@ export function abrirPresente({ presente, arte }) {
     const caixa = el('div', 'di-caixa bonus');
     const topo = el('div', 'di-topo');
     const t = el('span', 'di-t');
-    const unico = cartas.length + (deck ? 1 : 0) === 1;
+    const unico = cartas.length + itens.length + (deck ? 1 : 0) + (dp ? 1 : 0) === 1;
     const titulo = unico
-      ? (deck ? deck.nome : (cartas[0].nome || `Carta ${cartas[0].id}`))
-      : [total ? `${total} ${total === 1 ? 'carta' : 'cartas'}` : null, deck ? '1 deck' : null].filter(Boolean).join(' e ');
+      ? (deck ? deck.nome : dp ? `${dp} DP` : itens.length ? itens[0].nome : (cartas[0].nome || `Carta ${cartas[0].id}`))
+      : emLista([total ? `${total} ${total === 1 ? 'carta' : 'cartas'}` : null, deck ? '1 deck' : null,
+        dp ? `${dp} DP` : null, nItens ? `${nItens} ${nItens === 1 ? 'item' : 'itens'}` : null]);
     const h2 = el('h2', null, titulo);
     h2.id = 'dk-tit';
     t.append(el('span', 'di-chamada', 'Você ganhou um presente'), h2);
@@ -97,17 +107,19 @@ export function abrirPresente({ presente, arte }) {
     const corpo = el('div', 'di-corpo');
     // O recado é texto de outra pessoa: entra por textContent (o `el` já faz).
     if (presente.mensagem) corpo.append(el('p', null, `“${presente.mensagem}”`));
-    const onde = [total ? 'as cartas já estão na sua Coleção' : null, deck ? 'o deck já está nos seus decks' : null]
-      .filter(Boolean).join(', e ');
+    const onde = emLista([total ? 'as cartas já estão na sua Coleção' : null, deck ? 'o deck já está nos seus decks' : null,
+      dp ? 'os DP já estão no seu saldo' : null, daConta ? 'os itens já estão na sua conta' : null,
+      daMesa ? 'os itens da Mesa do Mestre já estão na sua mochila' : null]);
     corpo.append(el('p', null, `É seu, de presente: ${onde}.`));
 
     const ul = el('ul', 'di-lista');
-    const linha = ({ img, nome, detalhe, chip }) => {
+    const linha = ({ img, nome, detalhe, chip, icone }) => {
       const li = el('li', 'di-culpada');
       if (img) {
         const i = el('img');
         i.src = img;
         i.alt = '';
+        if (icone) i.className = 'icone';
         li.append(i);
       } else li.append(el('span', 'di-pts', chip.toUpperCase()));
       const q = el('span', 'di-q');
@@ -118,6 +130,15 @@ export function abrirPresente({ presente, arte }) {
     if (deck) {
       const n = Number(deck.cartas) || 0;
       linha({ img: deck.capa ? arte(deck.capa) : null, nome: deck.nome, detalhe: `${n} cartas · pronto para duelar`, chip: 'deck' });
+    }
+    if (dp) linha({ nome: `${dp} DP`, detalhe: 'já no seu saldo', chip: 'DP' });
+    for (const i of itens) {
+      const q = Number(i.qtd) || 1, mesa = i.tipo === 'mesa';
+      linha({
+        img: mesa ? arteDoItemDaMesa(i.id) : i.imagem, icone: true, nome: i.nome, chip: 'item',
+        detalhe: mesa ? `${q} ${q === 1 ? 'unidade' : 'unidades'} · Mesa do Mestre`
+          : i.tipo === 'icone' ? 'ícone de perfil' : 'já na sua conta',
+      });
     }
     for (const c of cartas) {
       const q = Number(c.qtd) || 1;

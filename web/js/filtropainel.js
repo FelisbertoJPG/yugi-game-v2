@@ -42,6 +42,20 @@ const icCarta = (k) => h('span', { class: `fb-ic-c ${k}`, 'aria-hidden': 'true' 
 const icAtributo = (k, kanji) => h('span', { class: `fb-ic-a ${k}`, 'aria-hidden': 'true' }, kanji);
 
 /**
+ * No layout de celular a barra inteira é um dropdown, e este é o botão dele. O CSS
+ * (`ferramentas-celular.css`) o esconde fora dali. O Deck Builder traz o seu
+ * escrito na página: lá ele também é a alça que divide o deck e o pool.
+ */
+function criarDropdown(barra) {
+  const coluna = barra.parentElement;
+  if (!coluna || coluna.querySelector('.filtros-toggle')) return;
+  const botao = h('button', { type: 'button', class: 'filtros-toggle', 'aria-expanded': 'false',
+    onclick: () => botao.setAttribute('aria-expanded', String(coluna.classList.toggle('filtros-abertos'))) },
+  h('span', { class: 'seta', 'aria-hidden': 'true' }, '▾'), 'BUSCA E FILTROS');
+  barra.before(botao);
+}
+
+/**
  * @param {object} o
  * @param {HTMLElement} o.barra     o contêiner `.fb-barra` da tela
  * @param {Function}    o.aoMudar   chamado a cada mudança (a tela refiltra)
@@ -62,6 +76,7 @@ export function montarFiltro({ barra, aoMudar, aoLimpar = null, grade = null, ba
 
   const busca = barra.querySelector('#f-name');
   const linha1 = busca.parentElement;
+  criarDropdown(barra);
   busca.placeholder = 'buscar por nome ou texto do efeito…';
 
   // ------------------------------------------------------------- linha 1

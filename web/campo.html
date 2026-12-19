@@ -69,6 +69,7 @@
   .active-pill.on { color: var(--green); border-color: var(--green); }
   .hint { font-size: 10px; color: var(--dim); line-height: 1.5; }
 </style>
+<link rel="stylesheet" href="css/ferramentas-celular.css">
 </head>
 <body>
 
@@ -189,6 +190,7 @@
 </div>
 
 <script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module">
 import { listDecks, hydrateDecks } from './js/storage.js';
 import {

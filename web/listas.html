@@ -102,6 +102,7 @@
 
   body.picking .pool-grid .thumb { cursor: copy; }
 </style>
+<link rel="stylesheet" href="css/ferramentas-celular.css">
 </head>
 <body>
 
@@ -113,11 +114,12 @@
   <button id="btn-home">← Área de Teste</button>
 </div>
 
-<div class="hint">
+<details class="hint">
+  <summary>Como funciona</summary>
   Cada lista é o <b>pool permitido</b> de uma fase — a Lista 1 é a que o
   jogador e os NPCs usam hoje. Ela tem duas partes: os <b>tipos por regra</b>
   (todo monstro Normal, toda Fusão vanilla… marcados nas caixinhas de cada
-  lista) e as <b>cartas avulsas</b>, escolhidas uma a uma no pool à direita —
+  lista) e as <b>cartas avulsas</b>, escolhidas uma a uma no pool —
   é aqui que entra magia, armadilha, Sincro, Xyz. Clique numa lista pra
   selecioná-la e depois nas cartas do pool; o pool tem os mesmos filtros do
   Deck Builder (nome, tipo, atributo, raça, arquétipo, tag, raridade, nível,
@@ -126,7 +128,7 @@
   (fonte + resultado resolvido) — é o mesmo array que o servidor confere ao
   salvar um deck, então não precisa rodar mais nada nem publicar Release.
   Só admin publica.
-</div>
+</details>
 
 <div class="workspace">
   <!-- ESQUERDA: as listas -->
@@ -195,7 +197,7 @@
     <div class="sec-head">
       <span id="pool-count">—</span>
       <span class="spacer"></span>
-      <span id="pool-hint">selecione uma lista à esquerda, depois clique nas cartas aqui · segurar = ver o efeito</span>
+      <span id="pool-hint">selecione uma lista, depois clique nas cartas aqui · segurar = ver o efeito</span>
     </div>
     <div class="pool-scroll">
       <div class="pool-grid" id="pool-grid"></div>
@@ -206,6 +208,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module">
 import { YgoDB } from '../ygo-data/src/ygodb.js';
 import {
@@ -297,7 +300,7 @@ function renderListas() {
       <div class="tipos"><span class="cabeca">tipos por regra — entram todos de uma vez, sem listar id</span></div>
       <div class="list-grid"></div>
       ${selecionada === lista.id
-        ? '<div class="picking-hint">clique nas cartas do pool à direita para adicionar aqui</div>' : ''}
+        ? '<div class="picking-hint">clique nas cartas do pool para adicionar aqui</div>' : ''}
     `;
     bloco.querySelector('.label').textContent = lista.label;
     bloco.querySelector('.id').textContent = lista.id;
@@ -484,7 +487,7 @@ function renderPool() {
       // Ver o efeito vale mesmo sem lista selecionada — é o caso de quem está
       // só folheando o pool para decidir o que entra.
       if (segurou()) return;
-      if (!lista) return void toast('selecione uma lista à esquerda primeiro');
+      if (!lista) return void toast('selecione uma lista primeiro');
       if (solta) {
         lista.ids = lista.ids.filter((x) => x !== c.id);
         toast(`"${c.name}" saiu de ${lista.label}`);
@@ -509,7 +512,7 @@ function renderPool() {
     : `${poolResults.length} carta${s}`;
   $('pool-hint').textContent = (lista
     ? `lista selecionada: ${lista.label} — clique numa carta para adicionar ou tirar`
-    : 'selecione uma lista à esquerda, depois clique nas cartas aqui')
+    : 'selecione uma lista, depois clique nas cartas aqui')
     + ' · segurar = ver o efeito';
 }
 

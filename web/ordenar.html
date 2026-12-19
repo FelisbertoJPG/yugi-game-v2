@@ -58,6 +58,7 @@
   .estado { font-size: 11px; color: var(--dim); }
   .vazio { color: var(--dim); font-size: 12px; }
 </style>
+<link rel="stylesheet" href="css/ferramentas-celular.css">
 </head>
 <body>
 <div class="topbar">
@@ -94,6 +95,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module" src="js/ordenar.js"></script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.
      O terminal deixou de existir, entao e' a PAGINA que diz "ainda estou

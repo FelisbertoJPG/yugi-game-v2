@@ -35,8 +35,8 @@
  * fosse um tablet"*. O quadro fica em pé, no meio da janela, do tamanho de um
  * tablet — e como a largura que o CSS das telas enxerga é a do QUADRO, o layout de
  * celular vale nele inteiro, o duelo em pé também, sem uma linha a mais em tela
- * nenhuma. Vale na URL, no `.exe` e no `npm run dev`. As ferramentas do admin não
- * têm layout de celular: nelas o quadro toma a janela toda (`telaLarga`).
+ * nenhuma. Vale na URL, no `.exe` e no `npm run dev`, e em TODAS as telas: as
+ * ferramentas do admin também têm layout de celular (`css/ferramentas-celular.css`).
  */
 import { ehWeb } from './hospedagem.js';
 
@@ -60,26 +60,6 @@ export function telaDoEndereco(hash) {
 /** O nome da tela (`loja.html?secao=boosters`) a partir do endereço completo dela. */
 export function telaDoCaminho({ pathname = '', search = '' } = {}) {
   return telaDoEndereco(pathname.split('/').pop() + search);
-}
-
-/** As telas do JOGADOR: as que têm layout de celular. O resto é ferramenta do admin. */
-const DO_JOGADOR = [
-  'index.html', 'login.html', 'recuperar.html', 'decks.html', 'modos.html', 'trilha.html', 'loja.html',
-  'inventario.html', 'duel.html', 'mesa.html', 'multiplayer.html',
-];
-
-/**
- * No computador, esta tela ocupa a janela inteira, em vez do quadro de tablet?
- *
- * O `deck.html` é dois: com `owned=1` é o Deck Builder de quem joga; sem ele (o
- * `?npc=` e o pool livre da Área de Teste) é ferramenta do admin. Tela nova cai
- * em "larga" até entrar na lista — espremida ela ficaria inutilizável.
- */
-export function telaLarga(tela) {
-  const [nome, busca = ''] = telaDoEndereco(tela).split('?');
-  const pagina = nome.toLowerCase();
-  if (pagina === 'deck.html') return new URLSearchParams(busca).get('owned') !== '1';
-  return !DO_JOGADOR.includes(pagina);
 }
 
 /**
@@ -172,7 +152,8 @@ export function ligarCasca(quadro, w = globalThis) {
   // de cartas mora noutra pasta, e o nome dela aqui seria um 404 ao recarregar.
   const pasta = (l) => l.pathname.slice(0, l.pathname.lastIndexOf('/') + 1);
   const aoLado = (l) => pasta(l) === pasta(w.location);
-  if (a.pc) quadroDeTablet(quadro, w, aoLado);
+  // No computador, clicar nas margens tiraria o foco do jogo, e os atalhos do teclado morreriam.
+  if (a.pc) w.addEventListener('mousedown', (e) => e.preventDefault());
   quadro.addEventListener('load', () => {
     let dentro;
     // Uma tela que saiu para outro site não se deixa ler. Não é defeito.
@@ -188,27 +169,6 @@ export function ligarCasca(quadro, w = globalThis) {
   });
   // `replace`, e não `src`: o quadro vazio não pode virar um passo do [voltar].
   quadro.contentWindow.location.replace(telaDoEndereco(w.location.hash));
-}
-
-// ------------------------------------------------------------ o computador
-
-/**
- * O quadro em pé no meio da janela, ou a janela toda nas ferramentas do admin
- * (`html.larga`, em jogar.html).
- *
- * Quem mede é um relógio, e não o `load` do quadro: o `load` espera todas as
- * imagens, e a ferramenta ficaria espremida até a última chegar.
- */
-function quadroDeTablet(quadro, w, aoLado) {
-  const raiz = w.document.documentElement;
-  raiz.classList.toggle('larga', telaLarga(w.location.hash));
-  w.setInterval(() => {
-    let l;
-    try { l = quadro.contentWindow.location; if (l.href === 'about:blank') return; } catch { return; }
-    raiz.classList.toggle('larga', !aoLado(l) || telaLarga(telaDoCaminho(l)));
-  }, 200);
-  // Clicar nas margens tiraria o foco do jogo, e os atalhos do teclado morreriam.
-  w.addEventListener('mousedown', (e) => e.preventDefault());
 }
 
 // ------------------------------------------------------------ o iPhone

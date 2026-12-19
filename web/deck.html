@@ -293,48 +293,70 @@
      é clicar e arrastar. */
   .rot-cel { display: none; }
 
+  /* ---------- a linha do adversário (modo NPC) ---------- */
+  #npc-bar {
+    display: flex; gap: 10px; align-items: center;
+    background: #16273a; color: var(--ink); border-bottom: 1px solid var(--line);
+  }
+  #npc-bar[hidden] { display: none; }
+  #npc-bar b { color: var(--gold); }
+  #npc-bar .esp { flex: 1; }
+  #npc-bar label { display: flex; gap: 5px; align-items: center; }
+  #npc-bar :is(input, select) { font-size: 11px; }
+  #npc-ajustes { display: none; }
+
   /* --------------------------------- o Deck Builder no CELULAR (11/12/2026)
      Baseado no builder do Duel Links: UMA coluna que rola inteira — o deck em
      cima, a busca e os filtros recolhidos num dropdown, e o pool embaixo. Em
      cima só [←][nome do deck][novo][excluir deck][salvar deck]: escolher o deck
      é a tela Meus Decks (`decks.html`), e importar, exportar e a auto montagem
      ficam no PC.
-     Só o deck do JOGADOR (`body:not(.modo-npc)` — o modo NPC põe a classe): o
-     painel do admin fica de fora por ora.
+     Vale também para o deck do adversário (o `?npc=` do admin), desde 19/12/2026:
+     a linha dele mostra o nome e a moldura, e o resto abre em [ajustes].
      Fica no FIM da folha de propósito: mesma especificidade, quem vem depois
      ganha — escrita antes da regra do PC, ela perderia calada. */
   @media (max-width: 880px) {
-    body:not(.modo-npc) { display: block; overflow: auto; }
+    body.grafite { display: block; overflow: auto; }
 
-    body:not(.modo-npc) .topbar { gap: 8px; padding: 8px 10px; }
-    body:not(.modo-npc) .topbar h1,
-    body:not(.modo-npc) .topbar .spacer,
-    body:not(.modo-npc) #deck-select,
-    body:not(.modo-npc) #btn-auto,
-    body:not(.modo-npc) #btn-import,
-    body:not(.modo-npc) #btn-export,
-    body:not(.modo-npc) .rot-pc { display: none; }
-    body:not(.modo-npc) .rot-cel { display: inline; }
+    body.grafite .topbar { gap: 8px; padding: 8px 10px; }
+    body.grafite .topbar h1,
+    body.grafite .topbar .spacer,
+    body.grafite #deck-select,
+    body.grafite #btn-auto,
+    body.grafite #btn-import,
+    body.grafite #btn-export,
+    body.grafite .rot-pc { display: none; }
+    body.grafite .rot-cel { display: inline; }
     /* Duas linhas: [←][nome] e, embaixo, os três botões dividindo a largura. */
-    body:not(.modo-npc) #btn-home { order: -1; }
+    body.grafite #btn-home { order: -1; }
     /* `calc(100% - 60px)`: o nome toma a linha toda com o [←]. Com uma base
        menor o [novo] cabia ao lado dele, e a fileira de baixo ficava com dois. */
-    body:not(.modo-npc) .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 60px); width: auto; min-width: 0; }
-    body:not(.modo-npc) #btn-new { order: 1; flex: 1 1 26%; }
-    body:not(.modo-npc) #btn-delete { order: 2; flex: 1 1 26%; }
-    body:not(.modo-npc) #btn-save { order: 3; flex: 1 1 26%; }
-    body:not(.modo-npc) #btn-animacoes { order: 4; flex: 1 1 100%; }
+    body.grafite .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 60px); width: auto; min-width: 0; }
+    body.grafite #btn-new { order: 1; flex: 1 1 26%; }
+    body.grafite #btn-delete { order: 2; flex: 1 1 26%; }
+    body.grafite #btn-save { order: 3; flex: 1 1 26%; }
+    body.grafite #btn-animacoes { order: 4; flex: 1 1 100%; }
 
-    body:not(.modo-npc) .workspace { display: block; }
-    body:not(.modo-npc) .col.deck { border-right: 0; border-bottom: 2px solid var(--line); }
-    body:not(.modo-npc) .deck-scroll,
-    body:not(.modo-npc) .pool-scroll { overflow: visible; flex: none; }
+    body.grafite .workspace { display: block; }
+    body.grafite .col.deck { border-right: 0; border-bottom: 2px solid var(--line); }
+    body.grafite .deck-scroll,
+    body.grafite .pool-scroll { overflow: visible; flex: none; }
     /* Seis por fileira, como no Duel Links: o deck inteiro cabe em poucas telas. */
-    body:not(.modo-npc) .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    body.grafite .deck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
-    body:not(.modo-npc) .filtros-toggle { display: flex; }
-    body:not(.modo-npc) .col-pool:not(.filtros-abertos) > .fb-barra { display: none; }
-    body:not(.modo-npc) .col-pool.filtros-abertos .filtros-toggle .seta { transform: rotate(180deg); }
+    body.grafite .filtros-toggle { display: flex; }
+    body.grafite .col-pool:not(.filtros-abertos) > .fb-barra { display: none; }
+    body.grafite .col-pool.filtros-abertos .filtros-toggle .seta { transform: rotate(180deg); }
+
+    body.grafite #npc-bar { flex-wrap: wrap; }
+    body.grafite #npc-ajustes { display: inline-block; }
+    body.grafite #npc-bar:not(.aberta) .ajuste { display: none; }
+    /* A quebra: sem ela o primeiro ajuste subiria para a linha do nome. */
+    body.grafite #npc-bar.aberta::before { content: ""; order: 1; flex: 0 0 100%; }
+    body.grafite #npc-bar .ajuste { order: 2; flex: 1 1 40%; }
+    body.grafite #npc-bar input,
+    body.grafite #npc-bar select { flex: 1; min-width: 0; max-width: none !important; font-size: 16px; }
+    body.grafite #npc-bar input[type="checkbox"] { flex: none; }
   }
 </style>
 <!-- No CELULAR, o grafite da home e do duelo (`css/grafite-telas.css`). Vem
@@ -363,55 +385,54 @@
 
 <div class="hint" id="status">carregando banco de cartas…</div>
 
-<div class="hint" id="npc-bar" hidden
-     style="display:flex; gap:10px; align-items:center; background:#16273a; color:var(--ink); border-bottom:1px solid var(--line)">
-  <span>👤 Montando o deck do NPC: <b id="npc-name" style="color:var(--gold)"></b></span>
-  <span style="flex:1"></span>
-  <label style="display:flex; gap:6px; align-items:center" title="a carta que ilustra este deck">
+<div class="hint" id="npc-bar" hidden>
+  <span><span class="rot-pc">👤 Montando o deck do NPC: </span><b id="npc-name"></b></span>
+  <span class="esp"></span>
+  <label title="a carta que ilustra este deck">
     moldura:
     <span id="npc-cover" class="cover-slot" tabindex="0"
           title="clique e depois escolha uma carta do deck"></span>
   </label>
-  <label style="display:flex; gap:5px; align-items:center" title="quanto DP o jogador ganha ao vencer este deck (vazio = padrão 100)">
+  <button type="button" id="npc-ajustes" aria-expanded="false" aria-controls="npc-bar">ajustes</button>
+  <label class="ajuste" title="quanto DP o jogador ganha ao vencer este deck (vazio = padrão 100)">
     prêmio:
     <input type="number" id="npc-reward" min="0" step="50" placeholder="100"
-           style="width:74px; font-size:11px"> DP
+           style="width:74px"> DP
   </label>
   <!-- Rótulo LIVRE: quem edita escreve o que fizer sentido na campanha dele
        ("fácil", "iniciante", "final"). É só o que o jogador lê na Trilha —
        quem decide se o adversário lê a sua mão continua sendo o nível DELE,
        nas configurações do NPC. -->
-  <label style="display:flex; gap:5px; align-items:center"
+  <label class="ajuste"
          title="rótulo livre mostrado ao jogador na Trilha (ex.: fácil, difícil, iniciante). Não muda como o NPC joga.">
     dificuldade:
     <input type="text" id="npc-dificuldade" maxlength="24" placeholder="—"
-           style="width:96px; font-size:11px">
+           style="width:96px">
   </label>
   <!-- A cadeia: vencer ESTE deck destranca aquele. É o que dá motivo a encarar
        o deck difícil, já que o pool de drop passou a ser por deck. -->
-  <label style="display:flex; gap:5px; align-items:center"
+  <label class="ajuste"
          title="qual OUTRO deck deste adversário o jogador destranca ao vencer este">
     libera:
-    <select id="npc-libera" style="max-width:150px; font-size:11px">
+    <select id="npc-libera" style="max-width:150px">
       <option value="">— nenhum —</option>
     </select>
   </label>
   <!-- O cérebro MUDA como o adversário joga (a dificuldade acima não muda). As
        opções saem de `CEREBROS` (decksnpc.js), preenchidas pelo builder — a
        lista do motor é conferida contra ela em decksnpc.test.mjs. -->
-  <label style="display:flex; gap:5px; align-items:center"
+  <label class="ajuste"
          title="como o NPC joga com ESTE deck: padrão = o cérebro de sempre; sincro = planeja Invocações-Sincro lendo as receitas do Extra Deck">
     cérebro:
-    <select id="npc-cerebro" style="max-width:110px; font-size:11px">
+    <select id="npc-cerebro" style="max-width:110px">
       <option value="">padrão</option>
     </select>
   </label>
-  <label style="display:flex; gap:5px; align-items:center"
+  <label class="ajuste"
          title="adversário não precisa respeitar a banlist (pontos/grupos) — só ele, o jogador nunca pode ignorar">
     <input type="checkbox" id="npc-ignore-banlist"> ignorar banlist
   </label>
-  <button id="npc-copy" title="salvar este deck nos seus decks (ex.: joey 1)">salvar p/ mim</button>
-  <button id="npc-back">← NPCs</button>
+  <button id="npc-copy" class="ajuste" title="salvar este deck nos seus decks (ex.: joey 1)">salvar p/ mim</button>
 </div>
 
 <div class="workspace">
@@ -494,7 +515,7 @@
       <div class="drop-scroll" id="drop-scroll">
         <p class="drop-ajuda" id="drop-ajuda">
           Clique num quadro para <b>abri-lo</b>. Com ele aberto, clicar numa carta
-          do pool da direita a manda para <b>aquela raridade</b> — ou arraste a
+          do pool a manda para <b>aquela raridade</b> — ou arraste a
           carta para cima do quadro, aberto ou fechado. Clique numa carta já no
           quadro para tirá-la; arraste-a para outro quadro para trocar a raridade
           dela, e segure-a para ver a carta inteira. Nada disto mexe no deck.
@@ -563,7 +584,7 @@
             <div class="dropzone" id="bonus-zona">
               <div class="deck-grid" id="bonus-cartas"></div>
               <div class="zone-empty" id="bonus-vazio">
-                Arraste cartas do pool da direita para cá.
+                Arraste cartas do pool para cá.
               </div>
             </div>
 

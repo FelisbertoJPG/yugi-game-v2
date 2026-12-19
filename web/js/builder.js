@@ -512,7 +512,7 @@ function removerUma(id) {
  * uma faixa de tela com o layout do celular e o clique do PC, ou o contrário.
  */
 const NO_CELULAR = window.matchMedia('(max-width: 880px)');
-const popupNoToque = () => NO_CELULAR.matches && !npcMode;
+const popupNoToque = () => NO_CELULAR.matches;
 
 function abrirCartaNoDeck(id) {
   id = Number(id);
@@ -573,10 +573,15 @@ function enterNpcModeUI() {
   // desde o começo é o que faz o clique no pool da direita ter para onde ir.
   dropAberto = RARIDADES.find((r) => dropPool[r].length) ?? RARIDADES[0];
   $('npc-name').textContent = npcMode.name;
-  // O layout de CELULAR é só do deck do jogador (o painel do admin fica de fora
-  // por ora): o CSS dele é `body:not(.modo-npc)`.
+  // O mesmo layout do deck do jogador; a classe marca o que só o adversário tem
+  // (a altura do deck em `grafite-telas.css`, as animações em `efeitos.css`).
   document.body.classList.add('modo-npc');
-  $('btn-home').textContent = '← home';
+  $('btn-home').textContent = '← NPCs';
+  $('btn-home').title = 'voltar para os NPCs';
+  $('npc-ajustes').onclick = () => {
+    const aberta = $('npc-bar').classList.toggle('aberta');
+    $('npc-ajustes').setAttribute('aria-expanded', String(aberta));
+  };
   // o campo de nome passa a ser o nome DESTE deck do NPC (editável).
   for (const id of ['deck-select', 'btn-new', 'btn-delete']) $(id).hidden = true;
   const cover = $('npc-cover');
@@ -586,9 +591,6 @@ function enterNpcModeUI() {
   };
   renderCover();
 
-  $('npc-back').onclick = () => {
-    if (confirmDiscard()) location.href = 'npcs.html';
-  };
   // salva o deck atual do NPC como um deck SEU (ex.: "joey 1"). Vira deck do
   // JOGADOR — o "ignorar banlist" do NPC não viaja junto, checa sem essa liberdade.
   $('npc-copy').onclick = () => {
@@ -776,7 +778,7 @@ function renderDropPool() {
     head.type = 'button';
     head.className = 'quadro-head';
     head.title = aberto
-      ? `quadro ${r} aberto — clicar numa carta da direita manda ela para ca'`
+      ? `quadro ${r} aberto — clicar numa carta do pool manda ela para ca'`
       : `abrir o quadro ${r}`;
     head.innerHTML = `<span class="seta">${aberto ? '▾' : '▸'}</span>`
       + `<b class="${r}">${r}</b>`
@@ -796,7 +798,7 @@ function renderDropPool() {
       corpo.append(Object.assign(document.createElement('div'), {
         className: 'quadro-vazio',
         textContent: 'nenhuma carta aqui — arraste uma para este quadro, '
-                   + 'ou clique numa do pool da direita com ele aberto.',
+                   + 'ou clique numa do pool com ele aberto.',
       }));
     } else {
       const grid = document.createElement('div');
@@ -1749,7 +1751,7 @@ $('btn-import').onclick = async () => {
 // builder). O admin, no modo NPC, volta para a home como sempre.
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = npcMode ? 'index.html' : 'decks.html';
+  location.href = npcMode ? 'npcs.html' : 'decks.html';
 };
 
 // No CELULAR a barra de filtros INTEIRA (busca, famílias, filtro detalhado,
@@ -1772,8 +1774,10 @@ $('btn-filtros').onclick = () => {
 let arrastouODivisor = false;
 (() => {
   const alca = $('btn-filtros'), ws = document.querySelector('.workspace');
-  const deckEl = document.querySelector('.deck-scroll'), poolEl = $('pool-zone');
-  if (!alca || !ws || !deckEl || !poolEl) return;
+  const deckScroll = document.querySelector('.deck-scroll'), poolEl = $('pool-zone');
+  if (!alca || !ws || !deckScroll || !poolEl) return;
+  // No deck do adversário, a aba DROPS fica no lugar do deck.
+  const alturaDeCima = () => ($('aba-drops').hidden ? deckScroll : $('drop-scroll')).getBoundingClientRect().height;
   const CHAVE = 'deck-builder:altura-deck';
   const aplicar = (px) => {
     ws.style.setProperty('--altura-deck', `${Math.round(px)}px`);
@@ -1782,11 +1786,12 @@ let arrastouODivisor = false;
   };
   const salvo = localStorage.getItem(CHAVE);
   // Guardada noutra orientação, a altura podia empurrar o pool para fora da tela.
-  if (salvo !== null && NO_CELULAR.matches && !npcMode) aplicar(Math.min(Math.max(0, Number(salvo) || 0), innerHeight * 0.7));
+  if (salvo !== null && NO_CELULAR.matches) aplicar(Math.min(Math.max(0, Number(salvo) || 0), innerHeight * 0.7));
   let ini = null;
   alca.addEventListener('pointerdown', (e) => {
-    if (!NO_CELULAR.matches || npcMode || e.button > 0) return;
-    ini = { y: e.clientY, deck: deckEl.getBoundingClientRect().height, max: deckEl.getBoundingClientRect().height + poolEl.getBoundingClientRect().height, movendo: false };
+    if (!NO_CELULAR.matches || e.button > 0) return;
+    const deck = alturaDeCima();
+    ini = { y: e.clientY, deck, max: deck + poolEl.getBoundingClientRect().height, movendo: false };
   });
   alca.addEventListener('pointermove', (e) => {
     if (!ini) return;
@@ -1804,7 +1809,7 @@ let arrastouODivisor = false;
     if (ini.movendo) {
       arrastouODivisor = true;
       setTimeout(() => { arrastouODivisor = false; }, 400);   // o clique de soltar, se vier
-      localStorage.setItem(CHAVE, String(Math.round(deckEl.getBoundingClientRect().height)));
+      localStorage.setItem(CHAVE, String(Math.round(alturaDeCima())));
     }
     ini = null;
   };

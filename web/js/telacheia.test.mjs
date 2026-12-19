@@ -9,8 +9,8 @@
  *   • a casca entrando onde não deve: no celular que abre o `.exe` pela rede, no
  *     aplicativo instalado (casca dentro de app), ou dentro dela mesma, sem fim;
  *   • o COMPUTADOR de volta ao layout antigo (19/12/2026: ele usa o de celular, num
- *     quadro de tablet): uma tela do jogador esquecida na lista abre na janela toda,
- *     e uma ferramenta do admin dentro dela abre espremida;
+ *     quadro de tablet, em TODAS as telas): uma ferramenta do admin sem a entrada na
+ *     casca abre na janela toda, e uma de duas colunas sem a folha abre espremida;
  *   • o link de RECUPERAR SENHA, que chega na home com a chave no `#`: trocar de
  *     página ali o mata, e só quem perdeu a senha descobriria;
  *   • o `#` da casca virando endereço: é texto de fora, e `javascript:` ali
@@ -27,7 +27,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import {
-  CASCA, telaDoEndereco, telaDoCaminho, telaLarga, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaArrastar, aindaRola,
+  CASCA, telaDoEndereco, telaDoCaminho, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaArrastar, aindaRola,
 } from './telacheia.js';
 
 let pass = 0, fail = 0;
@@ -60,16 +60,23 @@ await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nun
   assert.equal(deveEntrarNaCasca({ ...PC, hash: '#access_token=abc&type=recovery' }), false, 'a senha não se recupera');
 });
 
-await t('no computador: as telas do jogador no quadro de tablet, as ferramentas na janela toda', () => {
-  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html?owned=1&deck=2', 'modos.html', 'trilha.html', 'loja.html?secao=boosters',
-    'inventario.html', 'duel.html?npc=weevil', 'mesa.html', 'multiplayer.html', '']) assert.equal(telaLarga(p), false, p);
-  for (const p of ['teste.html', 'eventos.html', 'deck.html', 'deck.html?npc=weevil', 'npcs.html', 'booster.html', 'cardbuilder.html', 'mundo3d.html']) {
-    assert.equal(telaLarga(p), true, p);
+const DO_ADMIN = ['teste.html', 'eventos.html', 'npcs.html', 'booster.html', 'estrutural.html', 'campo.html', 'banlist.html', 'listas.html',
+  'icones.html', 'itens.html', 'presentes.html', 'cardbuilder.html', 'cardmaker.html', 'ordenar.html'];
+
+await t('a ferramenta que não cabe na largura de celular traz a folha, DEPOIS do <style>', () => {
+  for (const p of ['booster.html', 'estrutural.html', 'banlist.html', 'listas.html', 'campo.html', 'cardmaker.html', 'ordenar.html']) {
+    const h = ler(p);
+    assert.ok(h.indexOf('href="css/ferramentas-celular.css"') > h.indexOf('</style>'), p);
+  }
+  // quem tem duas colunas lado a lado e nenhuma folha que as empilhe
+  for (const p of DO_ADMIN) {
+    const h = ler(p);
+    if (/\.workspace \{[^}]*grid-template-columns/.test(h)) assert.match(h, /ferramentas-celular\.css/, `${p} abre espremida`);
   }
 });
 
 await t('o quadro do computador cabe no layout de celular e fica em pé', () => {
-  const regra = ler(CASCA).match(/html:not\(\.larga\) #jogo \{[^}]*width: min\(100%, (\d+)px, max\((\d+)px, ([\d.]+)vh\)\)/);
+  const regra = ler(CASCA).match(/#jogo \{[^}]*width: min\(100%, (\d+)px, max\((\d+)px, ([\d.]+)vh\)\)/);
   assert.ok(regra, 'não achei a largura do quadro');
   assert.ok(Number(regra[1]) < 880, 'a 880px as telas viram "PC"');
   assert.ok(Number(regra[3]) < 100, 'deitado, o duelo volta ao tabuleiro antigo');
@@ -176,7 +183,7 @@ await t('quem fica em tela cheia é a página de CIMA, e só se ainda não estiv
 });
 
 await t('as portas de entrada entram na casca logo depois da rede de segurança, antes de qualquer outro módulo', () => {
-  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html', 'modos.html', 'trilha.html', 'loja.html', 'inventario.html', 'multiplayer.html']) {
+  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html', 'modos.html', 'trilha.html', 'loja.html', 'inventario.html', 'multiplayer.html', ...DO_ADMIN]) {
     const h = ler(p);
     const i = h.indexOf('entrarNaCasca();');
     assert.ok(i > 0, `${p} não entra`);

@@ -93,6 +93,7 @@
 
   body.picking-rule .pool-grid .thumb { cursor: copy; }
 </style>
+<link rel="stylesheet" href="css/ferramentas-celular.css">
 </head>
 <body>
 
@@ -112,7 +113,8 @@
   <button id="btn-home">← Área de Teste</button>
 </div>
 
-<div class="hint">
+<details class="hint">
+  <summary>Como funciona: Ponto, Banlist e Lista compartilhada</summary>
   Camada opcional por cima da lista escolhida acima — não mexe nas regras
   oficiais de construção. Três tipos de campo: <b>Ponto</b> (custo por cópia,
   contra o orçamento do topo), <b>Banlist</b> (o limitado/semilimitado
@@ -120,10 +122,10 @@
   outra), <b>Lista compartilhada</b> (várias cartas diferentes dividindo um
   mesmo teto de cópias — ex.: Pote da Ganância e Foolish Burial os dois no
   grupo "2" = só 2 cópias somando os dois, não 2 de cada). Crie um campo,
-  clique nele pra selecionar, depois clique nas cartas do pool à direita
+  clique nele pra selecionar, depois clique nas cartas do pool
   pra adicionar ali. No Deck Builder do <b>jogador</b> isto não pode ser
   ignorado; no NPC dá pra marcar "ignorar banlist" ao montar o deck.
-</div>
+</details>
 
 <div class="workspace">
   <!-- ESQUERDA: as regras -->
@@ -202,7 +204,7 @@
     <div class="sec-head">
       <span id="pool-count">—</span>
       <span class="spacer"></span>
-      <span id="pool-hint">selecione um campo de regra à esquerda, depois clique nas cartas aqui</span>
+      <span id="pool-hint">selecione um campo de regra, depois clique nas cartas aqui</span>
     </div>
     <div class="pool-scroll">
       <div class="pool-grid" id="pool-grid"></div>
@@ -213,6 +215,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module">
 import { YgoDB } from '../ygo-data/src/ygodb.js';
 import { CARD_LISTS, getCardList, hydrateCardLists } from './js/cardlists.js';
@@ -339,7 +342,7 @@ function renderRules() {
       </div>
       <div class="rule-grid"></div>
       ${selectedRuleId === rule.id
-        ? '<div class="rule-picking-hint">clique nas cartas do pool à direita para adicionar aqui</div>' : ''}
+        ? '<div class="rule-picking-hint">clique nas cartas do pool para adicionar aqui</div>' : ''}
     `;
     const grid = block.querySelector('.rule-grid');
     if (!ids.length) {
@@ -483,7 +486,7 @@ function renderPool() {
       (lim ? `<span class="lim-badge">L${lim}</span>` : '') +
       `<img loading="lazy" src="${ART(c.id)}" alt="">`;
     el.onclick = () => {
-      if (!selectedRule) return void toast('selecione um campo de regra à esquerda primeiro');
+      if (!selectedRule) return void toast('selecione um campo de regra primeiro');
       const eixo = selectedRule.type === 'points' ? banlist.cardPoints
         : selectedRule.type === 'limit' ? banlist.cardLimits : banlist.cardGroups;
       const outroValor = eixo[String(c.id)];
@@ -504,7 +507,7 @@ function renderPool() {
     : `${poolResults.length} carta${nome}`;
   $('pool-hint').textContent = selectedRule
     ? `campo selecionado: ${ruleLabel(selectedRule)} — clique numa carta para adicionar`
-    : 'selecione um campo de regra à esquerda, depois clique nas cartas aqui';
+    : 'selecione um campo de regra, depois clique nas cartas aqui';
 }
 
 for (const id of [...FILTER_IDS, 'f-custom']) $(id).addEventListener('input', applyFilters);

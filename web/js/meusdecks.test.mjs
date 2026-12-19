@@ -170,7 +170,7 @@ t('o Deck Builder não troca o deck em uso ao ABRIR nem ao SALVAR', () => {
 
 t('o builder abre vazio no `?novo=1` e volta para Meus Decks', () => {
   assert.match(BUILDER, /params\.get\('novo'\) === '1'/);
-  assert.match(BUILDER, /location\.href = npcMode \? 'index\.html' : 'decks\.html'/);
+  assert.match(BUILDER, /location\.href = npcMode \? 'npcs\.html' : 'decks\.html'/);
 });
 
 // ------------------------------------------------------------- o CSS do celular
@@ -191,7 +191,7 @@ t('o CSS do celular vem DEPOIS das regras do PC (cascata)', () => {
 
 t('no celular: só [←][nome][novo][excluir deck][salvar deck] em cima', () => {
   for (const sai of ['#deck-select', '#btn-auto', '#btn-import', '#btn-export', '.topbar h1']) {
-    assert.ok(CELULAR.texto.includes(`body:not(.modo-npc) ${sai}`), `${sai} continua no topo do celular`);
+    assert.ok(CELULAR.texto.includes(`body.grafite ${sai}`), `${sai} continua no topo do celular`);
   }
   assert.match(PAGINA, /id="btn-delete" class="btn-danger">excluir deck</);
   assert.match(BUILDER, /npcMode \? 'salvar NPC' : 'salvar deck'/);
@@ -204,15 +204,14 @@ t('no celular: a barra de filtros inteira é um dropdown', () => {
   assert.match(BUILDER, /\$\('col-pool'\)\.classList\.toggle\('filtros-abertos'\)/);
 });
 
-t('o layout do celular é só do JOGADOR: o modo NPC se marca', () => {
-  // toda regra do bloco do celular passa pelo `body:not(.modo-npc)`
+t('o layout do celular vale para o jogador e para o deck do adversário', () => {
+  // toda regra do bloco do celular passa pelo `body.grafite`, que vence a do PC
   const semComentario = CELULAR.texto.replace(/\/\*[\s\S]*?\*\//g, '');
   const regras = [...semComentario.matchAll(/^\s*([^{}@][^{}]*)\{/gm)].map((m) => m[1].trim());
   assert.ok(regras.length >= 10, `só ${regras.length} regra(s) — a leitura cegou`);
   for (const r of regras) {
-    for (const sel of r.split(',')) assert.match(sel.trim(), /^body:not\(\.modo-npc\)/, `"${sel.trim()}" vaza para o modo NPC`);
+    for (const sel of r.split(',')) assert.match(sel.trim(), /^body\.grafite/, `"${sel.trim()}" perderia para a regra do PC`);
   }
-  assert.match(BUILDER, /document\.body\.classList\.add\('modo-npc'\)/);
 });
 
 // ------------------------------------------------------------- o popup da carta
@@ -228,8 +227,8 @@ t('no celular, tocar numa carta do deck OU do pool abre o popup', () => {
   for (const [onde, trecho] of [['deck', deckClick], ['pool', poolClick]]) {
     assert.match(trecho, /if \(popupNoToque\(\)\) return void abrirCartaNoDeck\(/, `o toque no ${onde} não abre o popup`);
   }
-  // só no deck do JOGADOR: o modo NPC (admin) continua com o clique do PC
-  assert.match(BUILDER, /const popupNoToque = \(\) => NO_CELULAR\.matches && !npcMode;/);
+  // vale também no deck do adversário: com o dedo, é o único jeito de tirar carta
+  assert.match(BUILDER, /const popupNoToque = \(\) => NO_CELULAR\.matches;/);
 });
 
 t('a largura do "celular" é a MESMA no JS e no CSS', () => {

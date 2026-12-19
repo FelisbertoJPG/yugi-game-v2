@@ -7,9 +7,9 @@
  * sendo o olho. O que se prova aqui é o que erra CALADO e não aparece numa
  * foto:
  *
- *   • a folha mudando o PC (regra fora da media query) ou o Deck Builder do
- *     admin (`?npc=`, marcado com `modo-npc`) — todo seletor passa pelo
- *     `.grafite:not(.modo-npc)`;
+ *   • a folha mudando o PC (regra fora da media query) ou perdendo, calada, para
+ *     o <style> da página: todo seletor começa por `.grafite.grafite`, dobrado,
+ *     que é o peso que vence uma classe só;
  *   • a folha linkada ANTES do <style> da página: ela sobrepõe regras dele, e
  *     perderia a cascata sem erro nenhum;
  *   • a classe `grafite` faltando no <body>: a folha carrega e não vale nada;
@@ -35,7 +35,7 @@ const semComentario = (s) => s.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//
 
 const FOLHA = semComentario(ler('css/grafite-telas.css'));
 const PAGINAS = ['decks.html', 'deck.html', 'trilha.html', 'loja.html', 'modos.html'];
-const PREFIXO = '.grafite:not(.modo-npc)';
+const PREFIXO = '.grafite.grafite';
 
 /** O miolo do `@media (max-width: 880px) { … }`, e o que sobra fora dele. */
 function miolo(css) {
@@ -66,11 +66,11 @@ t('tudo dentro do @media do celular — o PC não muda', () => {
   assert.notEqual(miolo(`${FOLHA}\n.caixa { color: red; }`).fora.trim(), '');
 });
 
-t(`todo seletor começa por ${PREFIXO} (o builder do admin fica de fora)`, () => {
+t(`todo seletor começa por ${PREFIXO}`, () => {
   const tortos = regras(dentro).flatMap((r) => r.sel.split(/,(?![^(]*\))/).map((s) => s.trim()))
     .filter((s) => !s.startsWith(PREFIXO));
   assert.deepEqual(tortos, []);
-  // o builder do admin é marcado pelo `builder.js`, e é isso que o `:not` lê
+  // o deck do adversário usa a mesma folha, e a altura dele depende desta marca
   assert.match(ler('js/builder.js'), /document\.body\.classList\.add\('modo-npc'\)/);
 });
 

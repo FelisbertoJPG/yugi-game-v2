@@ -42,6 +42,7 @@
      uma barra de rolagem dupla. */
   .quadro { flex: 1; min-height: 0; width: 100%; display: block; border: 0; background: var(--bg2); }
 </style>
+<link rel="stylesheet" href="css/ferramentas-celular.css">
 </head>
 <body>
 <div class="tela">
@@ -88,6 +89,7 @@
 </div>
 
 <script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
 <script type="module">
 import { requireAdmin } from './js/auth.js';
 import { SUPABASE_URL, SUPABASE_KEY, tokenValido } from './js/supabase.js';

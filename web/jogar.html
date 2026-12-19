@@ -32,11 +32,10 @@
 
   /* NO COMPUTADOR o quadro é um tablet em pé (10:16) no meio da janela. O teto de
      860px fica abaixo dos 880 em que as telas viram "PC", e a proporção mantém o
-     quadro em pé, que é o que o duelo pergunta (`retrato.js`). A ferramenta do admin
-     (`larga`) não tem layout de celular e fica com a janela toda. */
+     quadro em pé, que é o que o duelo pergunta (`retrato.js`). */
   @media not all and (pointer: coarse) {
     html, body { background: #08090a; }
-    html:not(.larga) #jogo {
+    #jogo {
       left: 0; right: 0; margin: 0 auto; width: min(100%, 860px, max(360px, 62.5vh));
       box-shadow: 0 0 0 1px #ece7db1f;
     }

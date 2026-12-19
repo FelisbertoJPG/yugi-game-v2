@@ -6,9 +6,9 @@
    especificidade, e antes dele perderia a cascata calada. */
 @media (max-width: 880px) and (pointer: fine) {
   /* Deck Builder: auto montagem, importar e exportar, numa fileira própria. */
-  body:not(.modo-npc) #btn-auto,
-  body:not(.modo-npc) #btn-import,
-  body:not(.modo-npc) #btn-export { display: inline-block; order: 5; flex: 1 1 26%; }
+  body.grafite #btn-auto,
+  body.grafite #btn-import,
+  body.grafite #btn-export { display: inline-block; order: 5; flex: 1 1 26%; }
 
   /* Coleção: a limpeza das cartas sem booster, na linha de baixo dos filtros. */
   .grafite #filtros-cards { flex-wrap: wrap; }

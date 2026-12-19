@@ -131,4 +131,8 @@
   .icone-op .rot { font-size: 13px; letter-spacing: 0; }
   .cj-tit, .cj-corpo, .cj-vazio { font-size: 14px; letter-spacing: 0; }
   .cj-pe input { font-size: 16px; }
+
+  /* O quadro de tablet do computador (`jogar.html`) num monitor grande: a home enche
+     o quadro. A altura deixa de fora o celular deitado, que é largo e baixo. */
+  @media (min-width: 561px) and (min-height: 700px) { .home { max-width: none; } }
 }

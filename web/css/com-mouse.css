@@ -1,0 +1,16 @@
+/* O LAYOUT DE CELULAR COM MOUSE (19/12/2026). O computador usa o layout de celular
+   (o quadro de tablet da casca, ver `js/telacheia.js`), e algumas ações só existiam
+   no layout antigo de PC. Com o mouse elas voltam; com o dedo nada muda.
+
+   A folha é linkada por ÚLTIMO: ela desfaz um `display: none` de mesma
+   especificidade, e antes dele perderia a cascata calada. */
+@media (max-width: 880px) and (pointer: fine) {
+  /* Deck Builder: auto montagem, importar e exportar, numa fileira própria. */
+  body:not(.modo-npc) #btn-auto,
+  body:not(.modo-npc) #btn-import,
+  body:not(.modo-npc) #btn-export { display: inline-block; order: 5; flex: 1 1 26%; }
+
+  /* Coleção: a limpeza das cartas sem booster, na linha de baixo dos filtros. */
+  .grafite #filtros-cards { flex-wrap: wrap; }
+  .grafite #btn-orfas { display: block; flex: 1 1 100%; }
+}

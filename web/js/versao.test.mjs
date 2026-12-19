@@ -162,6 +162,8 @@ await t('a parede NÃO sobe na tela de LOGIN', () => {
   // impedir, um passo mais cedo.
   assert.equal(deveBloquear(REPROVADO, '/web/login.html'), false);
   assert.equal(deveBloquear(REPROVADO, '/web/recuperar.html'), false);
+  // a casca tem o login (e o duelo) dentro dela: quem pergunta e' a tela de dentro
+  assert.equal(deveBloquear(REPROVADO, '/web/jogar.html'), false);
 });
 
 await t('mas sobe em qualquer outra tela — senão a trava vira enfeite', () => {

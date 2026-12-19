@@ -107,8 +107,10 @@ function build() {
       border-top: 1px solid var(--line, #38425f); text-align: right;
     }
     /* No celular a carta vai EM CIMA do texto, como no detalhe do Duel Links:
-       lado a lado, numa tela de 400px, sobravam 150px para o texto. */
-    @media (max-width: 600px) {
+       lado a lado, numa tela de 400px, sobravam 150px para o texto. Os 880px são
+       a largura de "celular" do resto do jogo (era 600, e o quadro de tablet do
+       computador cairia de um lado ou do outro conforme o monitor). */
+    @media (max-width: 880px) {
       #card-dlg .body { flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
       #card-dlg img { width: min(220px, 60vw); align-self: center; }
       #card-dlg .body > div { width: 100%; }

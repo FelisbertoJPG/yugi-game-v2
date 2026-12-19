@@ -28,7 +28,15 @@
  * No Android o ícone também funciona (`manifest.json`), e aí a casca não entra:
  * o próprio aplicativo já é tela cheia.
  *
- * Só na URL: o `.exe` abre numa janela dele e não muda.
+ * Isso, no celular, é só na URL: um celular que abra o `.exe` pela rede não muda.
+ *
+ * **NO COMPUTADOR** (19/12/2026) a casca serve para outra coisa. O pedido: *"quero
+ * que o layout pra pc seja igual ao de celular, talvez um pouco maior, como se
+ * fosse um tablet"*. O quadro fica em pé, no meio da janela, do tamanho de um
+ * tablet — e como a largura que o CSS das telas enxerga é a do QUADRO, o layout de
+ * celular vale nele inteiro, o duelo em pé também, sem uma linha a mais em tela
+ * nenhuma. Vale na URL, no `.exe` e no `npm run dev`. As ferramentas do admin não
+ * têm layout de celular: nelas o quadro toma a janela toda (`telaLarga`).
  */
 import { ehWeb } from './hospedagem.js';
 
@@ -54,14 +62,36 @@ export function telaDoCaminho({ pathname = '', search = '' } = {}) {
   return telaDoEndereco(pathname.split('/').pop() + search);
 }
 
+/** As telas do JOGADOR: as que têm layout de celular. O resto é ferramenta do admin. */
+const DO_JOGADOR = [
+  'index.html', 'login.html', 'recuperar.html', 'decks.html', 'trilha.html', 'loja.html',
+  'inventario.html', 'duel.html', 'mesa.html', 'multiplayer.html',
+];
+
 /**
- * Esta página deve se trocar pela casca?
+ * No computador, esta tela ocupa a janela inteira, em vez do quadro de tablet?
+ *
+ * O `deck.html` é dois: com `owned=1` é o Deck Builder de quem joga; sem ele (o
+ * `?npc=` e o pool livre da Área de Teste) é ferramenta do admin. Tela nova cai
+ * em "larga" até entrar na lista — espremida ela ficaria inutilizável.
+ */
+export function telaLarga(tela) {
+  const [nome, busca = ''] = telaDoEndereco(tela).split('?');
+  const pagina = nome.toLowerCase();
+  if (pagina === 'deck.html') return new URLSearchParams(busca).get('owned') !== '1';
+  return !DO_JOGADOR.includes(pagina);
+}
+
+/**
+ * Esta página deve se trocar pela casca? No computador, sempre; com o dedo, só na
+ * URL e fora do aplicativo instalado, que já abre sem barra. (`instalado` não vale
+ * para o computador: a janela do `.exe` também se diz `standalone`.)
  *
  * O `hash` manda mais que tudo: o link de recuperar a senha chega como
  * `index.html#access_token=…&type=recovery`, e trocar de página o perderia.
  */
-export function deveEntrarNaCasca({ web, toque, instalado, dentro, hash }) {
-  return !!(web && toque && !instalado && !dentro && !String(hash ?? '').replace('#', ''));
+export function deveEntrarNaCasca({ web, toque, pc, instalado, dentro, hash }) {
+  return !!((pc || (web && toque && !instalado)) && !dentro && !String(hash ?? '').replace('#', ''));
 }
 
 /** O que este aparelho é e sabe fazer. Tudo lido na hora, com a janela trocável no teste. */
@@ -70,9 +100,12 @@ export function aparelho(w = globalThis) {
   const d = w.document;
   let dentro = true;
   try { dentro = w.top !== w.self; } catch { /* página de outro site em volta */ }
+  const toque = casa('(pointer: coarse)');
   return {
     web: ehWeb(w.location),
-    toque: casa('(pointer: coarse)'),
+    toque,
+    // `file://` são as bancadas da raiz: lá não existe casca para onde ir
+    pc: !toque && /^https?:$/.test(String(w.location?.protocol)),
     temTelaCheia: !!(d?.fullscreenEnabled || d?.webkitFullscreenEnabled),
     // aberto pelo ícone da tela inicial: já não tem barra
     instalado: casa('(display-mode: fullscreen)') || casa('(display-mode: standalone)')
@@ -114,7 +147,11 @@ export function pedirACadaToque(w) {
 
 // ------------------------------------------------------------ a casca
 
-/** Chamada no topo da home e do login. Devolve `true` se trocou de página. */
+/**
+ * Chamada no topo das telas em que se entra no jogo. Devolve `true` se trocou de
+ * página. O `duel.html` fica de fora de propósito: até a troca acontecer o resto
+ * da página roda, e o duelo seria aberto duas vezes no motor.
+ */
 export function entrarNaCasca(w = globalThis) {
   const a = aparelho(w);
   // Dentro da casca: a primeira tela já escuta o toque, sem esperar as imagens.
@@ -128,26 +165,50 @@ export function entrarNaCasca(w = globalThis) {
 
 /** O lado da casca (`jogar.html`): abre a tela do endereço e acompanha as trocas. */
 export function ligarCasca(quadro, w = globalThis) {
-  const semTelaCheia = precisaArrastar(aparelho(w));
+  const a = aparelho(w), semTelaCheia = precisaArrastar(a);
   if (semTelaCheia) convidarAArrastar(w);
-  pedirACadaToque(w);
+  if (a.toque) pedirACadaToque(w);
+  // Só as telas ao lado da casca vão para o endereço: a demonstração do banco
+  // de cartas mora noutra pasta, e o nome dela aqui seria um 404 ao recarregar.
+  const pasta = (l) => l.pathname.slice(0, l.pathname.lastIndexOf('/') + 1);
+  const aoLado = (l) => pasta(l) === pasta(w.location);
+  if (a.pc) quadroDeTablet(quadro, w, aoLado);
   quadro.addEventListener('load', () => {
     let dentro;
     // Uma tela que saiu para outro site não se deixa ler. Não é defeito.
     try { dentro = quadro.contentWindow; void dentro.location.href; } catch { return; }
     if (dentro.location.href === 'about:blank') return;
-    pedirACadaToque(dentro);
+    if (a.toque) pedirACadaToque(dentro);
+    else dentro.focus();   // os atalhos do teclado são da tela, não da casca
     if (semTelaCheia) segurarACasca(dentro);
-    // Só as telas ao lado da casca vão para o endereço: a demonstração do banco
-    // de cartas mora noutra pasta, e o nome dela aqui seria um 404 ao recarregar.
-    const pasta = (l) => l.pathname.slice(0, l.pathname.lastIndexOf('/') + 1);
-    if (pasta(dentro.location) === pasta(w.location)) {
+    if (aoLado(dentro.location)) {
       w.history.replaceState(null, '', `#${telaDoCaminho(dentro.location)}`);
     }
     if (dentro.document.title) w.document.title = dentro.document.title;
   });
   // `replace`, e não `src`: o quadro vazio não pode virar um passo do [voltar].
   quadro.contentWindow.location.replace(telaDoEndereco(w.location.hash));
+}
+
+// ------------------------------------------------------------ o computador
+
+/**
+ * O quadro em pé no meio da janela, ou a janela toda nas ferramentas do admin
+ * (`html.larga`, em jogar.html).
+ *
+ * Quem mede é um relógio, e não o `load` do quadro: o `load` espera todas as
+ * imagens, e a ferramenta ficaria espremida até a última chegar.
+ */
+function quadroDeTablet(quadro, w, aoLado) {
+  const raiz = w.document.documentElement;
+  raiz.classList.toggle('larga', telaLarga(w.location.hash));
+  w.setInterval(() => {
+    let l;
+    try { l = quadro.contentWindow.location; if (l.href === 'about:blank') return; } catch { return; }
+    raiz.classList.toggle('larga', !aoLado(l) || telaLarga(telaDoCaminho(l)));
+  }, 200);
+  // Clicar nas margens tiraria o foco do jogo, e os atalhos do teclado morreriam.
+  w.addEventListener('mousedown', (e) => e.preventDefault());
 }
 
 // ------------------------------------------------------------ o iPhone

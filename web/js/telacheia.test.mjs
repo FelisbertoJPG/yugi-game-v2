@@ -6,8 +6,11 @@
  * (`jogar.html`) que fica em tela cheia enquanto as telas trocam por dentro.
  *
  * O que erra CALADO:
- *   • a casca entrando onde não deve: no PC, no `.exe`, no aplicativo instalado
- *     (casca dentro de app), ou dentro dela mesma, sem fim;
+ *   • a casca entrando onde não deve: no celular que abre o `.exe` pela rede, no
+ *     aplicativo instalado (casca dentro de app), ou dentro dela mesma, sem fim;
+ *   • o COMPUTADOR de volta ao layout antigo (19/12/2026: ele usa o de celular, num
+ *     quadro de tablet): uma tela do jogador esquecida na lista abre na janela toda,
+ *     e uma ferramenta do admin dentro dela abre espremida;
  *   • o link de RECUPERAR SENHA, que chega na home com a chave no `#`: trocar de
  *     página ali o mata, e só quem perdeu a senha descobriria;
  *   • o `#` da casca virando endereço: é texto de fora, e `javascript:` ali
@@ -24,7 +27,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import {
-  CASCA, telaDoEndereco, telaDoCaminho, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaArrastar, aindaRola,
+  CASCA, telaDoEndereco, telaDoCaminho, telaLarga, deveEntrarNaCasca, aparelho, pedirTelaCheia, precisaArrastar, aindaRola,
 } from './telacheia.js';
 
 let pass = 0, fail = 0;
@@ -41,10 +44,35 @@ await t('no celular, na URL, a casca entra', () => {
   assert.equal(deveEntrarNaCasca({ ...CELULAR, hash: '#' }), true);
 });
 
-await t('e não entra no PC, no .exe, no aplicativo instalado nem dentro dela mesma', () => {
-  for (const troca of [{ toque: false }, { web: false }, { instalado: true }, { dentro: true }]) {
+await t('e não entra no celular pela rede, no aplicativo instalado nem dentro dela mesma', () => {
+  for (const troca of [{ web: false }, { instalado: true }, { dentro: true }]) {
     assert.equal(deveEntrarNaCasca({ ...CELULAR, ...troca }), false, JSON.stringify(troca));
   }
+});
+
+const PC = { web: true, toque: false, pc: true, temTelaCheia: true, instalado: false, dentro: false, hash: '' };
+
+await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nunca dentro dela', () => {
+  for (const troca of [{}, { web: false }, { instalado: true }, { web: false, instalado: true }]) {
+    assert.equal(deveEntrarNaCasca({ ...PC, ...troca }), true, JSON.stringify(troca));
+  }
+  assert.equal(deveEntrarNaCasca({ ...PC, dentro: true }), false);
+  assert.equal(deveEntrarNaCasca({ ...PC, hash: '#access_token=abc&type=recovery' }), false, 'a senha não se recupera');
+});
+
+await t('no computador: as telas do jogador no quadro de tablet, as ferramentas na janela toda', () => {
+  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html?owned=1&deck=2', 'trilha.html', 'loja.html?secao=boosters',
+    'inventario.html', 'duel.html?npc=weevil', 'mesa.html', 'multiplayer.html', '']) assert.equal(telaLarga(p), false, p);
+  for (const p of ['teste.html', 'deck.html', 'deck.html?npc=weevil', 'npcs.html', 'booster.html', 'cardbuilder.html', 'mundo3d.html']) {
+    assert.equal(telaLarga(p), true, p);
+  }
+});
+
+await t('o quadro do computador cabe no layout de celular e fica em pé', () => {
+  const regra = ler(CASCA).match(/html:not\(\.larga\) #jogo \{[^}]*width: min\(100%, (\d+)px, max\((\d+)px, ([\d.]+)vh\)\)/);
+  assert.ok(regra, 'não achei a largura do quadro');
+  assert.ok(Number(regra[1]) < 880, 'a 880px as telas viram "PC"');
+  assert.ok(Number(regra[3]) < 100, 'deitado, o duelo volta ao tabuleiro antigo');
 });
 
 await t('o link de recuperar senha não é engolido', () => {
@@ -86,7 +114,10 @@ const janela = ({ host = 'felisbertojpg.github.io', casa = [], cheia = true, sta
 await t('o aparelho é lido do navegador: celular, .exe, app instalado e iPhone', () => {
   const toque = ['(pointer: coarse)'];
   assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: toque }))), true);
-  assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: toque, host: 'localhost' }))), false, 'o .exe mudou');
+  assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: toque, host: 'localhost' }))), false, 'o .exe no celular mudou');
+  assert.equal(deveEntrarNaCasca(aparelho(janela({ host: 'localhost' }))), true, 'o .exe no computador');
+  const bancada = janela({ host: '' }); bancada.location.protocol = 'file:';
+  assert.equal(deveEntrarNaCasca(aparelho(bancada)), false, 'a bancada iria para uma casca que não existe');
   assert.equal(deveEntrarNaCasca(aparelho(janela({ casa: [...toque, '(display-mode: fullscreen)'] }))), false);
   const iphone = aparelho(janela({ casa: toque, cheia: false }));
   assert.equal(deveEntrarNaCasca(iphone), true, 'sem a casca as barras voltam a cada troca de tela');
@@ -144,14 +175,16 @@ await t('quem fica em tela cheia é a página de CIMA, e só se ainda não estiv
   assert.equal(pedidos.length, 1);
 });
 
-await t('a home e o login entram na casca logo depois da rede de segurança, antes de qualquer outro módulo', () => {
-  for (const p of ['index.html', 'login.html']) {
+await t('as portas de entrada entram na casca logo depois da rede de segurança, antes de qualquer outro módulo', () => {
+  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html', 'trilha.html', 'loja.html', 'inventario.html', 'multiplayer.html']) {
     const h = ler(p);
     const i = h.indexOf('entrarNaCasca();');
     assert.ok(i > 0, `${p} não entra`);
     const antes = h.slice(0, i).match(/<script type="module"[^>]*>/g);
     assert.deepEqual(antes, ['<script type="module" src="js/bootguard.js">', '<script type="module">'], `${p}: outro módulo roda antes`);
-    assert.match(h, /apple-mobile-web-app-capable" content="yes"/, `${p}: o ícone do iPhone abriria com a barra`);
+  }
+  for (const p of ['index.html', 'login.html']) {
+    assert.match(ler(p), /apple-mobile-web-app-capable" content="yes"/, `${p}: o ícone do iPhone abriria com a barra`);
   }
 });
 

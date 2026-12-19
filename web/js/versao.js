@@ -145,6 +145,11 @@ export function deveBloquear(veredito, caminho) {
   // cima do formulário. Sem erro em lugar nenhum.
   if (p.endsWith('/login.html') || p.endsWith('/recuperar.html')) return false;
 
+  // **NEM A CASCA** (`jogar.html`, que desde 19/12/2026 existe também no `.exe`).
+  // Quem responde é a tela de dentro dela, que faz esta mesma pergunta. A parede na
+  // casca cobriria o login e o duelo em andamento, as duas isenções aqui de cima.
+  if (p.endsWith('/jogar.html')) return false;
+
   // Sem veredito (o Supabase piscou) NÃO bloqueia: quem recusa com rigor é o
   // banco, na hora de duelar. Errar para o lado do cadeado aqui trancaria o
   // jogo inteiro num soluço de rede, e sem ninguém para desligar.

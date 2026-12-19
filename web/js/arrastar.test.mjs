@@ -144,8 +144,9 @@ t('a carta no dedo é presa à caixa da mão, que o redesenho não refaz', () =>
 });
 
 t('dourado é EFEITO e verde é AÇÃO, nos quatro lugares', () => {
-  assert.match(DUELO, /brilhar\(c, acoes\.some\(\(a\) => a\.action === 'activate'\)\)/, 'mão');
-  assert.match(DUELO, /brilhar\(z, ativaveis\.length > 0\)/, 'campo: ativar é dourado, virar é verde');
+  // Dourado também é quem se invoca sozinho da mão e o Gemini em campo (pedido do dono, 19/12/2026).
+  assert.match(DUELO, /brilhar\(c, acoes\.some\(\(a\) => a\.action === 'activate' \|\| a\.action === 'spsummon'\)\)/, 'mão');
+  assert.match(DUELO, /brilhar\(z, ativaveis\.length > 0 \|\| iInvoca !== undefined\)/, 'campo: ativar é dourado, virar é verde');
   const pilha = fatia('function pilhaEl(');
   assert.match(pilha, /if \(ativaveis\) brilhar\(d, true\)/, 'Cemitério e banidas');
   assert.ok(pilha.indexOf('brilhar(d, true)') > pilha.lastIndexOf('d.innerHTML ='), 'o innerHTML apagaria os anéis');

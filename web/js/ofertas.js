@@ -128,6 +128,31 @@ export function invocaveisEmCampo(lista, dono = 0) {
 }
 
 /**
+ * As ofertas de Invocação-Especial, cada uma no lugar em que a TELA a desenha.
+ *
+ * `spSummonable` mistura o Extra (Sincro, Xyz) com quem se invoca sozinho da mão
+ * (o Cyber Dragon) ou do Cemitério. A tela punha tudo na pilha do Extra, e o
+ * relato (19/12/2026) foi esse: *"brilha o Extra e geralmente é efeito da mão
+ * pra se invocar"*. A que sai de um lugar sem desenho próprio continua no Extra:
+ * oferta sem onde clicar é jogada que some calada.
+ */
+export function especiaisPorLugar(lista) {
+  const temLugar = [LOCAL.MAO, LOCAL.CEMITERIO, LOCAL.BANIDA];
+  return (lista || []).map((a) => (temLugar.includes(a.location) ? a : { ...a, location: LOCAL.EXTRA }));
+}
+
+/**
+ * Os códigos da janela do Extra: quem pode ser invocado agora vem na frente, e a
+ * carta que o motor oferece mas a tela não conhecia entra também.
+ */
+export function extraComAsOfertas(cartas, ofertas) {
+  const prontas = new Set((ofertas || []).filter((a) => a.location === LOCAL.EXTRA).map((a) => a.code));
+  const todas = cartas || [];
+  return [...[...prontas].filter((c) => !todas.includes(c)),
+          ...todas.filter((c) => prontas.has(c)), ...todas.filter((c) => !prontas.has(c))];
+}
+
+/**
  * Quantos efeitos de `dono` o motor oferece neste lugar — é o que acende a
  * PILHA na mesa. Sem o aviso a oferta existiria só dentro da janela do
  * Cemitério, e ninguém abre o Cemitério para conferir se, por acaso, alguma

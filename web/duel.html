@@ -1655,7 +1655,7 @@ import { cartasDeclaraveis, buscarDeclaraveis, respostaDaCarta } from './js/decl
 // `node web/js/banimento.test.mjs`.
 import { banir, desbanir, topoBanido, contarAbertas, LOCATION_BANIDO } from './js/banimento.js';
 import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito,
-         soDaMao, invocaveisEmCampo } from './js/ofertas.js';
+         soDaMao, invocaveisEmCampo, especiaisPorLugar, extraComAsOfertas } from './js/ofertas.js';
 // DE QUEM e' a carta que estou escolhendo. A lista do motor mistura os dois
 // lados e nao diz de quem e' nada — e a carta SETADA dele chega sem codigo,
 // desenhada com o mesmo verso das minhas. Ver `web/js/alvos.js`.
@@ -1855,7 +1855,6 @@ let extraCount = { 0: 0, 1: 0 };             // cartas restantes no Extra Deck d
 // quem foi invocada sai, quem voltou entra. Serve para o jogador consultar o
 // próprio Extra no meio do duelo, como faria com a pilha na mesa.
 let extraCards = { 0: [], 1: [] };
-let extraPicker = null;                       // { acts } quando a pilha do Extra foi clicada
 let selectedHand = null;                      // índice da carta da mão selecionada
 let deckName = '';                            // deck em uso
 // `g` é o cemitério (lista de códigos) e `b` a pilha de banidas (lista de
@@ -2508,7 +2507,6 @@ async function start() {
   const npcExtraIds = (advNpc && advExtra && advExtra.length) ? advExtra : extraIds;
   extraCount = { 0: extraIds.length, 1: npcExtraIds.length };
   extraCards = { 0: [...extraIds], 1: [...npcExtraIds] };
-  extraPicker = null;
   try {
     const body = { deck: ids };
     // O Extra Deck vai separado: o motor o guarda em LOCATION_EXTRA, de onde
@@ -2610,7 +2608,6 @@ async function startMultiplayer() {
   deckCount = { 0: deckA.main.length, 1: deckB.main.length };
   extraCount = { 0: deckA.extra.length, 1: deckB.extra.length };
   extraCards = { 0: [...deckA.extra], 1: [...deckB.extra] };
-  extraPicker = null;
 
   // NA ARENA (etapa 3 do PVP): ninguém hospeda. Entrar na sala é o que monta o
   // duelo no servidor — o primeiro a chegar abre, o segundo só senta — e as
@@ -2796,42 +2793,6 @@ function somaValida(q) {
 }
 
 /**
- * Escolha de qual carta do Extra Deck Invocar Especialmente (Sincro/Xyz com
- * material já em campo). Não é uma pergunta do motor — é a mesma janela de
- * "clicar a pilha" que Deck/Cemitério já têm, só que a pilha do Extra tem mais
- * de uma opção às vezes. Reaproveita o overlay de seleção (mesmo DOM), mas com
- * lógica própria: aqui o clique já DISPARA a jogada (`spsummon`), não junta
- * escolhas para confirmar depois.
- */
-function renderExtraPicker() {
-  const box = $('sel-overlay');
-  box.hidden = false;
-  // Este quadro é MODAL e não tem dono para separar: as cartas do Extra são
-  // todas minhas e nenhuma está na mesa. As duas classes são da seleção de
-  // cartas e ficariam penduradas da pergunta anterior — a `no-campo` deixaria
-  // este quadro sem o vidro (e o clique atravessando para a mesa), e a
-  // `grupos` desmontaria a grade dele, que é preenchida direto.
-  box.classList.remove('no-campo');
-  $('sel-cards').classList.remove('grupos');
-  $('sel-title').textContent = 'Invocação Especial — Extra Deck';
-  $('sel-info').textContent = 'clique numa carta para invocar';
-  const frag = document.createDocumentFragment();
-  for (const a of extraPicker.acts) {
-    const el = document.createElement('div');
-    el.className = 'sel-card';
-    el.innerHTML = `<img src="${ART(a.code)}" alt="">`;
-    el.title = nameOf(a.code);
-    el.onclick = () => {
-      extraPicker = null;
-      act('spsummon', a.index, `Invocação Especial: ${nameOf(a.code)}`);
-    };
-    frag.append(el);
-  }
-  $('sel-cards').replaceChildren(frag);
-  $('sel-ok').hidden = true;
-}
-
-/**
  * Uma carta do quadro de seleção.
  *
  * O SELO de dono fica NA carta, e não só no título do grupo: o título sai da
@@ -2873,7 +2834,6 @@ function cartaDaSelecao(c, soma, incremental, eixos) {
 }
 
 function renderSelection() {
-  if (extraPicker) { renderExtraPicker(); return; }
   const q = selectionQuestion();
   const box = $('sel-overlay');
   if (!q) { box.hidden = true; return; }
@@ -4609,7 +4569,6 @@ async function apply(j) {
     buscaDeclarar = '';     // idem o texto da busca do "declare uma carta"
     listaForcada = false;   // o [ver a lista] vale por ESCOLHA, não é preferência
     fecharMenuCarta();      // a pergunta mudou: o menu aberto é de outro momento
-    extraPicker = null;     // idem para a escolha pendente no Extra Deck
     render();
     renderSelection();
     renderChain();
@@ -5236,7 +5195,7 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     if (iInvoca !== undefined) {
       opts.push({
         action: 'summon', arg: iInvoca, icone: '⚔️', primaria: !ativaveis.length,
-        texto: 'Invocar de novo', sub: 'Gasta a Invocação-Normal do turno e libera o efeito',
+        texto: 'Invocar card', sub: 'Gasta a Invocação-Normal do turno e libera o efeito',
       });
     }
     if (iRepos !== undefined) {
@@ -5256,7 +5215,8 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     const podeVer = !!cell.code;   // a virada do OPONENTE chega com code 0
     if (opts.length) {
       z.classList.add('actionable');
-      brilhar(z, ativaveis.length > 0);
+      // O Gemini acende como efeito: invocá-lo de novo é o que libera o dele.
+      brilhar(z, ativaveis.length > 0 || iInvoca !== undefined);
     }
     // NUNCA por cima do clique de ATACAR. Na Battle Phase `acoesDeCampo` volta
     // vazio (ela só olha `idle`), então `opts` está vazio e só o "Detalhes"
@@ -5289,7 +5249,8 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
     const codigoAtivo = hand[0][ativa];
     // Zona ocupada só aceita quem exige tributo — e o gesto significa
     // "tributa este monstro".
-    const sobreMonstro = !!cell && drop.type === 'm' && exigeTributo(codigoAtivo);
+    const sobreMonstro = !!cell && drop.type === 'm' && exigeTributo(codigoAtivo)
+      && actionsFor(ativa).some((a) => a.action === 'summon' || a.action === 'setmonster');
     const aceita = dropTargets(ativa)[drop.type] && (!cell || sobreMonstro);
 
     if (aceita) {
@@ -5548,6 +5509,8 @@ function mapList(list) {
 function actionsFor(h) {
   if (!question || question.kind !== 'idle' || question.player !== 0) return [];
   const out = [];
+  // Quem se invoca sozinho da mão (o Cyber Dragon): sai da própria carta.
+  if (MAPS.spsummon[h]?.length) out.push({ action: 'spsummon', arg: MAPS.spsummon[h][0].index, label: 'Invocação Especial' });
   if (MAPS.summon[h] >= 0)     out.push({ action: 'summon',     arg: MAPS.summon[h],     label: 'Invocar' });
   // Uma linha por EFEITO oferecido, e não uma só por carta (`ofertas.js`).
   for (const l of linhasDeAtivacao(MAPS.activate[h]))
@@ -5557,9 +5520,10 @@ function actionsFor(h) {
   return out;
 }
 
-let MAPS = { summon: [], setmonster: [], setspell: [], activate: [] };
+let MAPS = { spsummon: [], summon: [], setmonster: [], setspell: [], activate: [] };
 function rebuildMaps() {
   MAPS = {
+    spsummon: ofertasPorMao(hand[0], question && question.spSummonable),
     summon: mapList(question && question.summonable),
     setmonster: mapList(question && question.settable),
     setspell: mapList(question && question.settableST),
@@ -5626,7 +5590,7 @@ function dropTargets(h) {
   const acts = actionsFor(h);
   if (!acts.length) return { m: false, s: false, f: false };
   const kind = cardKind(hand[0][h]);
-  const podeMonstro = acts.some((a) => a.action === 'summon' || a.action === 'setmonster');
+  const podeMonstro = acts.some((a) => ['summon', 'setmonster', 'spsummon'].includes(a.action));
   const podeMagia = acts.some((a) => a.action === 'activate' || a.action === 'setspell');
   return {
     m: kind === 'm' && podeMonstro,
@@ -5766,7 +5730,8 @@ function dropOn(type, index, tributoSeq = null) {
   // A zona de campo é, para o motor, a sequência 5 do grupo de magia.
   pendingZone = { type: type === 'f' ? 's' : type, index: type === 'f' ? 5 : index };
   pendingTribute = tributoSeq;
-  const acts = actionsFor(h);
+  // Solta SOBRE um monstro é "tributa este": a Invocação Especial não entra aí.
+  const acts = actionsFor(h).filter((a) => tributoSeq == null || a.action !== 'spsummon');
   dragging = null;
   selectedHand = null;
   // Arrastou até a zona: o menu abre NA ZONA, que é onde o olho está — e é ela
@@ -5800,6 +5765,7 @@ function abrirPopupPosicao(h, acts, type = null, index = null, ancora = null) {
   // `curto`/`bola`: o rótulo e o ícone dos botões redondos do modo em pé
   // (`abrirEscolhasNaCarta`), os que o dono aprovou na bancada.
   const ITEM = {
+    spsummon:   { texto: 'Invocação Especial', icone: '★', primaria: true, curto: 'Especial', bola: '★' },
     summon:     { texto: 'Invocar',    icone: '⚔️', primaria: true, bola: '⚔' },
     activate:   { texto: 'Ativar',     icone: '✨', primaria: true, bola: '✦' },
     setmonster: { texto: 'Posicionar', icone: '▤', curto: 'Baixar', bola: '▼' },
@@ -6194,7 +6160,7 @@ segurar: ver detalhes" alt="" draggable="false">`;
     const acoes = actionsFor(h);
     if (acoes.length) {
       c.classList.add('playable', 'draggable');
-      brilhar(c, acoes.some((a) => a.action === 'activate'));
+      brilhar(c, acoes.some((a) => a.action === 'activate' || a.action === 'spsummon'));
       const arrastou = arrastarDaMao(c, h, code);
       c.onclick = () => { const a = arrastou(); if (segurou() || a) return; toggleSelect(h); };
       // Arrastar é o caminho novo; o clique continua funcionando para quem
@@ -6382,7 +6348,7 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis 
   // Cemitério). A oferta só existe dentro da janela da pilha, e ninguém abre o
   // Cemitério para conferir se, por acaso, alguma carta ficou ativável.
   if (ativaveis) brilhar(d, true);
-  if (ativaveis) d.title += `\n✨ ${ativaveis} efeito(s) para ativar daqui — clique`;
+  if (ativaveis) d.title += `\n✨ ${ativaveis} jogada(s) saindo daqui — clique`;
   if (total) d.onclick = aoAbrir;
   applyZonePosition(d, `p${player}:${zona}`);
   return d;
@@ -6391,12 +6357,16 @@ function pilhaEl({ player, zona, rotulo, total, topo, vazio, aoAbrir, ativaveis 
 /**
  * As ofertas de ativação que o motor manda para uma PILHA (Cemitério, banidas)
  * — só as minhas, e só no idle, que é a única pergunta em que `activatable`
- * quer dizer "pode ativar agora".
+ * quer dizer "pode ativar agora". Com `acao` = 'spsummon', as de se invocar dali.
  */
-function ofertasDaPilha(player, local) {
+function ofertasDaPilha(player, local, acao = 'activate') {
   if (player !== 0 || !question || question.kind !== 'idle' || question.player !== 0) return [];
-  return question.activatable || [];
+  return acao === 'spsummon' ? especiaisPorLugar(question.spSummonable) : question.activatable || [];
 }
+
+/** Quantas jogadas saem desta pilha agora — é o que a acende na mesa. */
+const jogadasDaPilha = (player, local) => ['activate', 'spsummon']
+  .reduce((n, acao) => n + quantasOfertasEm(ofertasDaPilha(player, local, acao), local, player), 0);
 
 /**
  * As miniaturas de uma pilha, com o **Ativar** nas cartas que o motor oferece
@@ -6409,9 +6379,13 @@ function ofertasDaPilha(player, local) {
  */
 function gradeDaPilha(codigos, player, local) {
   const ofertas = ofertasPorLugar(codigos, ofertasDaPilha(player, local), local);
+  const especiais = ofertasPorLugar(codigos, ofertasDaPilha(player, local, 'spsummon'), local);
   return codigos.map((code, i) => {
     const t = thumbEl(code);
-    const linhas = code ? linhasDeAtivacao(ofertas[i]) : [];
+    const linhas = !code ? [] : [
+      ...especiais[i].map((a) => ({ index: a.index, acao: 'spsummon', texto: '★ Invocar', sub: '' })),
+      ...linhasDeAtivacao(ofertas[i]).map((l) => ({ ...l, acao: 'activate', texto: '✨ ' + (l.texto || 'Ativar') })),
+    ];
     if (!linhas.length) return t;
     const cel = document.createElement('div');
     cel.className = 'gv-cel';
@@ -6421,14 +6395,15 @@ function gradeDaPilha(codigos, player, local) {
     for (const l of linhas) {
       const b = document.createElement('button');
       b.className = 'gv-ativar';
-      b.textContent = '✨ ' + (l.texto || 'Ativar');
+      b.textContent = l.texto;
       if (l.sub) b.title = l.sub;
       b.onclick = () => {
         $('gv-back').classList.remove('show');
-        const ainda = ofertasDaPilha(player, local)
+        const ainda = ofertasDaPilha(player, local, l.acao)
           .some((a) => a.index === l.index && a.code === code && a.location === local);
-        if (!ainda) { log(`${nameOf(code)}: esta ativação não está mais disponível`); return; }
-        act('activate', l.index, `ativar ${nameOf(code)} (${nomeDoLocal(local)})`);
+        if (!ainda) { log(`${nameOf(code)}: esta jogada não está mais disponível`); return; }
+        act(l.acao, l.index, l.acao === 'spsummon' ? `Invocação Especial: ${nameOf(code)}`
+                                                   : `ativar ${nameOf(code)} (${nomeDoLocal(local)})`);
       };
       cel.append(b);
       if (l.sub) {
@@ -6449,7 +6424,7 @@ function pileEl(player, label, cards) {
     player, zona: 'gy', rotulo: label, total: cards.length,
     topo: cards.length ? { code: cards[cards.length - 1], virada: false } : null,
     aoAbrir: () => openGrave(player),
-    ativaveis: quantasOfertasEm(ofertasDaPilha(player, LOCAL.CEMITERIO), LOCAL.CEMITERIO, player),
+    ativaveis: jogadasDaPilha(player, LOCAL.CEMITERIO),
   });
 }
 
@@ -6470,7 +6445,7 @@ function banidoEl(player, cards) {
     player, zona: 'banido', rotulo: 'BAN', total: cards.length,
     topo: topoBanido(cards),
     aoAbrir: () => openBanidos(player),
-    ativaveis: quantasOfertasEm(ofertasDaPilha(player, LOCAL.BANIDA), LOCAL.BANIDA, player),
+    ativaveis: jogadasDaPilha(player, LOCAL.BANIDA),
   });
 }
 
@@ -6493,25 +6468,26 @@ function deckEl(player) {
 }
 
 /**
- * Pilha do Extra Deck (Fusão/Sincro/Xyz). Fica destacada e clicável quando o
- * motor está oferecendo Invocação Especial AGORA (`question.spSummonable`) —
- * é a mesma ideia da mão ficar com botões: aqui quem oferece a ação é a
- * pilha, porque a carta não está visível em lugar nenhum antes de invocada.
+ * Pilha do Extra Deck (Fusão/Sincro/Xyz). Acende quando o motor oferece
+ * Invocação Especial DALI agora; quem se invoca da mão ou do Cemitério acende no
+ * próprio lugar (`especiaisPorLugar`).
+ *
+ * Clicar só ABRE a janela (`openExtra`), com ou sem oferta: quem quer olhar o
+ * que dá para fazer olha e fecha. Até 19/12/2026, com uma Sincro pronta, o
+ * clique abria um quadro sem saída, e a única forma de fechá-lo era invocar.
  */
 function extraEl(player, isYou) {
   const n = extraCount[player];
   const d = document.createElement('div');
   d.className = 'pilezone';
   d.dataset.anchor = player + ':extra';
-  const disponiveis = (isYou && question && question.kind === 'idle' && question.player === 0)
-    ? (question.spSummonable || []).filter((a) => a.controller === player)
-    : [];
+  const prontas = isYou ? jogadasDaPilha(player, LOCAL.EXTRA) : 0;
   // Ver o PRÓPRIO Extra é direito de quem joga: no papel a pilha fica ali do
   // lado e você consulta quando quiser. O do oponente continua fechado — ali
   // sim é informação escondida pelas regras, até a carta ser invocada.
-  const podeAbrir = isYou && !disponiveis.length && extraCards[player].length > 0;
+  const podeAbrir = isYou && (prontas > 0 || extraCards[player].length > 0);
   d.title = `Extra Deck de ${player === 0 ? 'você' : 'oponente'}: ${n} carta(s)`
-    + (disponiveis.length ? ` — ${disponiveis.length} pronta(s) para Invocação Especial` : '')
+    + (prontas ? ` — ${prontas} pronta(s) para Invocação Especial` : '')
     + (podeAbrir ? ' — clique para ver' : '');
   if (n > 0) {
     d.style.borderStyle = 'solid';
@@ -6524,14 +6500,7 @@ function extraEl(player, isYou) {
     d.classList.add('has');
     d.onclick = () => openExtra(player);
   }
-  if (disponiveis.length) {
-    d.classList.add('has');
-    brilhar(d, false);
-    d.onclick = () => {
-      extraPicker = (extraPicker ? null : { acts: disponiveis });
-      render(); renderSelection();
-    };
-  }
+  if (prontas) brilhar(d, false);
   applyZonePosition(d, `p${player}:extra`);
   return d;
 }
@@ -6590,11 +6559,15 @@ function openBanidos(player) {
  * para o oponente aquilo é informação escondida). Quem sabe é a própria tela,
  * que carregou o deck para começar o duelo; daí em diante `extraCards` só
  * acompanha quem SAI (invocada) e quem VOLTA, pelo `move`.
+ *
+ * Quem o motor deixa invocar agora vem na frente, com o botão [Invocar] — a
+ * jogada é o botão, nunca a abertura da janela.
  */
 function openExtra(player) {
-  const cards = extraCards[player] ?? [];
+  const ofertas = [...ofertasDaPilha(player, LOCAL.EXTRA, 'spsummon'), ...ofertasDaPilha(player, LOCAL.EXTRA)];
+  const cards = extraComAsOfertas(extraCards[player], ofertas);
   $('gv-title').textContent = `Extra Deck — você (${cards.length} cartas)`;
-  $('gv-grid').replaceChildren(...cards.map(thumbEl));
+  $('gv-grid').replaceChildren(...gradeDaPilha(cards, player, LOCAL.EXTRA));
   $('gv-back').classList.add('show');
 }
 

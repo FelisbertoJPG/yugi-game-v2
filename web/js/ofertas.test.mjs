@@ -13,7 +13,7 @@
  *   • o rótulo — duas linhas escritas igual não separam nada.
  */
 import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito,
-         soDaMao, invocaveisEmCampo, LOCATION_MAO } from './ofertas.js';
+         soDaMao, invocaveisEmCampo, especiaisPorLugar, extraComAsOfertas, LOCATION_MAO } from './ofertas.js';
 import { LOCAL } from './alvos.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -263,6 +263,89 @@ t('o duel.html usa as duas regras: a mao filtra, e a zona oferece', () => {
   assert.match(html, /of soDaMao\(list\)/);
   assert.match(html, /invocaveisEmCampo\(question\.summonable, player\)/);
   assert.match(html, /action: 'summon', arg: iInvoca/);
+});
+
+// ------------------------------ a Invocação-Especial, cada uma no seu lugar
+//
+// Os relatos (19/12/2026): *"brilha o Extra e geralmente é efeito da mão pra se
+// invocar"* e *"clico no extra com o intuito de olhar, ele me obriga a fazer"*.
+// Aqui roda o codigo do duel.html FATIADO, com um DOM de mentira.
+
+console.log('\nInvocacao-Especial: da mao na mao, do Extra no Extra');
+
+const CYBER = 70095154, STARDUST = 44508094, RED = 70902743;
+const doExtra = (code, index) => oferta(code, index, { location: LOCAL.EXTRA });
+
+t('cada oferta no lugar dela, e a sem lugar proprio fica no Extra', () => {
+  const l = especiaisPorLugar([oferta(CYBER, 0), doExtra(STARDUST, 1), noCemiterio(TRAIL, 2),
+                               oferta(UMI, 3, { location: LOCAL.SZONE })]);
+  assert.deepEqual(l.map((a) => a.location), [LOCAL.MAO, LOCAL.EXTRA, LOCAL.CEMITERIO, LOCAL.EXTRA]);
+  assert.deepEqual(l.map((a) => a.index), [0, 1, 2, 3], 'o indice do motor nao muda');
+});
+
+t('na janela do Extra a pronta vem na frente, e a desconhecida da tela entra', () => {
+  assert.deepEqual(extraComAsOfertas([RED, STARDUST], [doExtra(STARDUST, 0)]), [STARDUST, RED]);
+  assert.deepEqual(extraComAsOfertas([RED], [doExtra(STARDUST, 0)]), [STARDUST, RED]);
+  assert.deepEqual(extraComAsOfertas([RED], []), [RED]);
+});
+
+/** As funcoes do duel.html que desenham e respondem, com o mundo em volta de mentira. */
+function tela({ question, mao = [], extra = [] }) {
+  const html = DUEL.replace(/\r\n/g, '\n');
+  const fatia = (ini, fim = '\n}') => {
+    const i = html.indexOf(ini); assert.ok(i >= 0, ini);
+    return html.slice(i, html.indexOf(fim, i) + fim.length);
+  };
+  class El {
+    constructor() { this.filhos = []; this.style = {}; this.dataset = {}; this.classes = new Set();
+      this.classList = { add: (...c) => c.forEach((x) => this.classes.add(x)), remove: (c) => this.classes.delete(c) }; }
+    append(...f) { this.filhos.push(...f); }
+    replaceChildren(...f) { this.filhos = f; }
+  }
+  const ids = {}, feitas = [];
+  const $ = (id) => (ids[id] ??= new El());
+  const fonte = [
+    fatia('function mapList('), fatia('function actionsFor('), fatia('let MAPS = {', ';'), fatia('function rebuildMaps('),
+    fatia('function ofertasDaPilha('), fatia('const jogadasDaPilha', ', 0);'), fatia('function gradeDaPilha('),
+    fatia('function extraEl('), fatia('function openExtra('),
+  ].join('\n');
+  const nomes = { question, hand: { 0: mao }, extraCards: { 0: extra, 1: [] }, extraCount: { 0: extra.length, 1: 0 }, $, LOCAL,
+    document: { createElement: () => new El() }, thumbEl: (code) => Object.assign(new El(), { code }), nameOf: String, log() {},
+    nomeDoLocal: String, applyZonePosition() {}, brilhar: (el, efeito) => el.classes.add(efeito ? 'dourado' : 'verde'),
+    act: (...a) => feitas.push(a), ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, soDaMao,
+    especiaisPorLugar, extraComAsOfertas };
+  const f = new Function(...Object.keys(nomes), `${fonte}\nrebuildMaps(); return { actionsFor, extraEl };`)(...Object.values(nomes));
+  return { ...f, $, feitas };
+}
+const idle = (spSummonable) => ({ kind: 'idle', player: 0, spSummonable, summonable: [], settable: [], settableST: [], activatable: [] });
+
+t('o Cyber Dragon da mao: a jogada sai DELE, e o Extra fica apagado', () => {
+  const d = tela({ question: idle([oferta(CYBER, 0)]), mao: [UMI, CYBER], extra: [STARDUST] });
+  assert.deepEqual(d.actionsFor(1).map((a) => [a.action, a.arg]), [['spsummon', 0]]);
+  assert.deepEqual(d.actionsFor(0), []);
+  assert.equal(d.extraEl(0, true).classes.has('verde'), false, 'o Extra acendeu por uma carta da mao');
+});
+
+t('o Extra com Sincro pronta: acende, e CLICAR so abre a janela', () => {
+  const d = tela({ question: idle([oferta(CYBER, 0), doExtra(STARDUST, 1)]), mao: [CYBER], extra: [RED, STARDUST] });
+  const pilha = d.extraEl(0, true);
+  assert.ok(pilha.classes.has('verde'));
+  pilha.onclick();
+  assert.ok(d.$('gv-back').classes.has('show'), 'a janela que tem [fechar]');
+  assert.deepEqual(d.feitas, [], 'abrir nao pode jogar nada');
+  const [pronta, outra] = d.$('gv-grid').filhos;
+  assert.equal(outra.code, RED, 'a que nao da para invocar so se le');
+  const botao = pronta.filhos.find((f) => f.className === 'gv-ativar');
+  assert.equal(botao.textContent, '★ Invocar');
+  botao.onclick();
+  assert.deepEqual(d.feitas.map((a) => a.slice(0, 2)), [['spsummon', 1]]);
+  assert.equal(d.$('gv-back').classes.has('show'), false);
+});
+
+t('sem nada pronto o Extra continua abrindo, e o do oponente nao', () => {
+  const d = tela({ question: idle([]), extra: [RED] });
+  assert.equal(typeof d.extraEl(0, true).onclick, 'function');
+  assert.equal(d.extraEl(1, false).onclick, undefined);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)\n`);

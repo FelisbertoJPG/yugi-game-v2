@@ -83,8 +83,16 @@ export function motivoDaRecusa(status, corpo) {
  * O plano grátis do Render DORME depois de 15 minutos sem ninguém e leva perto
  * de um minuto para voltar. O primeiro duelo do dia ficaria esse tempo com a
  * mesa vazia e nenhuma palavra — e o jogador conclui que travou e fecha. Então a
- * tela pergunta pelo `/health` primeiro e, se a resposta não vier logo
+ * tela pergunta primeiro se ela está de pé e, se a resposta não vier logo
  * (`avisoMs`), ACENDE o aviso (`aoDemorar`), uma vez só.
+ *
+ * **A pergunta vai à RAIZ, e nunca ao `/health`** (19/12/2026). A EasyPrivacy,
+ * a lista que o bloqueador do Opera e o uBlock usam, tem a regra
+ * `||onrender.com/health`: o pedido morria dentro do navegador, a tela concluía
+ * que a arena dormia e gastava o `prazoMs` inteiro (2 min) em TODO duelo, com
+ * ela acordada. A raiz não existe na arena, e é o 404 DELA que prova que está de
+ * pé: o proxy do Render, enquanto a acorda, não manda o CORS, e aí o `fetch`
+ * lança. O `/health` continua sendo do Render (`healthCheckPath`).
  *
  * Tenta até `prazoMs`. Não acordando, devolve `false` e a tela tenta o `/start`
  * assim mesmo — é ele que dá a mensagem de erro de verdade.
@@ -116,8 +124,8 @@ export async function acordarArena(base, {
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
       const corte = ctl ? setTimeout(() => ctl.abort(), tentativaMs) : null;
       try {
-        const r = await buscar(`${base}/health`, { cache: 'no-store', signal: ctl?.signal });
-        if (r?.ok) return true;
+        const r = await buscar(`${base}/`, { cache: 'no-store', signal: ctl?.signal });
+        if (r?.ok || r?.status === 404) return true;
       } catch { /* dormindo, ou a rede piscou: tenta de novo */ }
       finally { if (corte) clearTimeout(corte); }
 

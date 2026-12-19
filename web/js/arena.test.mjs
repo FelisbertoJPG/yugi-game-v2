@@ -142,15 +142,35 @@ function relogio() {
   return { agora: () => ms, esperar: async (d) => { ms += d; }, andar: (d) => { ms += d; } };
 }
 
-await t('servidor acordado: uma pergunta ao /health, sem aviso', async () => {
+/** O que a arena de pé responde na raiz: o 404 dela (`Atender`, WebServer.Arena.cs). */
+const DE_PE = { ok: false, status: 404 };
+
+await t('servidor acordado: uma pergunta à raiz, sem aviso', async () => {
   const r = relogio(); const pedidos = []; let avisos = 0;
   const ok = await acordarArena('https://arena.exemplo', {
     ...r, aoDemorar: () => avisos++,
-    fetch: async (url) => { pedidos.push(url); return { ok: true }; },
+    fetch: async (url) => { pedidos.push(url); return DE_PE; },
   });
   assert.equal(ok, true);
-  assert.deepEqual(pedidos, ['https://arena.exemplo/health']);
+  assert.deepEqual(pedidos, ['https://arena.exemplo/']);
   assert.equal(avisos, 0);
+});
+
+// O Opera esperava 2 minutos em todo duelo com a arena acordada (19/12/2026): a
+// EasyPrivacy barra `||onrender.com/health`, e o pedido nem saía do navegador.
+await t('com bloqueador de anúncios o duelo abre na hora', async () => {
+  const r = relogio(); let avisos = 0;
+  const bloqueador = async (url) => {
+    if (/\/health\b/.test(url)) throw new TypeError('Failed to fetch');
+    return DE_PE;
+  };
+  assert.equal(await acordarArena('https://arena.exemplo', { ...r, aoDemorar: () => avisos++, fetch: bloqueador }), true);
+  assert.equal(r.agora(), 0, 'gastou tempo esperando uma arena acordada');
+  assert.equal(avisos, 0);
+});
+
+await t('a arena responde 404 a um GET fora do /health (é a prova de que está de pé)', () => {
+  assert.match(ARENA_CS, /if \(metodo != "POST"\) return Nao\(404,/);
 });
 
 await t('servidor dormindo: avisa UMA vez e espera ele acordar', async () => {
@@ -161,7 +181,7 @@ await t('servidor dormindo: avisa UMA vez e espera ele acordar', async () => {
       n++;
       r.andar(10_000);                         // cada tentativa leva 10s
       if (n < 4) throw new Error('acordando');
-      return { ok: true };
+      return DE_PE;
     },
   });
   assert.equal(ok, true);
@@ -172,7 +192,7 @@ await t('servidor dormindo: avisa UMA vez e espera ele acordar', async () => {
 await t('o 502 do proxy enquanto sobe não conta como acordado', async () => {
   const r = relogio(); let n = 0;
   const ok = await acordarArena('https://arena.exemplo', {
-    ...r, fetch: async () => (++n < 3 ? { ok: false, status: 502 } : { ok: true }),
+    ...r, fetch: async () => (++n < 3 ? { ok: false, status: 502 } : DE_PE),
   });
   assert.equal(ok, true);
   assert.equal(n, 3);

@@ -567,6 +567,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-gatilhos") >= 0)
                 return TestGatilhos.Run(streamingAssets);
 
+            // O GEMINI (Darkstorm Dragon): a segunda Invocacao-Normal, feita do
+            // CAMPO, que a tela nao tinha onde mostrar.
+            if (Array.IndexOf(args, "--test-gemini") >= 0)
+                return TestGemini.Run(streamingAssets);
+
             // A ETAPA DE DANO: declaracao -> janela de resposta -> o alvo virado
             // abre -> colisao -> calculo. As tres fronteiras que o motor manda e
             // ninguem traduzia (MSG_ATTACK_DISABLED, DAMAGE_STEP_START/END).

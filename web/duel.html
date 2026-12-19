@@ -1654,7 +1654,8 @@ import { cartasDeclaraveis, buscarDeclaraveis, respostaDaCarta } from './js/decl
 // código e volta com ele), então mora fora do HTML e se prova em Node:
 // `node web/js/banimento.test.mjs`.
 import { banir, desbanir, topoBanido, contarAbertas, LOCATION_BANIDO } from './js/banimento.js';
-import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito } from './js/ofertas.js';
+import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito,
+         soDaMao, invocaveisEmCampo } from './js/ofertas.js';
 // DE QUEM e' a carta que estou escolhendo. A lista do motor mistura os dois
 // lados e nao diz de quem e' nada — e a carta SETADA dele chega sem codigo,
 // desenhada com o mesmo verso das minhas. Ver `web/js/alvos.js`.
@@ -5230,12 +5231,20 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
         sub: oQueFaz,
       });
     });
+    // O Gemini em campo: a segunda Invocação-Normal, que libera o efeito dele.
+    const iInvoca = campoOpts.acoes.invoca.get(chave);
+    if (iInvoca !== undefined) {
+      opts.push({
+        action: 'summon', arg: iInvoca, icone: '⚔️', primaria: !ativaveis.length,
+        texto: 'Invocar de novo', sub: 'Gasta a Invocação-Normal do turno e libera o efeito',
+      });
+    }
     if (iRepos !== undefined) {
       // Primaria quando nao ha "Ativar" disputando o destaque: numa carta cuja
       // unica jogada e' virar/deitar, o item precisa ler como a acao daquele
       // clique — do mesmo jeito que "Invocar" le no menu da mao.
       opts.push({
-        action: 'reposition', arg: iRepos, primaria: !ativaveis.length,
+        action: 'reposition', arg: iRepos, primaria: !opts.length,
         ...rotuloReposicao(cell.pos),
       });
     }
@@ -5316,7 +5325,9 @@ function zoneEl(cell, cls, label, onClick, drop, campoOpts, atk, selKey) {
  */
 function acoesDeCampo(player) {
   const repos = new Map(), ativa = new Map();
+  let invoca = new Map();   // o Gemini: a segunda Invocação-Normal sai do campo
   if (question && question.kind === 'idle' && question.player === 0) {
+    invoca = invocaveisEmCampo(question.summonable, player);
     for (const a of question.repositionable || []) {
       if (a.controller === player) repos.set(`${a.location}:${a.sequence}`, a.index);
     }
@@ -5332,7 +5343,7 @@ function acoesDeCampo(player) {
       ativa.get(chave).push(a);
     }
   }
-  return { repos, ativa };
+  return { repos, ativa, invoca };
 }
 
 let atacando = null;        // atacante arrastado/selecionado: { index, seq, code, direct }
@@ -5524,7 +5535,7 @@ function marcarAtaque() {
 function mapList(list) {
   const m = new Array(hand[0].length).fill(-1);
   const used = new Set();
-  for (const a of list || []) {
+  for (const a of soDaMao(list)) {
     for (let h = 0; h < hand[0].length; h++) {
       if (!used.has(h) && m[h] < 0 && hand[0][h] === a.code) { m[h] = a.index; used.add(h); break; }
     }

@@ -12,7 +12,8 @@
  *     efeitos impossível de ativar da mão;
  *   • o rótulo — duas linhas escritas igual não separam nada.
  */
-import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito, LOCATION_MAO } from './ofertas.js';
+import { ofertasPorMao, ofertasPorLugar, quantasOfertasEm, linhasDeAtivacao, textoDoEfeito,
+         soDaMao, invocaveisEmCampo, LOCATION_MAO } from './ofertas.js';
 import { LOCAL } from './alvos.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -233,6 +234,35 @@ t('vem do motor quando ele mandou', () => {
 t('vazio quando nao da para saber — nunca uma frase inventada', () => {
   for (const o of [null, undefined, {}, { descText: null }, { descText: '   ' }, { descText: 7 }])
     assert.equal(textoDoEfeito(o), '');
+});
+
+console.log('\no Gemini em campo (a segunda Invocacao-Normal)');
+
+const DARKSTORM = 57662975;
+const noCampo = (index, sequence, extra = {}) =>
+  oferta(DARKSTORM, index, { location: LOCAL.MZONE, sequence, ...extra });
+
+t('a oferta do campo vira a acao DAQUELA zona', () => {
+  const m = invocaveisEmCampo([oferta(UMI, 0), noCampo(1, 3)]);
+  assert.deepEqual([...m], [['4:3', 1]]);
+});
+
+t('a copia da MAO nao herda a invocacao da que esta em campo', () => {
+  assert.deepEqual(soDaMao([noCampo(0, 2), oferta(DARKSTORM, 1)]).map((a) => a.index), [1]);
+  assert.deepEqual(soDaMao([noCampo(0, 2)]), []);
+});
+
+t('monstro do outro lado e lista vazia nao inventam oferta', () => {
+  assert.equal(invocaveisEmCampo([noCampo(0, 2, { controller: 1 })]).size, 0);
+  assert.equal(invocaveisEmCampo(undefined).size, 0);
+  assert.deepEqual(soDaMao(undefined), []);
+});
+
+t('o duel.html usa as duas regras: a mao filtra, e a zona oferece', () => {
+  const html = readFileSync(new URL('../duel.html', import.meta.url), 'utf8');
+  assert.match(html, /of soDaMao\(list\)/);
+  assert.match(html, /invocaveisEmCampo\(question\.summonable, player\)/);
+  assert.match(html, /action: 'summon', arg: iInvoca/);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)\n`);

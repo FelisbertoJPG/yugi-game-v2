@@ -102,6 +102,32 @@ export function ofertasPorLugar(codigos, lista, local) {
 }
 
 /**
+ * As ofertas de invocar/baixar DA MÃO, sem as do campo.
+ *
+ * `summonable` mistura os dois lugares: o Gemini virado para cima em campo (o
+ * Darkstorm Dragon) recebe ali a segunda Invocação-Normal, com `location` de
+ * campo. Casando só pelo código, a cópia da mão aparecia com "Invocar" e o
+ * clique invocava a do campo.
+ */
+export function soDaMao(lista) {
+  return (lista || []).filter((a) => a.location === LOCAL.MAO);
+}
+
+/**
+ * Os monstros JÁ em campo que o motor deixa Invocar por Invocação-Normal de
+ * novo: os Gemini. O relato (19/12/2026): *"dei special do Darkstorm Dragon e
+ * não consegui fazer a normal dele"*. O motor oferecia (`--test-gemini`) e a
+ * tela só procurava esta lista na mão.
+ *
+ * @returns {Map<string, number>} `"local:sequência"` da zona → índice da oferta
+ */
+export function invocaveisEmCampo(lista, dono = 0) {
+  return new Map((lista || [])
+    .filter((a) => a.location === LOCAL.MZONE && (a.controller ?? dono) === dono)
+    .map((a) => [`${a.location}:${a.sequence}`, a.index]));
+}
+
+/**
  * Quantos efeitos de `dono` o motor oferece neste lugar — é o que acende a
  * PILHA na mesa. Sem o aviso a oferta existiria só dentro da janela do
  * Cemitério, e ninguém abre o Cemitério para conferir se, por acaso, alguma

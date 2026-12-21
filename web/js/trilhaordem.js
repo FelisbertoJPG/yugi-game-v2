@@ -34,13 +34,14 @@ export function ordenarCampanha(daCampanha, idsPublicados) {
     .map((x) => x.n);
 }
 
-/** A trilha de quem ainda não tem campanha: continua jogável, sempre por último. */
-export const SEM_CAMPANHA = 'Sem campanha';
-
 /**
  * As trilhas do jogo: `[{ nome, lista }]`, as campanhas na ordem em que aparecem e
  * cada lista já na ordem publicada. Quem desenha são a Trilha (uma por vez) e a tela
  * Jogar (uma placa cada): com a conta em dois lugares, a placa abriria outra campanha.
+ *
+ * **NPC sem campanha fica de fora** (21/12/2026, pedido do dono): é o NPC em
+ * STANDBY, criado e guardado no banco até ele decidir onde pôr. Antes ele virava
+ * uma trilha "Sem campanha", jogável, que não dava para renomear nem apagar.
  *
  * @param {Array<{id: string, campaign?: string}>} npcs os adversários do jogo
  * @param {Record<string, string[]>} [ordem] `conteudo/npc-trilha`
@@ -48,12 +49,10 @@ export const SEM_CAMPANHA = 'Sem campanha';
 export function trilhas(npcs, ordem) {
   const por = new Map();
   for (const n of npcs) {
-    const nome = n.campaign || SEM_CAMPANHA;
-    if (!por.has(nome)) por.set(nome, []);
-    por.get(nome).push(n);
+    if (!n.campaign) continue;
+    if (!por.has(n.campaign)) por.set(n.campaign, []);
+    por.get(n.campaign).push(n);
   }
-  const soltos = por.get(SEM_CAMPANHA);
-  if (soltos) { por.delete(SEM_CAMPANHA); por.set(SEM_CAMPANHA, soltos); }
   return [...por].map(([nome, lista]) => ({ nome, lista: ordenarCampanha(lista, ordem?.[nome]) }));
 }
 

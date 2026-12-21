@@ -67,15 +67,14 @@ function campaignSection(nome, npcs) {
 }
 
 // A página é organizada só por campanha (sem lista "todos" solta) — cada
-// adversário mora numa seção; quem ainda não tem `campaign` definida cai
-// numa seção "Sem campanha" pra não sumir da tela.
+// adversário mora numa seção. Quem não tem `campaign` está em STANDBY
+// (21/12/2026) e não aparece: antes caía numa seção "Sem campanha", jogável.
 function render() {
   $('dp').textContent = `${getDP()} DP`;
   const wrap = $('campaigns');
 
   const campanhas = listCampaignNames();
-  const soltos = npcsDoJogo().filter((n) => !n.campaign);
-  if (!campanhas.length && !soltos.length) {
+  if (!campanhas.length) {
     wrap.replaceChildren();
     return;
   }
@@ -84,7 +83,6 @@ function render() {
   for (const nome of campanhas) {
     frag.append(campaignSection(nome, npcsDoJogo().filter((n) => n.campaign === nome)));
   }
-  if (soltos.length) frag.append(campaignSection('Sem campanha', soltos));
   wrap.replaceChildren(frag);
 }
 

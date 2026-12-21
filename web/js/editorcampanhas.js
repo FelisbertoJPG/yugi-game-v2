@@ -19,7 +19,7 @@
 import {
   npcsDoJogo, hydrateCustomNpcs, loadNpcDecks, getNpcActiveDeck, definirCampanhas, npcsLidos,
 } from './npcs.js';
-import { ordenarCampanha, SEM_CAMPANHA } from './trilhaordem.js';
+import { ordenarCampanha } from './trilhaordem.js';
 import { pullFileEx, aoGravar } from './projectstore.js';
 import { publicarConteudo } from './gravarconteudo.js';
 import {
@@ -52,9 +52,12 @@ let arrastando = null;
 let lidos = false;         // as quatro leituras alcançaram a fonte?
 let sujo = false;
 
-const nomeAtual = () => nomes[iCampanha] ?? SEM_CAMPANHA;
-const ehSem = () => nomeAtual() === SEM_CAMPANHA;
-const daCampanha = (nome) => npcs.filter((n) => (campDe.get(n.id) || SEM_CAMPANHA) === nome);
+// NPC sem campanha está em STANDBY (21/12/2026, pedido do dono): guardado no banco
+// até ele decidir onde pôr. Não é aba nem trilha — aparece só no "pôr um NPC",
+// marcado. `ehSem()` hoje quer dizer "não há campanha nenhuma para abrir".
+const nomeAtual = () => nomes[iCampanha] ?? null;
+const ehSem = () => nomeAtual() == null;
+const daCampanha = (nome) => (nome == null ? [] : npcs.filter((n) => campDe.get(n.id) === nome));
 
 function marcarSujo() {
   sujo = true;
@@ -62,14 +65,12 @@ function marcarSujo() {
   $('estado').style.color = 'var(--gold)';
 }
 
-/** As campanhas da tela: as que têm NPC, as que só existem no documento, e por
- *  último "Sem campanha", se algum NPC estiver solto. */
+/** As campanhas da tela: as que têm NPC e as que só existem no documento. Os NPCs
+ *  em standby não formam aba (até 21/12/2026 formavam a "Sem campanha"). */
 function refazerNomes() {
   const comCampanha = npcs.map((n) => ({ campaign: campDe.get(n.id) || null }));
   nomes = nomesDeCampanha(comCampanha, doc);
-  if (npcs.some((n) => !campDe.get(n.id))) nomes.push(SEM_CAMPANHA);
-  if (!nomes.length) nomes = [SEM_CAMPANHA];
-  iCampanha = Math.min(iCampanha, nomes.length - 1);
+  iCampanha = Math.max(0, Math.min(iCampanha, nomes.length - 1));
 }
 
 // ------------------------------------------------------------------ desenho
@@ -96,7 +97,9 @@ function renderLista() {
   if (!atual.length) {
     const v = document.createElement('div');
     v.className = 'vazio';
-    v.textContent = 'Nenhum NPC nesta campanha ainda: ponha um logo abaixo.';
+    v.textContent = ehSem()
+      ? 'Nenhuma campanha ainda: crie uma em [nova campanha].'
+      : 'Nenhum NPC nesta campanha ainda: ponha um logo abaixo.';
     alvo.append(v);
     renderCadeia();
     return;
@@ -114,7 +117,7 @@ function renderLista() {
       + '<span class="mover">'
         + `<button data-sobe ${i === 0 ? 'disabled' : ''} title="subir">▲</button>`
         + `<button data-desce ${i === atual.length - 1 ? 'disabled' : ''} title="descer">▼</button>`
-        + (ehSem() ? '' : '<button data-tirar title="tirar da campanha">✕</button>')
+        + (ehSem() ? '' : '<button data-tirar title="tirar da campanha (fica em standby)">✕</button>')
       + '</span>';
     // O nome vem do cadastro (texto de outra pessoa): por textContent.
     el.querySelector('.nome').textContent = npc.name;
@@ -142,12 +145,14 @@ function renderLista() {
   renderCadeia();
 }
 
-/** O select de "pôr um NPC": todos os que não estão nesta, dizendo onde estão. */
+/** O select de "pôr um NPC": todos os que não estão nesta, dizendo onde estão. Os
+ *  em standby vêm primeiro: são os que esperam uma campanha. */
 function renderPor() {
   const nome = nomeAtual();
-  const fora = npcs.filter((n) => (campDe.get(n.id) || SEM_CAMPANHA) !== nome);
+  const fora = npcs.filter((n) => campDe.get(n.id) !== nome || nome == null)
+    .sort((a, b) => Number(!!campDe.get(a.id)) - Number(!!campDe.get(b.id)));
   const opts = fora.map((n) => new Option(
-    campDe.get(n.id) ? `${n.name} (em ${campDe.get(n.id)})` : n.name, n.id));
+    campDe.get(n.id) ? `${n.name} (em ${campDe.get(n.id)})` : `${n.name} (standby)`, n.id));
   $('por-npc').replaceChildren(...(opts.length ? opts : [new Option('— todos já estão aqui —', '')]));
   $('por').disabled = !opts.length || ehSem();
   $('por-npc').disabled = ehSem();
@@ -169,7 +174,7 @@ function renderDrop() {
 
 function abrirCampanha() {
   const nome = nomeAtual();
-  $('camp-nome').textContent = nome;
+  $('camp-nome').textContent = nome ?? 'nenhuma campanha';
   $('camp-conta').textContent = nomes.length > 1 ? `${iCampanha + 1}/${nomes.length}` : '';
   $('camp-ant').disabled = nomes.length < 2;
   $('camp-prox').disabled = nomes.length < 2;
@@ -242,7 +247,6 @@ function pedirNome(titulo, inicial = '') {
   if (v == null) return null;
   const nome = v.trim().slice(0, 40);
   if (!nome) return null;
-  if (nome === SEM_CAMPANHA) { toast(`"${SEM_CAMPANHA}" é o nome reservado dos NPCs soltos`); return null; }
   if (nomes.includes(nome)) { toast('já existe uma campanha com esse nome'); return null; }
   return nome;
 }
@@ -276,7 +280,7 @@ $('camp-apagar').onclick = () => {
   if (ehSem()) return;
   const nome = nomeAtual();
   const n = daCampanha(nome).length;
-  if (!confirm(`Apagar a campanha "${nome}"?${n ? `\n\nOs ${n} NPC(s) dela ficam sem campanha (não são apagados).` : ''}`)) return;
+  if (!confirm(`Apagar a campanha "${nome}"?${n ? `\n\nOs ${n} NPC(s) dela ficam em standby (não são apagados).` : ''}`)) return;
   for (const x of npcs) if (campDe.get(x.id) === nome) campDe.set(x.id, null);
   delete ordem[nome];
   delete doc[nome];
@@ -286,6 +290,7 @@ $('camp-apagar').onclick = () => {
 };
 
 function trocarCampanha(passo) {
+  if (nomes.length < 2) return;
   iCampanha = (iCampanha + passo + nomes.length) % nomes.length;
   abrirCampanha();
 }
@@ -327,19 +332,22 @@ async function publicar() {
     if (!r.ok) return void falhou('quem está em cada campanha', r.erro);
 
     // 2) a ordem: cada campanha com a lista da tela, só com quem ainda está nela
-    for (const nome of nomes) ordem[nome] = ordenarCampanha(daCampanha(nome), ordem[nome]).map((n) => n.id);
+    // Refeita só com as campanhas que existem: a chave "Sem campanha" das
+    // publicações de antes de 21/12/2026 (quando ela era aba) não volta ao banco.
+    ordem = Object.fromEntries(nomes.map((nome) =>
+      [nome, ordenarCampanha(daCampanha(nome), ordem[nome]).map((n) => n.id)]));
     r = await publicarConteudo(CHAVE_ORDEM, ordem);
     if (!r.ok) return void falhou('a ordem', r.erro);
 
     // 3) as campanhas e o drop de cada uma
     const final = {};
-    for (const nome of nomes) if (nome !== SEM_CAMPANHA) final[nome] = { drop: doc[nome]?.drop ?? null };
+    for (const nome of nomes) final[nome] = { drop: doc[nome]?.drop ?? null };
     r = await publicarCampanhas(final);
     if (!r.ok) return void falhou('as campanhas', r.erro);
     doc = final;
 
     sujo = false;
-    $('estado').textContent = `publicado — ${nomes.filter((x) => x !== SEM_CAMPANHA).length} campanha(s)`;
+    $('estado').textContent = `publicado — ${nomes.length} campanha(s)`;
     $('estado').style.color = 'var(--green, #3fd68a)';
     toast('campanhas publicadas: já valem para todo mundo');
   } finally {

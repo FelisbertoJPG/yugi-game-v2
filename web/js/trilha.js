@@ -35,7 +35,7 @@ import {
 import { renderGavetas, fraseDaColecao } from './gavetas.js';
 import { registrarCartasDoBuilder } from './cartasdobuilder.js';
 import { pullFile } from './projectstore.js';
-import { trilhas, ordenarCampanha, liberados, SEM_CAMPANHA } from './trilhaordem.js';
+import { trilhas, ordenarCampanha, liberados } from './trilhaordem.js';
 import { quantosCabem } from './serpentina.js';
 import { decksLiberados } from './decksnpc.js';
 import { requireLogin } from './auth.js';
@@ -87,7 +87,8 @@ let noPainel = null;       // de qual adversário é o popup aberto agora (ou nu
 
 /** Os adversários de uma campanha, na ordem da trilha. */
 function daCampanha(nome) {
-  const dela = npcsDoJogo().filter((n) => (n.campaign || 'Sem campanha') === nome);
+  // NPC sem campanha está em standby (21/12/2026): não entra em trilha nenhuma.
+  const dela = npcsDoJogo().filter((n) => n.campaign && n.campaign === nome);
   return ordenarCampanha(dela, ordemPublicada[nome]);
 }
 
@@ -469,7 +470,10 @@ function render() {
 
   if (!lista.length) {
     trilha.innerHTML = '<div style="color:var(--dim);font-size:12px">'
-      + 'Esta campanha ainda não tem adversário. Crie um na Área de Teste e dê a ele esta campanha.</div>';
+      + (campanhas.length
+        ? 'Esta campanha ainda não tem adversário. Crie um na Área de Teste e dê a ele esta campanha.'
+        : 'Nenhuma campanha por enquanto.')
+      + '</div>';
     return;
   }
 
@@ -634,10 +638,9 @@ async function carregar() {
   ]);
   ordemPublicada = (ordem && typeof ordem === 'object') ? ordem : {};
 
-  // "Sem campanha" entra como uma trilha própria — quem ainda não organizou os
-  // adversários continua conseguindo jogar.
+  // Só as campanhas de verdade: NPC sem campanha está em standby (21/12/2026) —
+  // até então ele virava uma trilha "Sem campanha", jogável.
   campanhas = trilhas(npcsDoJogo()).map((tr) => tr.nome);
-  if (!campanhas.length) campanhas = [SEM_CAMPANHA];
   // A tela Jogar abre direto na campanha da placa (`?campanha=`). Nome que não
   // existe mais cai na primeira, como sempre foi.
   iCampanha = Math.max(0, campanhas.indexOf(new URLSearchParams(location.search).get('campanha')));

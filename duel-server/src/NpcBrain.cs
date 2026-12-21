@@ -4621,6 +4621,12 @@ namespace DuelServer
                     (punidora != 0 ? $" [o mais barato que ainda vence: ele tem {punidora} baixada]" : ""));
             }
 
+            // A SONDA (`NpcBrain.Melhorias.cs`): nenhum alvo cabe no meu ATK, mas um
+            // deles é uma carta VIRADA que eu não conheço e o campo é meu — bater nela
+            // custa no máximo LP, e a vira para os outros atacantes decidirem.
+            var sonda = SondaDoVirado(q, doOponente, me);
+            if (sonda != null) return sonda.Value;
+
             return FimDaBatalha(q, me,
                 $"meu melhor ATK ({AtkEmCampo(maisForte.code, me, maisForte.sequence)}) nao vence nem o alvo mais fraco " +
                 $"({maisFraco.code} vale {maisFraco.valor}) — encerra o combate");

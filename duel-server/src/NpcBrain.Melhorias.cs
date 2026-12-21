@@ -47,6 +47,61 @@ namespace DuelServer
         int AtkComAMao(Cand c, int me) =>
             c.St.AtkValue + (Ligado("reforco") ? ReforcoTotalNaMao(c.Act.code, me) : 0);
 
+        // ------------------------------------------------ a sonda: o virado diante de campo cheio
+
+        /// <summary>
+        /// **Bater no virado quando o campo é meu** (`sonda`, 21/12/2026). O relato:
+        /// *"npc tá com muito medo de atacar os alvos face-down. E isso que é um Petit
+        /// Dragon [...] um campo com 5 monstros e um face-down do meu lado amedrontar o
+        /// npc é foda"*.
+        ///
+        /// A aposta de DEF do virado (`ApostaDeDefesa`: 2000 para um set sem tributo) é
+        /// a conta certa para UM atacante, e é só metade da conta. Bater num monstro em
+        /// DEFESA não custa o atacante: no pior caso custa a diferença em LP. E o que se
+        /// ganha é a carta virada para cima — dali em diante cada atacante decide pela
+        /// DEF real. Com mais atacantes do que monstros do outro lado, quem sonda abre o
+        /// caminho dos outros; os dinossauros de 1600 do Rex nunca batiam num Petit
+        /// Dragon de 700 porque, um por um, nenhum passava da aposta.
+        ///
+        /// A medição, e as três condições têm de valer juntas:
+        ///   1. **o campo é meu**: mais atacantes do que monstros dele, virados inclusive;
+        ///   2. **o pior caso é pequeno**: a aposta menos o meu ATK não passa de
+        ///      <see cref="DANO_MAXIMO_DA_SONDA"/> (e o ATK passa do piso das cegas);
+        ///   3. **o LP aguenta**: depois do pior caso sobra mais que
+        ///      <see cref="LP_MINIMO_DEPOIS_DA_SONDA"/>.
+        /// Quem sonda é o de MAIOR ATK: mais chance de destruir, menos dano se não der.
+        ///
+        /// Só o virado DESCONHECIDO entra (código 0 em `MonstrosDele`): o NPC avançado
+        /// lê a carta pela DEF real e decide pela conta de sempre. Um contra um continua
+        /// recusando (`--test-cegas`, o Battle Ox diante da Mystical Elf virada).
+        /// </summary>
+        const int DANO_MAXIMO_DA_SONDA = 1000;
+        const int LP_MINIMO_DEPOIS_DA_SONDA = 1000;
+
+        BattlePlay? SondaDoVirado(InteractiveDuel.Question q, List<(uint code, int valor)> doOponente, int me)
+        {
+            if (!Ligado("sonda")) return null;
+            var virados = doOponente.Where(m => m.code == 0u).ToList();
+            if (virados.Count == 0) return null;
+            if (q.attackers.Count <= doOponente.Count) return null;
+
+            var sonda = q.attackers.OrderByDescending(a => AtkEmCampo(a.code, me, a.sequence)).First();
+            int atk = AtkEmCampo(sonda.code, me, sonda.sequence);
+            int aposta = virados.Min(m => m.valor);
+            int dano = Math.Max(0, aposta - atk);
+            if (atk < PISO_ATAQUE_AS_CEGAS || dano > DANO_MAXIMO_DA_SONDA) return null;
+            if (_lpOf(me) - dano <= LP_MINIMO_DEPOIS_DA_SONDA) return null;
+
+            // O alvo é escolhido na pergunta seguinte: com a marca do atacante, a carta
+            // virada (que vale 0 ali) é a vencível que sobra quando nenhuma de face para
+            // cima cabe no meu ATK.
+            _atacanteAtk = atk;
+            return new BattlePlay(true, sonda.index,
+                $"{q.attackers.Count} atacantes contra {doOponente.Count} monstro(s) dele — sondo a carta " +
+                $"virada com o maior ({sonda.code}, ATK {atk}): no pior caso (DEF {aposta}) levo {dano} " +
+                "de dano e ela fica de face para cima para os outros");
+        }
+
         // ------------------------------------------------ quem some no fim do turno
 
         /// <summary>O corpo não chega ao turno dele: roubado, condenado (Instant

@@ -93,6 +93,9 @@ namespace DuelServer
             Log.Info("\n=== a carta VIRADA: a aposta, e a memoria que a vence ===\n");
             OVirado(db);
 
+            Log.Info("\n=== a SONDA: campo cheio contra UMA carta virada ===\n");
+            ASonda(db);
+
             Log.Info("\n=== o corpo EQUIPADO nao e' o mais barato do campo ===\n");
             OCorpoEquipado(db);
 
@@ -148,6 +151,75 @@ namespace DuelServer
                                                vistos: new List<uint> { MURO_NV5 });
             Check("CONTROLE: um muro de NIVEL 5 visto nao explica um set sem tributo",
                   foraDaFaixa.Attack, $"(recuou por uma carta que nao cabe na faixa: {foraDaFaixa.Why})");
+        }
+
+        /// <summary>
+        /// **O relato do Rex (21/12/2026):** *"um campo com 5 monstros e um face-down do
+        /// meu lado amedrontar o npc é foda"* — era um Petit Dragon (600/700), e o Rex
+        /// enrolou tanto que o jogador teve turnos para baixar um monstro de 2600.
+        ///
+        /// Um a um, nenhum dinossauro de 1600 passava da aposta de 2000. Com mais
+        /// atacantes que monstros do outro lado, o maior bate (no pior caso leva a
+        /// diferença em LP, o corpo fica) e a carta vira para os outros decidirem.
+        /// Medido no `--treino --seta`, 1000 duelos: Rex fácil 109 → 170 vitórias,
+        /// difícil 641 → 699.
+        /// </summary>
+        static void ASonda(DatabaseManager db)
+        {
+            var virado = new List<(int seq, int nivelMax)> { (0, 4) };
+            const uint DINO = 13069066; // Sword Arm of Dragon 1750/2030 — abaixo da aposta
+
+            var cheio = DecidirComCampo(db, Enumerable.Repeat(OX, 4).Append(DINO).ToList(), virado, lp: 8000);
+            Check("5 atacantes contra 1 carta virada: o maior SONDA (ataca)",
+                  cheio.Attack && cheio.Why.Contains("sondo"), $"(nao atacou: {cheio.Why})");
+
+            // CONTROLE 1: um contra um, a conta de sempre — a aposta vence.
+            var sozinho = DecidirComCampo(db, new List<uint> { OX }, virado, lp: 8000);
+            Check("CONTROLE: 1 atacante contra 1 virada continua recusando",
+                  !sozinho.Attack, $"(atacou: {sozinho.Why})");
+
+            // CONTROLE 2: o mesmo campo cheio, mas o pior caso (2000 − 1750 = 250) me
+            // deixaria com 1000 ou menos — o LP não aguenta a aposta.
+            var semLp = DecidirComCampo(db, Enumerable.Repeat(OX, 4).Append(DINO).ToList(), virado, lp: 1200);
+            Check("CONTROLE: com 1200 de LP, o mesmo campo NAO sonda",
+                  !semLp.Attack, $"(atacou: {semLp.Why})");
+
+            // CONTROLE 3: a regra desligada (`--sem sonda`) devolve o medo antigo.
+            NpcBrain.Desligado.Add("sonda");
+            var desligada = DecidirComCampo(db, Enumerable.Repeat(OX, 4).Append(DINO).ToList(), virado, lp: 8000);
+            NpcBrain.Desligado.Remove("sonda");
+            Check("CONTROLE: com --sem sonda o campo cheio recua (o defeito do relato)",
+                  !desligada.Attack, $"(atacou: {desligada.Why})");
+        }
+
+        static NpcBrain.BattlePlay DecidirComCampo(
+            DatabaseManager db, List<uint> meus, List<(int seq, int nivelMax)> virados, int lp)
+        {
+            var campoNpc = meus.Select((c, i) => (code: c, pos: POS_ATAQUE, seq: i)).ToList();
+            var vazio = new List<(uint code, int pos, int seq)>();
+
+            var cerebro = new NpcBrain(
+                db,
+                p => (p == 1 ? campoNpc : vazio).Select(m => m.code).ToList(),
+                s => Log.Info($"    [npc] {s}"),
+                _ => Array.Empty<uint>(),
+                _ => 0,
+                p => (p == 1 ? campoNpc : vazio).Select(m => (m.code, m.pos)).ToList(),
+                _ => 0, _ => Array.Empty<uint>(), p => p == 1 ? lp : 8000,
+                p => p == 1 ? campoNpc : vazio,
+                _ => Array.Empty<uint>(),
+                null, null, null,
+                p => p == 0 ? (IReadOnlyList<(int, int)>)virados : Array.Empty<(int, int)>(),
+                _ => Array.Empty<uint>());
+
+            var q = new InteractiveDuel.Question { kind = "battle", player = 1 };
+            for (int i = 0; i < meus.Count; i++)
+                q.attackers.Add(new InteractiveDuel.Act
+                {
+                    code = meus[i], index = i, controller = 1, location = MZONE, sequence = i,
+                    canDirect = false,
+                });
+            return cerebro.DecideBattle(q, 1);
         }
 
         static NpcBrain.BattlePlay DecidirComVirado(

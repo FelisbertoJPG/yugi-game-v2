@@ -60,11 +60,15 @@ namespace DuelServer
             // `--leitura` joga no nível avançado (o do Bakura).
             cerebro = Valor(args, "--cerebro") ?? cerebro;
             bool leitura = Array.IndexOf(args, "--leitura") >= 0;
+            // `--seta`: o boneco SETA o que não briga (ATK < 1500) e leva 6 Petit Dragon
+            // (600/700). Sem isto ele nunca baixa carta virada, e a `sonda` nem roda.
+            _seta = Array.IndexOf(args, "--seta") >= 0;
             CerebroDarklord.Desligado.Clear(); NpcBrain.Desligado.Clear();
             foreach (var r in (Valor(args, "--sem") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             { CerebroDarklord.Desligado.Add(r.Trim()); NpcBrain.Desligado.Add(r.Trim()); }
 
             using var db = new DatabaseManager(sa);
+            _atkDoBoneco = c => db.Stats(c).AtkValue;
             var usos = new Dictionary<uint, Uso>();
             Uso U(uint c) => usos.TryGetValue(c, out var u) ? u : usos[c] = new Uso();
             int vitorias = 0, derrotas = 0, outros = 0;
@@ -165,11 +169,22 @@ namespace DuelServer
         internal static uint[] DeckDoBoneco() =>
             Enumerable.Repeat(BATTLE_OX, 8).Concat(Enumerable.Repeat(VORSE_RAIDER, 6))
                       .Concat(Enumerable.Repeat(MYSTICAL_ELF, 6)).Concat(Enumerable.Repeat(ZOMBYRA, 8))
-                      .Concat(Enumerable.Repeat(SPEAR_DRAGON, 6)).Concat(Enumerable.Repeat(BIG_SHIELD_GARDNA, 6)).ToArray();
+                      .Concat(Enumerable.Repeat(SPEAR_DRAGON, 6)).Concat(Enumerable.Repeat(BIG_SHIELD_GARDNA, 6))
+                      .Concat(Enumerable.Repeat(PETIT_DRAGON, _seta ? 6 : 0)).ToArray();
+
+        const uint PETIT_DRAGON = 75356564; // 600/700: o virado FRACO, o do relato (21/12/2026)
+        static bool _seta;
+        static Func<uint, int> _atkDoBoneco = _ => 0;
+
+        /// <summary>Com `--seta`: o monstro que não briga (ATK &lt; 1500) vai virado.</summary>
+        static InteractiveDuel.Act? ParaSetar(InteractiveDuel.Question q) =>
+            _seta && q.settable.Any(a => _atkDoBoneco(a.code) < 1500)
+                ? q.settable.First(a => _atkDoBoneco(a.code) < 1500) : null;
 
         /// <summary>O boneco: invoca o que der, ataca com tudo, nunca encadeia.</summary>
         internal static InteractiveDuel.Result Boneco(InteractiveDuel duel, InteractiveDuel.Question q) => q.kind switch
         {
+            "idle" when ParaSetar(q) is { } s => duel.Respond("setmonster", s.index),
             "idle" => q.summonable.Count > 0 ? duel.Respond("summon", q.summonable[0].index)
                     : q.canBattle ? duel.Respond("battle", 0)
                     : duel.Respond("endturn", 0),

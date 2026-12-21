@@ -1210,9 +1210,13 @@ async function saveNpcDeckFromUI() {
   // Prêmio em DP por vencer este deck. Campo vazio = padrão; 0 é válido.
   const rw = $('npc-reward').value;
   const rewardDp = rw === '' ? undefined : Math.max(0, Number(rw) || 0);
+  // XP da vitória (0091). Vazio = o padrão de Recompensas de nível; 0 é válido
+  // ("este deck não dá XP") e por isso não se usa `||` aqui.
+  const xv = $('npc-xp').value;
+  const xp = xv === '' ? null : Math.max(0, Math.min(100000, Math.trunc(Number(xv) || 0)));
 
   const r = await saveNpcDeckAt(npcMode.id, npcDeckIndex, {
-    name, deck, signatureId: sig, coverId: npcCover || sig, rewardDp,
+    name, deck, signatureId: sig, coverId: npcCover || sig, rewardDp, xp,
     dificuldade: $('npc-dificuldade').value,
     libera: $('npc-libera').value,
     cerebro: $('npc-cerebro').value,
@@ -2029,6 +2033,7 @@ $('deck-select').onchange = (e) => {
 
 $('deck-name').oninput = () => markDirty();
 $('npc-reward').oninput = () => markDirty();
+$('npc-xp').oninput = () => markDirty();
 $('npc-drop-qtd').oninput = () => {
   dropQtd = Math.max(0, Math.min(MAX_DROPS, Number($('npc-drop-qtd').value) || 0));
   markDirty();
@@ -2174,6 +2179,8 @@ if (npc) {
   $('deck-name').value = deck.name;
   // prêmio em DP do deck (deixa em branco = usa o padrão ao salvar)
   $('npc-reward').value = slot && Number.isFinite(Number(slot.rewardDp)) ? slot.rewardDp : '';
+  // XP do deck: em branco = o padrão de Recompensas de nível (o `#xp` não existe).
+  $('npc-xp').value = slot?.xp != null ? String(slot.xp) : '';
 
   // A cadeia e' por NOME, entao a lista de "libera" so' pode ser montada com os
   // decks que ja' existem — e nunca com o proprio, que seria um no' que so' abre

@@ -334,6 +334,9 @@ export async function loadNpcDecks() {
       coverId: Number(meta.cover) || sig,
       // Quanto DP este deck dá ao ser vencido (0 é válido: um NPC sem prêmio).
       rewardDp: Number.isFinite(Number(meta.reward)) ? Number(meta.reward) : DEFAULT_REWARD,
+      // XP da vitória (0091): `#xp` do .ydk. Sem ele, null = o padrão de
+      // Recompensas de nível (quem decide é o servidor).
+      xp: xpDoMeta(meta.xp),
       // O rótulo de dificuldade é TEXTO LIVRE de quem edita ("fácil", "iniciante",
       // o que fizer sentido naquela campanha) e não muda como o adversário joga:
       // quem decide se ele lê a sua mão continua sendo o `level` do NPC.
@@ -403,6 +406,7 @@ export function getNpcDecks(id) {
     signatureId: d.signatureId ?? npc.signatureId, updatedAt: d.updatedAt ?? null,
     coverId: d.coverId ?? d.signatureId ?? npc.signatureId,
     rewardDp: Number.isFinite(Number(d.rewardDp)) ? Number(d.rewardDp) : DEFAULT_REWARD,
+    xp: xpDoMeta(d.xp),
     // Rótulo livre de dificuldade e o deck que esta vitória destranca. Ver
     // `decksnpc.js`, que é quem sabe transformar isso em trilha.
     dificuldade: d.dificuldade ?? '',
@@ -436,6 +440,17 @@ export function getNpcActiveDeck(id) {
  * @returns {Promise<{index:number, path?:string, downloaded?:boolean, error?:string}>}
  */
 /**
+ * O XP da vitória de um deck (`#xp`, migration 0091): inteiro de 0 a 100.000, ou
+ * null quando o deck não diz — e aí vale o padrão de Recompensas de nível. 0 é
+ * "este deck não dá XP", e por isso nada de `||`: ele viraria o padrão.
+ */
+function xpDoMeta(v) {
+  if (v == null || String(v).trim() === '') return null;
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100000, n)) : null;
+}
+
+/**
  * Reaponta para `nomeNovo` todo deck deste NPC que liberava `nomeAntigo`.
  *
  * Regrava o `.ydk` de cada um (que é onde a cadeia mora) e o cache em memória.
@@ -449,6 +464,7 @@ async function religarLibera(id, nomeAntigo, nomeNovo, list, recemSalvo) {
     await saveProjectDeck(d.path, new Deck({ name: d.name, main: d.main, extra: d.extra }), {
       name: d.name, npc: id, signature: d.signatureId, cover: d.coverId,
       reward: d.rewardDp, updated: new Date().toISOString(),
+      ...(d.xp != null ? { xp: d.xp } : {}),
       ...(d.dificuldade ? { dificuldade: d.dificuldade } : {}),
       // Regravar sem ele trocaria o cérebro do deck pelo padrão, calado, só
       // porque OUTRO deck do NPC foi renomeado.
@@ -459,7 +475,7 @@ async function religarLibera(id, nomeAntigo, nomeNovo, list, recemSalvo) {
 }
 
 export async function saveNpcDeckAt(id, index, {
-  name, deck, signatureId, coverId, rewardDp, dificuldade, libera, cerebro,
+  name, deck, signatureId, coverId, rewardDp, dificuldade, libera, cerebro, xp,
 }) {
   const npc = getNpc(id);
   if (!npc) return { index: -1, error: 'NPC inexistente' };
@@ -474,6 +490,7 @@ export async function saveNpcDeckAt(id, index, {
   const dif = normalizarDificuldade(dificuldade);
   const abre = normalizarLibera(libera, finalName);
   const cer = normalizarCerebro(cerebro);
+  const xpDeck = xpDoMeta(xp);
   const entry = {
     name: finalName,
     main: [...deck.main],
@@ -481,6 +498,7 @@ export async function saveNpcDeckAt(id, index, {
     signatureId: sig,
     coverId: cover,
     rewardDp: reward,
+    xp: xpDeck,
     dificuldade: dif,
     libera: abre,
     cerebro: cer,
@@ -495,6 +513,7 @@ export async function saveNpcDeckAt(id, index, {
   // "undefined" na leitura seguinte, porque `metaDoYdk` devolve o texto cru.
   const r = await saveProjectDeck(path, deck, {
     name: finalName, npc: id, signature: sig, cover, reward, updated: entry.updatedAt,
+    ...(xpDeck != null ? { xp: xpDeck } : {}),
     ...(dif ? { dificuldade: dif } : {}),
     ...(abre ? { libera: abre } : {}),
     ...(cer ? { cerebro: cer } : {}),

@@ -96,6 +96,11 @@
       <span>Receitas de deck</span>
       <span class="why">a lista de um deck, que um NPC ou uma campanha dá ao jogador</span>
     </button>
+    <button id="btn-niveis">
+      <span class="k">N</span>
+      <span>Recompensas de nível</span>
+      <span class="why">a curva de XP e o que cada nível dá ao ser alcançado · DP, cartas, ícone, deck</span>
+    </button>
     <button id="btn-eventos">
       <span class="k">5</span>
       <span>Eventos</span>
@@ -189,6 +194,7 @@ $('btn-cardmaker').onclick = () => (location.href = 'cardmaker.html');
 $('btn-campanhas').onclick = () => (location.href = 'campanhas.html');
 $('btn-dropcampanha').onclick = () => (location.href = 'dropcampanha.html');
 $('btn-receitas').onclick = () => (location.href = 'receitas.html');
+$('btn-niveis').onclick = () => (location.href = 'recompensasnivel.html');
 $('btn-home').onclick = () => (location.href = 'index.html');
 document.addEventListener('keydown', (e) => {
   if (e.key === '1') $('btn-deck').click();
@@ -203,6 +209,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'c' || e.key === 'C') $('btn-campanhas').click();
   if (e.key === 'd' || e.key === 'D') $('btn-dropcampanha').click();
   if (e.key === 'r' || e.key === 'R') $('btn-receitas').click();
+  if (e.key === 'n' || e.key === 'N') $('btn-niveis').click();
   if (e.key === 'Escape') $('btn-home').click();
 });
 </script>

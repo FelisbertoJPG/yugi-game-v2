@@ -1337,6 +1337,7 @@
 <link rel="stylesheet" href="css/estilo-campo.css">
 <link rel="stylesheet" href="css/efeitos.css">
 <link rel="stylesheet" href="css/deckinvalido.css">
+<link rel="stylesheet" href="css/nivel.css">
 </head>
 <body>
 
@@ -1482,6 +1483,9 @@
     <div id="end-emoji">🏆</div>
     <h2 id="end-title"></h2>
     <div id="end-sub"></div>
+    <!-- O XP da vitória (0091): a barra enche com o que entrou e, se o nível
+         virou, a tela de level up vem por cima (`mostrarXpDoDuelo`). -->
+    <div id="end-xp" hidden></div>
     <!-- As cartas que você tirou do duelo, viradas. Clique em cada uma para
          revelar — ou pule e veja todas de uma vez. -->
     <!-- O ícone de perfil ganho, quando houve. Vem ABERTO: é um só e é raro,
@@ -5001,7 +5005,13 @@ async function handle(ev) {
 
       const premio = await concederRecompensa(venci, empate);
       await cena;
-      const fim = () => mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
+      // O XP fica FORA de `mostrarFimDuelo` de propósito: aquela função é fatiada e
+      // executada em Node (`fimduelo.test.mjs`), e uma chamada a mais lá dentro
+      // seria um ReferenceError no teste.
+      const fim = () => {
+        mostrarFimDuelo(venci, empate, premio, { soHome: ehMultiplayer() || !!dueloMesa, voltaEm: ehMultiplayer() ? 15_000 : 0 });
+        mostrarXpDoDuelo(premio?.xp ?? null).catch((e) => console.warn('[xp]', e));
+      };
       // O bônus de primeira vitória vem ANTES da tela de fim; [Receber] a abre.
       if (premio?.bonus) {
         abrirBonusVitoria({
@@ -6635,7 +6645,8 @@ async function concederRecompensa(venci, empate = false) {
   // mostra ícone nenhum, como antes.
   const icone = r.icone && r.icone.id ? r.icone : null;
   if (icone) log(`🎭 icone novo: ${icone.nome}`, true);
-  return { dp: r.premio, cartas, drops, icone, bonus };
+  if (r.xp?.ganho) log(`★ +${r.xp.ganho} XP${r.xp.niveis?.length ? ` — nível ${r.xp.depois.nivel}!` : ''}`, true);
+  return { dp: r.premio, cartas, drops, icone, bonus, xp: r.xp ?? null };
 }
 
 /**
@@ -6794,7 +6805,9 @@ function mostrarFimDuelo(venci, empate, premio, opcoes = {}) {
   $('pvp-relogio').hidden = true;
   if (opcoes.voltaEm) voltarSozinho(opcoes.voltaEm);
 }
-function fecharFimDuelo() { $('end-overlay').hidden = true; }
+// [novo duelo] não recarrega a página: a barra de XP desta vitória não pode
+// sobrar na tela de fim do próximo (uma derrota não chama `mostrarXpDoDuelo`).
+function fecharFimDuelo() { $('end-overlay').hidden = true; $('end-xp').hidden = true; $('end-xp').replaceChildren(); }
 
 /**
  * **O ícone de perfil que a vitória deu.**
@@ -6818,6 +6831,52 @@ function mostrarIconeGanho(icone) {
   // não como um caminho de arquivo: a imagem mora no banco desde a 0039.
   img.src = caminhoDoIcone(icone);
   caixa.querySelector('.nome').textContent = icone.nome;
+}
+
+/**
+ * **O XP da vitória** (21/12/2026, migration 0091). A barra entra no estado de
+ * ANTES do duelo e enche até o de depois (o "+N XP" sobe ao lado); se um nível
+ * virou, a tela de level up vem por cima com o que cada nível deu. Tudo já está
+ * creditado quando isto aparece — é o servidor (`ganhar_xp`) que soma e entrega.
+ *
+ * Os tamanhos de nível são os do SERVIDOR (`custo` de `antes` e `depois`), não os
+ * da curva lida aqui: se o admin mudou a curva no meio do duelo, a barra diz o
+ * que o banco fez. A curva só é lida quando a vitória cruza mais de um nível (os
+ * do meio não vêm na resposta).
+ *
+ * Marca o estado como VISTO neste navegador: a home não repete a animação.
+ */
+async function mostrarXpDoDuelo(xp) {
+  const caixa = $('end-xp');
+  if (!caixa) return;
+  if (!xp?.depois || !xp?.antes) { caixa.hidden = true; return; }
+  const [{ criarBarraXp, pintarBarra, animarBarra }, niv] = await Promise.all([
+    import('./js/barraxp.js'), import('./js/niveis.js'),
+  ]);
+  const custos = new Map([[xp.antes.nivel, xp.antes.custo], [xp.depois.nivel, xp.depois.custo]]);
+  const cfg = xp.depois.nivel - xp.antes.nivel > 1 ? (await niv.carregarNiveis()).cfg : null;
+  const custoDe = (n) => custos.get(n) ?? niv.custoDoNivel(cfg, n);
+  const barra = criarBarraXp({ classe: 'grande' });
+  pintarBarra(barra, xp.antes);
+  caixa.replaceChildren(barra);
+  caixa.hidden = false;
+  const conta = await contaAtual().catch(() => null);
+  if (conta?.id) niv.marcarVisto(conta.id, xp.depois);
+  // A barra espera a tela de vitória assentar e as cartas começarem a voar.
+  await new Promise((r) => setTimeout(r, 900));
+  await animarBarra(barra, { custoDe, de: xp.antes, para: xp.depois, ganho: xp.ganho });
+  if (!xp.niveis?.length) return;
+  const [{ mostrarLevelUp }, { boostersQueDestrancam }] = await Promise.all([
+    import('./js/levelup.js'), import('./js/festanivel.js'),
+  ]);
+  const destrancam = await boostersQueDestrancam();
+  await mostrarLevelUp({
+    niveis: xp.niveis,
+    arte: ART,
+    nomeDe: nameOf,
+    imagemDoItem: (it) => (it.tipo === 'icone' ? caminhoDoIcone(it) : null),
+    boostersDe: (n) => destrancam.get(n) ?? [],
+  });
 }
 
 

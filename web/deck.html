@@ -431,6 +431,13 @@
     <input type="number" id="npc-reward" min="0" step="50" placeholder="100"
            style="width:74px"> DP
   </label>
+  <!-- O XP da vitória (21/12/2026, migration 0091): vai no `#xp` do .ydk e quem
+       soma é o servidor. Vazio = o padrão de Recompensas de nível; 0 = não dá XP. -->
+  <label class="ajuste" title="quanto XP o jogador ganha ao vencer este deck (vazio = o padrão do menu Recompensas de nível; 0 = não dá XP)">
+    XP:
+    <input type="number" id="npc-xp" min="0" max="100000" step="10" placeholder="padrão"
+           style="width:74px">
+  </label>
   <!-- Rótulo LIVRE: quem edita escreve o que fizer sentido na campanha dele
        ("fácil", "iniciante", "final"). É só o que o jogador lê na Trilha —
        quem decide se o adversário lê a sua mão continua sendo o nível DELE,

@@ -62,7 +62,7 @@ await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nun
 
 const DO_ADMIN = ['teste.html', 'eventos.html', 'npcs.html', 'booster.html', 'estrutural.html', 'campo.html', 'banlist.html', 'listas.html',
   'icones.html', 'itens.html', 'presentes.html', 'cardbuilder.html', 'cardmaker.html',
-  'campanhas.html', 'receitas.html', 'dropcampanha.html'];
+  'campanhas.html', 'receitas.html', 'dropcampanha.html', 'recompensasnivel.html'];
 
 // O painel do admin segue o layout padrão do jogo (20/12/2026: *"o booster builder
 // ficou muito ruim pq ele só comprimiu o layout antigo, basicamente não consigo
@@ -210,7 +210,7 @@ await t('quem fica em tela cheia é a página de CIMA, e só se ainda não estiv
 });
 
 await t('as portas de entrada entram na casca logo depois da rede de segurança, antes de qualquer outro módulo', () => {
-  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html', 'modos.html', 'trilha.html', 'loja.html', 'inventario.html', 'multiplayer.html', ...DO_ADMIN]) {
+  for (const p of ['index.html', 'login.html', 'decks.html', 'deck.html', 'modos.html', 'trilha.html', 'loja.html', 'inventario.html', 'multiplayer.html', 'nivel.html', ...DO_ADMIN]) {
     const h = ler(p);
     const i = h.indexOf('entrarNaCasca();');
     assert.ok(i > 0, `${p} não entra`);

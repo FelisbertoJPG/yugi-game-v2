@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recompensas de Nível — Classic Duels</title>
+<link rel="icon" href="img/icone.png?v=2">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  /* Ferramenta de ADMIN (Área de Teste). AS RECOMPENSAS DE NÍVEL (21/12/2026, pedido
+     do dono: "painel do admin uma opção de recompensas de lv up"): a curva de XP
+     (quanto cada nível pede e quanto a vitória dá quando o deck não diz) e o que
+     cada nível entrega ao ser alcançado — DP, cartas, ícone, deck estrutural.
+     Quem entrega é o servidor (`ganhar_xp`, migration 0091). Formato em `js/niveis.js`. */
+  body { display: flex; justify-content: center; }
+  .home { width: min(760px, 94vw); padding: 0 0 40px; }
+  .caixa { background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; margin-top: 12px; }
+  .caixa h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; }
+  .caixa h2 small { color: var(--dim); letter-spacing: 0; font-weight: normal; }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .linha :is(select, input) { flex: 1 1 160px; min-width: 0; }
+  .linha label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 160px; font-size: 11px; color: var(--dim); }
+  .lista { display: grid; gap: 4px; margin-top: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 1px solid var(--line); background: var(--bg2); font-size: 12px; }
+  .item img { width: 32px; height: 46px; object-fit: cover; flex: none; }
+  .item img.quadrada { height: 32px; }
+  .item .tipo { color: var(--dim); font-size: 11px; min-width: 64px; }
+  .item .nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item .nome small { display: block; color: var(--dim); font-size: 10px; }
+  .item .nome.sumiu { color: var(--red); }
+  .item :is(button, select) { font-size: 11px; padding: 3px 8px; }
+  .item.sel { border-color: var(--ink); }
+  .vazio { color: var(--dim); font-size: 12px; }
+  .curva { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  .curva th, .curva td { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  .curva th:first-child, .curva td:first-child { text-align: left; }
+  .curva th { color: var(--dim); font-weight: normal; }
+  .demo { margin-top: 10px; max-width: 420px; }
+  .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  #status { font-size: 12px; color: var(--dim); }
+  #status.erro { color: #e07a7a; }
+  #status.ok { color: #8fd18f; }
+</style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
+<link rel="stylesheet" href="css/nivel.css">
+</head>
+<body class="admin pg-recompensasnivel">
+<div class="home">
+  <div class="topbar">
+    <button id="btn-voltar" title="voltar">← <span class="rot-pc">voltar</span></button>
+    <h1>RECOMPENSAS DE NÍVEL</h1>
+  </div>
+  <p class="sub-topo">quanto XP cada nível pede e o que o jogador ganha ao alcançá-lo · o XP de
+    cada deck de NPC se define no Deck Builder do NPC (campo <b>XP</b>) · o nível de cada booster,
+    no Booster Builder</p>
+
+  <div class="caixa">
+    <h2>CURVA DE XP <small id="lido"></small></h2>
+    <div class="linha">
+      <label>XP por vitória (deck sem XP próprio)
+        <input id="xp-padrao" type="number" min="0" max="100000" step="10" placeholder="0 = não dá XP"></label>
+      <label>XP do nível 1 ao 2
+        <input id="xp-base" type="number" min="0" max="999999" step="10"></label>
+      <label>a mais a cada nível
+        <input id="xp-passo" type="number" min="0" max="999999" step="10"></label>
+    </div>
+    <table class="curva" id="curva"></table>
+    <div class="demo" id="demo"></div>
+  </div>
+
+  <div class="caixa">
+    <h2>RECOMPENSAS <small>— escolha um nível para editar</small></h2>
+    <div class="linha">
+      <input id="abrir-n" type="number" min="2" max="999" placeholder="nível (2 a 999)">
+      <button id="abrir">abrir nível</button>
+    </div>
+    <div class="lista" id="niveis"></div>
+  </div>
+
+  <div id="editor" hidden>
+    <div class="caixa">
+      <h2 id="ed-titulo">NÍVEL</h2>
+      <h2 style="margin-top:4px">DP <small>— opcional · até 100.000</small></h2>
+      <div class="linha"><input id="dp" type="number" min="0" max="100000" step="100" placeholder="0"></div>
+      <p class="vazio" id="ed-boosters"></p>
+    </div>
+
+    <div class="caixa">
+      <h2>ITENS <small>— ícone de perfil, deck estrutural</small></h2>
+      <div class="linha">
+        <select id="item-tipo" title="que tipo de item">
+          <option value="icone">ícone</option>
+          <option value="estrutural">deck estrutural</option>
+        </select>
+        <select id="item-id" title="qual"></select>
+        <button id="item-add">adicionar</button>
+      </div>
+      <div class="lista" id="itens"></div>
+    </div>
+
+    <div class="caixa">
+      <h2>CARTAS <small>— até 3 cópias de cada · vão para a Coleção</small></h2>
+      <div class="linha"><input id="carta-termo" placeholder="nome da carta" autocomplete="off"></div>
+      <div class="lista" id="carta-lista"></div>
+      <h2 style="margin-top:12px">NA RECOMPENSA</h2>
+      <div class="lista" id="cartas"></div>
+    </div>
+
+    <div class="acoes">
+      <button id="ver">ver a animação deste nível</button>
+      <button id="tirar" class="btn-danger">tirar a recompensa deste nível</button>
+    </div>
+  </div>
+
+  <div class="acoes">
+    <button id="publicar" class="btn-primary">publicar</button>
+    <span id="status"></span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
+<script type="module">
+import { requireAdmin } from './js/auth.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { catalogo as catalogoDeIcones, caminhoDoIcone } from './js/icones.js';
+import { listarEstruturaisEx } from './js/estruturais.js';
+import {
+  carregarNiveis, publicarNiveis, normalizarNiveis, custoDoNivel, xpAteONivel, resumoDaRecompensa,
+  MAX_DP_DO_NIVEL, MAX_XP_DA_VITORIA, MAX_TERMO,
+} from './js/niveis.js';
+import { criarBarraXp, pintarBarra, animarBarra } from './js/barraxp.js';
+import { mostrarLevelUp } from './js/levelup.js';
+import { boostersQueDestrancam } from './js/festanivel.js';
+import { NIVEL_MAXIMO } from './js/boosters.js';
+
+// Ferramenta de ADMIN: a trava de verdade é a RLS de `conteudo` (só admin grava).
+if (!(await requireAdmin())) throw new Error('Recompensas de nível: só admin');
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
+const artes = new Map();
+const ART = (id) => artes.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+const status = (txt, tipo = '') => { $('status').textContent = txt; $('status').className = tipo; };
+let toastT = null;
+const toast = (msg) => {
+  $('toast').textContent = msg; $('toast').classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 3000);
+};
+
+let sujo = false;
+$('btn-voltar').onclick = () => {
+  if (sujo && !confirm('As recompensas mudaram e não foram publicadas. Sair mesmo assim?')) return;
+  location.href = 'teste.html';
+};
+window.addEventListener('beforeunload', (e) => { if (sujo) { e.preventDefault(); e.returnValue = ''; } });
+const marcar = () => { sujo = true; status('mudou — publique para valer', ''); };
+
+// ------------------------------------------------------------------ catálogos
+const db = await YgoDB.load('../ygo-data/data', { full: false });
+await registrarCartasDoBuilder(db, { arte: artes }).catch(() => 0);
+let icones = [], estruturais = [];
+try { icones = (await catalogoDeIcones()).filter((i) => !i.gratuito); } catch { icones = []; }
+try { const e = await listarEstruturaisEx(); estruturais = e.ok ? e.decks : []; } catch { estruturais = []; }
+const destrancam = await boostersQueDestrancam();
+
+function opcoes(tipo) {
+  if (tipo === 'estrutural') return estruturais.map((d) => ({ id: d.id, nome: d.nome ?? d.id }));
+  if (tipo === 'icone') return icones.map((i) => ({ id: i.id, nome: i.nome, imagem: caminhoDoIcone(i) }));
+  return [];
+}
+const ROTULO = { estrutural: 'deck', icone: 'ícone' };
+function encherItemId() {
+  const lista = opcoes($('item-tipo').value);
+  $('item-id').replaceChildren(...(lista.length
+    ? lista.map((o) => new Option(o.nome, o.id))
+    : [new Option('— nada desse tipo ainda —', '')]));
+}
+$('item-tipo').onchange = encherItemId;
+
+// ------------------------------------------------------------------ estado
+let cfg = normalizarNiveis(null);
+let lidos = false;   // a leitura ALCANÇOU a fonte? sem isso, publicar apagaria o que está lá
+let atual = null;    // o nível aberto no editor
+
+// ------------------------------------------------------------------ a curva
+const numero = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v) || 0)));
+function pintarCurva() {
+  const t = $('curva');
+  const linhas = [el('tr')];
+  linhas[0].append(el('th', null, 'nível'), el('th', null, 'XP para subir'), el('th', null, 'XP total até ele'), el('th', null, 'vitórias*'));
+  const porVitoria = cfg.xpPadrao;
+  for (const n of [1, 2, 3, 4, 5, 10, 20, 50]) {
+    const tr = el('tr');
+    const total = xpAteONivel(cfg, n);
+    tr.append(el('td', null, `${n} → ${n + 1}`), el('td', null, fmt(custoDoNivel(cfg, n))),
+      el('td', null, fmt(total + custoDoNivel(cfg, n))),
+      el('td', null, porVitoria ? fmt(Math.ceil((total + custoDoNivel(cfg, n)) / porVitoria)) : '—'));
+    linhas.push(tr);
+  }
+  const nota = el('tr');
+  const td = el('td', null, '* vitórias para chegar lá só com o XP padrão (decks com XP próprio mudam a conta)');
+  td.colSpan = 4; td.style.color = 'var(--dim)'; td.style.textAlign = 'left';
+  nota.append(td);
+  linhas.push(nota);
+  t.replaceChildren(...linhas);
+}
+$('xp-padrao').oninput = () => { cfg.xpPadrao = numero($('xp-padrao').value, MAX_XP_DA_VITORIA); marcar(); pintarCurva(); };
+$('xp-base').oninput = () => { cfg.xpBase = numero($('xp-base').value, MAX_TERMO); marcar(); pintarCurva(); };
+$('xp-passo').oninput = () => { cfg.xpPasso = numero($('xp-passo').value, MAX_TERMO); marcar(); pintarCurva(); };
+
+// A barra de demonstração: o mesmo elemento da home e do fim do duelo.
+const demo = criarBarraXp({ classe: 'grande' });
+$('demo').replaceChildren(demo);
+pintarBarra(demo, { nivel: 1, xp: 0, custo: custoDoNivel(cfg, 1) });
+
+// ------------------------------------------------------------------ a lista de níveis
+function pintarNiveis() {
+  const ns = [...new Set([...Object.keys(cfg.recompensas).map(Number), ...destrancam.keys()])].sort((a, b) => a - b);
+  if (!ns.length) return void $('niveis').replaceChildren(el('span', 'vazio', 'nenhum nível com recompensa ainda'));
+  $('niveis').replaceChildren(...ns.map((n) => {
+    const linha = el('div', `item${n === atual ? ' sel' : ''}`);
+    const r = cfg.recompensas[n];
+    const nome = el('span', 'nome', `nível ${n} — ${r ? resumoDaRecompensa(r) : 'sem recompensa'}`);
+    const libera = destrancam.get(n);
+    if (libera?.length) nome.append(el('small', null, `libera na Loja: ${libera.join(', ')}`));
+    const editar = el('button', null, 'editar');
+    editar.onclick = () => abrir(n);
+    linha.append(nome, editar);
+    return linha;
+  }));
+}
+
+function abrir(n) {
+  atual = n;
+  const r = cfg.recompensas[n] ?? { dp: 0, cartas: [], itens: [] };
+  cfg.recompensas[n] = r;
+  $('editor').hidden = false;
+  $('ed-titulo').textContent = `NÍVEL ${n} — o que se ganha ao chegar nele`;
+  $('dp').value = r.dp ? String(r.dp) : '';
+  const libera = destrancam.get(n);
+  $('ed-boosters').textContent = libera?.length
+    ? `Neste nível a Loja destranca: ${libera.join(', ')} (o nível do booster se muda no Booster Builder).`
+    : 'Nenhum booster destranca neste nível.';
+  pintarItens();
+  pintarCartas();
+  pintarNiveis();
+}
+$('abrir').onclick = () => {
+  const n = Math.trunc(Number($('abrir-n').value));
+  if (!Number.isInteger(n) || n < 2 || n > NIVEL_MAXIMO) return void toast('o nível vai de 2 a 999 (o 1 é onde todo mundo começa)');
+  abrir(n);
+};
+$('dp').oninput = () => { cfg.recompensas[atual].dp = numero($('dp').value, MAX_DP_DO_NIVEL); marcar(); pintarNiveis(); };
+
+function pintarItens() {
+  const r = cfg.recompensas[atual];
+  const lista = $('itens');
+  if (!r.itens.length) return void lista.replaceChildren(el('span', 'vazio', 'nenhum item'));
+  lista.replaceChildren(...r.itens.map((it, i) => {
+    const achado = opcoes(it.tipo).find((o) => o.id === it.id);
+    const linha = el('div', 'item');
+    linha.append(el('span', 'tipo', ROTULO[it.tipo] ?? it.tipo));
+    if (achado?.imagem) { const img = el('img', 'quadrada'); img.src = achado.imagem; img.alt = ''; linha.append(img); }
+    linha.append(el('span', achado ? 'nome' : 'nome sumiu', achado ? achado.nome : `${it.id} — não está mais no catálogo`));
+    const tirar = el('button', null, 'tirar');
+    tirar.onclick = () => { r.itens.splice(i, 1); marcar(); pintarItens(); pintarNiveis(); };
+    linha.append(tirar);
+    return linha;
+  }));
+}
+$('item-add').onclick = () => {
+  const r = cfg.recompensas[atual];
+  const tipo = $('item-tipo').value, id = $('item-id').value;
+  if (!id) return void toast('nada para adicionar desse tipo');
+  if (r.itens.some((x) => x.tipo === tipo && x.id === id)) return void toast('esse item já está na recompensa');
+  r.itens.push({ tipo, id });
+  marcar(); pintarItens(); pintarNiveis();
+};
+
+function pintarCartas() {
+  const r = cfg.recompensas[atual];
+  const lista = $('cartas');
+  if (!r.cartas.length) return void lista.replaceChildren(el('span', 'vazio', 'nenhuma carta'));
+  lista.replaceChildren(...r.cartas.map((c, i) => {
+    const it = el('div', 'item');
+    const img = el('img'); img.src = ART(c.id); img.alt = '';
+    const qtd = el('select');
+    for (const n of [1, 2, 3]) { const o = new Option(`${n}x`, String(n)); o.selected = n === c.qtd; qtd.append(o); }
+    qtd.onchange = () => { c.qtd = Number(qtd.value); marcar(); pintarNiveis(); };
+    const tirar = el('button', null, 'tirar');
+    tirar.onclick = () => { r.cartas.splice(i, 1); marcar(); pintarCartas(); pintarNiveis(); };
+    it.append(img, el('span', 'nome', db.brief(c.id)?.name ?? String(c.id)), qtd, tirar);
+    return it;
+  }));
+}
+let espera = null;
+$('carta-termo').oninput = () => {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    const lista = $('carta-lista');
+    lista.replaceChildren();
+    const termo = $('carta-termo').value;
+    if (termo.trim().length < 2) return;
+    for (const c of db.search(termo, { limit: 10 })) {
+      const it = el('div', 'item');
+      const img = el('img'); img.src = ART(c.id); img.alt = ''; img.loading = 'lazy';
+      const nome = el('span', 'nome', c.name);
+      nome.append(el('small', null, `${c.tl ?? ''} · ${c.id}`));
+      const b = el('button', null, '+ pôr');
+      b.onclick = () => {
+        const r = cfg.recompensas[atual];
+        if (!r.cartas.some((x) => x.id === c.id)) { r.cartas.push({ id: c.id, qtd: 1 }); marcar(); }
+        pintarCartas(); pintarNiveis();
+      };
+      it.append(img, nome, b);
+      lista.append(it);
+    }
+  }, 150);
+};
+
+$('tirar').onclick = () => {
+  if (!confirm(`Tirar a recompensa do nível ${atual}? (só vale depois de publicar)`)) return;
+  delete cfg.recompensas[atual];
+  atual = null;
+  $('editor').hidden = true;
+  marcar();
+  pintarNiveis();
+};
+
+// ------------------------------------------------------------------ a animação
+// O que o jogador vê ao chegar neste nível: a barra enchendo até virar e a festa
+// com a recompensa (a do editor, mesmo antes de publicar). Nada é entregue.
+$('ver').onclick = async () => {
+  const n = atual;
+  const custoDe = (k) => custoDoNivel(cfg, k);
+  $('demo').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const de = { nivel: n - 1, xp: Math.round(custoDe(n - 1) * 0.55) };
+  const para = { nivel: n, xp: Math.round(custoDe(n) * 0.2) };
+  pintarBarra(demo, { ...de, custo: custoDe(de.nivel) });
+  await new Promise((r) => setTimeout(r, 450));
+  await animarBarra(demo, { custoDe, de, para, ganho: custoDe(n - 1) - de.xp + para.xp });
+  const r = normalizarNiveis({ recompensas: { [n]: cfg.recompensas[n] } }).recompensas[n] ?? null;
+  await mostrarLevelUp({
+    niveis: [{ nivel: n, recompensa: r }],
+    arte: ART,
+    nomeDe: (id) => db.brief(id)?.name ?? '',
+    nomeDoItem: (it) => opcoes(it.tipo).find((o) => o.id === it.id)?.nome ?? it.id,
+    imagemDoItem: (it) => opcoes(it.tipo).find((o) => o.id === it.id)?.imagem ?? null,
+    boostersDe: (k) => destrancam.get(k) ?? [],
+  });
+};
+
+// ------------------------------------------------------------------ publicar
+$('publicar').onclick = async () => {
+  if (!lidos) return void status('não li as recompensas publicadas: recarregue antes de mexer', 'erro');
+  // Normalizar antes de gravar: recompensa vazia some, número fora da faixa é cortado.
+  const doc = normalizarNiveis(cfg);
+  status('publicando…');
+  const r = await publicarNiveis(doc);
+  if (!r.ok) return void status(`NÃO publicado: ${r.erro}`, 'erro');
+  cfg = normalizarNiveis(doc);
+  if (atual && !cfg.recompensas[atual]) { atual = null; $('editor').hidden = true; }
+  else if (atual) abrir(atual);
+  sujo = false;
+  pintarNiveis();
+  status('publicado', 'ok');
+  toast('recompensas de nível publicadas');
+};
+
+// ------------------------------------------------------------------ boot
+encherItemId();
+const lido = await carregarNiveis();
+cfg = lido.cfg;
+lidos = lido.alcancou;
+if (!lidos) status('não consegui ler as recompensas publicadas: recarregue antes de mexer', 'erro');
+$('lido').textContent = lidos ? `— ${Object.keys(cfg.recompensas).length} nível(is) com recompensa` : '';
+$('xp-padrao').value = cfg.xpPadrao ? String(cfg.xpPadrao) : '';
+$('xp-base').value = String(cfg.xpBase);
+$('xp-passo').value = String(cfg.xpPasso);
+pintarCurva();
+pintarNiveis();
+</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

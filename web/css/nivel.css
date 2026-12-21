@@ -1,0 +1,170 @@
+/* NÍVEL E XP (21/12/2026): a barra de XP, o selo de nível de quem aparece numa
+   lista, a animação de level up e a tela de progressão (`nivel.html`).
+
+   Na roupa do jogo e chapado (a regra do dono para efeitos): branco-osso, o
+   vermelho, o grafite, o corte em diagonal; nada de brilho, desfoque ou degradê
+   radial. O peso vem do TEMPO — o tranco do número, a faixa que entra e para seco,
+   os cacos que caem com gravidade.
+
+   Vale no PC e no celular: a barra mora na home, no fim do duelo e no painel de
+   duelistas, que têm folhas diferentes. Por isso as cores estão escritas aqui, e
+   não lidas das variáveis de cada tela. */
+
+.xpbar, .lvup, .nv-selo {
+  --xp-osso: #ece7db; --xp-verm: #e8472f; --xp-fundo: #0c0d0f; --xp-dim: #a9aeb4;
+  --xp-titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+}
+
+/* ------------------------------------------------------------------ a barra */
+.xpbar {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  font: 600 12px/1 "Barlow", sans-serif; color: var(--xp-osso);
+}
+.xpbar .xp-nv {
+  flex: none; display: flex; align-items: baseline; gap: 3px; height: 24px; padding: 4px 7px 0;
+  background: var(--xp-osso); color: var(--xp-fundo);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.xpbar .xp-nv small { font: 700 10px/1 "Barlow", sans-serif; letter-spacing: 1px; }
+.xpbar .xp-nv b { font: 700 21px/0.9 var(--xp-titulo); }
+.xpbar .xp-trilho {
+  position: relative; flex: 1; min-width: 60px; height: 9px; overflow: hidden;
+  background: var(--xp-fundo); box-shadow: inset 0 0 0 1px #ffffff2e; transform: skewX(-24deg);
+}
+.xpbar .xp-cheio { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--xp-verm); }
+/* A ponta do que acabou de entrar: uma lasca branca que corre na frente. */
+.xpbar.xp-andando .xp-cheio::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 4px; background: var(--xp-osso);
+}
+.xpbar .xp-txt { flex: none; min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; color: #d5d0c4; }
+.xpbar .xp-ganho {
+  position: absolute; right: 0; top: -15px; pointer-events: none;
+  font: 700 17px/1 var(--xp-titulo); color: var(--xp-osso); text-shadow: 2px 2px 0 var(--xp-fundo);
+  animation: xp-ganho 1500ms steps(12) forwards;
+}
+@keyframes xp-ganho {
+  0% { transform: translateY(8px); opacity: 0; }
+  15% { transform: translateY(0); opacity: 1; }
+  75% { transform: translateY(-4px); opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}
+/* O nível que virou: um tranco em três quadros, sem suavizar. */
+.xpbar.xp-subiu .xp-nv { animation: xp-tranco 420ms steps(3) both; }
+@keyframes xp-tranco {
+  0% { transform: scale(1.5); background: var(--xp-verm); color: var(--xp-osso); }
+  60% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+.xpbar.grande { gap: 12px; font-size: 14px; }
+.xpbar.grande .xp-nv { height: 38px; padding: 6px 10px 0; }
+.xpbar.grande .xp-nv small { font-size: 12px; }
+.xpbar.grande .xp-nv b { font-size: 36px; }
+.xpbar.grande .xp-trilho { height: 15px; }
+.xpbar.grande .xp-txt { min-width: 110px; font-size: 15px; }
+.xpbar.grande .xp-ganho { top: -24px; font-size: 24px; }
+/* Na home a barra inteira é a porta da tela de progressão. */
+a.xpbar { text-decoration: none; cursor: pointer; }
+a.xpbar:hover .xp-trilho { box-shadow: inset 0 0 0 1px #ffffff66; }
+/* Na home, EMBAIXO do ícone (filha do `.cartao-eu`, não da coluna do nome). */
+.eu-xp { margin-top: 8px; max-width: 300px; }
+.eu-xp:empty { display: none; }
+/* No celular o cartão do perfil fica por cima da arte do deck: o texto da barra
+   precisa da mesma sombra do nome e do DP para não sumir numa arte clara. */
+@media (max-width: 880px) {
+  .eu-xp .xp-txt { color: #e0dccf; text-shadow: 0 1px 5px #000; }
+  .eu-xp .xp-trilho { box-shadow: inset 0 0 0 1px #ffffff4d; }
+}
+/* No fim do duelo: a barra grande entre o placar e as cartas. */
+#end-xp { max-width: 420px; margin: 14px auto 6px; padding-top: 12px; }
+
+/* ------------------------------------------------------------------ o selo dos outros */
+.nv-selo {
+  display: inline-block; margin-left: 6px; padding: 2px 5px 1px; vertical-align: 1px;
+  background: var(--xp-osso); color: var(--xp-fundo); font: 700 11px/1 "Barlow", sans-serif; letter-spacing: 0.5px;
+  clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+}
+/* O `inline-block` acima venceria o [hidden] da ficha de quem não tem nível. */
+.nv-selo[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ o level up */
+.lvup {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; overflow: hidden;
+  padding: 16px; background: #0c0d0fe8; color: var(--xp-osso); font-family: "Barlow", sans-serif;
+  animation: lvup-entra 180ms steps(3) both;
+}
+.lvup[hidden] { display: none; }
+@keyframes lvup-entra { from { opacity: 0; } to { opacity: 1; } }
+.lvup-caixa { position: relative; z-index: 1; width: min(460px, 100%); max-height: 100%; overflow-y: auto; text-align: center; }
+.lvup-faixa {
+  position: relative; margin: 0 -16px; padding: 16px 0 22px; background: var(--xp-verm); color: var(--xp-fundo);
+  clip-path: polygon(0 16%, 100% 0, 100% 84%, 0 100%);
+  animation: lvup-faixa 340ms cubic-bezier(.15, .9, .3, 1.15) both;
+}
+@keyframes lvup-faixa {
+  0% { transform: translateX(-110%) skewX(-12deg); }
+  100% { transform: translateX(0) skewX(0); }
+}
+.lvup-rot { display: block; font: 700 24px/1 var(--xp-titulo); letter-spacing: 9px; padding-left: 9px; }
+.lvup-num {
+  display: block; margin-top: 2px; font: 800 132px/0.86 var(--xp-titulo); color: var(--xp-osso);
+  text-shadow: 5px 5px 0 var(--xp-fundo);
+  animation: lvup-num 520ms steps(5) 260ms both;
+}
+@keyframes lvup-num {
+  0% { transform: scale(2.6); opacity: 0; }
+  40% { transform: scale(0.82); opacity: 1; }
+  70% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+.lvup-sub { margin: 14px 0 4px; font: 700 22px/1.1 var(--xp-titulo); letter-spacing: 2px; animation: lvup-sobe 260ms steps(4) 640ms both; }
+.lvup-premios { display: grid; gap: 10px; margin-top: 12px; text-align: left; }
+.lvup-nivel { padding: 10px 12px 12px; border-top: 3px solid var(--xp-osso); background: #22262a; animation: lvup-sobe 280ms steps(4) both; }
+.lvup-nivel h3 { margin: 0 0 8px; font: 700 18px/1 var(--xp-titulo); letter-spacing: 2px; color: var(--xp-dim); }
+.lvup-itens { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.lvup-dp { padding: 6px 10px 4px; background: var(--xp-osso); color: var(--xp-fundo); font: 700 24px/1 var(--xp-titulo); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.lvup-carta { position: relative; width: 56px; }
+.lvup-carta img { display: block; width: 56px; aspect-ratio: 59 / 86; object-fit: cover; filter: drop-shadow(2px 2px 0 var(--xp-fundo)); }
+.lvup-carta b { position: absolute; right: -4px; bottom: -4px; padding: 1px 4px; background: var(--xp-fundo); font: 700 13px/1 var(--xp-titulo); }
+.lvup-item { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px 4px 4px; background: #ffffff14; font-size: 14px; }
+.lvup-item img { width: 38px; height: 38px; object-fit: cover; }
+.lvup-item small, .lvup-booster small { display: block; color: var(--xp-dim); font-size: 11px; }
+.lvup-booster { padding: 6px 10px; border-left: 3px solid var(--xp-verm); background: #ffffff14; font-size: 14px; }
+.lvup-ok {
+  margin-top: 16px; min-width: 180px; min-height: 46px; padding: 8px 20px; border: 0; cursor: pointer;
+  background: var(--xp-osso); color: var(--xp-fundo); font: 700 22px/1 var(--xp-titulo); letter-spacing: 1px;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  animation: lvup-sobe 240ms steps(3) both;
+}
+.lvup-ok:hover { background: #fffaf0; }
+@keyframes lvup-sobe { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+/* Os cacos: lascas chapadas, cada uma num tom do vermelho ou do osso. */
+.lvup-cacos { position: absolute; inset: 0; pointer-events: none; }
+.lvup-caco { position: absolute; left: 50%; top: 32%; width: 9px; height: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  .lvup, .lvup *, .xpbar, .xpbar * { animation: none !important; transition: none !important; }
+}
+
+/* ------------------------------------------------------------------ a tela de progressão */
+.pg-nivel .home { width: min(640px, 100%); margin: 0 auto; padding: 0 14px 40px; }
+.pg-nivel .nv-placa {
+  margin-top: 14px; padding: 16px 14px 18px; border-top: 3px solid #ece7db;
+  background: linear-gradient(#2a2e33, #1c1f22); clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+}
+.pg-nivel .nv-falta { margin: 10px 0 0; color: #c9c4b8; font-size: 14px; }
+.pg-nivel .nv-falta b { color: #ece7db; }
+.pg-nivel h2 { margin: 22px 0 8px; font: 700 22px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; letter-spacing: 1px; color: #ece7db; }
+.pg-nivel .nv-como { margin: 0; color: #c9c4b8; font-size: 14px; }
+.pg-nivel .nv-lista { display: grid; gap: 6px; }
+.pg-nivel .nv-linha { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; padding: 8px 10px; background: #22262a; }
+.pg-nivel .nv-linha.atual { box-shadow: inset 3px 0 0 #e8472f; }
+.pg-nivel .nv-linha.passou { opacity: 0.55; }
+.pg-nivel .nv-linha .nv-n { font: 700 26px/0.9 "Saira Extra Condensed", "Arial Narrow", sans-serif; color: #ece7db; }
+.pg-nivel .nv-linha .nv-n small { display: block; margin-top: 3px; font: 500 11px/1.1 "Barlow", sans-serif; color: #a9aeb4; }
+.pg-nivel .nv-linha .nv-premio { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: #c9c4b8; }
+.pg-nivel .nv-linha .nv-premio img.carta { width: 30px; aspect-ratio: 59 / 86; object-fit: cover; }
+.pg-nivel .nv-linha .nv-premio img.icone { width: 30px; height: 30px; object-fit: cover; }
+.pg-nivel .nv-chip { padding: 3px 7px; background: #ffffff14; }
+.pg-nivel .nv-chip.dp { background: #ece7db; color: #0c0d0f; font-weight: 700; }
+.pg-nivel .nv-chip.booster { box-shadow: inset 3px 0 0 #e8472f; }
+.pg-nivel .nv-nada { color: #7d838a; }
+.pg-nivel .nv-erro { color: #ff8671; }

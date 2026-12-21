@@ -155,6 +155,8 @@ export function montarDuelistas(op) {
       avatar(j.icone_id),
       h('span', { class: 'dl-quem' },
         h('b', { class: 'dl-nm' }, j.usuario ?? '?', h('small', {}, `#${j.etiqueta ?? ''}`),
+          // o nível de quem está na lista (0091: `duelistas_online` devolve `nivel`)
+          j.nivel ? h('span', { class: 'nv-selo' }, `NV ${j.nivel}`) : null,
           selo && j.amigo ? h('span', { class: 'dl-amigo' }, 'amigo') : null),
         h('span', { class: 'dl-st' }, estadoEmTexto(j))),
       toca ? h('span', { class: 'dl-vai' }) : h('span', { class: 'dl-selo' }, 'em duelo'));
@@ -235,14 +237,14 @@ export function montarDuelistas(op) {
 
   // ------------------------------------------------------------ a ficha
   const fi = {
-    img: h('img', { alt: '' }), nome: h('b'), tag: h('small'), estado: h('p', { class: 'dl-fi-estado' }),
+    img: h('img', { alt: '' }), nome: h('b'), tag: h('small'), nv: h('span', { class: 'nv-selo' }), estado: h('p', { class: 'dl-fi-estado' }),
     v: h('b'), d: h('b'), taxa: h('b'), extra: h('div', { class: 'dl-extra' }),
     decks: h('div', { class: 'dl-decks so-online' }), erro: h('p', { class: 'dl-erro' }),
     desafiar: h('button', { class: 'dl-btn prim' }, 'Desafiar'),
   };
   fi.img.onerror = () => { fi.img.onerror = null; fi.img.src = PADRAO; };
   const folha = h('div', { class: 'dl-folha' },
-    h('div', { class: 'dl-faixa' }, fi.img, h('div', { class: 'dl-sobre' }, fi.nome, fi.tag)),
+    h('div', { class: 'dl-faixa' }, fi.img, h('div', { class: 'dl-sobre' }, fi.nome, fi.tag, fi.nv)),
     h('button', { class: 'dl-x', 'aria-label': 'Fechar', onclick: () => fecharFicha() }),
     h('div', { class: 'dl-fi-corpo' },
       fi.estado,
@@ -266,6 +268,8 @@ export function montarDuelistas(op) {
     fi.img.src = caminhoDoIcone(artes.get(j.icone_id));
     fi.nome.textContent = j.usuario ?? '?';
     fi.tag.textContent = `#${j.etiqueta ?? ''}`;
+    fi.nv.textContent = j.nivel ? `NÍVEL ${j.nivel}` : '';
+    fi.nv.hidden = !j.nivel;
     const v = textoVistoEm(j.visto_em);
     fi.estado.textContent = fora ? (v ? `fora do jogo · visto ${v}` : 'fora do jogo')
       : livre ? 'disponível agora' : (j.contra ? `em duelo contra ${j.contra}` : 'em duelo');

@@ -392,16 +392,19 @@
 
   /* ------------------------------------------------ RECEITAS e DROP DE CAMPANHA
      A roupa dos Presentes: as caixas em coluna, cada linha uma placa. */
-  .admin:is(.pg-receitas, .pg-dropcampanha) .home { width: auto; padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .home > :is(.topbar, .sub-topo) { margin-inline: -14px; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .caixa { margin: 12px 0 0; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .linha > * { flex: 1 1 100%; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .item { gap: 10px; padding: 6px 8px; border: 0; background: #ffffff0d; font-size: 14px; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .item .nome small { font-size: 13px; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .item :is(button, select) { min-height: 34px; font-size: 16px; }
-  .admin:is(.pg-receitas, .pg-dropcampanha) .item .tipo { font-size: 13px; }
-  .admin.pg-dropcampanha .acoes { margin: 14px 0 0; flex-wrap: wrap; }
-  .admin.pg-dropcampanha .acoes #publicar { flex: 1 1 100%; min-height: 50px; font-size: 24px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .home { width: auto; padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .home > :is(.topbar, .sub-topo) { margin-inline: -14px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .caixa { margin: 12px 0 0; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .linha > * { flex: 1 1 100%; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .item { gap: 10px; padding: 6px 8px; border: 0; background: #ffffff0d; font-size: 14px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .item .nome small { font-size: 13px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .item :is(button, select) { min-height: 34px; font-size: 16px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha, .pg-recompensasnivel) .item .tipo { font-size: 13px; }
+  .admin:is(.pg-dropcampanha, .pg-recompensasnivel) .acoes { margin: 14px 0 0; flex-wrap: wrap; }
+  .admin:is(.pg-dropcampanha, .pg-recompensasnivel) .acoes #publicar { flex: 1 1 100%; min-height: 50px; font-size: 24px; }
+  /* As Recompensas de nível: os três números da curva lado a lado não cabem; a tabela encolhe a letra. */
+  .admin.pg-recompensasnivel .linha label { flex: 1 1 100%; font-size: 13px; }
+  .admin.pg-recompensasnivel .curva { font-size: 14px; }
 
   /* ------------------------------------------------ EDITOR DE CAMPO
      O campo em cima (a altura dele é a escala, `updateScale`) e os controles

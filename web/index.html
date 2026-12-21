@@ -123,6 +123,11 @@
   .icone-op .rot { font-size: 8px; letter-spacing: 1px; color: var(--dim);
                    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .icone-op.atual { border-color: var(--gold); background: var(--panel); }
+  /* O ID (a etiqueta) no alto da escolha de ícone: saiu do cartão do perfil em
+     21/12/2026 e mora aqui, onde se clica para ver. */
+  .meu-id { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; padding-bottom: 8px;
+            border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+  .meu-id b { color: var(--gold); font-size: 16px; letter-spacing: 1px; user-select: all; }
   .icone-op.atual img { border-color: var(--gold); }
   .icone-op:disabled { opacity: .38; }
   .icone-op:disabled .rot { color: var(--dim); }
@@ -400,6 +405,7 @@
 .menu .jogar .jogar-nome { display: block; padding: 11px 0 9px; text-align: center; font: 700 44px/1 "Saira Extra Condensed", "Arial Narrow", sans-serif; }
 </style>
 <link rel="stylesheet" href="css/efeitos.css">
+<link rel="stylesheet" href="css/nivel.css">
 </head>
 <body>
 <div class="home">
@@ -412,14 +418,20 @@
           <img id="eu-icone" src="img/icone.png?v=2" alt="">
         </button>
         <div class="quem">
+          <!-- A etiqueta (o ID) saiu daqui em 21/12/2026, a pedido do dono: ela
+               aparece ao clicar no ícone, junto da escolha (`abrirIcones`). -->
           <div class="nome">
             <span id="eu-nome">…</span>
-            <span class="etiqueta" id="eu-etiqueta"></span>
             <span class="ponto on" title="você está online"></span>
           </div>
           <div class="dp" id="dp">— DP</div>
         </div>
       </div>
+      <!-- O nível e a barra de XP (21/12/2026), EMBAIXO do ícone e não na coluna
+           do nome: lá ela esticava o `.eu` e o ícone (centralizado) descia do
+           topo. Leva à tela de progressão (`nivel.html`) e anima o que entrou
+           desde a última vez. -->
+      <div class="eu-xp" id="eu-xp"></div>
     </div>
 
     <!-- No CELULAR a lista de amigos é um dropdown, e este botão a abre e fecha.
@@ -871,6 +883,8 @@ async function pintarAmigos() {
       + `<span class="estado">${a.online ? 'ONLINE' : 'OFFLINE'}</span>`
       + `<span class="ponto${a.online ? ' on' : ''}"></span>`;
     b.querySelector('.nome').textContent = `[${a.etiqueta}] ${a.usuario}`;
+    // O nível de quem está na lista (0091: `meus_amigos` devolve `nivel`).
+    if (a.nivel) b.querySelector('.nome').append(Object.assign(document.createElement('span'), { className: 'nv-selo', textContent: `NV ${a.nivel}` }));
     b.onclick = () => abrirDesafio(a);
     frag.append(b);
   }
@@ -1050,6 +1064,7 @@ async function pintarBusca() {
     b.className = 'achado';
     b.innerHTML = '<span class="nome"></span><span class="mais"></span>';
     b.querySelector('.nome').textContent = `[${j.etiqueta}] ${j.usuario}`;
+    if (j.nivel) b.querySelector('.nome').append(Object.assign(document.createElement('span'), { className: 'nv-selo', textContent: `NV ${j.nivel}` }));
     b.querySelector('.mais').textContent =
       estado === 'amigo' ? 'já é amigo'
       : estado === 'enviado' ? 'pedido enviado'
@@ -1254,13 +1269,32 @@ function pintarMeuIcone(id) {
  */
 async function abrirIcones() {
   const r = await meusIcones();
-  if (!r.ok) return void toast('não consegui ler os ícones agora');
-
-  const lista = r.dados ?? [];
   const corpo = document.createElement('div');
 
+  // O ID primeiro (21/12/2026): saiu do cartão do perfil e é aqui que se vê. É
+  // por ele que os outros te acham e te adicionam. O `try`: o clique pode vir
+  // antes de o perfil chegar (o botão é ligado antes do `await meuPerfil()`), e
+  // ler a `const` ali ainda seria um ReferenceError.
+  let eu = null;
+  try { eu = meuPerfilAgora; } catch { /* o perfil ainda está chegando */ }
+  if (eu?.etiqueta) {
+    const id = document.createElement('div');
+    id.className = 'meu-id';
+    const b = document.createElement('b');
+    b.textContent = `[${eu.etiqueta}]`;
+    id.append('SEU ID', b, 'é por ele que te acham e te adicionam');
+    corpo.append(id);
+  }
+
+  if (!r.ok) {
+    corpo.insertAdjacentHTML('beforeend', '<div class="vazio">não consegui ler os ícones agora.</div>');
+    return void mostrarCartaz('ÍCONE DO PERFIL', eu?.usuario ?? '', corpo);
+  }
+
+  const lista = r.dados ?? [];
+
   if (!lista.length) {
-    corpo.innerHTML = '<div class="vazio">nenhum ícone no jogo ainda.</div>';
+    corpo.insertAdjacentHTML('beforeend', '<div class="vazio">nenhum ícone no jogo ainda.</div>');
     return void mostrarCartaz('ÍCONE DO PERFIL', 'nada para escolher', corpo);
   }
 
@@ -1326,8 +1360,55 @@ render();
 // `icone_id`, e pedir de novo seria uma segunda ida de rede pelo mesmo dado.
 const meuPerfilAgora = await meuPerfil().catch(() => null);
 meuId = (await contaAtual().catch(() => null))?.id ?? null;
-if (meuPerfilAgora?.etiqueta) $('eu-etiqueta').textContent = `[${meuPerfilAgora.etiqueta}]`;
 if (meuPerfilAgora?.usuario) $('eu-nome').textContent = meuPerfilAgora.usuario;
+
+// O NÍVEL e a BARRA DE XP (21/12/2026). Sem `await`: a home não espera por ela. A
+// barra anima do último estado visto neste navegador até o atual ("sempre que
+// ganhar XP, a barra crescendo") e, se um nível virou sem ninguém olhar (a arena
+// respondeu depois, a aba fechou), a festa do level up acontece aqui.
+(async () => {
+  const { meuProgresso, carregarNiveis, custoDoNivel } = await import('./js/niveis.js');
+  const { criarBarraXp, animarDesdeOVisto, pintarBarra, animarBarra } = await import('./js/barraxp.js');
+  const [eu, niv] = await Promise.all([meuProgresso(), carregarNiveis()]);
+  if (!eu) return;
+  const barra = criarBarraXp({ href: 'nivel.html' });
+  $('eu-xp').replaceChildren(barra);
+
+  // `?demo-xp` (21/12/2026): a DEMONSTRAÇÃO das duas animações na home de verdade,
+  // para o dono ver sem precisar vencer um duelo. Parte do nível real, enche a
+  // barra até virar UM nível e abre o level up com a recompensa configurada para
+  // ele (ou uma de exemplo). Não credita nada e não marca como visto: o F5 sem o
+  // parâmetro volta ao estado real.
+  if (new URLSearchParams(location.search).has('demo-xp')) {
+    const custoDe = (n) => custoDoNivel(niv.cfg, n);
+    const de = { nivel: eu.nivel, xp: eu.xp };
+    const para = { nivel: de.nivel + 1, xp: Math.round(custoDe(de.nivel + 1) * 0.4) };
+    const ganho = custoDe(de.nivel) - de.xp + para.xp;
+    pintarBarra(barra, { ...de, custo: custoDe(de.nivel) });
+    await new Promise((r) => setTimeout(r, 1200));
+    await animarBarra(barra, { custoDe, de, para, ganho });
+    const { boostersQueDestrancam } = await import('./js/festanivel.js');
+    const { mostrarLevelUp } = await import('./js/levelup.js');
+    const destrancam = await boostersQueDestrancam();
+    // Sem booster neste nível, a demonstração mostra o primeiro que destranca em
+    // algum: é para ver COMO aparece.
+    const algum = [...destrancam.values()][0] ?? [];
+    await mostrarLevelUp({
+      niveis: [{
+        nivel: para.nivel,
+        recompensa: niv.cfg?.recompensas?.[para.nivel]
+          ?? { dp: 300, cartas: [{ id: 46986414, qtd: 1, raridade: 'UR' }], itens: [] },
+      }],
+      arte: ART,
+      boostersDe: (n) => (destrancam.get(n)?.length ? destrancam.get(n) : algum),
+    });
+    toast('demonstração: nada foi creditado — F5 sem ?demo-xp volta ao real');
+    return;
+  }
+
+  const subiu = await animarDesdeOVisto(barra, { uid: eu.id, atual: eu, cfg: niv.cfg });
+  if (subiu.length) await (await import('./js/festanivel.js')).festejarNiveis(subiu, niv.cfg, { arte: ART });
+})().catch((e) => console.warn('[nivel]', e));
 
 // A Área de Teste é das ferramentas de quem administra o jogo, e todas elas
 // publicam conteúdo — a RLS (`eh_admin()`) recusa o resto. O botão NASCE

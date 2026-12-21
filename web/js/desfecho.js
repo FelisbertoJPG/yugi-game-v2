@@ -53,6 +53,10 @@ export function lerDesfecho(d) {
     // O BÔNUS DE PRIMEIRA VITÓRIA (0050): as cartas vêm em `drops` com
     // `bonus: true`; os itens, aqui. A tela os mostra num popup antes do fim.
     bonusItens: Array.isArray(p?.bonusItens) ? p.bonusItens : [],
+    // O XP da vitória (0091): `{ganho, antes, depois, niveis}` — `null` quando o
+    // deck não dá XP ou o banco ainda não tem a 0091. A barra e o level up da
+    // tela de fim saem daqui.
+    xp: p?.xp && typeof p.xp === 'object' && p.xp.depois ? p.xp : null,
     recusado: d.premio_recusado ?? null,
     pendente: false,
   };

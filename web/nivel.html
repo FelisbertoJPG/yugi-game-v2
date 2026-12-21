@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível — Classic Duels</title>
+<link rel="icon" href="img/icone.png?v=2">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  /* A PROGRESSÃO DO JOGADOR (21/12/2026, pedido do dono): "lugar pra olhar a
+     progressão do XP e quais recompensas vai ter de level up". O nível, a barra
+     (que anima o que entrou desde a última vez), como se ganha XP, e a lista dos
+     próximos níveis com o que cada um dá — e os boosters que a Loja destranca. */
+  body { display: flex; justify-content: center; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 0 4px; }
+  .topbar h1 { margin: 0; font-size: 18px; letter-spacing: 3px; }
+</style>
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
+<link rel="stylesheet" href="css/nivel.css">
+</head>
+<body class="grafite pg-nivel">
+<div class="home">
+  <div class="topbar">
+    <button id="btn-voltar" title="voltar">← <span class="rot-pc">voltar</span></button>
+    <h1>NÍVEL</h1>
+  </div>
+
+  <div class="nv-placa">
+    <div id="barra"></div>
+    <p class="nv-falta" id="falta">carregando…</p>
+  </div>
+
+  <h2>COMO GANHAR XP</h2>
+  <p class="nv-como" id="como"></p>
+
+  <h2>PRÓXIMOS NÍVEIS</h2>
+  <div class="nv-lista" id="proximos"></div>
+
+  <h2 id="tit-passados" hidden>JÁ ALCANÇADOS</h2>
+  <div class="nv-lista" id="passados"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
+<script type="module">
+import { requireLogin } from './js/auth.js';
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { carregarNiveis, meuProgresso, progresso, xpAteONivel, ultimoVisto, custoDoNivel } from './js/niveis.js';
+import { criarBarraXp, animarDesdeOVisto, pintarBarra } from './js/barraxp.js';
+import { festejarNiveis, boostersQueDestrancam } from './js/festanivel.js';
+import { catalogo, artesDe, caminhoDoIcone } from './js/icones.js';
+import { listarEstruturais } from './js/estruturais.js';
+import { NIVEL_MAXIMO } from './js/boosters.js';
+
+if (!(await requireLogin())) throw new Error('sem sessão');
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+$('btn-voltar').onclick = () => { location.href = 'index.html'; };
+
+// A arte das cartas do Card Builder mora no banco, não no ygoprodeck.
+const customArt = new Map();
+const ART = (id) => customArt.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+
+const barra = criarBarraXp({ classe: 'grande' });
+$('barra').replaceChildren(barra);
+
+const [eu, niv] = await Promise.all([meuProgresso(), carregarNiveis()]);
+const cfg = niv.cfg;
+if (!eu) {
+  $('falta').textContent = 'não consegui ler o seu nível agora — confira a conexão e recarregue.';
+  $('falta').classList.add('nv-erro');
+  throw new Error('sem progresso');
+}
+const p = progresso(eu, cfg);
+// Parada no último estado VISTO até a animação começar (lá embaixo, depois da
+// lista): pintar o final e depois voltar para animar seria um pisca.
+const visto = ultimoVisto(eu.id);
+pintarBarra(barra, visto ? { ...visto, custo: custoDoNivel(cfg, visto.nivel) } : p);
+$('falta').replaceChildren(...(p.maximo
+  ? [el('b', null, 'Nível máximo.')]
+  : [document.createTextNode('Faltam '), el('b', null, `${fmt(p.falta)} XP`), document.createTextNode(` para o nível ${p.nivel + 1}.`)]));
+
+$('como').textContent = 'Vencendo adversários na Trilha de Duelos. Cada deck de adversário dá o seu XP'
+  + (cfg.xpPadrao > 0 ? `; o que não diz quanto dá ${fmt(cfg.xpPadrao)} XP.` : '.')
+  + ' Ao subir de nível, a recompensa entra na hora — e boosters novos destrancam na Loja.';
+
+// ------------------------------------------------------------------ a lista
+await registrarCartasDoBuilder(null, { arte: customArt }).catch(() => 0);
+const destrancam = await boostersQueDestrancam();
+const itens = Object.values(cfg.recompensas).flatMap((r) => r.itens);
+const nomes = new Map(), imagens = new Map();
+try {
+  const ic = itens.filter((i) => i.tipo === 'icone').map((i) => i.id);
+  if (ic.length) {
+    for (const i of await catalogo({ comArte: false })) nomes.set(`icone:${i.id}`, i.nome);
+    const artes = await artesDe(ic);
+    for (const id of ic) imagens.set(`icone:${id}`, caminhoDoIcone(artes.get(id)));
+  }
+  if (itens.some((i) => i.tipo === 'estrutural')) {
+    for (const d of await listarEstruturais()) nomes.set(`estrutural:${d.id}`, d.nome ?? d.id);
+  }
+} catch { /* sem rede: o item aparece pelo id */ }
+
+const temAlgo = (n) => !!cfg.recompensas[n] || destrancam.has(n);
+const xpAgora = xpAteONivel(cfg, eu.nivel) + p.xp;
+
+function linha(n, classe) {
+  const r = cfg.recompensas[n];
+  const caixa = el('div', `nv-linha ${classe}`.trim());
+  const num = el('span', 'nv-n', `NV ${n}`);
+  if (classe !== 'passou') num.append(el('small', null, `faltam ${fmt(xpAteONivel(cfg, n) - xpAgora)} XP`));
+  else num.append(el('small', null, 'alcançado'));
+  const premio = el('span', 'nv-premio');
+  if (r?.dp) premio.append(el('span', 'nv-chip dp', `${fmt(r.dp)} DP`));
+  for (const c of r?.cartas ?? []) {
+    const img = el('img', 'carta');
+    img.src = ART(c.id); img.alt = ''; img.loading = 'lazy';
+    premio.append(img);
+    if (c.qtd > 1) premio.append(el('span', null, `×${c.qtd}`));
+  }
+  for (const it of r?.itens ?? []) {
+    const chave = `${it.tipo}:${it.id}`;
+    if (imagens.get(chave)) { const img = el('img', 'icone'); img.src = imagens.get(chave); img.alt = ''; premio.append(img); }
+    premio.append(el('span', 'nv-chip', `${it.tipo === 'icone' ? 'ícone' : 'deck'}: ${nomes.get(chave) ?? it.id}`));
+  }
+  for (const nome of destrancam.get(n) ?? []) premio.append(el('span', 'nv-chip booster', `libera na Loja: ${nome}`));
+  if (!premio.children.length) premio.append(el('span', 'nv-nada', 'sem recompensa'));
+  caixa.append(num, premio);
+  return caixa;
+}
+
+// Os PRÓXIMOS: os dez seguintes sempre, e depois só os que dão alguma coisa
+// (até 40 linhas) — a lista é para mostrar o que vem pela frente, não 999 níveis.
+const proximos = [];
+for (let n = eu.nivel + 1; n <= NIVEL_MAXIMO && proximos.length < 40; n++) {
+  if (n <= eu.nivel + 10 || temAlgo(n)) proximos.push(linha(n, n === eu.nivel + 1 ? 'atual' : ''));
+}
+$('proximos').replaceChildren(...(proximos.length ? proximos : [el('p', 'nv-como', 'Você chegou ao nível máximo.')]));
+
+// Os JÁ ALCANÇADOS que deram alguma coisa, do mais recente para trás.
+const passados = [];
+for (let n = eu.nivel; n >= 2 && passados.length < 10; n--) if (temAlgo(n)) passados.push(linha(n, 'passou'));
+$('tit-passados').hidden = !passados.length;
+$('passados').replaceChildren(...passados);
+
+// ------------------------------------------------------------------ a animação
+// O que entrou desde a última vez que este navegador viu a barra.
+const subiu = await animarDesdeOVisto(barra, { uid: eu.id, atual: eu, cfg });
+if (subiu.length) await festejarNiveis(subiu, cfg, { arte: ART });
+</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

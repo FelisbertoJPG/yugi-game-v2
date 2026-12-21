@@ -520,9 +520,9 @@ web de verdade.
     token}` em **`text/plain`** — o beacon não manda cabeçalho, e
     `application/json` para outra origem exige um preflight que ele não faz: ele
     simplesmente não sairia;
-  - ✅ **"acordando o servidor…"**: antes do `/start` a tela pergunta ao
-    `/health` (`acordarArena`) e, se ele não responde em 2,5 s, acende a linha
-    `#acordando`. Tenta por até 2 min; não acordando, o `/start` dá o erro;
+  - ✅ **"acordando o servidor…"**: antes do `/start` a tela pergunta à
+    raiz da arena (`acordarArena`; nunca ao `/health`, que a EasyPrivacy barra no
+    navegador) e, se ela não responde em 2,5 s, acende a linha `#acordando`. Tenta por até 2 min; não acordando, o `/start` dá o erro;
   - **a recusa da arena chega escrita** ("a arena está cheia agora…", "sua
     sessão expirou…") em vez de "sem conexão com o duel-server";
   - **ficam fora da URL, com a frase dizendo onde estão**: o Treino e o Testar

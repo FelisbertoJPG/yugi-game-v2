@@ -482,7 +482,10 @@ t('os FILTROS RÁPIDOS de cada tela continuam lá', () => {
 
 t('o build.py escreve o `c` no índice (o próximo data:build não o apaga)', () => {
   const py = ler('ygo-data/tools/build.py', RAIZ);
-  assert.ok(/"c":\s*c\["categoryRaw"\]/.test(py), 'build.py não escreve "c"');
+  // `"c": ((c["categoryRaw"] or 0) | bits_pelo_texto(c))` — a coluna OU o texto
+  assert.ok(/"c":\s*\(*c\["categoryRaw"\]/.test(py), 'build.py não escreve "c"');
+  assert.ok(/bits_pelo_texto\(c\)/.test(py), 'build.py não soma o texto ao "c"');
+  assert.ok(/e\["m"\] = m/.test(py), 'build.py não escreve o "m" (de onde para o campo)');
   const db = ler('ygo-data/src/ygodb.js', RAIZ);
   assert.ok(/c:\s*c\.categoryRaw/.test(db), 'o YgoDB montado do cards.json não traz o `c`');
 });

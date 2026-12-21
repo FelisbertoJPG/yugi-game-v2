@@ -552,6 +552,7 @@ function enterNpcModeUI() {
   $('tab-deck').onclick = () => mostrarAba('deck');
   $('tab-drops').onclick = () => mostrarAba('drops');
   $('drop-rapido').onclick = definirRapido;
+  $('drop-organizar').onclick = organizarDrops;
 
   // O BÔNUS. O cabeçalho abre e fecha (é o pedido), e o `aberto` do HTML é só o
   // estado inicial — ver o comentário do `<section>` em deck.html.
@@ -751,6 +752,21 @@ function definirRapido() {
       + (sobras.length ? ` — de fora: ${sobras.join(', ')}` : ''));
 }
 
+/**
+ * [organizar] do pool de drop: cada quadro na ordem do [organizar deck] (Ritual,
+ * Efeito, Normal, Extra, Magia, Armadilha — `ordenarDeck`), pedido do dono em
+ * 21/12/2026. Não tira nem põe carta e não troca carta de quadro; só a ordem, que
+ * é gravada junto (`conteudo/npc-drops` guarda a lista como está).
+ */
+function organizarDrops() {
+  if (RARIDADES.every((r) => jaOrganizado(dropPool[r], brief))) {
+    return void toast('o pool de drop já está organizado');
+  }
+  for (const r of RARIDADES) dropPool[r] = ordenarDeck(dropPool[r], brief);
+  markDirty();
+  renderDropPool();
+  toast('pool de drop organizado');
+}
 
 function tiraDoDropPool(id) {
   id = Number(id);

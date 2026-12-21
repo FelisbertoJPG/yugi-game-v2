@@ -18,6 +18,7 @@ import { listCustom } from './customcards.js';
 import { carregarCartasDoBuilder } from './cartasdobuilder.js';
 import { ehIdDoBuilder } from './cardbuilder.js';
 import { ordenarPool } from './poolordem.js';
+import { ordenarDeck, jaOrganizado } from './organizardeck.js';
 import { inLista1 } from './lista1.js';
 import { hydrateCardLists } from './cardlists.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
@@ -565,6 +566,19 @@ $('btn-import').onclick = async () => {
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
   location.href = 'teste.html';
+};
+
+// [organizar]: cada raridade na ordem do [organizar deck] do Deck Builder (Ritual,
+// Efeito, Normal, Extra, Magia, Armadilha — `ordenarDeck`), pedido do dono em
+// 21/12/2026. Não troca carta de raridade; a ordem vai junto ao salvar.
+$('btn-organizar').onclick = () => {
+  if (RARITIES.every((r) => jaOrganizado(booster.cards[r], brief))) {
+    return void toast('o booster já está organizado');
+  }
+  for (const r of RARITIES) booster.cards[r] = ordenarDeck(booster.cards[r], brief);
+  markDirty();
+  refresh();
+  toast('booster organizado');
 };
 
 $('booster-select').onchange = (e) => {

@@ -169,6 +169,8 @@
         <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
         <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
       </span>
+      <button type="button" class="mini" id="btn-organizar"
+              title="pôr as cartas de cada campo em ordem, como o [organizar deck]: Ritual, Monstro de Efeito, Monstro Normal, Fusão/Sincro/Xyz/Link, Magia e Armadilha">organizar</button>
       <button type="button" class="mini" id="btn-novo-campo" aria-expanded="false">+ campo</button>
     </div>
     <div class="new-rule">
@@ -286,6 +288,7 @@ import { requireAdmin } from './js/auth.js';
 // Segurar uma carta mostra o efeito (20/12/2026): no celular não há o `title`
 // do mouse, e sem ele a carta era só uma miniatura sem nome.
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
+import { ordenarDeck } from './js/organizardeck.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 // O layout de celular do Deck Builder (20/12/2026): o [−][+] e a alça.
 import { tamanhoDasCartas, alcaDoDivisor } from './js/layoutferramenta.js';
@@ -370,6 +373,24 @@ function ruleSub(rule) {
 
 // ---------------------------------------------------------------- regras (esquerda)
 
+/**
+ * [organizar] (21/12/2026, pedido do dono): as cartas de cada campo na ordem do
+ * [organizar deck] do Deck Builder (`ordenarDeck`). Aqui, ao contrário do deck e
+ * do booster, a ordem NÃO tem como ir para a banlist: o campo guarda as cartas
+ * num objeto `{id: valor}`, e o JavaScript lê chave numérica sempre em ordem
+ * crescente de id. Por isso organizar é um jeito de MOSTRAR, lembrado no aparelho
+ * (e a carta posta depois já entra no lugar dela). Não publica nada.
+ */
+const CHAVE_ORGANIZADA = 'banlist:organizada';
+let organizada = localStorage.getItem(CHAVE_ORGANIZADA) === '1';
+$('btn-organizar').onclick = () => {
+  if (organizada) return void toast('os campos já estão organizados');
+  organizada = true;
+  try { localStorage.setItem(CHAVE_ORGANIZADA, '1'); } catch { /* preferência, não dado */ }
+  renderRules();
+  toast('campos organizados');
+};
+
 function selectRule(id) {
   selectedRuleId = selectedRuleId === id ? null : id;
   document.body.classList.toggle('picking-rule', !!selectedRuleId);
@@ -385,7 +406,7 @@ function renderRules() {
   }
   const frag = document.createDocumentFragment();
   for (const rule of banlist.rules) {
-    const ids = cardsInRule(banlist, rule);
+    const ids = organizada ? ordenarDeck(cardsInRule(banlist, rule), brief) : cardsInRule(banlist, rule);
     const block = document.createElement('div');
     block.className = `rule-block t-${rule.type}` + (selectedRuleId === rule.id ? ' active' : '');
     block.innerHTML = `

@@ -111,6 +111,13 @@ const PROVAS = {
   cemiterio: [REBORN, 'Monster Reborn'],
   banimento: [27174286, 'Return from the Different Dimension'],
   deck: [SUMMONER_MONK, 'Summoner Monk'],
+  // e estes quatro também (21/12/2026): o SUPORTE da habilidade, que o "Gêmeo"
+  // da aba Monstros não acha. A Toon World entra pelo arquétipo: o texto dela
+  // não diz "Toon".
+  gemeo: [95750695, 'Supervise'],
+  toon: [15259703, 'Toon World'],
+  uniao: [66399653, 'Union Hangar'],
+  espirito: [74115234, 'Orb of Yasaka'],
 };
 
 t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
@@ -122,8 +129,25 @@ t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
 t('cada opção do "Efeito do card" tem uma carta que a PROVA', () => {
   const semProva = EFEITOS.filter((ef) => !PROVAS[ef.k]).map((ef) => ef.rotulo);
   assert.deepEqual(semProva, [], 'opção sem carta-prova');
-  assert.equal(EFEITOS.length, 33);
-  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 33, 'bit repetido');
+  assert.equal(EFEITOS.length, 37);
+  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 37, 'bit repetido');
+});
+
+t('"<habilidade> e afins": o monstro E o suporte, e não quem só tem a palavra no NOME', () => {
+  const de = (k) => comEstado((e) => alternar(e, 'efeitos', k));
+  // o próprio monstro da habilidade também conta
+  assert.ok(casa(carta(69884162), de('gemeo')), 'o Elemental HERO Neos Alius (Gêmeo) ficou de fora');
+  assert.ok(casa(carta(91842653), de('toon')), 'o Toon Summoned Skull ficou de fora');
+  assert.ok(casa(carta(65622692), de('uniao')), 'a Y-Dragon Head (União) ficou de fora');
+  assert.ok(casa(carta(76862289), de('espirito')), 'o Yamata Dragon (Espírito) ficou de fora');
+  // CONTROLE: a palavra no nome não é suporte
+  assert.ok(!casa(carta(69140098), de('gemeo')), 'o Gemini Elf é monstro Normal, não Gêmeo');
+  assert.ok(!casa(carta(23205979), de('espirito')), 'o Spirit Reaper não é Espírito');
+  assert.ok(!casa(carta(60399954), de('uniao')), 'a Union Attack não mexe com monstro de União');
+  // as quatro não se confundem entre si nem com os "de onde para o campo"
+  assert.ok(!casa(carta(15259703), de('gemeo')) && !casa(carta(95750695), de('toon')), 'Toon e Gêmeo misturados');
+  const n = INDICE.filter((c) => casa(c, de('gemeo'))).length;
+  assert.ok(n > 40 && n < 150, `Gêmeo e afins: ${n} — índice sem o bit daria 0`);
 });
 
 t('CONTROLE: "do cemitério", "do banimento" e "do deck" não se confundem', () => {

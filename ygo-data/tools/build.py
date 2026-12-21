@@ -553,6 +553,36 @@ MOVIMENTOS_PELO_TEXTO = [
 MOVIMENTOS_PELO_TEXTO = [(b, re.compile(rx)) for b, rx in MOVIMENTOS_PELO_TEXTO]
 
 
+# "GEMEO E AFINS" — pedido do dono (21/12/2026): no padrao do "Fusao e afins",
+# o monstro da habilidade E o suporte dela (Supervise, Unleash Your Power!,
+# Gemini Spark…). O "Gemeo" da aba Monstros so' acha o proprio monstro. Vao no
+# mesmo `m` (a `category` nao tem bit livre), com os mesmos parentes: Toon,
+# Uniao e Espirito (o Regulador ja' esta' no "Sincro e afins"). A regra e' a
+# palavra no tipo, ou "<habilidade> monster" no texto (materiais inclusos: o
+# "1 Gemini monster + …" e' suporte); "Spirit" sozinho pegaria a Spirit
+# Message e o Spirit Reaper. O Toon conta tambem o arquetipo: a Toon World nao
+# escreve "Toon" no proprio texto.
+AFIM_GEMEO, AFIM_TOON, AFIM_UNIAO, AFIM_ESPIRITO = 0x8, 0x10, 0x20, 0x40
+AFINS_PELO_TEXTO = [
+    (AFIM_GEMEO, "Gemini", re.compile(r"\bGemini monsters?\b", re.I)),
+    (AFIM_TOON, "Toon", re.compile(r"\bToons?\b", re.I)),
+    (AFIM_UNIAO, "Union", re.compile(r"\bUnion monsters?\b", re.I)),
+    (AFIM_ESPIRITO, "Spirit", re.compile(r"\bSpirit monsters?\b", re.I)),
+]
+
+
+def afins_pelo_texto(c):
+    palavras = set(re.split(r"[\s/]+", c.get("typeLabel") or ""))
+    arquetipos = {a.get("name") for a in c.get("archetypes") or []}
+    materiais, efeito = partes_do_texto(c)
+    tudo = materiais + "\n" + efeito
+    bits = 0
+    for bit, palavra, rx in AFINS_PELO_TEXTO:
+        if palavra in palavras or rx.search(tudo) or (bit == AFIM_TOON and "Toon" in arquetipos):
+            bits |= bit
+    return bits
+
+
 def movimentos_pelo_texto(c):
     _, efeito = partes_do_texto(c)
     bits = 0
@@ -579,9 +609,9 @@ def montar_indice(cards):
     """Indice enxuto: o suficiente para listar, buscar e filtrar no browser."""
     indice = []
     for c, e in zip(cards, _entradas(cards)):
-        m = movimentos_pelo_texto(c)
+        m = movimentos_pelo_texto(c) | afins_pelo_texto(c)
         if m:
-            e["m"] = m      # de onde para o campo (MOVIMENTOS_PELO_TEXTO)
+            e["m"] = m      # de onde para o campo + "<habilidade> e afins"
         indice.append(e)
     return indice
 

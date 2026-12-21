@@ -123,6 +123,12 @@ export const EFEITOS = [
   [0x40000000, 'Tomar controle'], [0x10000000, 'Marcadores'], [0x20000000, 'Sorte (moeda/dado)'],
   [0x200000, 'Monstro normal e afins'], [0x800000, 'Fusão e afins'], [0x1000000, 'Ritual e afins'],
   [0x2000000, 'Sincro e afins'], [0x4000000, 'Xyz e afins'], [0x8000000, 'Link e afins'],
+  // Também do `m` (21/12/2026, "a busca por gemini e afins"): o monstro da
+  // habilidade E o suporte dela — o Supervise, a Toon World, a Union Hangar. O
+  // "Gêmeo" da aba Monstros só acha o próprio monstro. O Regulador já está no
+  // "Sincro e afins".
+  ['gemeo', 'Gêmeo e afins', 0x8], ['toon', 'Toon e afins', 0x10],
+  ['uniao', 'União e afins', 0x20], ['espirito', 'Espírito e afins', 0x40],
 ].map(([k, rotulo, m]) => (m ? { k, rotulo, m } : { k, rotulo }));
 
 /** Os grupos de opção do painel, com o modo de cada um. */
@@ -213,7 +219,7 @@ export function subtipoDe(c) {
 const bitsDe = (c) => (Number(c?.c) || 0) >>> 0;
 const POR_EFEITO = new Map(EFEITOS.map((ef) => [ef.k, ef]));
 
-/** A carta tem este efeito? Os de `m` (de onde para o campo) leem o `m` do índice. */
+/** A carta tem este efeito? Os de `m` (de onde para o campo, "<habilidade> e afins") leem o `m` do índice. */
 export function temEfeito(c, k) {
   const ef = POR_EFEITO.get(k);
   if (!ef) return false;

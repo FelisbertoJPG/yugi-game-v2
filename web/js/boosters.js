@@ -353,14 +353,29 @@ export function tagsForCard(id, idx = rarityIndex()) {
   return [...info.boosters.map(tagify), info.rarity.toLowerCase()];
 }
 
-/** Todas as tags que os boosters introduzem (para popular o select de tags). */
-export function allBoosterTags() {
-  const tags = new Set();
-  for (const b of read()) {
-    if (boosterSize(b) > 0) tags.add(tagify(b.name));
-    for (const r of RARITIES) if (b.cards[r].length) tags.add(r.toLowerCase());
+/**
+ * As opções do filtro de TAG das telas de carta: **só os boosters**, um por
+ * linha, na ordem da [ordem] de cada um (`listBoostersOrdered`, a mesma da
+ * vitrine da Loja), e só os que têm carta. `tag` é o valor que `annotateDb`
+ * escreve na carta; `nome` é o que a pessoa lê.
+ *
+ * Era `allBoosterTags()`, que misturava as RARIDADES (ur/sr/r/n) com os nomes e
+ * as telas ainda reordenavam tudo em ordem alfabética. O dono, 20/12/2026: *"em
+ * TAG vai ser por booster só (tem raridade ali) e os Booster por [ordem]"*. A
+ * raridade tem filtro próprio (`f-rar`).
+ *
+ * @returns {{tag: string, nome: string}[]}
+ */
+export function boostersDoFiltro() {
+  const vistos = new Set();
+  const saida = [];
+  for (const b of listBoostersOrdered()) {
+    const tag = tagify(b.name);
+    if (!tag || vistos.has(tag) || boosterSize(b) === 0) continue;
+    vistos.add(tag);
+    saida.push({ tag, nome: String(b.name).trim() });
   }
-  return [...tags];
+  return saida;
 }
 
 /**

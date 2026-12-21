@@ -184,7 +184,7 @@
         <input type="text" id="f-name" placeholder="buscar por nome ou texto do efeito…" autocomplete="off">
       </div>
       <div class="fb-linha">
-      <select id="f-tag" title="filtrar por tag"><option value="">tag: todas</option></select>
+      <select id="f-tag" title="filtrar por booster"><option value="">booster: todos</option></select>
       <select id="f-rar" title="filtrar por raridade (dos boosters)">
         <option value="">todas as raridades</option>
         <option value="UR">UR</option>
@@ -208,7 +208,7 @@
       </select>
       <select id="f-sort" title="ordenar as cartas">
         <option value="">ordem: padrão</option>
-        <option value="raridade">raridade: UR &rarr; N</option>
+        <option value="raridade" selected>raridade: UR &rarr; N</option>
         <option value="raridade-asc">raridade: N &rarr; UR</option>
         <option value="atk">maior ATK</option>
         <option value="atk-asc">menor ATK</option>
@@ -250,7 +250,7 @@ import { YgoDB } from '../ygo-data/src/ygodb.js';
 import {
   hydrateCardLists, fonteDasListas, salvarListas, resolverLista, apagarListaPublicada,
 } from './js/cardlists.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './js/boosters.js';
+import { annotateDb, boostersDoFiltro, rarityIndex, hydrateBoosters } from './js/boosters.js';
 import { ordenarPool } from './js/poolordem.js';
 import { hydrateBanlist, getBanlist } from './js/banlist.js';
 import { perfilAtual } from './js/supabase.js';
@@ -260,7 +260,7 @@ import { perfilAtual } from './js/supabase.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from './js/filtropainel.js';
+import { montarFiltro, preencherTags } from './js/filtropainel.js';
 // O layout de celular do Deck Builder (20/12/2026): o [−][+] e a alça.
 import { tamanhoDasCartas, alcaDoDivisor } from './js/layoutferramenta.js';
 
@@ -459,7 +459,8 @@ const FILTER_IDS = ['f-tag', 'f-rar', 'f-banlist', 'f-pert', 'f-sort', 'f-lvmin'
 const filtro = montarFiltro({
   barra: $('filtros'),
   aoMudar: () => aplicarFiltros(),
-  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; },
+  // Limpar volta para UR → N, a ordem PADRÃO de toda tela de carta (20/12/2026).
+  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; $('f-sort').value = 'raridade'; },
   grade: $('pool-grid'),
   base: 72,
   chave: 'listas',
@@ -637,7 +638,8 @@ todas = db.filter({});
 }
 
 filtro.definirPool(todas);
-$('f-tag').append(...[...new Set(allBoosterTags())].sort().map((t) => new Option(t, t)));
+// O filtro de TAG: só os boosters, na [ordem] deles (pedido do dono, 20/12/2026).
+preencherTags($('f-tag'), boostersDoFiltro());
 
 const perfil = await perfilAtual();
 $('quem').textContent = perfil

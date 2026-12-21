@@ -30,7 +30,7 @@ import { raridadesDosEstruturais } from './ydk.js';
 import { montarAuto } from './automontagem.js';
 import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './banlist.js';
 import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './boosters.js';
+import { annotateDb, boostersDoFiltro, rarityIndex, hydrateBoosters } from './boosters.js';
 import { carregarRaridades, completarIndice } from './raridades.js';
 import { ordenarPool } from './poolordem.js';
 // A ordem DENTRO do deck (Ritual → Efeito → Normal → Magia → Armadilha, e as
@@ -57,7 +57,7 @@ import { carregarCartasDoBuilder } from './cartasdobuilder.js';
 import { ehIdDoBuilder } from './cardbuilder.js';
 // A barra de filtros (busca, famílias, filtro detalhado, lupa): a mesma das
 // cinco telas que montam coisa com carta.
-import { montarFiltro } from './filtropainel.js';
+import { montarFiltro, preencherTags } from './filtropainel.js';
 import { carregarTextos as carregarTextosDoBanco } from './textoscartas.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1549,15 +1549,13 @@ function applyFilters() {
  * ele, decrescente (maior primeiro). Cartas sem o valor vão sempre para o fim,
  * independente da direção.
  */
-/** Reconstrói o select de tags a partir das cartas customizadas em memória. */
+/**
+ * O filtro de TAG: só os boosters, na [ordem] deles (`boostersDoFiltro`). Antes
+ * vinham também as raridades e as tags das customizadas antigas, em ordem
+ * alfabética (o dono, 20/12/2026: "vai ser por booster só").
+ */
 function refreshTagSelect() {
-  const tags = new Set(allBoosterTags());   // nomes de boosters + raridades
-  for (const c of listCustom()) for (const t of (c.tags ?? [])) tags.add(t);
-  const sel = $('f-tag');
-  const current = sel.value;
-  sel.replaceChildren(new Option('tag: todas', ''));
-  for (const t of [...tags].sort()) sel.append(new Option(t, t));
-  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  preencherTags($('f-tag'), boostersDoFiltro());
 }
 
 // ---------------------------------------------------------------- decks salvos

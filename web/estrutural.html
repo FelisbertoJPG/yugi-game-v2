@@ -183,10 +183,10 @@
         <input type="text" id="f-name" placeholder="buscar por nome ou texto do efeito…" autocomplete="off">
       </div>
       <div class="fb-linha">
-      <select id="f-tag" title="filtrar por tag"><option value="">tag: todas</option></select>
+      <select id="f-tag" title="filtrar por booster"><option value="">booster: todos</option></select>
       <select id="f-sort" title="ordenar as cartas">
         <option value="">ordem: padrão</option>
-        <option value="raridade">raridade: UR &rarr; N</option>
+        <option value="raridade" selected>raridade: UR &rarr; N</option>
         <option value="raridade-asc">raridade: N &rarr; UR</option>
         <option value="atk">maior ATK</option>
         <option value="atk-asc">menor ATK</option>
@@ -245,11 +245,11 @@ import { YgoDB } from '../ygo-data/src/ygodb.js';
 import { inLista1 } from './js/lista1.js';
 import { hydrateCardLists } from './js/cardlists.js';
 import {
-  RARITIES, RARITY_LABEL, listBoosters, hydrateBoosters, annotateDb, allBoosterTags,
+  RARITIES, RARITY_LABEL, listBoosters, hydrateBoosters, annotateDb, boostersDoFiltro,
 } from './js/boosters.js';
 import { ordenarPool } from './js/poolordem.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from './js/filtropainel.js';
+import { montarFiltro, preencherTags } from './js/filtropainel.js';
 import {
   listarEstruturais, salvarEstrutural, apagarEstrutural,
   validarYdk, paraYdk, deYdk, porZona, travadaPorBooster,
@@ -511,7 +511,8 @@ const FILTRO_IDS = ['f-tag', 'f-sort', 'f-lvmin', 'f-lvmax', 'f-atk', 'f-def'];
 const filtro = montarFiltro({
   barra: $('filtros'),
   aoMudar: () => pintarPool(),
-  aoLimpar: () => { for (const id of FILTRO_IDS) $(id).value = ''; $('f-custom').checked = false; },
+  // Limpar volta para UR → N, a ordem PADRÃO de toda tela de carta (20/12/2026).
+  aoLimpar: () => { for (const id of FILTRO_IDS) $(id).value = ''; $('f-sort').value = 'raridade'; $('f-custom').checked = false; },
   grade: $('grade-pool'),
   base: 84,
   chave: 'estrutural',
@@ -915,7 +916,8 @@ try {
   // As opções saem do POOL, não do banco inteiro: oferecer "Cyberse" numa lista
   // que não tem nenhum só cria filtro que devolve zero. O painel apaga essas.
   filtro.definirPool(pool);
-  $('f-tag').append(...[...new Set(allBoosterTags())].sort().map((t) => new Option(t, t)));
+  // O filtro de TAG: só os boosters, na [ordem] deles (pedido do dono, 20/12/2026).
+  preencherTags($('f-tag'), boostersDoFiltro());
 } catch (e) {
   msg('não consegui carregar o banco de cartas: ' + e.message, 'erro');
 }

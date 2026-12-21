@@ -10,7 +10,7 @@ import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   RARITIES, RARITY_LABEL, listBoosters, listBoostersOrdered, getBoosterAt, saveBooster, deleteBooster,
   boosterSize, emptyBooster, downloadBooster, importBoosterFile, annotateDb,
-  allBoosterTags, hydrateBoosters, salvarNoProjeto, reprintsOf,
+  boostersDoFiltro, hydrateBoosters, salvarNoProjeto, reprintsOf,
 } from './boosters.js';
 import { listCustom } from './customcards.js';
 // As cartas do CARD BUILDER entram no pool: a carta criada ali pode ir para um
@@ -23,7 +23,7 @@ import { hydrateCardLists } from './cardlists.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
 import { configureCardDetail, showCardDetail } from './carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from './filtropainel.js';
+import { montarFiltro, preencherTags } from './filtropainel.js';
 // O layout de celular do Deck Builder (20/12/2026): o [≡], o [−][+] e a alça.
 import { NO_CELULAR, menuDoMais, tamanhoDasCartas, alcaDoDivisor } from './layoutferramenta.js';
 
@@ -418,6 +418,9 @@ const filtro = montarFiltro({
   aoMudar: () => applyFilters(),
   aoLimpar: () => {
     for (const id of FILTER_IDS) $(id).value = '';
+    // UR → N é a ordem PADRÃO de toda tela de carta (pedido do dono, 20/12/2026,
+    // como o Deck Builder desde 14/12): limpar volta para ela, não para "padrão".
+    $('f-sort').value = 'raridade';
     $('f-lista1').checked = false;
     $('f-custom').checked = false;
   },
@@ -448,14 +451,9 @@ function applyFilters() {
   renderPool();
 }
 
+/** O filtro de TAG: só os boosters, na [ordem] deles (`boostersDoFiltro`). */
 function refreshTagSelect() {
-  const tags = new Set(allBoosterTags());
-  for (const c of listCustom()) for (const t of (c.tags ?? [])) tags.add(t);
-  const sel = $('f-tag');
-  const current = sel.value;
-  sel.replaceChildren(new Option('tag: todas', ''));
-  for (const t of [...tags].sort()) sel.append(new Option(t, t));
-  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  preencherTags($('f-tag'), boostersDoFiltro());
 }
 
 // ---------------------------------------------------------------- boosters salvos

@@ -207,7 +207,7 @@
         <input type="text" id="f-name" placeholder="buscar por nome ou texto do efeito…" autocomplete="off">
       </div>
       <div class="fb-linha">
-      <select id="f-tag" title="filtrar por tag"><option value="">tag: todas</option></select>
+      <select id="f-tag" title="filtrar por booster"><option value="">booster: todos</option></select>
       <select id="f-rar" title="filtrar por raridade (dos boosters)">
         <option value="">todas as raridades</option>
         <option value="UR">UR</option>
@@ -225,7 +225,7 @@
       </select>
       <select id="f-sort" title="ordenar as cartas">
         <option value="">ordem: padrão</option>
-        <option value="raridade">raridade: UR &rarr; N</option>
+        <option value="raridade" selected>raridade: UR &rarr; N</option>
         <option value="raridade-asc">raridade: N &rarr; UR</option>
         <option value="atk">maior ATK</option>
         <option value="atk-asc">menor ATK</option>
@@ -269,10 +269,10 @@
 <script type="module">
 import { YgoDB } from '../ygo-data/src/ygodb.js';
 import { CARD_LISTS, getCardList, hydrateCardLists } from './js/cardlists.js';
-import { annotateDb, allBoosterTags, rarityIndex, hydrateBoosters } from './js/boosters.js';
+import { annotateDb, boostersDoFiltro, rarityIndex, hydrateBoosters } from './js/boosters.js';
 import { ordenarPool } from './js/poolordem.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
-import { montarFiltro } from './js/filtropainel.js';
+import { montarFiltro, preencherTags } from './js/filtropainel.js';
 import {
   hydrateBanlist, getBanlist, saveBanlist,
   addRule, removeRule, assignCardToRule, unassignCard, cardsInRule,
@@ -479,7 +479,8 @@ const FILTER_IDS = ['f-tag', 'f-rar', 'f-banlist-filter', 'f-sort', 'f-lvmin', '
 const filtro = montarFiltro({
   barra: $('filtros'),
   aoMudar: () => applyFilters(),
-  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; $('f-custom').checked = false; },
+  // Limpar volta para UR → N, a ordem PADRÃO de toda tela de carta (20/12/2026).
+  aoLimpar: () => { for (const id of FILTER_IDS) $(id).value = ''; $('f-sort').value = 'raridade'; $('f-custom').checked = false; },
   grade: $('pool-grid'),
   base: 72,
   chave: 'banlist',
@@ -523,13 +524,9 @@ function applyFilters() {
   renderPool();
 }
 
+// O filtro de TAG: só os boosters, na [ordem] deles (`boostersDoFiltro`).
 function refreshTagSelect() {
-  const tags = new Set(allBoosterTags());
-  const sel = $('f-tag');
-  const current = sel.value;
-  sel.replaceChildren(new Option('tag: todas', ''));
-  for (const t of [...tags].sort()) sel.append(new Option(t, t));
-  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  preencherTags($('f-tag'), boostersDoFiltro());
 }
 
 function renderPool() {

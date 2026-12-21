@@ -42,6 +42,21 @@ const icCarta = (k) => h('span', { class: `fb-ic-c ${k}`, 'aria-hidden': 'true' 
 const icAtributo = (k, kanji) => h('span', { class: `fb-ic-a ${k}`, 'aria-hidden': 'true' }, kanji);
 
 /**
+ * O `<select>` de TAG das cinco telas: "booster: todos" e um booster por linha,
+ * com o NOME dele, na ordem que vier (`boostersDoFiltro()` em `boosters.js`, a
+ * [ordem] da vitrine). Nada de reordenar aqui: a ordem é a do admin. A escolha
+ * atual fica, se o booster ainda existe.
+ *
+ * @param {HTMLSelectElement} sel
+ * @param {{tag: string, nome: string}[]} opcoes
+ */
+export function preencherTags(sel, opcoes) {
+  const atual = sel.value;
+  sel.replaceChildren(new Option('booster: todos', ''), ...opcoes.map(({ tag, nome }) => new Option(nome, tag)));
+  sel.value = opcoes.some((o) => o.tag === atual) ? atual : '';
+}
+
+/**
  * No layout de celular a barra inteira é um dropdown, e este é o botão dele. O CSS
  * (`admin-celular.css`) o esconde fora dali. O Deck Builder e as ferramentas do
  * admin trazem o seu escrito na página: lá ele também é a alça que divide o que se

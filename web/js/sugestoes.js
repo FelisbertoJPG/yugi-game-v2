@@ -18,6 +18,12 @@
  *   • a chave é o `#name` do deck, sem acento nem maiúscula (`chaveDoDeck`).
  *     Deck sem entrada aqui simplesmente não mostra o bloco.
  *
+ * **Desde 21/12/2026 o admin edita as dicas** no NPC Builder (botão [dicas],
+ * `editorsugestoes.js`), e elas são gravadas no registro do NPC
+ * (`conteudo/npcs`, campo `sugestoes`, na mesma forma de `SUGESTOES[npc]`).
+ * O NPC que TEM o campo usa só ele, mesmo vazio (`{}` é "nenhuma dica", e vale);
+ * o que não tem cai na curadoria abaixo, que virou o ponto de partida do editor.
+ *
  * Sem import nenhum de propósito: é dado e função pura, testável em Node.
  */
 
@@ -31,6 +37,7 @@ const DUST_TORNADO = c(60082869, 'Destrói qualquer Magia ou Armadilha, até no 
 const STAMPING = c(81385346, 'Com um Dragão em campo, destrói e ainda tira 500 de vida.');
 const HANNIBAL = c(5640330, 'Um monstro que, ao entrar, pode destruir uma Armadilha virada para cima.');
 const LEAGUE = c(73872164, 'Descarte uma Magia e destrua um monstro virado para cima.');
+const SNAKE_FANG = c(596051, 'Tira 500 da DEF de um monstro até o fim do turno.');
 
 /** `{ npc: { 'nome do deck': [sugestão, …] } }` */
 export const SUGESTOES = {
@@ -53,14 +60,28 @@ export const SUGESTOES = {
     ],
   },
 
+  // 21/12/2026: os dois decks (o fácil libera o difícil) e só carta que dá para pegar
+  // nesse ponto da trilha (Starter Deck, Power of Normal, drops). As mesmas estão
+  // publicadas no registro do NPC; estas são o ponto de partida e a rede de segurança.
   rex_raptor: {
-    'Rugido Ancestral': [
+    'Conheça meus Dinossauros': [
       sug(3, 25880422,
-        'Os dinossauros dele batem forte e defendem mal: a Uraby tem 1500 de ATK e 800 de DEF. Coloque em Defesa e um monstro comum resolve.',
-        [JUTTE, AD_CHANGER]),
+        'Os dinossauros dele atacam bem e defendem mal: a Uraby tem 1500 de ATK e só 800 de DEF. Coloque em Defesa e quase qualquer monstro seu passa por cima.',
+        [SNAKE_FANG]),
       sug(2, 19159413,
-        'Raise Body Heat, Banner of Courage e Yellow Luster Shield deixam os dinossauros mais fortes enquanto estão em campo. Destrua e a conta volta a seu favor.',
-        [DUST_TORNADO, STAMPING]),
+        'A Raise Body Heat dá 300 de ATK e de DEF a um dinossauro dele enquanto está equipada. Destrua a Magia e ele volta ao normal.',
+        []),
+    ],
+    'Rugido Ancestral': [
+      sug(3, 51482758,
+        'Fossil Excavation, Birthright e Soul Resurrection trazem dinossauros de volta do cemitério e ficam em campo como Armadilhas viradas para cima. Destrua a Armadilha e o monstro que voltou é destruído junto.',
+        []),
+      sug(3, 25880422,
+        'O Frostosaurus tem 2600 de ATK e só 1700 de DEF; a Uraby, 1500 e 800. Coloque em Defesa e um monstro seu passa por cima.',
+        [SNAKE_FANG]),
+      sug(2, 73872164,
+        'Descarte uma Magia e destrua o Frostosaurus: as cópias com o mesmo nome que estiverem na mão dele vão para o cemitério junto.',
+        []),
     ],
   },
 
@@ -190,9 +211,59 @@ export const chaveDoDeck = (nome) => String(nome ?? '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** A curadoria crua de um deck (`[]` quando não há). */
-export function sugestoesDoDeck(npcId, deckNome) {
-  const dele = SUGESTOES[String(npcId ?? '')] ?? {};
+/** O teto de cada coisa que o editor deixa escrever (a faixa da Trilha é uma linha só). */
+export const LIMITES = { dicas: 4, porque: 400, nota: 160, parecidas: 6 };
+
+const idDeCarta = (x) => { const n = Number(x); return Number.isInteger(n) && n > 0 ? n : null; };
+const textoLimpo = (t, max) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * Põe em forma as dicas publicadas de UM NPC: `{ 'nome do deck': [dica, …] }`.
+ * Dica sem carta some; cópias ficam entre 1 e 3; a parecida igual à própria
+ * carta, ou repetida, também some. Deck sem dica nenhuma sai do documento.
+ */
+export function normalizarSugestoes(bruto) {
+  const out = {};
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return out;
+  for (const [deck, lista] of Object.entries(bruto)) {
+    const nome = textoLimpo(deck, 60);
+    if (!nome || !Array.isArray(lista)) continue;
+    const dicas = [];
+    for (const s of lista) {
+      const id = idDeCarta(s?.id);
+      if (!id || dicas.length >= LIMITES.dicas) continue;
+      const vistas = new Set([id]);
+      const parecidas = [];
+      for (const p of Array.isArray(s.parecidas) ? s.parecidas : []) {
+        const pid = idDeCarta(p?.id);
+        if (!pid || vistas.has(pid) || parecidas.length >= LIMITES.parecidas) continue;
+        vistas.add(pid);
+        parecidas.push({ id: pid, porque: textoLimpo(p.porque, LIMITES.nota) });
+      }
+      dicas.push({
+        id, copias: Math.min(3, Math.max(1, Math.round(Number(s.copias) || 1))),
+        porque: textoLimpo(s.porque, LIMITES.porque), parecidas,
+      });
+    }
+    if (dicas.length) out[nome] = dicas;
+  }
+  return out;
+}
+
+/** O NPC já tem dicas publicadas (mesmo que nenhuma)? */
+export const temPublicadas = (publicadas) =>
+  !!publicadas && typeof publicadas === 'object' && !Array.isArray(publicadas);
+
+/** Todas as dicas de um NPC: as publicadas no registro dele, senão as do código. */
+export function sugestoesDoNpc(npcId, publicadas) {
+  return temPublicadas(publicadas)
+    ? normalizarSugestoes(publicadas)
+    : (SUGESTOES[String(npcId ?? '')] ?? {});
+}
+
+/** A curadoria crua de um deck (`[]` quando não há). `publicadas` é o `npc.sugestoes`. */
+export function sugestoesDoDeck(npcId, deckNome, publicadas) {
+  const dele = sugestoesDoNpc(npcId, publicadas);
   const chave = chaveDoDeck(deckNome);
   return Object.entries(dele).find(([nome]) => chaveDoDeck(nome) === chave)?.[1] ?? [];
 }
@@ -235,7 +306,7 @@ export function ondePegar(id, { boosters = [], estruturais = [], drops = {}, npc
  * deck aceita.
  */
 export function montarSugestoes(npcId, deckNome, {
-  raridades = null, limiteDe = () => 3, tenho = () => 0, fontes = {},
+  raridades = null, limiteDe = () => 3, tenho = () => 0, fontes = {}, publicadas,
 } = {}) {
   const existe = (id) => !raridades || raridades.has(id);
   const viva = (s) => ({
@@ -245,7 +316,7 @@ export function montarSugestoes(npcId, deckNome, {
     onde: ondePegar(s.id, fontes),
     tenho: tenho(s.id),
   });
-  return sugestoesDoDeck(npcId, deckNome)
+  return sugestoesDoDeck(npcId, deckNome, publicadas)
     .map((s) => ({ ...s, copias: Math.min(s.copias, limiteDe(s.id)) }))
     .filter((s) => s.copias > 0 && existe(s.id))
     .map((s) => ({

@@ -42,12 +42,12 @@ import { requireLogin } from './auth.js';
 import { hydrateDecks, listDecks, getActiveDeck, getActiveIndex, setActiveIndex } from './storage.js';
 import { hydrateBanlist, getBanlist } from './banlist.js';
 import { hydrateCardLists, getCardList, foraDaLista } from './cardlists.js';
-import { perfilAtual } from './supabase.js';
+import { perfilAtual, req, contaAtual } from './supabase.js';
 import { resumoDoDeck } from './meusdecks.js';
 import { problemasDoDeck, abrirDeckInvalido, abrirSeletorDeDecks } from './deckinvalido.js';
 import { montarSugestoes } from './sugestoes.js';
 import { carregarRaridades } from './raridades.js';
-import { hydrateBoosters, listShopBoosters } from './boosters.js';
+import { hydrateBoosters, listShopBoosters, nivelDoBooster } from './boosters.js';
 import { listarEstruturais } from './estruturais.js';
 import { configureCardDetail, showCardDetail } from './carddetail.js';
 
@@ -340,13 +340,26 @@ let naLoja = { boosters: [], estruturais: [] };
 const RARIDADE = { N: 'Normal', R: 'Rara', SR: 'Super Rara', UR: 'Ultra Rara' };
 
 async function prepararSugestoes() {
-  const [rar, , est] = await Promise.all([
+  const [rar, , est, , nivel] = await Promise.all([
     carregarRaridades(), hydrateBoosters().catch(() => false), listarEstruturais().catch(() => []),
     prepararDeck(),   // a banlist: é ela que diz quantas cópias cabem
+    nivelDaConta(),
   ]);
   raridades = rar;
-  naLoja = { boosters: listShopBoosters(), estruturais: est };
+  // O "onde pegar" só cita booster que JÁ abre para esta conta (21/12/2026, o dono:
+  // "remove menção a booster futuros"): mandar quem está no nível 1 a um booster de
+  // nível 20 é apontar para uma caixa trancada na Loja (`nivelDoBooster`, 0090).
+  naLoja = { boosters: listShopBoosters().filter((b) => nivelDoBooster(b) <= nivel), estruturais: est };
   if (noPainel) pintarFaixa();
+}
+
+/** O nível da conta (`perfis.nivel`, 0089), como a Loja lê. Sem conta ou sem rede, 1. */
+async function nivelDaConta() {
+  const conta = await contaAtual().catch(() => null);
+  if (!conta?.id) return 1;
+  const r = await req(`perfis?select=nivel&id=eq.${encodeURIComponent(conta.id)}`).catch(() => ({ ok: false }));
+  const n = Number(r.ok ? r.dados?.[0]?.nivel : NaN);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
 }
 
 /** As sugestões contra o deck que o popup mostra, com os dados vivos por cima. */
@@ -361,6 +374,7 @@ function sugestoesDo(npc) {
   });
   return montarSugestoes(npc.id, deckAtual(npc)?.name, {
     raridades, tenho: ownedCount,
+    publicadas: npc.sugestoes,   // as do NPC Builder (sem o campo, valem as do código)
     limiteDe: (id) => Math.min(3, Number(limites[String(id)] ?? 3)),
     fontes: { ...naLoja, drops, npcs },
   });

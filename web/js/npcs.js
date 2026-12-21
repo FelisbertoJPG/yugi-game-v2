@@ -238,6 +238,20 @@ export function updateNpc(id, { name, theme, campaign, board, level, evento } = 
 }
 
 /**
+ * As DICAS do adversário (os "Cards sugeridos" da Trilha), por nome de deck:
+ * `{ 'Rugido Ancestral': [{ id, copias, porque, parecidas: [{ id, porque }] }] }`.
+ * Moram no registro dele (ver `editorsugestoes.js`); `{}` é "nenhuma dica" e vale.
+ * Só o NPC sem o campo cai na curadoria do código (`sugestoes.js`).
+ */
+export function definirSugestoes(id, sugestoes) {
+  const npc = NPCS.find((n) => n.id === id);
+  if (!npc) return { ok: false, error: 'adversário inexistente' };
+  npc.sugestoes = sugestoes;
+  writeCustom(readCustom().map((n) => (n.id === id ? { ...n, sugestoes } : n)));
+  return { ok: true, npc };
+}
+
+/**
  * Nomes de campanha distintos entre os adversários, na ordem
  * em que apareceram. Usado pela aba "Campanhas" em /adversario pra montar as
  * seções sem precisar de uma tela de gerenciar campanha separada.

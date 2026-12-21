@@ -313,6 +313,14 @@
   .admin.pg-npcs .modal label { margin: 10px 0 3px; font-size: 14px; }
   .admin.pg-npcs .modal .lead { font-size: 13px; }
   .admin.pg-npcs .modal .actions button { flex: 1; }
+  /* As DICAS (`editorsugestoes.js`): o modal mais largo e os botões miúdos de cada dica. */
+  .admin.pg-npcs .modal.largo { width: min(560px, 100%); }
+  .admin.pg-npcs .deck-ref { font-size: 13px; }
+  .admin.pg-npcs .orfao { font-size: 13px; color: var(--mal); }
+  .admin.pg-npcs .sug-item { border: 0; border-left: 3px solid var(--ink); background: #ffffff0d; }
+  .admin.pg-npcs .sug-cab .nm { font: 700 20px/1.1 var(--titulo); color: var(--ink); }
+  .admin.pg-npcs :is(.sug-cab, .par-topo, .achados) button { min-height: 32px; padding: 2px 9px; font-size: 15px; }
+  .admin.pg-npcs .par-topo { font-size: 14px; }
 
   /* ------------------------------------------------ ÍCONES, ITENS e CARD BUILDER
      As colunas viram uma só: o formulário, e o catálogo embaixo. */

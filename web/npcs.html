@@ -99,6 +99,32 @@
   .pool .chip button { font-size: 10px; padding: 0 4px; line-height: 1.4; }
   .pool .vazio { font-size: 10px; color: var(--dim); }
   .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+  /* ---------- modal: as DICAS do deck (os "Cards sugeridos" da Trilha) ---------- */
+  .modal.largo { width: min(560px, 100%); }
+  .modal textarea {
+    width: 100%; box-sizing: border-box; padding: 5px 6px; font: inherit; font-size: 12px;
+    background: var(--bg2); color: var(--ink); border: 1px solid var(--line); resize: vertical;
+  }
+  .deck-ref { margin-top: 8px; font-size: 10px; color: var(--dim); }
+  .deck-ref summary { cursor: pointer; }
+  .deck-ref div { margin-top: 4px; line-height: 1.5; }
+  .orfao:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--red); }
+  .orfao select { width: auto; flex: 1; }
+  .sug-item { margin-top: 12px; padding: 10px; background: var(--panel2); border: 1px solid var(--line); }
+  .sug-cab { display: flex; align-items: center; gap: 6px; }
+  .sug-cab img { width: 30px; height: 44px; object-fit: cover; flex: none; }
+  .sug-cab .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--gold); }
+  .sug-cab .spacer { flex: 1; }
+  .sug-cab button { flex: none; font-size: 10px; padding: 2px 6px; }
+  .sug-linha { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+  .sug-par { display: flex; flex-direction: column; gap: 8px; }
+  .par-topo { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 3px; }
+  .par-topo img { width: 22px; height: 32px; object-fit: cover; flex: none; }
+  .par-topo .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .par-topo button { flex: none; font-size: 10px; padding: 0 6px; }
+  .modal .busca { margin-top: 4px; }
+  #dica-nova { width: 100%; margin-top: 12px; }
 </style>
 <!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
      `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
@@ -177,6 +203,37 @@
   </div>
 </div>
 
+<!-- modal: as DICAS do deck — os "Cards sugeridos" do popup da Trilha
+     (`js/editorsugestoes.js`, que grava no registro do NPC). -->
+<div class="modal-back" id="dica-back">
+  <div class="modal largo" role="dialog" aria-modal="true" aria-labelledby="dica-title">
+    <h2 id="dica-title">Dicas</h2>
+    <div class="lead">
+      O que o jogador vê na faixa <b>Cards sugeridos</b> do popup da Trilha: a carta
+      que vence este deck, quantas levar, o porquê e as que também servem. É por
+      <b>deck</b>, pelo nome dele. <span id="dica-origem"></span>
+    </div>
+    <label for="dica-deck">Deck</label>
+    <select id="dica-deck"></select>
+    <details class="deck-ref" id="dica-ref-box">
+      <summary>o que o deck dele tem hoje</summary>
+      <div id="dica-ref"></div>
+    </details>
+    <div class="orfao" id="dica-orfao" hidden>
+      <span>Este deck não existe mais (renomeado ou apagado): a Trilha não mostra estas dicas.</span>
+      <select id="dica-mover-para"></select>
+      <button id="dica-mover" type="button">mover para ele</button>
+    </div>
+    <div id="dica-lista"></div>
+    <button id="dica-nova" type="button">＋ nova dica</button>
+    <div class="err" id="dica-err"></div>
+    <div class="actions">
+      <button id="dica-cancel" type="button">cancelar</button>
+      <button id="dica-save" type="button" class="btn-primary">publicar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script type="module" src="js/bootguard.js"></script>
@@ -191,6 +248,8 @@ import { listProjectBoards } from './js/projectboards.js';
 import { temDisco } from './js/hospedagem.js';
 import { carregarDrops, totalDoPool } from './js/drops.js';
 import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { ligarEditorDeDicas, abrirDicas } from './js/editorsugestoes.js';
+import { sugestoesDoDeck } from './js/sugestoes.js';
 
 import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -293,6 +352,9 @@ function render() {
       ? `<div class="drop">campanha: <b>${npc.campaign ?? '-'}</b> &middot; tabuleiro: <b>${npc.board ? boardName(npc.board) : '-'}</b></div>`
       : '';
     const editNpcBtn = '<button data-editnpc>configurações</button>';
+    // As DICAS (Cards sugeridos da Trilha) do deck ativo: o número já diz quem está sem.
+    const nDicas = active ? sugestoesDoDeck(npc.id, active.name, npc.sugestoes).length : 0;
+    const dicasBtn = `<button data-dicas title="os Cards sugeridos da Trilha, por deck">dicas · ${nDicas || 'nenhuma'}</button>`;
 
     const card = document.createElement('div');
     card.className = 'npc';
@@ -316,6 +378,7 @@ function render() {
           <button data-edit class="btn-primary full">${editLabel}</button>
           <button data-new>＋ novo deck</button>
           ${editNpcBtn}
+          ${dicasBtn}
           ${delBtn}
         </div>
       </div>`;
@@ -350,6 +413,7 @@ function render() {
     };
     const editNpc = card.querySelector('[data-editnpc]');
     if (editNpc) editNpc.onclick = () => abrirEditarAdversario(npc);
+    card.querySelector('[data-dicas]').onclick = () => abrirDicas(npc.id);
     frag.append(card);
   }
   $('grid').replaceChildren(frag);
@@ -498,6 +562,7 @@ await loadBoardsCache();
 // só o campo de pool fica sem autocompletar.
 try { dropsCfg = await carregarDrops(); } catch { dropsCfg = {}; }
 YgoDB.load('../ygo-data/data', { full: false }).then((d) => { dbIndice = d; }).catch(() => {});
+ligarEditorDeDicas({ db: () => dbIndice, toast, aoPublicar: render });
 render();
 </script>
 <!-- A batida que mantem o jogo aberto: sem ela o servidor se encerra.

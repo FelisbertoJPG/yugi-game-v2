@@ -31,6 +31,7 @@ import {
   cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync,
   rmSync, statSync, writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -123,10 +124,58 @@ export function montar(saida, { raiz = RAIZ, lista = PUBLICADO } = {}) {
   // Belt and braces: a Action publica o artefato sem Jekyll, mas um "deploy from
   // branch" configurado por engano no painel passaria por ele.
   writeFileSync(join(alvo, '.nojekyll'), '');
+  const { versao } = marcarVersao(alvo);
 
   let arquivos = 0, bytes = 0;
   for (const p of andar(alvo)) { arquivos++; bytes += statSync(p).size; }
-  return { arquivos, bytes };
+  return { arquivos, bytes, versao };
+}
+
+// ------------------------------------------------------------------ a versão do site
+
+/** O que o navegador guarda por 10 minutos e a versão do site acompanha. */
+const COM_VERSAO = new Set(['.html', '.js', '.mjs', '.css']);
+
+/**
+ * A impressão de um arquivo: sha1, 12 letras. `web/js/versaosite.js` faz a MESMA
+ * conta no navegador (`impressao`), sobre os bytes que o Pages entregou. Mudou uma,
+ * mude a outra: `versaosite.test.mjs` compara as duas.
+ */
+export const impressaoDe = (bytes) => createHash('sha1').update(bytes).digest('hex').slice(0, 12);
+
+/**
+ * **A VERSÃO DO SITE** (21/12/2026; o dono: "n tem como forçarmos uma versão?").
+ *
+ * O Pages manda o navegador guardar cada arquivo por 10 minutos, e logo depois de
+ * um push a tela abria com a página ou o código de antes, sem erro nenhum. Aqui o
+ * deploy deixa o que o navegador precisa para perceber isso sozinho
+ * (`web/js/versaosite.js`):
+ *
+ *   • `web/versao-site.json`: a impressão de cada .html/.js/.css do site, a versão
+ *     (a impressão de todas juntas) e a HORA do deploy (`em`), que diz se ainda há
+ *     arquivo velho possível no cache de alguém;
+ *   • em cada página de `web/`, um `<meta name="versao-site">` com a impressão DELA,
+ *     tirada ANTES de a meta entrar. É como a página sabe se ela mesma é velha: a
+ *     mesma tela tem uma cópia por endereço (`deck.html?painel=1` é outra).
+ */
+export function marcarVersao(alvo, agora = Date.now()) {
+  const arquivos = {};
+  for (const p of [...andar(alvo)]) {
+    if (!COM_VERSAO.has(extname(p))) continue;
+    const rel = barra(relative(alvo, p));
+    const bytes = readFileSync(p);
+    const impressao = impressaoDe(bytes);
+    arquivos[rel] = impressao;
+    if (rel.startsWith('web/') && rel.endsWith('.html')) {
+      const texto = bytes.toString('utf8');
+      const marcado = texto.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n<meta name="versao-site" content="${impressao}">`);
+      if (marcado !== texto) writeFileSync(p, marcado);
+    }
+  }
+  const ordenados = Object.fromEntries(Object.keys(arquivos).sort().map((k) => [k, arquivos[k]]));
+  const versao = impressaoDe(JSON.stringify(ordenados));
+  writeFileSync(join(alvo, 'web', 'versao-site.json'), JSON.stringify({ versao, em: agora, arquivos: ordenados }));
+  return { versao, arquivos: Object.keys(ordenados).length };
 }
 
 // ------------------------------------------------------------------ conferência
@@ -231,6 +280,14 @@ export function conferir(saida, { raiz = RAIZ } = {}) {
   if (!existsSync(entrada) || !readFileSync(entrada, 'utf8').includes('url=web/index.html')
       || !existsSync(join(site, 'web', 'index.html'))) {
     problemas.push('a raiz do site não leva para web/index.html');
+  }
+  // Sem ela a tela que abrir velha depois do deploy não percebe (`versaosite.js`).
+  const versao = join(site, 'web', 'versao-site.json');
+  try {
+    const v = JSON.parse(readFileSync(versao, 'utf8'));
+    if (!v.versao || !Number.isFinite(v.em) || !v.arquivos?.['web/index.html']) throw new Error('incompleta');
+  } catch (e) {
+    problemas.push(`web/versao-site.json: ${existsSync(versao) ? e.message : 'não existe'}`);
   }
   return { problemas, conferidos: achados.length };
 }

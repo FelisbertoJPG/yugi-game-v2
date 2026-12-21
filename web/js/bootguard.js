@@ -164,6 +164,21 @@ window.addEventListener('unhandledrejection', (e) => {
   mostrar(motivo, e?.reason);
 });
 
+/**
+ * **A VERSÃO DO SITE** (21/12/2026). Na URL, a tela que abriu com arquivos de
+ * antes do último deploy, mas SEM quebrar, os baixa de novo e recarrega uma vez:
+ * `versaosite.js`. Roda depois do `load`, quando a lista do que a tela carregou
+ * está completa, e por import DINÂMICO: se aquele módulo faltar ou falhar, esta
+ * rede de segurança continua de pé. A lista do navegador guarda 250 arquivos por
+ * padrão, e uma tela com muitas imagens a encheria antes dos módulos.
+ */
+try { performance.setResourceTimingBufferSize?.(2000); } catch { /* fica a de fábrica */ }
+const conferirVersao = () => {
+  import('./versaosite.js').then((m) => m.conferirVersao(globalThis, () => mexeu)).catch(() => {});
+};
+if (document.readyState === 'complete') conferirVersao();
+else window.addEventListener('load', conferirVersao, { once: true });
+
 // Erro SÍNCRONO — inclusive o `import` que não resolveu, que é como uma página
 // morre quando um módulo novo não viajou no `game.zip`. Nesse caso não há sequer
 // a primeira linha do script da página: sem isto, tela parada e console vazio

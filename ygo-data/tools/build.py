@@ -495,7 +495,8 @@ def partes_do_texto(c):
 
 
 # DE ONDE PARA O CAMPO — pedido do dono (20/12/2026): "do cemiterio para o
-# campo" (as cartas que revivem) e "do banimento para o campo". Nao existem na
+# campo" (as cartas que revivem), "do banimento para o campo" e "do deck para
+# o campo". Nao existem na
 # coluna `category` (os 32 bits dela ja tem dono), entao vao num campo proprio
 # do indice, `m`, que so' aparece quando a carta tem algum (sao ~1.000 cartas:
 # um "m":0 nas outras 13 mil seria peso a toa). E' Invocacao-Especial de
@@ -515,7 +516,7 @@ _SO_A_INVOCACAO = (r"(?:(?!if you do|then|also|[Bb]anish|[Ss]end|[Ss]huffle|"
                    r"[Rr]eturn|[Aa]dd|[Dd]iscard|equal|total|Rating|number of|"
                    r"same)"
                    r"[^.;]){0,120}?")
-MOV_CEMITERIO, MOV_BANIMENTO = 0x1, 0x2
+MOV_CEMITERIO, MOV_BANIMENTO, MOV_DECK = 0x1, 0x2, 0x4
 MOVIMENTOS_PELO_TEXTO = [
     (MOV_CEMITERIO,
      # "Special Summon 1 monster from your hand or GY"
@@ -542,6 +543,12 @@ MOVIMENTOS_PELO_TEXTO = [
      + r"|\b(?:banished|removed from play)\b[^.:]{0,80}?;[^.]{0,40}?" + _REVIVE
      + r"|\bthis card is banished\b[^.]{0,120}?\bSpecial Summon (?:this card|it)\b"
      + r"|\b[Rr]eturn\b[^.]{0,60}?\bbanished\b[^.]{0,60}?\bto the field\b"),
+    (MOV_DECK,
+     # "Special Summon 1 Level 4 monster from your Deck", "from your hand or
+     # Deck", "from your hand, Deck, or GY". O Deck Adicional NAO conta: e' o
+     # Deck PRINCIPAL ("from your Extra Deck" e' outra coisa).
+     _SEM_TRAVA + r"\bSpecial Summon\b" + _SO_A_INVOCACAO + r"\bfrom " + _DONO
+     + _ANTES + r"(?:Main )?(?<!Extra )(?<!face-up Extra )Decks?\b"),
 ]
 MOVIMENTOS_PELO_TEXTO = [(b, re.compile(rx)) for b, rx in MOVIMENTOS_PELO_TEXTO]
 

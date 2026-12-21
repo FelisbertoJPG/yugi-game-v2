@@ -65,6 +65,8 @@ const FORMULA = 50091196;       // Formula Synchron — Synchro/Tuner/Effect, LU
 const POLIMERIZACAO = 24094653; // Polymerization
 const MODULACAO = 61850482;     // Level Modulation — compra + Invocação-Especial
 const REBORN = 83764718;        // Monster Reborn — só Invocação-Especial
+const SUMMONER_MONK = 423585;   // Summoner Monk — invoca do Deck
+const INSTANT_FUSION = 1845204; // Instant Fusion — invoca do Deck ADICIONAL
 
 // ------------------------------------------------- 1. o "Efeito do card"
 
@@ -105,9 +107,10 @@ const PROVAS = {
   0x10000000: [70791313, 'Royal Magical Library'],
   0x20000000: [71625222, 'Time Wizard'],
   0x40000000: [4031928, 'Change of Heart'],
-  // estes dois vêm do `m` do índice (lido do texto), não da `category`
+  // estes três vêm do `m` do índice (lido do texto), não da `category`
   cemiterio: [REBORN, 'Monster Reborn'],
   banimento: [27174286, 'Return from the Different Dimension'],
+  deck: [SUMMONER_MONK, 'Summoner Monk'],
 };
 
 t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
@@ -119,16 +122,19 @@ t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
 t('cada opção do "Efeito do card" tem uma carta que a PROVA', () => {
   const semProva = EFEITOS.filter((ef) => !PROVAS[ef.k]).map((ef) => ef.rotulo);
   assert.deepEqual(semProva, [], 'opção sem carta-prova');
-  assert.equal(EFEITOS.length, 32);
-  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 32, 'bit repetido');
+  assert.equal(EFEITOS.length, 33);
+  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 33, 'bit repetido');
 });
 
-t('CONTROLE: "do cemitério" e "do banimento" não se confundem', () => {
+t('CONTROLE: "do cemitério", "do banimento" e "do deck" não se confundem', () => {
   const cem = comEstado((e) => alternar(e, 'efeitos', 'cemiterio'));
   const ban = comEstado((e) => alternar(e, 'efeitos', 'banimento'));
-  assert.ok(!casa(carta(REBORN), ban), 'o Monster Reborn não tira do banimento');
+  const dk = comEstado((e) => alternar(e, 'efeitos', 'deck'));
+  assert.ok(!casa(carta(REBORN), ban) && !casa(carta(REBORN), dk), 'o Monster Reborn só tira do cemitério');
   assert.ok(!casa(carta(27174286), cem), 'a Return from the Different Dimension não tira do cemitério');
-  assert.ok(!casa(carta(POTE), cem) && !casa(carta(POTE), ban), 'o Pote não traz nada');
+  assert.ok(!casa(carta(SUMMONER_MONK), cem) && !casa(carta(SUMMONER_MONK), ban), 'o Summoner Monk só tira do deck');
+  assert.ok(!casa(carta(INSTANT_FUSION), dk), 'a Instant Fusion tira do Deck ADICIONAL, que não conta');
+  assert.ok(!casa(carta(POTE), cem) && !casa(carta(POTE), ban) && !casa(carta(POTE), dk), 'o Pote não traz nada');
   // o filtro novo é 1/8 do banco, não o banco inteiro — índice sem o `m` daria 0
   const n = INDICE.filter((c) => casa(c, cem)).length;
   assert.ok(n > 1000 && n < 3000, `do cemitério: ${n}`);

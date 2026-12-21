@@ -111,10 +111,12 @@ export const EFEITOS = [
   [0x2, 'Destruir magias/armadilhas'], [0x1, 'Destruir monstros'], [0x1000, 'Mudar posição de batalha'],
   [0x20, 'Adicionar à mão'], [0x80, 'Banir'], [0x40, 'Devolver ao deck'],
   [0x8, 'Descarte da mão'], [0x100000, 'Invocação-Especial'],
-  // Estes dois não são bits da `category` (os 32 já têm dono): vêm do `m` do
+  // Estes três não são bits da `category` (os 32 já têm dono): vêm do `m` do
   // índice, lido do texto pelo `build.py` (MOVIMENTOS_PELO_TEXTO). Pedido do
   // dono, 20/12/2026: "assim vou conseguir ver cards que na teoria rebornam".
+  // O deck é o PRINCIPAL: tirar do Deck Adicional não conta.
   ['cemiterio', 'Do cemitério para o campo', 0x1], ['banimento', 'Do banimento para o campo', 0x2],
+  ['deck', 'Do deck para o campo', 0x4],
   [0x400000, 'Fichas'],
   [0x10000, 'Negar ativação'], [0x20000, 'Negar efeito'], [0x2000, 'Dano perfurante'],
   [0x8000, 'Ataques múltiplos'], [0x4000, 'Ataque direto'], [0x800, 'Mudar nível'],

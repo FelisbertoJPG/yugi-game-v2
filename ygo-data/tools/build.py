@@ -494,6 +494,68 @@ def partes_do_texto(c):
     return materiais, desc
 
 
+# DE ONDE PARA O CAMPO — pedido do dono (20/12/2026): "do cemiterio para o
+# campo" (as cartas que revivem) e "do banimento para o campo". Nao existem na
+# coluna `category` (os 32 bits dela ja tem dono), entao vao num campo proprio
+# do indice, `m`, que so' aparece quando a carta tem algum (sao ~1.000 cartas:
+# um "m":0 nas outras 13 mil seria peso a toa). E' Invocacao-Especial de
+# MONSTRO: "Set 1 Trap from your GY" nao conta — quem procura isso quer a carta
+# que revive. O significado de cada bit esta em `EFEITOS` de filtrocartas.js.
+_DONO = (r"(?:(?:your|their|the|either|either player's|your opponent's|"
+         r"each player's|both players'|its owner's|their owners'?) )?")
+_ANTES = (r"(?:(?:hand|Deck|Extra Deck|face-up Extra Deck|field|banishment)"
+          r"(?:,? or|,? and|,)? (?:your |their |the )?)*")
+_REVIVE = r"\bSpecial Summon (?:it|them|that|those|this card|1 of them)\b"
+_SEM_TRAVA = r"(?<![Cc]annot )(?<![Cc]an only )"
+# O trecho entre o "Special Summon" e o lugar de origem nao pode atravessar
+# outra acao ("Special Summon this card from your hand, then banish 1 card from
+# your GY") nem uma conta ("Link Rating equal to the number of monsters
+# banished" — a Tri-Brigade Kitt so' CONTA as banidas).
+_SO_A_INVOCACAO = (r"(?:(?!if you do|then|also|[Bb]anish|[Ss]end|[Ss]huffle|"
+                   r"[Rr]eturn|[Aa]dd|[Dd]iscard|equal|total|Rating|number of|"
+                   r"same)"
+                   r"[^.;]){0,120}?")
+MOV_CEMITERIO, MOV_BANIMENTO = 0x1, 0x2
+MOVIMENTOS_PELO_TEXTO = [
+    (MOV_CEMITERIO,
+     # "Special Summon 1 monster from your hand or GY"
+     _SEM_TRAVA + r"\bSpecial Summon\b" + _SO_A_INVOCACAO + r"\bfrom " + _DONO
+     + _ANTES + r"(?:GY|Graveyard)s?\b"
+     # "Target 1 monster in either GY; Special Summon it" (Monster Reborn)
+     + r"|\b(?:in|from) " + _DONO + r"(?:GYs?|Graveyards?)\b[^.]{0,80}?;[^.]{0,40}?"
+     + _REVIVE
+     # "If this card is in your GY: You can Special Summon this card"
+     + r"|\bthis card is in (?:your|the) (?:GY|Graveyard)\b[^.]{0,120}?"
+     + r"\bSpecial Summon (?:this card|it)\b"
+     + r"|\bthis card is (?:sent|destroyed and sent) (?:from [^.]{0,30}?)?to "
+     + r"the (?:GY|Graveyard)\b[^.]{0,80}?\bSpecial Summon (?:this card|it)\b"),
+    (MOV_BANIMENTO,
+     # "Special Summon 1 of your banished monsters" ("... but it is banished
+     # when it leaves the field" e' o contrario, e nao conta)
+     _SEM_TRAVA + r"\bSpecial Summon\b" + _SO_A_INVOCACAO
+     + r"(?:\b(?:your|their|the|this|that|those|of) (?:own )?(?:banished|removed "
+     + r"from play)\b|\bfrom (?:your |their |the )?banishment\b|\b(?:monsters?|"
+     + r"cards?) (?:that (?:is|was|were) )?banished by\b)"
+     # "Target 1 of your banished monsters; Special Summon it" — sem ":" no
+     # meio: "If this card is banished: target 1 monster in your GY; Special
+     # Summon it" (Tenchi Kaimei) revive do CEMITERIO
+     + r"|\b(?:banished|removed from play)\b[^.:]{0,80}?;[^.]{0,40}?" + _REVIVE
+     + r"|\bthis card is banished\b[^.]{0,120}?\bSpecial Summon (?:this card|it)\b"
+     + r"|\b[Rr]eturn\b[^.]{0,60}?\bbanished\b[^.]{0,60}?\bto the field\b"),
+]
+MOVIMENTOS_PELO_TEXTO = [(b, re.compile(rx)) for b, rx in MOVIMENTOS_PELO_TEXTO]
+
+
+def movimentos_pelo_texto(c):
+    _, efeito = partes_do_texto(c)
+    bits = 0
+    if efeito:
+        for bit, rx in MOVIMENTOS_PELO_TEXTO:
+            if rx.search(efeito):
+                bits |= bit
+    return bits
+
+
 def bits_pelo_texto(c):
     materiais, efeito = partes_do_texto(c)
     if not (materiais or efeito):
@@ -508,6 +570,16 @@ def bits_pelo_texto(c):
 
 def montar_indice(cards):
     """Indice enxuto: o suficiente para listar, buscar e filtrar no browser."""
+    indice = []
+    for c, e in zip(cards, _entradas(cards)):
+        m = movimentos_pelo_texto(c)
+        if m:
+            e["m"] = m      # de onde para o campo (MOVIMENTOS_PELO_TEXTO)
+        indice.append(e)
+    return indice
+
+
+def _entradas(cards):
     return [{
         "id": c["id"],
         "name": c["name"],

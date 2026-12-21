@@ -37,7 +37,9 @@ export class YgoDB {
           atk: c.atk, def: c.def, lv: c.level, at: c.attribute, r: c.race,
           a: (c.archetypes ?? []).map((x) => x.name || x.hex),
           alt: c.isAlternateArt ? 1 : 0,
-          // a coluna `category` crua — o mesmo `c` do cards.index.json
+          // a coluna `category` crua. O `c` do cards.index.json soma a ela o
+          // que o texto diz, e o `m` (de onde para o campo) só existe lá:
+          // ver BITS_PELO_TEXTO e MOVIMENTOS_PELO_TEXTO em tools/build.py
           c: c.categoryRaw ?? 0,
         }));
       }

@@ -105,6 +105,9 @@ const PROVAS = {
   0x10000000: [70791313, 'Royal Magical Library'],
   0x20000000: [71625222, 'Time Wizard'],
   0x40000000: [4031928, 'Change of Heart'],
+  // estes dois vêm do `m` do índice (lido do texto), não da `category`
+  cemiterio: [REBORN, 'Monster Reborn'],
+  banimento: [27174286, 'Return from the Different Dimension'],
 };
 
 t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
@@ -116,8 +119,19 @@ t('o índice traz o `c` (a coluna category) em TODA entrada', () => {
 t('cada opção do "Efeito do card" tem uma carta que a PROVA', () => {
   const semProva = EFEITOS.filter((ef) => !PROVAS[ef.k]).map((ef) => ef.rotulo);
   assert.deepEqual(semProva, [], 'opção sem carta-prova');
-  assert.equal(EFEITOS.length, 30);
-  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 30, 'bit repetido');
+  assert.equal(EFEITOS.length, 32);
+  assert.equal(new Set(EFEITOS.map((ef) => ef.k)).size, 32, 'bit repetido');
+});
+
+t('CONTROLE: "do cemitério" e "do banimento" não se confundem', () => {
+  const cem = comEstado((e) => alternar(e, 'efeitos', 'cemiterio'));
+  const ban = comEstado((e) => alternar(e, 'efeitos', 'banimento'));
+  assert.ok(!casa(carta(REBORN), ban), 'o Monster Reborn não tira do banimento');
+  assert.ok(!casa(carta(27174286), cem), 'a Return from the Different Dimension não tira do cemitério');
+  assert.ok(!casa(carta(POTE), cem) && !casa(carta(POTE), ban), 'o Pote não traz nada');
+  // o filtro novo é 1/8 do banco, não o banco inteiro — índice sem o `m` daria 0
+  const n = INDICE.filter((c) => casa(c, cem)).length;
+  assert.ok(n > 1000 && n < 3000, `do cemitério: ${n}`);
 });
 
 for (const ef of EFEITOS) {

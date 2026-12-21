@@ -110,13 +110,18 @@ export const EFEITOS = [
   [0x200, 'Busca no deck'], [0x400, 'Aumentar/Diminuir ATK/DEF'], [0x4, 'Destruição do deck'],
   [0x2, 'Destruir magias/armadilhas'], [0x1, 'Destruir monstros'], [0x1000, 'Mudar posição de batalha'],
   [0x20, 'Adicionar à mão'], [0x80, 'Banir'], [0x40, 'Devolver ao deck'],
-  [0x8, 'Descarte da mão'], [0x100000, 'Invocação-Especial'], [0x400000, 'Fichas'],
+  [0x8, 'Descarte da mão'], [0x100000, 'Invocação-Especial'],
+  // Estes dois não são bits da `category` (os 32 já têm dono): vêm do `m` do
+  // índice, lido do texto pelo `build.py` (MOVIMENTOS_PELO_TEXTO). Pedido do
+  // dono, 20/12/2026: "assim vou conseguir ver cards que na teoria rebornam".
+  ['cemiterio', 'Do cemitério para o campo', 0x1], ['banimento', 'Do banimento para o campo', 0x2],
+  [0x400000, 'Fichas'],
   [0x10000, 'Negar ativação'], [0x20000, 'Negar efeito'], [0x2000, 'Dano perfurante'],
   [0x8000, 'Ataques múltiplos'], [0x4000, 'Ataque direto'], [0x800, 'Mudar nível'],
   [0x40000000, 'Tomar controle'], [0x10000000, 'Marcadores'], [0x20000000, 'Sorte (moeda/dado)'],
   [0x200000, 'Monstro normal e afins'], [0x800000, 'Fusão e afins'], [0x1000000, 'Ritual e afins'],
   [0x2000000, 'Sincro e afins'], [0x4000000, 'Xyz e afins'], [0x8000000, 'Link e afins'],
-].map(([k, rotulo]) => ({ k, rotulo }));
+].map(([k, rotulo, m]) => (m ? { k, rotulo, m } : { k, rotulo }));
 
 /** Os grupos de opção do painel, com o modo de cada um. */
 export const GRUPOS = {
@@ -204,6 +209,15 @@ export function subtipoDe(c) {
 }
 
 const bitsDe = (c) => (Number(c?.c) || 0) >>> 0;
+const POR_EFEITO = new Map(EFEITOS.map((ef) => [ef.k, ef]));
+
+/** A carta tem este efeito? Os de `m` (de onde para o campo) leem o `m` do índice. */
+export function temEfeito(c, k) {
+  const ef = POR_EFEITO.get(k);
+  if (!ef) return false;
+  if (ef.m) return (((Number(c?.m) || 0) & ef.m) >>> 0) === ef.m;
+  return ((bitsDe(c) & k) >>> 0) === k;
+}
 
 /** Um grupo que combina: TODOS os marcados (padrão) ou QUALQUER um. */
 function casaGrupo(marcados, modo, tem) {
@@ -238,10 +252,7 @@ export function casa(c, e) {
     if (!ok) return false;
   }
 
-  if (e.efeitos.size) {
-    const bits = bitsDe(c);
-    if (!casaGrupo(e.efeitos, e.modo.efeitos, (b) => ((bits & b) >>> 0) === b)) return false;
-  }
+  if (e.efeitos.size && !casaGrupo(e.efeitos, e.modo.efeitos, (k) => temEfeito(c, k))) return false;
 
   const arq = e.arquetipo.trim().toLowerCase();
   if (arq && !(c?.a ?? []).some((a) => String(a ?? '').toLowerCase().includes(arq))) return false;
@@ -293,8 +304,7 @@ export function presentes(lista) {
       if (c.r) s.add(`racas:${c.r}`);
     } else if (c?.t === 'S') s.add(`magias:${subtipoDe(c)}`);
     else if (c?.t === 'T') s.add(`armadilhas:${subtipoDe(c)}`);
-    const bits = bitsDe(c);
-    if (bits) for (const ef of EFEITOS) if (((bits & ef.k) >>> 0) === ef.k) s.add(`efeitos:${ef.k}`);
+    if (c?.c || c?.m) for (const ef of EFEITOS) if (temEfeito(c, ef.k)) s.add(`efeitos:${ef.k}`);
   }
   return s;
 }

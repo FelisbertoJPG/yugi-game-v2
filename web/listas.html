@@ -101,17 +101,35 @@
   .thumb .rarity.N  { color: #cfd6de; }
 
   body.picking .pool-grid .thumb { cursor: copy; }
-</style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
-</head>
-<body>
+  #btn-nova-lista { display: none; }
 
-<div class="topbar">
-  <h1>▤ LISTAS DE CARTAS</h1>
+  /* As Listas no CELULAR (20/12/2026): o molde do Deck Builder. Em cima [←]
+     LISTAS [publicar]; as listas no alto e as cartas embaixo, separadas pela
+     alça [BUSCA E FILTROS]. O fluxo é o do PC — escolher uma lista e tocar nas
+     cartas —, e segurar uma carta mostra o efeito. Criar uma lista fica atrás do
+     [+ lista]. As regras são as de `grafite-telas.css` e `admin-celular.css`. */
+  @media (max-width: 880px) {
+    body.grafite .topbar .quem { display: none; }
+    body.grafite #btn-nova-lista { display: inline-block; margin-left: auto; }
+    body.grafite .col.deck:not(.criando) .new-list { display: none; }
+    body.grafite .thumb :is(.marca, .rarity) { font-size: 10px; padding: 2px 3px; border-radius: 0; }
+  }
+</style>
+<!-- O molde do Deck Builder (`grafite-telas.css`) e o do painel do admin
+     (`admin-celular.css`). Vêm DEPOIS do <style>: sobrepõem regras dele, e antes
+     perderiam a cascata calada. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
+<link rel="stylesheet" href="css/admin-celular.css">
+</head>
+<body class="grafite">
+
+<div class="topbar compacta">
+  <h1>▤ LISTAS<span class="rot-pc"> DE CARTAS</span></h1>
   <span class="quem" id="quem">—</span>
   <span class="spacer"></span>
-  <button id="btn-save" class="btn-primary">salvar e publicar</button>
-  <button id="btn-home">← Área de Teste</button>
+  <button id="btn-save" class="btn-primary"><span class="rot-pc">salvar e </span>publicar</button>
+  <button id="btn-home" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
 </div>
 
 <details class="hint">
@@ -132,18 +150,32 @@
 
 <div class="workspace">
   <!-- ESQUERDA: as listas -->
-  <div class="col lists">
-    <div class="sec-head"><span>LISTAS</span></div>
+  <div class="col deck lists" id="col-deck">
+    <div class="sec-head">
+      <span>LISTAS</span>
+      <!-- Quantas cartas por fileira, só no layout de celular. -->
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas das listas">
+        <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
+      <button type="button" class="mini" id="btn-nova-lista" aria-expanded="false">+ lista</button>
+    </div>
     <div class="new-list">
       <input type="text" class="id" id="new-id" placeholder="id (lista2)" autocomplete="off">
       <input type="text" id="new-label" placeholder="nome (Lista 2)" autocomplete="off">
       <button id="btn-new" class="btn-primary">+ criar lista</button>
     </div>
-    <div class="lists-scroll" id="lists-scroll"></div>
+    <div class="lists-scroll deck-scroll" id="lists-scroll"></div>
   </div>
 
-  <!-- DIREITA: o pool inteiro -->
-  <div class="col">
+  <!-- DIREITA (EMBAIXO no celular): o pool inteiro -->
+  <div class="col col-pool" id="col-pool">
+    <!-- No CELULAR a barra inteira é um dropdown e este botão a abre; arrastado,
+         ele divide as listas e as cartas. No PC não aparece. -->
+    <button type="button" class="filtros-toggle" id="btn-filtros"
+            aria-expanded="false" aria-controls="filtros">
+      <span class="seta" aria-hidden="true">▾</span> BUSCA E FILTROS
+    </button>
     <!-- A barra é montada por web/js/filtropainel.js (famílias, filtro
          detalhado, 🗑 e lupa na 1ª linha); a 2ª linha são os filtros RÁPIDOS
          desta tela. -->
@@ -196,10 +228,14 @@
     </div>
     <div class="sec-head">
       <span id="pool-count">—</span>
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas da busca">
+        <button type="button" class="mini" id="btn-pool-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-pool-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
       <span id="pool-hint">selecione uma lista, depois clique nas cartas aqui · segurar = ver o efeito</span>
     </div>
-    <div class="pool-scroll">
+    <div class="pool-scroll" id="pool-zone">
       <div class="pool-grid" id="pool-grid"></div>
     </div>
   </div>
@@ -225,6 +261,8 @@ import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
 import { montarFiltro } from './js/filtropainel.js';
+// O layout de celular do Deck Builder (20/12/2026): o [−][+] e a alça.
+import { tamanhoDasCartas, alcaDoDivisor } from './js/layoutferramenta.js';
 
 import { requireAdmin } from './js/auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -389,6 +427,13 @@ function slug(s) {
   return base.startsWith('lista') ? base : `lista-${base}`.slice(0, 32);
 }
 
+/** O [+ lista] do celular abre e fecha o formulário de criar lista. */
+function mostrarNovaLista(sim) {
+  $('col-deck').classList.toggle('criando', sim);
+  $('btn-nova-lista').setAttribute('aria-expanded', String(sim));
+}
+$('btn-nova-lista').onclick = () => mostrarNovaLista(!$('col-deck').classList.contains('criando'));
+
 $('btn-new').onclick = () => {
   const label = $('new-label').value.trim() || $('new-id').value.trim();
   const id = slug($('new-id').value || label);
@@ -396,6 +441,7 @@ $('btn-new').onclick = () => {
   if (listas.some((l) => l.id === id)) return void toast(`já existe uma lista "${id}"`);
   listas.push({ id, label: label || id, tipos: [], ids: [] });
   $('new-id').value = ''; $('new-label').value = '';
+  mostrarNovaLista(false);   // celular: o formulário volta a se esconder
   selecionada = id;
   document.body.classList.add('picking');
   markDirty();
@@ -538,6 +584,20 @@ $('btn-home').onclick = () => {
 window.addEventListener('beforeunload', (e) => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
 });
+
+// ---------------------------------------------------------------- layout de celular
+// O molde do Deck Builder (`layoutferramenta.js`). No PC nada disto aparece.
+tamanhoDasCartas($('col-deck'), $('btn-carta-menor'), $('btn-carta-maior'), 'listas:por-fileira', 7);
+tamanhoDasCartas($('col-pool'), $('btn-pool-menor'), $('btn-pool-maior'), 'listas:pool-por-fileira', 8);
+const arrastouAAlca = alcaDoDivisor({
+  alca: $('btn-filtros'), ws: document.querySelector('.workspace'),
+  cima: $('lists-scroll'), baixo: $('pool-zone'), chave: 'listas:altura-listas',
+});
+$('btn-filtros').onclick = () => {
+  if (arrastouAAlca()) return;
+  const aberta = $('col-pool').classList.toggle('filtros-abertos');
+  $('btn-filtros').setAttribute('aria-expanded', String(aberta));
+};
 
 // ---------------------------------------------------------------- boot
 

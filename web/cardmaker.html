@@ -42,21 +42,23 @@
      uma barra de rolagem dupla. */
   .quadro { flex: 1; min-height: 0; width: 100%; display: block; border: 0; background: var(--bg2); }
 </style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-cardmaker">
 <div class="tela">
-  <div class="topo">
+  <!-- O cabeçalho padrão do jogo: [<], o título e o atalho para o Card Builder. -->
+  <div class="topbar">
+    <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
     <h1>CARD MAKER</h1>
-    <div class="sub">
-      Aqui se desenha o <b>layout</b> da carta — moldura, arte, nome, números e texto.
-      O <b>efeito</b> é no Card Builder: o motor roda Lua, e o card maker não escreve Lua nenhum.
-    </div>
-    <div class="acoes">
-      <button id="btn-voltar">← Área de Teste</button>
-      <button id="btn-builder" class="btn-primary">→ Card Builder</button>
-    </div>
+    <button id="btn-builder" class="btn-primary">→ Card Builder</button>
   </div>
+  <p class="sub-topo">
+    Aqui se desenha o <b>layout</b> da carta — moldura, arte, nome, números e texto.
+    O <b>efeito</b> é no Card Builder: o motor roda Lua, e o card maker não escreve Lua nenhum.
+  </p>
 
   <div class="passos">
     <div class="passo"><span class="n">1 ·</span> <b>DESENHE</b> a carta aqui embaixo.</div>

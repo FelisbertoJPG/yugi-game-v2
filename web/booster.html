@@ -115,57 +115,105 @@
   }
   .dropzone.reject.over { outline-color: var(--red); background: #e2707a12; }
   .thumb.dragging { opacity: .35; }
+
+  /* ---------- o cabeçalho de cada raridade (gerado pelo JS) ---------- */
+  .rar-block > .sec-head { cursor: pointer; margin: 0 -12px 6px; }
+  .rar-block > .sec-head.ativa { background: #1c2a3f; }
+
+  /* ---------- a linha do booster: qual, na Loja, capa, preço e ordem ---------- */
+  #booster-price { width: 66px; }
+  #booster-order { width: 52px; }
+
+  /* O Booster Builder no CELULAR (20/12/2026) é o molde do Deck Builder (pedido
+     do dono: "o painel do admin siga o layout padrão"; antes ele só empilhava as
+     duas colunas do PC). Em cima [←][nome][≡] e [novo][excluir][salvar]; a linha
+     do booster com [qual ▾][na Loja] e, em [ajustes], capa, preço e ordem; o
+     booster por raridade no alto e as cartas embaixo, separados pela alça [BUSCA
+     E FILTROS]. Tocar numa carta abre o popup dela com [UR][SR][R][N], [Remover]
+     e [Usar como capa] (`boosterbuilder.js`). As regras são as de
+     `grafite-telas.css` (o Deck Builder) e `admin-celular.css` (o painel). */
+  @media (max-width: 880px) {
+    body.grafite.grafite #btn-shop.in-shop-on { background: var(--ink); color: #0c0d0f !important; }
+    body.grafite .barra-ferramenta .cover-slot { width: 26px; height: 38px; }
+    body.grafite .thumb .rarity { font-size: 10px; padding: 2px 3px; }
+  }
 </style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
+<!-- O molde do Deck Builder (`grafite-telas.css`) e o do painel do admin
+     (`admin-celular.css`). Vêm DEPOIS do <style>: sobrepõem regras dele, e antes
+     perderiam a cascata calada. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="grafite">
 
 <div class="topbar">
   <h1>▚ BOOSTER BUILDER</h1>
-  <span class="cover-slot" id="cover" tabindex="0" title="capa do booster — clique e depois escolha uma carta"></span>
   <input class="deck-name" id="booster-name" maxlength="40" placeholder="nome do booster">
-  <label style="display:flex; gap:4px; align-items:center; font-size:11px; color:var(--dim)" title="preço do pacote na Loja (DP)">
-    preço
-    <input type="number" id="booster-price" min="0" step="50" value="100"
-           style="width:66px; background:var(--bg2); color:var(--ink); border:1px solid var(--line); font-size:12px; padding:3px 5px">
-    DP
-  </label>
-  <label style="display:flex; gap:4px; align-items:center; font-size:11px; color:var(--dim)"
-         title="prioridade na vitrine da Loja — menor aparece primeiro (aceita negativo)">
-    ordem
-    <input type="number" id="booster-order" step="1" value="0"
-           style="width:52px; background:var(--bg2); color:var(--ink); border:1px solid var(--line); font-size:12px; padding:3px 5px">
-  </label>
-  <select id="booster-select" title="trocar de booster"></select>
   <span class="spacer"></span>
-  <button id="btn-shop" title="expor este booster na Loja para compra">inserir na Loja</button>
-  <button id="btn-new">novo</button>
-  <button id="btn-import">importar .json</button>
-  <button id="btn-export">exportar .json</button>
-  <button id="btn-rescue" title="grava em store/boosters.json os boosters que só existem neste navegador">salvar no projeto</button>
-  <button id="btn-delete" class="btn-danger">excluir</button>
-  <button id="btn-save" class="btn-primary">salvar</button>
-  <button id="btn-home">← home</button>
+  <button id="btn-new" class="acao">novo</button>
+  <!-- O que não é do dia a dia mora no menu do [≡] no layout de celular, como
+       no Deck Builder. No PC o menu é só um embrulho (`display: contents`). -->
+  <button type="button" id="btn-mais" aria-expanded="false" aria-controls="menu-deck"
+          aria-label="mais ações do booster" title="importar, exportar e salvar no projeto"></button>
+  <div class="menu-deck" id="menu-deck">
+    <button id="btn-import">importar .json</button>
+    <button id="btn-export">exportar .json</button>
+    <button id="btn-rescue" title="grava em store/boosters.json os boosters que só existem neste navegador">salvar no projeto</button>
+  </div>
+  <button id="btn-delete" class="btn-danger acao">excluir</button>
+  <button id="btn-save" class="btn-primary acao">salvar</button>
+  <button id="btn-home" title="voltar para a home">← <span class="rot-pc">home</span></button>
 </div>
 
 <div class="hint" id="status">carregando banco de cartas…</div>
 
+<!-- Qual booster, se está na Loja e os ajustes dele. No celular capa, preço e
+     ordem ficam atrás do [ajustes] (como os do deck do adversário). -->
+<div class="barra-ferramenta" id="booster-bar">
+  <select id="booster-select" title="trocar de booster"></select>
+  <button id="btn-shop" title="expor este booster na Loja para compra">inserir na Loja</button>
+  <button type="button" class="bar-ajustes" id="booster-ajustes" aria-expanded="false" aria-controls="booster-bar">ajustes</button>
+  <label class="ajuste" title="a carta que ilustra o booster na Loja — toque aqui e depois numa carta">
+    capa
+    <span class="cover-slot" id="cover" tabindex="0" title="capa do booster — clique e depois escolha uma carta"></span>
+  </label>
+  <label class="ajuste" title="preço do pacote na Loja (DP)">
+    preço <input type="number" id="booster-price" min="0" step="50" value="100"> DP
+  </label>
+  <label class="ajuste" title="prioridade na vitrine da Loja — menor aparece primeiro (aceita negativo)">
+    ordem <input type="number" id="booster-order" step="1" value="0">
+  </label>
+</div>
+
 <div class="workspace">
-  <!-- ESQUERDA: o booster, por raridade -->
-  <div class="col booster">
+  <!-- EM CIMA (à esquerda no PC): o booster, por raridade -->
+  <div class="col deck booster" id="col-booster">
     <div class="sec-head">
       <span>BOOSTER</span>
       <span class="n" id="booster-count">0</span>
+      <!-- Quantas cartas por fileira, só no layout de celular. -->
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas do booster">
+        <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
-      <span>arraste ou clique numa raridade selecionada</span>
+      <span class="rot-pc">arraste ou clique numa raridade selecionada</span>
+      <span class="rot-cel">toque numa carta</span>
     </div>
-    <div class="booster-scroll" id="booster-zones">
+    <div class="booster-scroll deck-scroll" id="booster-zones">
       <!-- as 4 raridades são geradas pelo JS -->
     </div>
   </div>
 
-  <!-- DIREITA: o pool de cartas -->
-  <div class="col">
+  <!-- EMBAIXO (à direita no PC): o pool de cartas -->
+  <div class="col col-pool" id="col-pool">
+    <!-- No CELULAR a barra inteira é um dropdown e este botão a abre; arrastado,
+         ele divide o booster e as cartas (`boosterbuilder.js`). No PC não aparece. -->
+    <button type="button" class="filtros-toggle" id="btn-filtros"
+            aria-expanded="false" aria-controls="filtros">
+      <span class="seta" aria-hidden="true">▾</span> BUSCA E FILTROS
+    </button>
     <!-- A barra é montada por web/js/filtropainel.js (famílias, filtro
          detalhado, 🗑 e lupa na 1ª linha); a 2ª linha são os filtros RÁPIDOS
          desta tela. -->
@@ -204,8 +252,13 @@
     </div>
     <div class="sec-head">
       <span id="pool-count">—</span>
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas da busca">
+        <button type="button" class="mini" id="btn-pool-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-pool-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
-      <span>clique = adicionar à raridade selecionada · segurar = detalhes · arraste do booster p/ cá remove · ↺ = reprint (raridade travada)</span>
+      <span class="rot-pc">clique = adicionar à raridade selecionada · segurar = detalhes · arraste do booster p/ cá remove · ↺ = reprint (raridade travada)</span>
+      <span class="rot-cel">↺ = reprint</span>
     </div>
     <div class="pool-scroll dropzone" id="pool-zone">
       <div class="pool-grid" id="pool-grid"></div>

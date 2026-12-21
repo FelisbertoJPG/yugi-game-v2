@@ -92,26 +92,58 @@
   .thumb.in-active-rule { outline: 2px solid var(--gold); outline-offset: -2px; }
 
   body.picking-rule .pool-grid .thumb { cursor: copy; }
-</style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
-</head>
-<body>
 
-<div class="topbar">
+  .barra-ferramenta input[type="number"] {
+    width: 74px; background: var(--bg2); color: var(--gold); border: 1px solid var(--line);
+    font-size: 13px; padding: 4px 6px;
+  }
+  .barra-ferramenta select { font-size: 12px; padding: 4px 6px; }
+  .msg { padding: 2px 12px; font-size: 10px; color: var(--dim); }
+  #btn-novo-campo { display: none; }
+
+  /* A Banlist no CELULAR (20/12/2026): o molde do Deck Builder. Em cima [←]
+     BANLIST [publicar]; a linha com [lista ▾] e, em [ajustes], o orçamento; os
+     campos de regra no alto e as cartas embaixo, separados pela alça [BUSCA E
+     FILTROS]. O fluxo é o do PC — escolher um campo e tocar nas cartas, o que
+     marca dez cartas em dez toques —, e segurar uma carta mostra o efeito. Criar
+     um campo fica atrás do [+ campo], para não custar duas fileiras de cartas.
+     As regras são as de `grafite-telas.css` e `admin-celular.css`. */
+  @media (max-width: 880px) {
+    body.grafite #btn-novo-campo { display: inline-block; margin-left: auto; }
+    body.grafite .col.deck:not(.criando) .new-rule { display: none; }
+    body.grafite .thumb :is(.pts-badge, .lim-badge, .grp-badge) { font-size: 10px; padding: 2px 3px; border-radius: 0; }
+  }
+</style>
+<!-- O molde do Deck Builder (`grafite-telas.css`) e o do painel do admin
+     (`admin-celular.css`). Vêm DEPOIS do <style>: sobrepõem regras dele, e antes
+     perderiam a cascata calada. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
+<link rel="stylesheet" href="css/admin-celular.css">
+</head>
+<body class="grafite">
+
+<div class="topbar compacta">
   <h1>▚ BANLIST</h1>
+  <span class="spacer"></span>
+  <button id="btn-save" class="btn-primary" title="publica agora, sem esperar">publicar</button>
+  <button id="btn-home" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+</div>
+
+<!-- Qual lista ela rege e o orçamento (atrás do [ajustes] no celular). -->
+<div class="barra-ferramenta" id="ban-bar">
   <label title="qual pool de cartas esta banlist rege">
-    lista:
+    <span class="rot-pc">lista:</span>
     <select id="list-select"></select>
   </label>
-  <label title="soma de (pontos da carta × cópias) no deck inteiro não pode passar disto. 0 = sem teto">
+  <button type="button" class="bar-ajustes" id="ban-ajustes" aria-expanded="false" aria-controls="ban-bar">ajustes</button>
+  <label class="ajuste" title="soma de (pontos da carta × cópias) no deck inteiro não pode passar disto. 0 = sem teto">
     orçamento de pontos:
     <input type="number" id="budget" min="0" step="1" placeholder="0 = sem teto">
   </label>
-  <span class="spacer"></span>
-  <span id="save-state" style="font-size:10px; color:var(--dim); margin-right:8px"></span>
-  <button id="btn-save" class="btn-primary" title="publica agora, sem esperar">publicar</button>
-  <button id="btn-home">← Área de Teste</button>
 </div>
+<!-- O estado da publicação automática: "salvando…", "publicado" ou o erro. -->
+<div class="msg" id="save-state"></div>
 
 <details class="hint">
   <summary>Como funciona: Ponto, Banlist e Lista compartilhada</summary>
@@ -129,8 +161,16 @@
 
 <div class="workspace">
   <!-- ESQUERDA: as regras -->
-  <div class="col rules">
-    <div class="sec-head"><span>REGRAS</span></div>
+  <div class="col deck rules" id="col-deck">
+    <div class="sec-head">
+      <span>REGRAS</span>
+      <!-- Quantas cartas por fileira, só no layout de celular. -->
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas dos campos">
+        <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
+      <button type="button" class="mini" id="btn-novo-campo" aria-expanded="false">+ campo</button>
+    </div>
     <div class="new-rule">
       <select id="new-rule-type">
         <option value="points">Ponto</option>
@@ -148,11 +188,17 @@
       </select>
       <button id="btn-new-rule" class="btn-primary">+ criar campo</button>
     </div>
-    <div class="rules-scroll" id="rules-scroll"></div>
+    <div class="rules-scroll deck-scroll" id="rules-scroll"></div>
   </div>
 
-  <!-- DIREITA: o pool de cartas, mesmo filtro do Deck Builder -->
-  <div class="col">
+  <!-- DIREITA (EMBAIXO no celular): o pool de cartas, mesmo filtro do Deck Builder -->
+  <div class="col col-pool" id="col-pool">
+    <!-- No CELULAR a barra inteira é um dropdown e este botão a abre; arrastado,
+         ele divide os campos e as cartas. No PC não aparece. -->
+    <button type="button" class="filtros-toggle" id="btn-filtros"
+            aria-expanded="false" aria-controls="filtros">
+      <span class="seta" aria-hidden="true">▾</span> BUSCA E FILTROS
+    </button>
     <!-- A barra é montada por web/js/filtropainel.js (famílias, filtro
          detalhado, 🗑 e lupa na 1ª linha); a 2ª linha são os filtros RÁPIDOS
          desta tela. -->
@@ -203,10 +249,14 @@
     </div>
     <div class="sec-head">
       <span id="pool-count">—</span>
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas da busca">
+        <button type="button" class="mini" id="btn-pool-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-pool-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
       <span id="pool-hint">selecione um campo de regra, depois clique nas cartas aqui</span>
     </div>
-    <div class="pool-scroll">
+    <div class="pool-scroll" id="pool-zone">
       <div class="pool-grid" id="pool-grid"></div>
     </div>
   </div>
@@ -233,6 +283,12 @@ import { carregarCartasDoBuilder } from './js/cartasdobuilder.js';
 import { ehIdDoBuilder } from './js/cardbuilder.js';
 
 import { requireAdmin } from './js/auth.js';
+// Segurar uma carta mostra o efeito (20/12/2026): no celular não há o `title`
+// do mouse, e sem ele a carta era só uma miniatura sem nome.
+import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
+import { configureCardDetail, showCardDetail } from './js/carddetail.js';
+// O layout de celular do Deck Builder (20/12/2026): o [−][+] e a alça.
+import { tamanhoDasCartas, alcaDoDivisor } from './js/layoutferramenta.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
 // A trava de verdade é a RLS do servidor — isto é só não abrir a ferramenta
 // para quem levaria 403 ao publicar. Ver requireAdmin() em auth.js.
@@ -352,10 +408,15 @@ function renderRules() {
         const c = brief(id);
         const el = document.createElement('div');
         el.className = 'thumb';
-        el.title = `${c?.name ?? id}\nclique para tirar deste campo`;
-        el.innerHTML = `<img loading="lazy" src="${ART(id)}" alt="">`;
+        el.title = `${c?.name ?? id}\nclique para tirar deste campo · segurar = ver o efeito`;
+        el.innerHTML = `<img loading="lazy" src="${ART(id)}" alt="" draggable="false">`;
+        // `segurou()` consome o gesto: sem ele, soltar o dedo tiraria a carta do
+        // campo logo depois de abrir o efeito.
+        const segurou = wireLongPress(el, HOLD_MS, () => showCardDetail(id));
+        el.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); showCardDetail(id); };
         el.onclick = (e) => {
           e.stopPropagation();
+          if (segurou()) return;
           unassignCard(banlist, rule.type, id);
           markDirty();
           renderRules();
@@ -390,12 +451,20 @@ $('new-rule-type').onchange = () => {
   $('new-rule-limit-value').hidden = !isLimit;
 };
 
+/** O [+ campo] do celular abre e fecha o formulário de criar campo. */
+function mostrarNovoCampo(sim) {
+  $('col-deck').classList.toggle('criando', sim);
+  $('btn-novo-campo').setAttribute('aria-expanded', String(sim));
+}
+$('btn-novo-campo').onclick = () => mostrarNovoCampo(!$('col-deck').classList.contains('criando'));
+
 $('btn-new-rule').onclick = () => {
   const type = $('new-rule-type').value;
   const value = Number(type === 'limit' ? $('new-rule-limit-value').value : $('new-rule-value').value);
   if (!(value > 0)) return void toast('informe um valor maior que zero');
   addRule(banlist, type, value);
   $('new-rule-value').value = '';
+  mostrarNovoCampo(false);   // celular: o formulário volta a se esconder
   markDirty();
   renderRules();
   toast(`campo "${ruleLabel({ type, value })}" criado`);
@@ -479,13 +548,17 @@ function renderPool() {
       (pts ? `\nbanlist: ${pts} pontos` : '') +
       (lim ? `\nbanlist: ${ruleLabel({ type: 'limit', value: lim })}` : '') +
       (grp ? `\nbanlist: grupo ${grp}` : '') +
-      (selectedRule ? '\nclique: adicionar ao campo selecionado' : '\nselecione um campo de regra primeiro');
+      (selectedRule ? '\nclique: adicionar ao campo selecionado' : '\nselecione um campo de regra primeiro') +
+      '\nsegurar = ver o efeito';
     el.innerHTML =
       (grp ? `<span class="grp-badge">G${grp}</span>` : '') +
       (pts ? `<span class="pts-badge">${pts}p</span>` : '') +
       (lim ? `<span class="lim-badge">L${lim}</span>` : '') +
-      `<img loading="lazy" src="${ART(c.id)}" alt="">`;
+      `<img loading="lazy" src="${ART(c.id)}" alt="" draggable="false">`;
+    const segurou = wireLongPress(el, HOLD_MS, () => showCardDetail(c.id));
+    el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(c.id); };
     el.onclick = () => {
+      if (segurou()) return;
       if (!selectedRule) return void toast('selecione um campo de regra primeiro');
       const eixo = selectedRule.type === 'points' ? banlist.cardPoints
         : selectedRule.type === 'limit' ? banlist.cardLimits : banlist.cardGroups;
@@ -561,8 +634,32 @@ banlist = getBanlist();
 $('budget').value = banlist.pointBudget || '';
 fillListSelect();
 
+// ---------------------------------------------------------------- layout de celular
+// O molde do Deck Builder (`layoutferramenta.js`). No PC nada disto aparece.
+tamanhoDasCartas($('col-deck'), $('btn-carta-menor'), $('btn-carta-maior'), 'banlist:por-fileira', 7);
+tamanhoDasCartas($('col-pool'), $('btn-pool-menor'), $('btn-pool-maior'), 'banlist:pool-por-fileira', 8);
+const arrastouAAlca = alcaDoDivisor({
+  alca: $('btn-filtros'), ws: document.querySelector('.workspace'),
+  cima: $('rules-scroll'), baixo: $('pool-zone'), chave: 'banlist:altura-regras',
+});
+$('btn-filtros').onclick = () => {
+  if (arrastouAAlca()) return;
+  const aberta = $('col-pool').classList.toggle('filtros-abertos');
+  $('btn-filtros').setAttribute('aria-expanded', String(aberta));
+};
+$('ban-ajustes').onclick = () => {
+  const aberta = $('ban-bar').classList.toggle('aberta');
+  $('ban-ajustes').setAttribute('aria-expanded', String(aberta));
+};
+
+injectHoldStyles();   // o anel de progresso do "segurar"
+
 try {
   db = await YgoDB.load('../ygo-data/data', { full: false });
+  // A janela de detalhes usa este índice; o `cards.json` completo (onde mora o
+  // texto do efeito) só é buscado no primeiro detalhe aberto. A arte da carta do
+  // Card Builder é a desenhada.
+  configureCardDetail({ db, artOf: (id) => artesDoBuilder.get(Number(id)) });
 } catch (e) {
   $('pool-grid').textContent = 'Não consegui carregar o banco. Rode `npm run dev` a partir da raiz do projeto.';
   throw e;

@@ -69,17 +69,23 @@
   .active-pill.on { color: var(--green); border-color: var(--green); }
   .hint { font-size: 10px; color: var(--dim); line-height: 1.5; }
 </style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-campo">
 
+<!-- O cabeçalho padrão do jogo: [<] e o título. -->
 <div class="topbar">
-  <b style="color:var(--gold)">⚙ Editor de Campo</b>
-  <span style="flex:1"></span>
+  <button id="btn-back" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+  <h1>⚙ EDITOR DE CAMPO</h1>
+</div>
+<!-- A prévia: com que deck a mão de mentira é sorteada. -->
+<div class="barra-ferramenta">
   <label>preview com deck: <select id="deck-sel"></select></label>
   <button id="btn-redraw">🔄 sortear de novo</button>
   <span id="conn" style="font-size:11px; color:var(--dim)"></span>
-  <button id="btn-back">← Área de Teste</button>
 </div>
 
 <div class="work">

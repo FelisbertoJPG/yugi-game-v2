@@ -90,40 +90,91 @@
 
   .salvos { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 12px; }
   .salvos button { font-size: 11px; }
+  .msg { padding: 4px 12px; font-size: 11px; }
+  .msg.erro { color: var(--red); }
+  .msg.ok { color: var(--gold); }
+  #preco { width: 70px; }
+
+  /* O Deck Estrutural no CELULAR (20/12/2026): o molde do Deck Builder, como o
+     Booster Builder. Em cima [←][nome] e [novo][apagar][publicar]; a linha com
+     [qual ▾] e, em [ajustes], preço e vitrine; o deck por raridade no alto e as
+     cartas embaixo, separados pela alça [BUSCA E FILTROS]. Tocar numa carta abre
+     o popup dela com [UR][SR][R][N] e [− 1 cópia][+ 1 cópia]. As regras são as de
+     `grafite-telas.css` e `admin-celular.css`; aqui só o que é desta tela. */
+  @media (max-width: 880px) {
+    body.grafite .salvos { display: none; }
+    body.grafite .carta { border: 0; border-radius: 2px; }
+    body.grafite .carta.tem { outline: 2px solid var(--ink); outline-offset: -2px; }
+    body.grafite .carta .q {
+      min-width: 18px; padding: 2px 4px; border: 0; background: var(--ink); color: #0c0d0f;
+      font: 700 15px/1 var(--titulo); text-align: center;
+    }
+    body.grafite .col.deck .carta.tem { outline: 0; }
+    body.grafite .cartas-miudas .carta .q { min-width: 14px; padding: 1px 2px; font-size: 13px; }
+  }
 </style>
-<link rel="stylesheet" href="css/ferramentas-celular.css">
+<!-- O molde do Deck Builder (`grafite-telas.css`) e o do painel do admin
+     (`admin-celular.css`). Vêm DEPOIS do <style>: sobrepõem regras dele, e antes
+     perderiam a cascata calada. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/grafite-telas.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="grafite">
 <div class="topbar">
-  <button id="btn-voltar">← Área de Teste</button>
-  <span style="flex:1"></span>
-  <label style="font-size:11px; color:var(--dim)">nome</label>
-  <input class="nome" id="nome" placeholder="Deck do Dragão Branco">
-  <label style="font-size:11px; color:var(--dim)">DP</label>
-  <input class="preco" id="preco" type="number" min="0" step="50" value="300">
-  <label style="font-size:11px; color:var(--dim)">
-    <input type="checkbox" id="na-loja" checked> na Loja
-  </label>
-  <button id="btn-salvar" class="btn-primary">publicar</button>
+  <h1>▚ DECK ESTRUTURAL</h1>
+  <input class="deck-name nome" id="nome" maxlength="60" placeholder="Deck do Dragão Branco">
+  <span class="spacer"></span>
+  <button id="btn-novo" class="acao">novo</button>
+  <button id="btn-apagar" class="btn-danger acao">apagar</button>
+  <button id="btn-salvar" class="btn-primary acao">publicar</button>
+  <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
 </div>
 
+<div class="msg" id="msg">carregando…</div>
+
+<!-- Qual estrutural e os ajustes dele. No celular preço e vitrine ficam atrás
+     do [ajustes], como os do Booster Builder. -->
+<div class="barra-ferramenta" id="estr-bar">
+  <select id="estr-select" title="trocar de Deck Estrutural"></select>
+  <button type="button" class="bar-ajustes" id="estr-ajustes" aria-expanded="false" aria-controls="estr-bar">ajustes</button>
+  <label class="ajuste" title="preço do deck na Loja (DP)">
+    preço <input class="preco" id="preco" type="number" min="0" step="50" value="300"> DP
+  </label>
+  <label class="ajuste" title="expor este deck na Loja">
+    <input type="checkbox" id="na-loja" checked> na Loja
+  </label>
+</div>
+
+<!-- Os salvos em botões: o jeito do PC. No celular quem troca é o [qual ▾]. -->
 <div class="salvos" id="salvos"></div>
 
 <div class="workspace">
-  <div class="col deck">
+  <div class="col deck" id="col-deck">
     <div class="sec-head">
-      MAIN · <span class="n" id="conta">0</span> / 40–60
-      · EXTRA · <span class="n" id="conta-extra">0</span> / 15
+      MAIN · <span class="n" id="conta">0</span> <span class="rot-pc">/ 40–60</span>
+      · EXTRA · <span class="n" id="conta-extra">0</span>
+      <!-- Quantas cartas por fileira, só no layout de celular. -->
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas do deck">
+        <button type="button" class="mini" id="btn-carta-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-carta-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
-      <span style="font-size:10px">clique = tirar uma cópia · segurar = ver o efeito</span>
+      <span class="rot-pc" style="font-size:10px">clique = tirar uma cópia · segurar = ver o efeito</span>
     </div>
     <!-- Um bloco POR RARIDADE, como o Booster Builder: cabeçalho com a etiqueta,
          o nome por extenso e o contador daquela raridade. Clicar no cabeçalho
          torna a raridade ativa — é onde a próxima carta do pool entra. -->
-    <div class="lista" id="zonas"></div>
+    <div class="lista deck-scroll" id="zonas"></div>
   </div>
 
-  <div class="col">
+  <div class="col col-pool" id="col-pool">
+    <!-- No CELULAR a barra inteira é um dropdown e este botão a abre; arrastado,
+         ele divide o deck e as cartas. No PC não aparece. -->
+    <button type="button" class="filtros-toggle" id="btn-filtros"
+            aria-expanded="false" aria-controls="filtros">
+      <span class="seta" aria-hidden="true">▾</span> BUSCA E FILTROS
+    </button>
     <!-- A barra é montada por web/js/filtropainel.js (famílias, filtro
          detalhado, 🗑 e lupa na 1ª linha); a 2ª linha são os filtros RÁPIDOS
          desta tela. -->
@@ -161,20 +212,19 @@
       </div>
     </div>
     <div class="sec-head">
-      POOL · <span class="n" id="conta-pool">—</span> cartas da Lista 1
+      <span class="rot-pc">POOL ·</span> <span class="n" id="conta-pool">—</span> <span class="rot-pc">cartas da Lista 1</span>
+      <span class="carta-tam" role="group" aria-label="tamanho das cartas da busca">
+        <button type="button" class="mini" id="btn-pool-menor" title="cartas menores" aria-label="cartas menores">−</button>
+        <button type="button" class="mini" id="btn-pool-maior" title="cartas maiores" aria-label="cartas maiores">+</button>
+      </span>
       <span class="spacer"></span>
-      <span style="font-size:10px">clique/arraste = adicionar · segurar = ver o efeito</span>
+      <span class="rot-pc" style="font-size:10px">clique/arraste = adicionar · segurar = ver o efeito</span>
+      <span class="rot-cel">da Lista 1</span>
     </div>
     <!-- O pool inteiro também recebe solta: arrastar uma carta do deck para cá
          é como se tira ela do deck. -->
-    <div class="lista dropzone" id="pool-zone"><div class="grade" id="grade-pool"></div></div>
+    <div class="lista pool-scroll dropzone" id="pool-zone"><div class="grade" id="grade-pool"></div></div>
   </div>
-</div>
-
-<div class="rodape">
-  <span class="msg" id="msg">carregando…</span>
-  <button id="btn-apagar">apagar este</button>
-  <button id="btn-novo">novo</button>
 </div>
 
 <script type="module" src="js/bootguard.js"></script>
@@ -212,6 +262,8 @@ import { isExtraDeck, RULES } from './js/deck.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './js/interact.js';
 import { configureCardDetail, showCardDetail } from './js/carddetail.js';
 import { temDisco } from './js/hospedagem.js';
+// O layout de celular do Deck Builder (20/12/2026): o [−][+] e a alça.
+import { NO_CELULAR, tamanhoDasCartas, alcaDoDivisor } from './js/layoutferramenta.js';
 // As cartas do CARD BUILDER podem ir num Deck Estrutural (11/12/2026, pedido do
 // dono). `ehIdDoBuilder` é a regra do filtro rápido [custom cards].
 import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
@@ -293,7 +345,7 @@ function pintarDeck() {
       + `<span style="color:var(--dim)">${RARITY_LABEL[r]}</span>`
       + `<span class="n">${ids.reduce((s, id) => s + quantidades[id], 0)}</span>`
       + `<span class="spacer"></span>`
-      + `<span style="font-size:10px">${r === raridadeAtiva ? 'recebendo' : ''}</span>`;
+      + `<span class="rar-ativa" style="font-size:10px">${r === raridadeAtiva ? 'recebendo' : ''}</span>`;
     head.onclick = () => { raridadeAtiva = r; pintarDeck(); pintarPool(); };
     bloco.append(head);
 
@@ -328,6 +380,7 @@ function pintarDeck() {
         const segurou = wireLongPress(el, HOLD_MS, () => showCardDetail(id));
         el.onclick = () => {
           if (segurou()) return;
+          if (NO_CELULAR.matches) return void abrirCarta(id);
           quantidades[id] -= 1;
           if (quantidades[id] <= 0) { delete quantidades[id]; delete raridades[id]; }
           pintarDeck(); pintarPool();
@@ -514,6 +567,7 @@ function pintarPool() {
     el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(c.id); };
     el.onclick = () => {
       if (segurou()) return;
+      if (NO_CELULAR.matches) return void abrirCarta(c.id);
       // Teto de 3 aqui e no servidor. Aqui é conveniência; lá é a regra.
       if ((quantidades[c.id] ?? 0) >= 3) return void msg('máximo de 3 cópias', 'erro');
       quantidades[c.id] = (quantidades[c.id] ?? 0) + 1;
@@ -534,8 +588,70 @@ function pintarPool() {
   $('grade-pool').replaceChildren(frag);
 }
 
+/**
+ * **No CELULAR, tocar numa carta abre o popup dela** — do deck ou do pool, como
+ * no Deck Builder e no Booster Builder. [UR][SR][R][N] põem a carta no deck
+ * naquela raridade (fora do deck) ou mudam a raridade de todas as cópias dela (no
+ * deck); [− 1 cópia] e [+ 1 cópia] mexem na quantidade. A raridade travada por um
+ * booster deixa só o botão dela aceso: é a mesma regra do clique e do arrasto.
+ * No PC nada muda.
+ */
+function abrirCarta(id) {
+  id = Number(id);
+  const nome = nomeDe(id);
+  const q = () => quantidades[id] ?? 0;
+  const trava = () => travadaPorBooster(id, boosters);
+  const mudou = () => { pintarDeck(); pintarPool(); };
+  showCardDetail(id, {
+    enxuto: true,
+    linha: () => {
+      const t = trava();
+      const travada = t ? ` · ${t.rarity} travada por "${t.booster}"` : '';
+      if (!q()) return `Fora do deck${travada || ' · toque numa raridade'}`;
+      const r = raridadeDe(id);
+      return `No deck: ${q()} de 3 · ${r} (${RARITY_LABEL[r]})${travada}`;
+    },
+    acoes: [
+      ...RARITIES.map((r) => ({
+        rotulo: r, classe: `rar-btn rar-${r}`,
+        pode: () => {
+          const t = trava();
+          if (q()) return !t && raridadeDe(id) !== r;
+          return !t || t.rarity === r;
+        },
+        faz: () => {
+          raridades[id] = r;
+          if (q()) { mudou(); return `${nome} agora é ${r}`; }
+          quantidades[id] = 1;
+          mudou();
+          return `+ ${nome} → ${r}`;
+        },
+      })),
+      { rotulo: '− 1 cópia', classe: 'btn-danger', pode: () => q() > 0,
+        faz: () => {
+          quantidades[id] -= 1;
+          if (quantidades[id] <= 0) { delete quantidades[id]; delete raridades[id]; }
+          mudou();
+          return q() ? `${nome}: ${q()} no deck` : `${nome} saiu do deck`;
+        } },
+      // Teto de 3 aqui e no servidor, como no clique do PC.
+      { rotulo: '+ 1 cópia', pode: () => q() > 0 && q() < 3,
+        faz: () => { quantidades[id] += 1; mudou(); return `${nome}: ${q()} no deck`; } },
+    ],
+  });
+}
+
 async function pintarSalvos() {
   const todos = await listarEstruturais();
+  // O [qual ▾] do celular: os mesmos salvos, e o "novo" no alto.
+  const sel = $('estr-select');
+  sel.replaceChildren(new Option('+ novo Deck Estrutural', ''), ...todos.map((d) =>
+    new Option(`${d.nome} (${d.preco} DP)${d.na_loja ? '' : ' · fora da loja'}`, String(d.id))));
+  sel.value = idAtual == null ? '' : String(idAtual);
+  sel.onchange = () => {
+    const d = todos.find((x) => String(x.id) === sel.value);
+    if (d) carregar(d); else limpar();
+  };
   const frag = document.createDocumentFragment();
   for (const d of todos) {
     const b = document.createElement('button');
@@ -750,6 +866,24 @@ $('btn-voltar').onclick = () => {
 for (const id of ['nome', 'preco', 'na-loja']) $(id).addEventListener('input', salvarRascunho);
 
 for (const id of [...FILTRO_IDS, 'f-custom']) $(id).addEventListener('input', pintarPool);
+
+// ---------------------------------------------------------------- layout de celular
+// O molde do Deck Builder (`layoutferramenta.js`). No PC nada disto aparece.
+tamanhoDasCartas($('col-deck'), $('btn-carta-menor'), $('btn-carta-maior'), 'estrutural:por-fileira', 6);
+tamanhoDasCartas($('col-pool'), $('btn-pool-menor'), $('btn-pool-maior'), 'estrutural:pool-por-fileira', 8);
+const arrastouAAlca = alcaDoDivisor({
+  alca: $('btn-filtros'), ws: document.querySelector('.workspace'),
+  cima: $('zonas'), baixo: $('pool-zone'), chave: 'estrutural:altura-deck',
+});
+$('btn-filtros').onclick = () => {
+  if (arrastouAAlca()) return;
+  const aberta = $('col-pool').classList.toggle('filtros-abertos');
+  $('btn-filtros').setAttribute('aria-expanded', String(aberta));
+};
+$('estr-ajustes').onclick = () => {
+  const aberta = $('estr-bar').classList.toggle('aberta');
+  $('estr-ajustes').setAttribute('aria-expanded', String(aberta));
+};
 
 // ---------------------------------------------------------------- boot
 injectHoldStyles();   // o anel de progresso do "segurar"

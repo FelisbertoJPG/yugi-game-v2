@@ -63,15 +63,41 @@ await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nun
 const DO_ADMIN = ['teste.html', 'eventos.html', 'npcs.html', 'booster.html', 'estrutural.html', 'campo.html', 'banlist.html', 'listas.html',
   'icones.html', 'itens.html', 'presentes.html', 'cardbuilder.html', 'cardmaker.html', 'ordenar.html'];
 
-await t('a ferramenta que não cabe na largura de celular traz a folha, DEPOIS do <style>', () => {
-  for (const p of ['booster.html', 'estrutural.html', 'banlist.html', 'listas.html', 'campo.html', 'cardmaker.html', 'ordenar.html']) {
-    const h = ler(p);
-    assert.ok(h.indexOf('href="css/ferramentas-celular.css"') > h.indexOf('</style>'), p);
-  }
-  // quem tem duas colunas lado a lado e nenhuma folha que as empilhe
+// O painel do admin segue o layout padrão do jogo (20/12/2026: *"o booster builder
+// ficou muito ruim pq ele só comprimiu o layout antigo, basicamente não consigo
+// administrar o painel"*). A `ferramentas-celular.css`, que só empilhava as
+// colunas do PC, saiu; toda tela do painel traz `admin-celular.css`.
+// As que montam com CARTAS levam também o molde do Deck Builder: `<body
+// class="grafite">` e `grafite-telas.css`. As outras levam `<body class="admin">`.
+const NO_MOLDE_DO_DECK = ['booster.html', 'estrutural.html', 'banlist.html', 'listas.html'];
+
+await t('toda tela do painel traz a folha do admin, DEPOIS do <style>', () => {
   for (const p of DO_ADMIN) {
     const h = ler(p);
-    if (/\.workspace \{[^}]*grid-template-columns/.test(h)) assert.match(h, /ferramentas-celular\.css/, `${p} abre espremida`);
+    const fim = h.indexOf('</style>');
+    assert.ok(h.indexOf('href="css/admin-celular.css"') > fim, `${p}: sem admin-celular.css depois do <style>`);
+    assert.ok(h.indexOf('href="css/fontes.css"') > fim, `${p}: sem as letras do jogo`);
+    assert.ok(!h.includes('ferramentas-celular.css'), `${p}: a folha antiga voltou`);
+    if (NO_MOLDE_DO_DECK.includes(p)) {
+      assert.match(h, /<body class="grafite">/, `${p}: sem a classe que liga o molde do deck`);
+      // o molde primeiro, o painel depois: é a folha do painel que acerta o molde
+      assert.ok(h.indexOf('href="css/grafite-telas.css"') > fim
+        && h.indexOf('href="css/grafite-telas.css"') < h.indexOf('href="css/admin-celular.css"'), `${p}: a ordem das folhas`);
+    } else {
+      assert.match(h, /<body class="admin pg-[a-z]+">/, `${p}: sem a classe do painel`);
+      // `.grade`, `.painel` e `.topo` são nomes que o grafite pinta para a Loja e a Trilha
+      assert.ok(!h.includes('grafite-telas.css'), `${p}: o grafite repintaria as classes dela`);
+    }
+  }
+  assert.ok(!existsSync(new URL('../css/ferramentas-celular.css', import.meta.url)), 'a folha antiga voltou');
+});
+
+await t('o cabeçalho do painel é o do jogo: a seta de voltar no ALTO, não no pé da página', () => {
+  for (const p of DO_ADMIN) {
+    const h = ler(p);
+    const topo = h.indexOf('class="topbar');
+    assert.ok(topo > 0, `${p}: sem o cabeçalho`);
+    assert.ok(!/class="back"/.test(h), `${p}: a seta de voltar ainda está no pé`);
   }
 });
 

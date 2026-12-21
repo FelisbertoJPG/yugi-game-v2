@@ -43,8 +43,9 @@ const icAtributo = (k, kanji) => h('span', { class: `fb-ic-a ${k}`, 'aria-hidden
 
 /**
  * No layout de celular a barra inteira é um dropdown, e este é o botão dele. O CSS
- * (`ferramentas-celular.css`) o esconde fora dali. O Deck Builder traz o seu
- * escrito na página: lá ele também é a alça que divide o deck e o pool.
+ * (`admin-celular.css`) o esconde fora dali. O Deck Builder e as ferramentas do
+ * admin trazem o seu escrito na página: lá ele também é a alça que divide o que se
+ * monta e o pool (`layoutferramenta.js`).
  */
 function criarDropdown(barra) {
   const coluna = barra.parentElement;

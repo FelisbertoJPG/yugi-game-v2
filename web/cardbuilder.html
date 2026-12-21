@@ -72,18 +72,25 @@
   .item button { font-size: 10px; padding: 2px 7px; }
   .vazia { font-size: 11px; color: var(--dim); padding: 20px; text-align: center; }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-cardbuilder">
+<!-- O cabeçalho padrão do jogo: [<] e o título. -->
+<div class="topbar">
+  <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+  <h1>CARD BUILDER</h1>
+</div>
 <div class="wrap">
   <div class="topo">
-    <h1>CARD BUILDER</h1>
     <div class="sub">
       Três passos: a <b>arte</b>, o <b>tipo</b> (que já traz o esqueleto Lua dele) e os
       <b>efeitos</b>. O código ao lado é o <code>c&lt;id&gt;.lua</code> que o motor roda —
       ele sai dos dados da carta a cada mudança, então é aqui que se edita, nunca no arquivo.
       A carta vai para o banco e já pode ser usada no Deck Builder e no duelo.
     </div>
-    <button id="btn-voltar">← Área de Teste</button>
   </div>
 
   <div class="grade">

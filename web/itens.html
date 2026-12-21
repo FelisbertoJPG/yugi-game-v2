@@ -69,18 +69,25 @@
   .item button { font-size: 10px; padding: 2px 7px; }
   .vazia { font-size: 11px; color: var(--dim); padding: 20px; text-align: center; }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-itens">
+<!-- O cabeçalho padrão do jogo: [<] e o título. -->
+<div class="topbar">
+  <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+  <h1>CRIAR ITEM</h1>
+</div>
 <div class="wrap">
   <div class="topo">
-    <h1>CRIAR ITEM</h1>
     <div class="sub">
       Cosméticos do jogo. O <b>ícone de perfil</b> tem editor próprio (o recorte
       é redondo e a posse é decidida no servidor) — escolher esse tipo leva
       para lá. Os demais são cadastrados aqui e, por enquanto, servem para a
       Loja e para o <b>bônus de primeira vitória</b> dos adversários.
     </div>
-    <button id="btn-voltar">← Área de Teste</button>
   </div>
 
   <div class="grade">

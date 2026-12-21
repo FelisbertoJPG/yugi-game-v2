@@ -27,17 +27,22 @@
   .aviso.erro { color: var(--red); }
   .back { margin-top: 16px; }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-eventos">
+<!-- O cabeçalho padrão do jogo: [<] e o título. -->
+<div class="topbar">
+  <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+  <h1>EVENTOS</h1>
+</div>
 <div class="wrap">
-  <div class="topo">
-    <h1>EVENTOS</h1>
-    <p>Desligar tira o evento da home, da tela Jogar e da Loja, para todo mundo e na hora.
-       O progresso de quem já começou fica guardado e volta quando você ligar de novo.</p>
-  </div>
+  <p class="sub-topo lead">Desligar tira o evento da home, da tela Jogar e da Loja, para todo mundo e na hora.
+     O progresso de quem já começou fica guardado e volta quando você ligar de novo.</p>
   <div class="lista" id="lista"></div>
   <div class="aviso" id="aviso">carregando…</div>
-  <button class="back" id="btn-voltar">← Área de Teste</button>
 </div>
 
 <script type="module" src="js/bootguard.js"></script>

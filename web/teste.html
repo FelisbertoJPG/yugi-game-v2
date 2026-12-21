@@ -27,17 +27,23 @@
   .menu .k { color: #c9a6e0; font-weight: bold; min-width: 18px; }
   .menu .why { margin-left: auto; font-size: 10px; color: var(--dim); }
   .back { margin-top: 16px; }
+  .saldo { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-teste">
 <div class="home">
-  <div class="title">
+  <!-- O cabeçalho padrão do jogo: [<] e o título. -->
+  <div class="topbar">
+    <button id="btn-home" title="voltar para a home">← <span class="rot-pc">home</span></button>
     <h1>⚙ ÁREA DE TESTE</h1>
-    <p>ferramentas de desenvolvimento — fora do fluxo do jogador</p>
   </div>
+  <p class="sub-topo">ferramentas de desenvolvimento — fora do fluxo do jogador</p>
 
-  <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;
-              background:var(--panel); border:1px solid var(--line); padding:10px 14px">
+  <div class="saldo">
     <span>Seu saldo: <b id="dp" style="color:var(--gold)">— DP</b></span>
     <span style="flex:1"></span>
     <!-- O "+ Adicionar DP" voltou, mas agora quem credita é o SERVIDOR
@@ -121,8 +127,6 @@
       <span class="why">quem libera quem na Trilha de Duelos · por campanha, publicado por id</span>
     </button>
   </div>
-
-  <button class="back" id="btn-home">← voltar para a home</button>
 </div>
 
 <script type="module" src="js/bootguard.js"></script>

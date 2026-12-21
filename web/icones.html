@@ -96,12 +96,20 @@
   .vazio { font-size: 11px; color: var(--dim); padding: 12px 2px; line-height: 1.6; }
   .back { margin-top: 20px; background: var(--panel2); color: var(--dim); }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-icones">
+<!-- O cabeçalho padrão do jogo: [<] e o título. -->
+<div class="topbar">
+  <button id="btn-voltar" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
+  <h1>ÍCONES</h1>
+</div>
 <div class="wrap">
 
   <div class="topo">
-    <h1>ÍCONES</h1>
     <p class="sub">
       O catálogo de ícones de perfil. Escolha uma imagem, enquadre no círculo,
       dê um nome e salve — a arte vai <b>junto com o cadastro</b>, direto para o
@@ -199,7 +207,6 @@
 
   </div>
 
-  <button class="back" id="btn-voltar">← voltar para a Área de Teste</button>
 </div>
 
 <script type="module" src="js/bootguard.js"></script>

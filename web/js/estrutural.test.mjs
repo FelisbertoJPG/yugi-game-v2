@@ -23,7 +23,10 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(fileURLToPath(import.meta.url), '..', '..', '..');
 const html = readFileSync(join(RAIZ, 'web', 'estrutural.html'), 'utf8');
-const src = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+// O bloco da TELA, e não o primeiro: desde 19/12/2026 o primeiro é a linha da
+// casca (`entrarNaCasca()`), e o teste saía com "nao achei o bloco".
+const src = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1]).find((s) => s.includes('const RASCUNHO =')) ?? '';
 
 // Só o bloco do rascunho, tal como está no arquivo.
 const bloco = src.slice(src.indexOf('const RASCUNHO ='), src.indexOf('/** "Deck do Dragão Branco"'));

@@ -1,0 +1,408 @@
+/* O PAINEL DO ADMIN NO LAYOUT DE CELULAR (20/12/2026). O pedido: *"preciso que o
+   painel do admin siga o layout padrão […] o booster builder ficou muito ruim pq
+   ele só comprimiu o layout antigo, basicamente não consigo administrar o
+   painel"*. A `ferramentas-celular.css` só empilhava as colunas do PC; aqui as
+   ferramentas vestem a roupa do jogo (o grafite: branco-osso, Saira e Barlow, o
+   corte em diagonal) e cada uma é rearranjada para o dedo.
+
+   DUAS FAMÍLIAS:
+   • AS QUE MONTAM COM CARTAS (Booster Builder, Deck Estrutural, Banlist, Listas):
+     `<body class="grafite">` e o MOLDE do Deck Builder, que mora em
+     `grafite-telas.css` — o cabeçalho baixo, o que se monta em cima e as cartas
+     embaixo, a alça [BUSCA E FILTROS] e o popup da carta. Aqui fica só o que as
+     quatro têm a mais que ele: a LINHA DA FERRAMENTA (`.barra-ferramenta`, com o
+     [ajustes]), os blocos de raridade e os botões de raridade do popup.
+   • AS OUTRAS (a Área de Teste, Eventos, NPCs, Presentes, Ícones, Itens, Card
+     Builder, Card Maker, Ordenar Trilha e Editor de Campo): `<body class="admin
+     pg-…">`. Elas não levam `grafite` porque usam `.grade`, `.painel`, `.topo` e
+     `.caixa`, nomes que o grafite já pinta para a Loja e a Trilha.
+
+   Tudo em `@media (max-width: 880px)`, que no jogo é SEMPRE: a casca põe toda
+   tela num quadro de tablet em pé (`telacheia.js`). A folha vem DEPOIS do
+   <style> da página e de `grafite-telas.css`, e cada seletor começa dobrado
+   (`.grafite.grafite`, `.admin.admin`): é o peso que vence as regras de uma
+   classe só do <style>. Nenhuma regra daqui dá `display` a um elemento que a tela
+   esconde com `hidden` (`esconder.test.mjs`). */
+
+/* Só existem no layout de celular. No PC o menu do [≡] é só um embrulho e os
+   botões dele ficam na fileira. */
+#btn-mais, .carta-tam, .bar-ajustes, .filtros-toggle, .rot-cel { display: none; }
+.menu-deck { display: contents; }
+.barra-ferramenta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 6px 12px; font-size: 11px; color: var(--dim); }
+.barra-ferramenta label { display: flex; gap: 4px; align-items: center; }
+
+@media (max-width: 880px) {
+  /* ============================================================ AS DE CARTAS */
+
+  /* O cabeçalho baixo do Deck Builder (`.topbar:has(.deck-name)` em
+     `grafite-telas.css`) vale também para o que tem só o título (`.compacta`):
+     cada pixel aqui sai da altura do que se monta. */
+  .grafite.grafite .topbar.compacta { flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px 6px; }
+  .grafite.grafite .topbar.compacta::after { display: none; }
+  .grafite.grafite .topbar.compacta h1 { font-size: 27px; }
+  .grafite.grafite .topbar:is(:has(.deck-name), .compacta) button:is(#btn-home, #btn-voltar) {
+    order: -1; width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 0; background-size: 18px;
+  }
+  .grafite.grafite .topbar.compacta button:not(#btn-home):not(#btn-voltar) { min-height: 34px; padding: 4px 12px; font-size: 17px; }
+  .grafite.grafite .topbar:has(.deck-name) h1,
+  .grafite.grafite .topbar .spacer,
+  .grafite.grafite .menu-deck:not(.aberto),
+  .grafite.grafite .rot-pc { display: none; }
+  .grafite.grafite .rot-cel { display: inline; }
+  .grafite.grafite .topbar input.deck-name { order: 0; flex: 1 1 calc(100% - 120px); width: auto; min-width: 0; }
+  .grafite.grafite .topbar #btn-mais { display: block; }
+  .grafite.grafite .menu-deck.aberto { display: block; position: absolute; z-index: 60; top: 48px; right: 14px; width: 220px; }
+  /* [novo][excluir][salvar]: a segunda linha do cabeçalho, dividida em partes iguais. */
+  .grafite.grafite .topbar .acao { order: 1; flex: 1 1 26%; }
+
+  /* A LINHA DA FERRAMENTA: [qual ▾] e os botões do dia a dia; o que se ajusta uma
+     vez (capa, preço, ordem, orçamento) fica atrás do [ajustes]. */
+  .grafite.grafite .barra-ferramenta { gap: 8px; padding: 4px 14px 8px; border: 0; background: none; font-size: 14px; color: var(--dim); }
+  .grafite.grafite .barra-ferramenta select {
+    flex: 1 1 0; min-width: 0; min-height: 34px; padding: 2px 4px; border: 0; border-bottom: 2px solid #42474e;
+    background: #0c0d0f; color: var(--ink); font: 700 18px/1 var(--titulo);
+  }
+  .grafite.grafite .barra-ferramenta input:not([type="checkbox"]) {
+    min-height: 34px; padding: 2px 4px; border: 0; border-bottom: 2px solid #42474e; background: #0c0d0f;
+    color: var(--ink); font-size: 16px;
+  }
+  .grafite.grafite .barra-ferramenta input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ink); }
+  .grafite.grafite .barra-ferramenta button {
+    flex: none; min-height: 34px; padding: 4px 12px; border: 0; clip-path: var(--corte-p); background: #ffffff17;
+    font: 700 17px/1 var(--titulo); color: var(--ink);
+  }
+  .grafite.grafite .barra-ferramenta button.btn-primary { background: var(--ink); color: #0c0d0f; }
+  .grafite.grafite .barra-ferramenta .bar-ajustes { display: inline-block; }
+  .grafite.grafite .barra-ferramenta .bar-ajustes[aria-expanded="true"] { background: #ffffff30; }
+  .grafite.grafite .barra-ferramenta:not(.aberta) .ajuste { display: none; }
+  /* A quebra: sem ela o primeiro ajuste subiria para a linha do [qual ▾]. */
+  .grafite.grafite .barra-ferramenta.aberta::before { content: ""; order: 1; flex: 0 0 100%; }
+  .grafite.grafite .barra-ferramenta .ajuste { order: 2; display: flex; gap: 6px; align-items: center; }
+  .grafite.grafite .barra-ferramenta label:has(> select) { flex: 1 1 0; min-width: 0; }
+  .grafite.grafite .barra-ferramenta label > select { width: 100%; }
+
+  /* A linha de aviso embaixo do cabeçalho (o `#status` do Deck Builder). */
+  .grafite.grafite .msg { padding: 0 14px 2px; border: 0; background: none; font-size: 13px; line-height: 1.3; color: var(--dim); }
+  .grafite.grafite .msg.erro { color: var(--mal); }
+  .grafite.grafite .msg.ok { color: var(--green); }
+
+  /* A explicação da Banlist e das Listas: fechada, numa linha. */
+  .grafite.grafite details.hint { flex: none; padding: 0 14px 4px; font-size: 13px; line-height: 1.45; }
+  .grafite.grafite details.hint summary { cursor: pointer; color: var(--ink); font-size: 14px; }
+
+  /* [−][+], a alça e o dropdown dos filtros: o desenho é o do Deck Builder; aqui
+     só o que o `deck.html` liga no <style> dele. */
+  .grafite.grafite .carta-tam { display: flex; gap: 2px; }
+  .grafite.grafite .filtros-toggle { display: flex; flex: none; align-items: center; gap: 8px; }
+  .grafite.grafite .col-pool:not(.filtros-abertos) > .fb-barra { display: none; }
+  .grafite.grafite .col-pool.filtros-abertos .filtros-toggle .seta { transform: rotate(180deg); }
+  .grafite.grafite .fb-lupa { display: none; }
+  .grafite.grafite .col.deck .sec-head,
+  .grafite.grafite .col-pool .sec-head { padding-block: 2px; flex-wrap: wrap; }
+  /* "campo selecionado: X — toque numa carta": numa linha só dele, embaixo da contagem. */
+  .grafite.grafite #pool-hint { flex: 1 1 100%; padding-bottom: 2px; font-size: 13px; line-height: 1.3; color: var(--dim); }
+
+  /* As grades: N cartas por fileira, o N do [−][+] (`--por-fileira`). `.grade` é
+     o nome do Deck Estrutural, que o grafite pinta de 3 colunas para Meus Decks. */
+  .grafite.grafite .col.deck :is(.deck-grid, .grade, .rule-grid, .list-grid) {
+    grid-template-columns: repeat(var(--por-fileira, 6), minmax(0, 1fr)); gap: 5px;
+  }
+  .grafite.grafite .col-pool :is(.pool-grid, .grade) {
+    grid-template-columns: repeat(var(--por-fileira, 8), minmax(0, 1fr)); gap: 5px;
+  }
+  .grafite.grafite .cartas-miudas :is(.deck-grid, .pool-grid, .grade, .rule-grid, .list-grid) { gap: 4px; }
+
+  /* Os blocos de raridade (Booster e Estrutural): um traço com a contagem, como
+     o Extra do Deck Builder — a divisão não pode custar uma fileira. */
+  .grafite.grafite .rar-block { margin-bottom: 4px; padding: 0; }
+  .grafite.grafite .rar-block > .sec-head {
+    margin: 5px 0 3px; padding: 3px 0 0; border-top: 1px solid #ffffff1f; background: none; box-shadow: none;
+    font-size: 13px; line-height: 1;
+  }
+  .grafite.grafite .rar-block > .sec-head .rar { font: 700 19px/1 var(--titulo); letter-spacing: 0; }
+  .grafite.grafite .rar-block > .sec-head .n { font-size: 16px; }
+  .grafite.grafite .rar-block .zone-empty { padding: 2px 0 6px; font-size: 13px; font-style: normal; }
+  /* A área de soltar de cada raridade tinha 60px de altura mínima: vazia, ela
+     custava uma fileira inteira de cartas. */
+  .grafite.grafite .rar-block .dropzone { min-height: 0; }
+  .grafite.grafite .rar-block .rar-ativa { display: none; }
+  /* A raridade que recebe o toque (Estrutural): a contagem em branco-osso cheio. */
+  .grafite.grafite .rar-block.ativa > .sec-head { border-top-color: var(--ink); }
+
+  /* Os campos e as listas (Banlist e Listas): placas cortadas, a escolhida com o
+     traço branco-osso, como o adversário escolhido no popup da Trilha. */
+  .grafite.grafite :is(.rule-block, .list-block) {
+    margin-bottom: 8px; border: 0; clip-path: var(--corte); background: #ffffff0d; box-shadow: none;
+  }
+  .grafite.grafite :is(.rule-block, .list-block).active { background: #ffffff1c; box-shadow: inset 3px 0 0 var(--ink); }
+  .grafite.grafite :is(.rule-head, .list-head) { gap: 4px 8px; padding: 8px 10px; border: 0; background: none; }
+  .grafite.grafite :is(.rule-block, .list-block).active :is(.rule-head, .list-head) { background: none; }
+  .grafite.grafite :is(.rule-head, .list-head) .label { font: 700 20px/1.05 var(--titulo); color: var(--ink); }
+  .grafite.grafite :is(.rule-head, .list-head) :is(.sub, .id, .conta) { font-size: 13px; color: var(--dim); }
+  .grafite.grafite :is(.rule-head, .list-head) button {
+    min-height: 30px; padding: 3px 10px; border: 0; clip-path: var(--corte-p); background: #ffffff17;
+    font: 700 16px/1 var(--titulo); color: var(--mal);
+  }
+  .grafite.grafite :is(.rule-picking-hint, .picking-hint) { padding: 4px 10px 8px; border: 0; font-size: 13px; color: var(--ink); }
+  .grafite.grafite :is(.rule-grid, .list-grid) { padding: 0 10px 8px; }
+  .grafite.grafite :is(.rule-grid, .list-grid) .zone-empty { font-size: 13px; font-style: normal; }
+  .grafite.grafite :is(.new-rule, .new-list) { gap: 6px; padding: 4px 0 8px; border: 0; background: none; }
+  .grafite.grafite :is(.new-rule, .new-list) :is(input, select) {
+    flex: 1 1 90px; min-width: 0; min-height: 34px; padding: 2px 4px; border: 0; border-bottom: 2px solid #42474e;
+    background: #0c0d0f; color: var(--ink); font-size: 16px;
+  }
+  .grafite.grafite :is(.new-rule, .new-list) button {
+    flex: 1 1 100%; min-height: 36px; border: 0; clip-path: var(--corte-p); background: var(--ink); color: #0c0d0f;
+    font: 700 18px/1 var(--titulo);
+  }
+  .grafite.grafite .tipos { gap: 6px 12px; padding: 0 10px 8px; border: 0; }
+  .grafite.grafite .tipos .cabeca { font-size: 13px; }
+  .grafite.grafite .tipos label { font-size: 14px; }
+  .grafite.grafite .tipos label input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .grafite.grafite :is(.rule-grid, .list-grid, .pool-grid) .thumb { border: 0; border-radius: 2px; }
+  .grafite.grafite :is(.thumb.in-active-rule, .thumb.na-lista) { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+  /* O POPUP da carta (`carddetail.js`): as quatro raridades numa fileira, com a
+     cor de cada uma; [Remover] e o resto dividindo a de baixo. A regra do
+     grafite pinta todos os botões de branco-osso e pesa (1,4,1), e põe o
+     [Remover] na frente (order: -1). */
+  .grafite.grafite #card-dlg .acoes .botoes:has(.rar-btn) { flex-wrap: wrap; }
+  .grafite.grafite #card-dlg .acoes .botoes .rar-btn { flex: 1 1 18%; }
+  .grafite.grafite #card-dlg .acoes .botoes:has(.rar-btn) > button:not(.rar-btn) { flex: 1 1 40%; order: 2; }
+  .grafite.grafite #card-dlg .acoes .botoes:has(.rar-btn) > .btn-danger { order: 1; }
+  .grafite.grafite.grafite #card-dlg .acoes .botoes .rar-btn.rar-UR { color: #e8c46a; }
+  .grafite.grafite.grafite #card-dlg .acoes .botoes .rar-btn.rar-SR { color: #cbb7ff; }
+  .grafite.grafite.grafite #card-dlg .acoes .botoes .rar-btn.rar-R { color: #7fd0ff; }
+
+  /* ============================================================ AS OUTRAS */
+  .admin.admin {
+    --bg: #0e0f11; --bg2: #16181b; --panel: #22262a; --panel2: #2f343a; --line: #454b52; --line2: #626971;
+    --ink: #ece7db; --dim: #a9aeb4; --gold: #ece7db; --blue: #c3cad1; --green: #8fdcb0; --red: #e8472f;
+    --mal: #ff8671;
+    --corte: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    --corte-p: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    --placa: linear-gradient(#2a2e33, #1c1f22);
+    --titulo: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+    --seta-volta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+    --seta-vai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23ece7db' stroke-width='3'/%3E%3C/svg%3E");
+    font-family: "Barlow", sans-serif; font-weight: 500; font-size: 15px; line-height: 1.4;
+    background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1c1f22, #101214) fixed;
+  }
+
+  /* Botões e campos: a placa cortada do jogo, com 16px nos campos (menos que
+     isso e o iPhone dá zoom ao tocar). */
+  .admin.admin button {
+    min-height: 40px; padding: 6px 12px; border: 0; border-radius: 0; clip-path: var(--corte-p);
+    background: #ffffff17; color: var(--ink); font: 700 18px/1.05 var(--titulo); letter-spacing: 0;
+  }
+  .admin.admin button:hover:not(:disabled) { background: #ffffff26; color: var(--ink); }
+  .admin.admin .btn-primary { background: var(--ink); color: #0c0d0f; }
+  .admin.admin .btn-primary:hover:not(:disabled) { background: #fffaf0; color: #0c0d0f; }
+  .admin.admin .btn-danger { color: var(--mal); }
+  .admin.admin :is(input:not([type="checkbox"]):not([type="range"]):not([type="file"]), select, textarea) {
+    min-height: 38px; padding: 4px 6px; border: 0; border-bottom: 2px solid #42474e; border-radius: 0;
+    background: #0c0d0f; color: var(--ink); font: 500 16px/1.3 "Barlow", sans-serif;
+  }
+  .admin.admin input[type="file"] { font-size: 14px; color: var(--dim); }
+  .admin.admin input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ink); }
+  .admin.admin .rot-pc { display: none; }
+  .admin.admin .rot-cel { display: inline; }
+  .admin.admin :is(b, strong) { color: var(--ink); }
+  .admin.admin code { color: var(--ink); }
+  .admin.admin .toast {
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 28px); padding: 11px 16px;
+    border: 0; clip-path: var(--corte-p); background: var(--ink); color: #0c0d0f; font: 600 15px/1.3 "Barlow", sans-serif;
+  }
+
+  /* O CABEÇALHO PADRÃO, o mesmo da Trilha e de Meus Decks: [<] e o título
+     grande, com o traço branco-osso embaixo. A descrição vem logo abaixo, em
+     letra pequena (`.lead` ou `.sub`). */
+  .admin.admin .topbar {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+    padding: 12px 14px 14px; border: 0; background: none;
+  }
+  .admin.admin .topbar::after { content: ""; position: absolute; left: 14px; bottom: 0; width: 132px; height: 3px; background: var(--ink); }
+  .admin.admin .topbar h1 {
+    flex: 1; min-width: 0; margin: 0; font: 700 32px/1 var(--titulo); letter-spacing: 0; color: var(--ink);
+    text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .admin.admin .topbar .spacer { display: none; }
+  .admin.admin .topbar :is(#btn-voltar, #btn-home, #btn-back) {
+    order: -1; flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 0; color: transparent;
+    background: #0c0d0fc7 var(--seta-volta) center / 22px no-repeat;
+  }
+  .admin.admin .topbar :is(#btn-voltar, #btn-home, #btn-back):hover { background: #2a2e33 var(--seta-volta) center / 22px no-repeat; }
+  .admin.admin :is(.lead, .sub, .ajuda, .hint, .dica) { font-size: 14px; line-height: 1.45; letter-spacing: 0; color: var(--dim); }
+  .admin.admin .sub-topo { margin: 0; padding: 10px 14px 4px; font-size: 14px; line-height: 1.45; color: var(--dim); }
+  .admin.admin .wrap > .sub-topo { padding-inline: 0; }
+  /* O `.topo` antigo ficou só com a descrição: o título subiu para o cabeçalho. */
+  .admin.admin .wrap > .topo { display: block; margin: 0 0 12px; padding: 10px 0 0; border: 0; }
+  .admin.admin .wrap > .topo .sub { min-width: 0; }
+
+  /* As PLACAS: o painel, a caixa e o cartão de cada coisa. */
+  .admin.admin :is(.painel, .caixa) {
+    padding: 14px; border: 0; border-top: 3px solid var(--ink); border-radius: 0; background: var(--placa);
+  }
+  .admin.admin :is(.painel, .caixa) h2 { margin: 0 0 6px; font: 700 24px/1 var(--titulo); letter-spacing: 0; color: var(--ink); }
+  .admin.admin :is(.painel, .caixa) h2 :is(small, span) { font: 500 14px/1.3 "Barlow", sans-serif; color: var(--dim); }
+  .admin.admin .campo { gap: 10px; margin-bottom: 10px; font-size: 14px; color: var(--dim); }
+  .admin.admin .campo label { width: 82px; }
+  .admin.admin :is(.aviso, .vazio, .vazia, .estado) { font-size: 14px; line-height: 1.45; color: var(--dim); }
+  .admin.admin .aviso.erro, .admin.admin #status.erro { color: var(--mal); }
+  .admin.admin .aviso.ok, .admin.admin #status.ok { color: var(--green); }
+  .admin.admin .acoes { gap: 10px; }
+
+  /* ------------------------------------------------ a ÁREA DE TESTE (o menu) */
+  .admin.pg-teste.pg-teste { display: block; padding: 0 0 calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .admin.pg-teste .home { width: auto; }
+  .admin.pg-teste .saldo {
+    margin: 12px 14px 14px; padding: 10px 14px; border: 0; clip-path: var(--corte); background: var(--placa);
+    flex-wrap: wrap; font-size: 15px;
+  }
+  .admin.pg-teste .saldo #dp { font: 700 24px/1 var(--titulo); color: var(--ink) !important; }
+  .admin.pg-teste .saldo #dp-nota { flex: 1 1 100%; font-size: 13px !important; }
+  .admin.pg-teste .menu { gap: 8px; padding: 0 14px; }
+  .admin.pg-teste .menu button {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-areas: "k nome" "k why";
+    gap: 2px 10px; align-items: baseline; min-height: 62px; padding: 10px 14px; clip-path: var(--corte); background: var(--placa);
+    text-align: left; font-size: 24px;
+  }
+  .admin.pg-teste .menu button:hover { background: linear-gradient(#353a40, #22262a); }
+  .admin.pg-teste .menu .k { grid-area: k; color: var(--dim); }
+  .admin.pg-teste .menu .why { grid-area: why; margin: 0; font: 500 14px/1.3 "Barlow", sans-serif; color: var(--dim); }
+
+  /* ------------------------------------------------ EVENTOS e PRESENTES */
+  .admin.admin .wrap { width: auto; margin: 0; padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .admin.pg-eventos .evento { gap: 12px; padding: 12px; border: 0; clip-path: var(--corte); background: var(--placa); flex-wrap: wrap; }
+  .admin.pg-eventos .evento .nome { font: 700 24px/1 var(--titulo); }
+  .admin.pg-eventos .evento .resumo { font-size: 14px; }
+  .admin.pg-eventos .evento .estado { font-size: 14px; }
+  .admin.pg-eventos .evento button { flex: 1 1 100%; }
+  .admin.pg-presentes .home { width: auto; padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .admin.pg-presentes .home > :is(.topbar, .sub-topo) { margin-inline: -14px; }
+  .admin.pg-presentes .caixa { margin: 12px 0 0; }
+  .admin.pg-presentes .item { gap: 10px; padding: 6px 8px; border: 0; background: #ffffff0d; font-size: 14px; }
+  .admin.pg-presentes .item.posto { box-shadow: inset 3px 0 0 var(--ink); }
+  .admin.pg-presentes button.item { min-height: 44px; clip-path: none; font: 500 15px/1.3 "Barlow", sans-serif; }
+  .admin.pg-presentes button.item.posto { color: var(--ink); background: #ffffff1c; }
+  .admin.pg-presentes .item .nome small { font-size: 13px; }
+  .admin.pg-presentes .item :is(button, select) { min-height: 34px; font-size: 16px; }
+  .admin.pg-presentes #dp { max-width: none; }
+  .admin.pg-presentes .escolhido { font-size: 15px; color: var(--ink); }
+  .admin.pg-presentes .acoes { margin: 14px 0 0; flex-wrap: wrap; }
+  .admin.pg-presentes .acoes #dar { flex: 1 1 100%; min-height: 50px; font-size: 24px; }
+
+  /* ------------------------------------------------ NPCs (os adversários) */
+  .admin.pg-npcs .lead { margin: 10px 0 14px; }
+  .admin.pg-npcs .npc-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .admin.pg-npcs .npc { padding: 12px; border: 0; clip-path: var(--corte); background: var(--placa); }
+  .admin.pg-npcs .npc h3 { font: 700 26px/1 var(--titulo); color: var(--ink); }
+  .admin.pg-npcs .npc :is(.theme, .counts, .drop, .deck-pick) { font-size: 13px; letter-spacing: 0; }
+  .admin.pg-npcs .npc .deck-pick select { width: 100%; font-size: 16px; }
+  .admin.pg-npcs .npc .sig { width: 84px; border: 0; }
+  .admin.pg-npcs .npc .acts { gap: 8px; }
+  .admin.pg-npcs .npc .acts button { min-height: 40px; padding: 6px 8px; font-size: 18px; }
+  .admin.pg-npcs .npc .rm { top: 8px; right: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; font-size: 20px; line-height: 1; color: var(--mal); }
+  .admin.pg-npcs .npc.new { min-height: 84px; color: var(--ink); background: #ffffff0d; }
+  .admin.pg-npcs .npc.new .plus { font: 700 40px/1 var(--titulo); }
+  .admin.pg-npcs .pill { font-size: 12px; }
+  .admin.pg-npcs .modal {
+    width: min(400px, 100%); border: 0; border-top: 3px solid var(--ink); background: linear-gradient(#2a2e33, #191b1e);
+  }
+  .admin.pg-npcs .modal h2 { font: 700 30px/1 var(--titulo); color: var(--ink); letter-spacing: 0; }
+  .admin.pg-npcs .modal label { margin: 10px 0 3px; font-size: 14px; }
+  .admin.pg-npcs .modal .lead { font-size: 13px; }
+  .admin.pg-npcs .modal .actions button { flex: 1; }
+
+  /* ------------------------------------------------ ÍCONES, ITENS e CARD BUILDER
+     As colunas viram uma só: o formulário, e o catálogo embaixo. */
+  .admin.admin .grade { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .admin.pg-icones .lista, .admin.pg-itens .lista, .admin.pg-cardbuilder .lista {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px;
+  }
+  .admin.admin .lista .item { border: 0; background: #ffffff0d; }
+  .admin.pg-icones .item { min-height: 54px; clip-path: none; font: 500 14px/1.3 "Barlow", sans-serif; }
+  .admin.pg-icones .item.selecionado { background: #ffffff1c; box-shadow: inset 3px 0 0 var(--ink); }
+  .admin.admin .lista .item :is(.nome) { font-size: 14px; }
+  .admin.admin .lista .item :is(.meta) { font-size: 12px; letter-spacing: 0; }
+  .admin.admin .lista .item button { min-height: 32px; padding: 3px 10px; font-size: 16px; }
+  .admin.pg-icones .quadro { width: min(240px, 70vw); height: auto; aspect-ratio: 1; }
+  .admin.pg-icones .zoom { font-size: 14px; }
+  .admin.pg-icones .previa-tam { border: 0; background: #ffffff0d; }
+  .admin.pg-icones .previa-tam .txt { font-size: 13px; }
+  .admin.admin :is(.previa) { border: 0; background: #ffffff0d; }
+  .admin.pg-cardbuilder .efeito { border: 0; background: #ffffff0d; }
+  .admin.pg-cardbuilder .efeito-topo b { font: 700 20px/1 var(--titulo); letter-spacing: 0; }
+  .admin.pg-cardbuilder :is(.efeito, .grupo) button { min-height: 32px; padding: 3px 10px; font-size: 16px; }
+  .admin.pg-cardbuilder .grupo-topo { font-size: 13px; color: var(--ink); }
+  .admin.pg-cardbuilder .grupo { border-left-color: var(--ink); }
+  .admin.pg-cardbuilder :is(.ou, .problemas) { font-size: 13px; }
+  .admin.pg-cardbuilder pre.lua { max-height: 50vh; border: 0; background: #0c0d0f; font-size: 12px; }
+  .admin.pg-cardbuilder textarea { font-size: 15px; }
+
+  /* ------------------------------------------------ CARD MAKER
+     O card maker (de fora) ganha a altura da janela: a página rola e ele vem
+     inteiro embaixo dos passos. */
+  .admin.pg-cardmaker .tela { height: auto; }
+  .admin.pg-cardmaker .tela > .quadro { flex: none; height: 100vh; }
+  .admin.pg-cardmaker .passos { gap: 6px; padding: 8px 14px; border: 0; background: none; flex-direction: column; }
+  .admin.pg-cardmaker .passo { font-size: 14px; }
+  .admin.pg-cardmaker .credito { margin: 0; text-align: left; font-size: 12px; }
+  .admin.pg-cardmaker .presets { gap: 8px; padding: 8px 14px 12px; border: 0; font-size: 14px; }
+  .admin.pg-cardmaker .presets .rotulo { flex: 1 1 100%; font: 700 22px/1 var(--titulo); letter-spacing: 0; color: var(--ink); }
+  .admin.pg-cardmaker .presets :is(select, .nome) { flex: 1 1 100%; min-width: 0; width: auto; }
+  .admin.pg-cardmaker .presets .sep { display: none; }
+  .admin.pg-cardmaker .presets .status { flex: 1 1 100%; min-width: 0; font-size: 13px; }
+
+  /* ------------------------------------------------ ORDENAR TRILHA
+     A placa da campanha com as duas setas, como na Trilha. */
+  .admin.pg-ordenar .campanha-bar {
+    position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px;
+    grid-template-areas: "ant conta prox" "ant nome prox"; align-items: center; gap: 2px 10px;
+    margin: 12px 14px 0; padding: 10px; border: 0; clip-path: var(--corte); background: var(--placa);
+  }
+  .admin.pg-ordenar #camp-ant, .admin.pg-ordenar #camp-prox {
+    width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 0;
+    background: #0c0d0fb3 var(--seta-volta) center / 20px no-repeat;
+  }
+  .admin.pg-ordenar #camp-ant { grid-area: ant; }
+  .admin.pg-ordenar #camp-prox { grid-area: prox; background-image: var(--seta-vai); }
+  .admin.pg-ordenar .campanha-bar .conta { grid-area: conta; text-align: center; font-size: 13px; }
+  .admin.pg-ordenar .campanha-bar .nome {
+    grid-area: nome; min-width: 0; text-align: center; font: 700 28px/1 var(--titulo); letter-spacing: 0;
+    text-transform: none; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .admin.pg-ordenar .hint { padding: 10px 14px 0; background: none; }
+  .admin.pg-ordenar .wrap { padding: 12px 14px 24px; }
+  .admin.pg-ordenar .cadeia { border: 0; border-left: 3px solid var(--ink); border-radius: 0; background: #ffffff0d; font-size: 14px; }
+  .admin.pg-ordenar .cadeia b { color: var(--ink); }
+  .admin.pg-ordenar .item { gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; clip-path: var(--corte-p); background: var(--placa); }
+  .admin.pg-ordenar .item.alvo { box-shadow: inset 3px 0 0 var(--ink); }
+  .admin.pg-ordenar .item .pos { width: 30px; height: 30px; background: #0c0d0f; color: var(--ink); font: 700 18px/1 var(--titulo); }
+  .admin.pg-ordenar .item .quem .nome { font: 700 21px/1.05 var(--titulo); }
+  .admin.pg-ordenar .item .quem .sub { font-size: 13px; }
+  .admin.pg-ordenar .item .mover button { width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
+  .admin.pg-ordenar .acoes #btn-publicar { flex: 1; min-height: 48px; font-size: 22px; }
+
+  /* ------------------------------------------------ EDITOR DE CAMPO
+     O campo em cima (a altura dele é a escala, `updateScale`) e os controles
+     embaixo, rolando. */
+  .admin.pg-campo { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .admin.pg-campo .barra-ferramenta { flex: none; padding: 2px 14px 8px; font-size: 14px; }
+  .admin.pg-campo .barra-ferramenta select { flex: 1 1 0; min-width: 0; }
+  .admin.pg-campo .barra-ferramenta label { flex: 1 1 0; min-width: 0; }
+  .admin.pg-campo .barra-ferramenta #conn { flex: 1 1 100%; font-size: 13px !important; }
+  .admin.pg-campo .work { flex: 1; flex-direction: column; min-height: 0; }
+  .admin.pg-campo .canvas-wrap { flex: none; box-sizing: border-box; width: 100%; aspect-ratio: 16 / 9; max-height: 42vh; padding: 6px; background: #0c0d0f; }
+  .admin.pg-campo .sidebar { flex: 1; width: auto; min-height: 0; gap: 14px; padding: 12px 14px 24px; border: 0; background: none; }
+  .admin.pg-campo .sidebar h3 { font: 700 21px/1 var(--titulo); letter-spacing: 0; text-transform: none; color: var(--ink); }
+  .admin.pg-campo .sidebar .row { gap: 6px; }
+  .admin.pg-campo .sidebar .row button { min-height: 36px; padding: 4px 6px; font-size: 16px; }
+  .admin.pg-campo .board-list { max-height: 200px; gap: 6px; }
+  .admin.pg-campo .board-item { min-height: 40px; gap: 10px; padding: 6px 10px; border: 0; background: #ffffff0d; font-size: 15px; }
+  .admin.pg-campo .board-item.active { color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+  .admin.pg-campo .board-item :is(.dup, .del) { padding: 4px 6px; font-size: 18px; }
+  .admin.pg-campo .active-pill { min-height: 40px; }
+  .admin.pg-campo .active-pill.on { color: var(--green); }
+  .admin.pg-campo .hint { font-size: 13px; }
+}

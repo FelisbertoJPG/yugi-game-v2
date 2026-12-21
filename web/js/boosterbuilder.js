@@ -24,6 +24,8 @@ import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
 import { configureCardDetail, showCardDetail } from './carddetail.js';
 // A barra de filtros: a mesma das cinco telas que montam coisa com carta.
 import { montarFiltro } from './filtropainel.js';
+// O layout de celular do Deck Builder (20/12/2026): o [≡], o [−][+] e a alça.
+import { NO_CELULAR, menuDoMais, tamanhoDasCartas, alcaDoDivisor } from './layoutferramenta.js';
 
 import { requireAdmin } from './auth.js';
 // Ferramenta de ADMIN (Área de Teste): quem não é admin volta para a home.
@@ -155,7 +157,12 @@ function travaDe(id) {
   return reprintsOf(id, boosterIndex);
 }
 
-function addCard(id, rarity = activeRarity) {
+/**
+ * Põe a carta na raridade e devolve o que aconteceu. `avisar` é o toast; o popup
+ * do celular passa um que não faz nada e mostra o texto devolvido DENTRO dele (o
+ * `<dialog>` fica por cima da página, e o toast ficaria escondido atrás).
+ */
+function addCard(id, rarity = activeRarity, avisar = toast) {
   const nome = brief(id)?.name ?? id;
   const before = currentRarityOf(id);
 
@@ -165,16 +172,55 @@ function addCard(id, rarity = activeRarity) {
   const trava = travaDe(id);
   if (trava && trava.rarity !== rarity) {
     if (setRarity(id, trava.rarity)) { markDirty(); refresh(); }
-    return void toast(
-      `${nome} é ${trava.rarity} em "${trava.boosters[0]}" — reprint entrou em ${trava.rarity}`);
+    const msg = `${nome} é ${trava.rarity} em "${trava.boosters[0]}" — reprint entrou em ${trava.rarity}`;
+    avisar(msg);
+    return msg;
   }
 
   if (setRarity(id, rarity)) {
     markDirty();
     refresh();
-    toast(before ? `${nome}: ${before} → ${rarity}`
-                 : (trava ? `+ ${nome} → ${rarity} (reprint)` : `+ ${nome} → ${rarity}`));
+    const msg = before ? `${nome}: ${before} → ${rarity}`
+      : (trava ? `+ ${nome} → ${rarity} (reprint)` : `+ ${nome} → ${rarity}`);
+    avisar(msg);
+    return msg;
   }
+  return '';
+}
+
+/**
+ * **No CELULAR, tocar numa carta abre o popup dela** — do booster ou do pool, como
+ * no Deck Builder: a carta grande, o texto, onde ela está, e [UR][SR][R][N] para
+ * pôr (ou mudar) a raridade, [Remover] e [Usar como capa]. No PC nada muda: o
+ * clique soma na raridade selecionada e arrastar tira. A raridade travada por
+ * reprint deixa só o botão dela aceso.
+ */
+function abrirCarta(id) {
+  id = Number(id);
+  const nome = brief(id)?.name ?? id;
+  const quieto = () => {};
+  showCardDetail(id, {
+    enxuto: true,
+    linha: () => {
+      const r = currentRarityOf(id);
+      const t = travaDe(id);
+      const capa = booster.coverId === id ? ' · é a capa' : '';
+      if (r) return `Neste booster: ${r} (${RARITY_LABEL[r]})${capa}`;
+      if (t) return `Fora do booster · reprint: já é ${t.rarity} em "${t.boosters[0]}"${capa}`;
+      return `Fora do booster · toque numa raridade${capa}`;
+    },
+    acoes: [
+      ...RARITIES.map((r) => ({
+        rotulo: r, classe: `rar-btn rar-${r}`,
+        pode: () => { const t = travaDe(id); return currentRarityOf(id) !== r && (!t || t.rarity === r); },
+        faz: () => addCard(id, r, quieto),
+      })),
+      { rotulo: '− Remover', classe: 'btn-danger', pode: () => !!currentRarityOf(id),
+        faz: () => { removeFromBooster(id); markDirty(); refresh(); return `${nome} saiu do booster`; } },
+      { rotulo: 'Usar como capa', pode: () => booster.coverId !== id,
+        faz: () => { booster.coverId = id; markDirty(); renderCover(); return `${nome} é a capa do booster`; } },
+    ],
+  });
 }
 
 // ---------------------------------------------------------------- render booster
@@ -186,15 +232,16 @@ function renderBoosterZones() {
     const block = document.createElement('div');
     block.className = 'rar-block';
 
+    // O visual do cabeçalho (e o realce da raridade ativa, `.ativa`) é do CSS de
+    // booster.html: no celular ele vira um traço fino, e estilo escrito aqui no
+    // elemento venceria a folha.
     const head = document.createElement('div');
     head.className = 'sec-head';
-    head.style.cursor = 'pointer';
-    head.style.margin = '0 -12px 6px';
     head.innerHTML = `<span class="rar rar-${r}">${r}</span>`
       + `<span style="color:var(--dim)">${RARITY_LABEL[r]}</span>`
       + `<span class="n" id="count-${r}">0</span>`
       + `<span class="spacer"></span>`
-      + `<span id="active-${r}" style="font-size:10px"></span>`;
+      + `<span id="active-${r}" class="rar-ativa" style="font-size:10px"></span>`;
     head.onclick = () => { activeRarity = r; refresh(); };
 
     const zone = document.createElement('div');
@@ -233,7 +280,7 @@ function renderBooster() {
       el.onclick = () => {
         if (segurou()) return;
         if (tryPickCover(id)) return;   // escolhendo a capa: usa esta carta
-        showCardDetail(id);
+        if (NO_CELULAR.matches) abrirCarta(id); else showCardDetail(id);
       };
       el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(id); };
       wireDragSource(el, id, r);
@@ -243,8 +290,7 @@ function renderBooster() {
     $(`count-${r}`).textContent = booster.cards[r].length;
     $(`empty-${r}`).hidden = booster.cards[r].length > 0;
     $(`active-${r}`).textContent = activeRarity === r ? '◀ recebe o clique' : '';
-    const head = $(`active-${r}`).closest('.sec-head');
-    if (head) head.style.background = activeRarity === r ? '#1c2a3f' : 'var(--panel)';
+    $(`active-${r}`).closest('.sec-head')?.classList.toggle('ativa', activeRarity === r);
   }
   $('booster-count').textContent = boosterSize(booster);
 }
@@ -281,7 +327,7 @@ function renderPool() {
     el.onclick = () => {
       if (segurou()) return;
       if (tryPickCover(c.id)) return;   // escolhendo a capa: não adiciona
-      addCard(c.id);
+      if (NO_CELULAR.matches) abrirCarta(c.id); else addCard(c.id);
     };
     el.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(c.id); };
     wireDragSource(el, c.id, 'pool');
@@ -576,6 +622,27 @@ window.addEventListener('beforeunload', (e) => {
 
 setupDropZone($('pool-zone'), 'pool');
 
+// ---------------------------------------------------------------- layout de celular
+// O molde do Deck Builder (`layoutferramenta.js`). No PC nada disto aparece.
+menuDoMais($('menu-deck'), $('btn-mais'));
+// Escolher uma ação do menu também o fecha (o clique já sai dele, e o
+// `menuDoMais` fecha com o clique fora do [≡]).
+tamanhoDasCartas($('col-booster'), $('btn-carta-menor'), $('btn-carta-maior'), 'booster-builder:por-fileira', 6);
+tamanhoDasCartas($('col-pool'), $('btn-pool-menor'), $('btn-pool-maior'), 'booster-builder:pool-por-fileira', 8);
+const arrastouAAlca = alcaDoDivisor({
+  alca: $('btn-filtros'), ws: document.querySelector('.workspace'),
+  cima: $('booster-zones'), baixo: $('pool-zone'), chave: 'booster-builder:altura-booster',
+});
+$('btn-filtros').onclick = () => {
+  if (arrastouAAlca()) return;
+  const aberta = $('col-pool').classList.toggle('filtros-abertos');
+  $('btn-filtros').setAttribute('aria-expanded', String(aberta));
+};
+$('booster-ajustes').onclick = () => {
+  const aberta = $('booster-bar').classList.toggle('aberta');
+  $('booster-ajustes').setAttribute('aria-expanded', String(aberta));
+};
+
 // ---------------------------------------------------------------- boot
 
 try {
@@ -608,7 +675,9 @@ briefCache.clear();
 filtro.definirPool(db.filter({}));
 refreshTagSelect();
 
-$('status').textContent = 'Monte o booster: escolha uma raridade (clique no cabeçalho) e clique nas cartas.';
+$('status').textContent = NO_CELULAR.matches
+  ? 'Toque numa carta e escolha a raridade dela.'
+  : 'Monte o booster: escolha uma raridade (clique no cabeçalho) e clique nas cartas.';
 renderBoosterZones();
 
 // Abre o primeiro da VITRINE, não o primeiro do arquivo: é a mesma ordem que o

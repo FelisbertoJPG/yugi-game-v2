@@ -36,7 +36,7 @@
  * tablet — e como a largura que o CSS das telas enxerga é a do QUADRO, o layout de
  * celular vale nele inteiro, o duelo em pé também, sem uma linha a mais em tela
  * nenhuma. Vale na URL, no `.exe` e no `npm run dev`, e em TODAS as telas: as
- * ferramentas do admin também têm layout de celular (`css/ferramentas-celular.css`).
+ * ferramentas do admin também têm layout de celular (`css/admin-celular.css`).
  */
 import { ehWeb } from './hospedagem.js';
 

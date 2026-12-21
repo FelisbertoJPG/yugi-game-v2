@@ -100,13 +100,17 @@
   .pool .vazio { font-size: 10px; color: var(--dim); }
   .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 </style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
 </head>
-<body>
+<body class="admin pg-npcs">
 
 <div class="topbar">
-  <h1>▚ NPCS</h1>
+  <h1>▚ ADVERSÁRIOS</h1>
   <span class="spacer"></span>
-  <button id="btn-home">← home</button>
+  <button id="btn-home" title="voltar para a Área de Teste">← <span class="rot-pc">Área de Teste</span></button>
 </div>
 
 <div class="wrap">
@@ -480,7 +484,9 @@ function renderOrigin() {
     : 'Decks publicados no banco — já valem para quem joga.';
 }
 
-$('btn-home').onclick = () => (location.href = 'index.html');
+// A seta volta para a Área de Teste, de onde se chega aqui (20/12/2026: ia
+// para a home, e era a única ferramenta do painel que saía dele).
+$('btn-home').onclick = () => (location.href = 'teste.html');
 
 await hydrateCustomNpcs();
 await loadNpcDecks();

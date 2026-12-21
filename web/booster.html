@@ -122,7 +122,7 @@
 
   /* ---------- a linha do booster: qual, na Loja, capa, preço e ordem ---------- */
   #booster-price { width: 66px; }
-  #booster-order { width: 52px; }
+  #booster-order, #booster-nivel { width: 52px; }
 
   /* O Booster Builder no CELULAR (20/12/2026) é o molde do Deck Builder (pedido
      do dono: "o painel do admin siga o layout padrão"; antes ele só empilhava as
@@ -183,6 +183,9 @@
   </label>
   <label class="ajuste" title="prioridade na vitrine da Loja — menor aparece primeiro (aceita negativo)">
     ordem <input type="number" id="booster-order" step="1" value="0">
+  </label>
+  <label class="ajuste" title="nível do jogador a partir do qual este booster é liberado — 1 é liberado para todos">
+    nível <input type="number" id="booster-nivel" min="1" max="999" step="1" value="1">
   </label>
 </div>
 

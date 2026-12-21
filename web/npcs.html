@@ -142,8 +142,11 @@
       negação na carta média, não ataca a parede virada e não se estende contra um
       Raigeki que ele já viu.
     </div>
-    <label>Campanha (opcional)</label>
-    <input type="text" id="new-campaign" maxlength="40" placeholder="ex.: Reino dos Duelistas">
+    <!-- A CAMPANHA não se escolhe mais aqui (21/12/2026): o editor de Campanhas
+         põe os adversários nela, na ordem, e define o drop de quem termina. -->
+    <div class="lead" style="margin:0 0 10px">
+      Campanha: <b id="new-campaign">—</b> · ela se define no menu <b>Campanhas</b>.
+    </div>
     <label>Tabuleiro (opcional)</label>
     <select id="new-board"><option value="">— padrão —</option></select>
     <label>Evento (opcional)</label>
@@ -365,7 +368,7 @@ function abrirCriarAdversario() {
   $('new-name').disabled = false;
   $('new-theme').value = '';
   $('new-theme').disabled = false;
-  $('new-campaign').value = '';
+  $('new-campaign').textContent = 'nenhuma ainda';
   $('new-level').value = 'iniciante';
   $('new-evento').value = ''; $('new-evento').disabled = false;
   pintarVagas(''); $('new-vaga').disabled = false; mostrarVaga();
@@ -377,13 +380,13 @@ function abrirCriarAdversario() {
 function abrirEditarAdversario(npc) {
   editingId = npc.id;
   $('new-title').textContent = 'Editar adversário';
-  $('new-lead').textContent = 'Nome, tema, nivel, campanha e tabuleiro deste adversário.';
+  $('new-lead').textContent = 'Nome, tema, nivel e tabuleiro deste adversário.';
   $('new-save').textContent = 'salvar';
   $('new-name').value = npc.name;
   $('new-name').disabled = false;
   $('new-theme').value = npc.theme || '';
   $('new-theme').disabled = false;
-  $('new-campaign').value = npc.campaign || '';
+  $('new-campaign').textContent = npc.campaign || 'nenhuma';
   $('new-level').value = npcLevel(npc);
   // o lugar no evento é o id do NPC: não muda depois de criado
   $('new-evento').value = npc.evento || ''; $('new-evento').disabled = false;
@@ -422,7 +425,6 @@ $('new-cancel').onclick = fecharCriarAdversario;
 $('new-back').addEventListener('click', (e) => { if (e.target === $('new-back')) fecharCriarAdversario(); });
 $('new-save').onclick = () => {
   const fields = {
-    campaign: $('new-campaign').value,
     board: $('new-board').value,
     level: $('new-level').value,
     evento: $('new-evento').value,

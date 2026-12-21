@@ -13,7 +13,7 @@
      quatro têm a mais que ele: a LINHA DA FERRAMENTA (`.barra-ferramenta`, com o
      [ajustes]), os blocos de raridade e os botões de raridade do popup.
    • AS OUTRAS (a Área de Teste, Eventos, NPCs, Presentes, Ícones, Itens, Card
-     Builder, Card Maker, Ordenar Trilha e Editor de Campo): `<body class="admin
+     Builder, Card Maker, Campanhas, Receitas, Drop de campanha e Editor de Campo): `<body class="admin
      pg-…">`. Elas não levam `grafite` porque usam `.grade`, `.painel`, `.topo` e
      `.caixa`, nomes que o grafite já pinta para a Loja e a Trilha.
 
@@ -354,35 +354,54 @@
   .admin.pg-cardmaker .presets .sep { display: none; }
   .admin.pg-cardmaker .presets .status { flex: 1 1 100%; min-width: 0; font-size: 13px; }
 
-  /* ------------------------------------------------ ORDENAR TRILHA
+  /* ------------------------------------------------ CAMPANHAS (era o Ordenar Trilha)
      A placa da campanha com as duas setas, como na Trilha. */
-  .admin.pg-ordenar .campanha-bar {
+  .admin.pg-campanhas .campanha-bar {
     position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px;
     grid-template-areas: "ant conta prox" "ant nome prox"; align-items: center; gap: 2px 10px;
     margin: 12px 14px 0; padding: 10px; border: 0; clip-path: var(--corte); background: var(--placa);
   }
-  .admin.pg-ordenar #camp-ant, .admin.pg-ordenar #camp-prox {
+  .admin.pg-campanhas #camp-ant, .admin.pg-campanhas #camp-prox {
     width: 46px; height: 46px; min-height: 0; padding: 0; font-size: 0;
     background: #0c0d0fb3 var(--seta-volta) center / 20px no-repeat;
   }
-  .admin.pg-ordenar #camp-ant { grid-area: ant; }
-  .admin.pg-ordenar #camp-prox { grid-area: prox; background-image: var(--seta-vai); }
-  .admin.pg-ordenar .campanha-bar .conta { grid-area: conta; text-align: center; font-size: 13px; }
-  .admin.pg-ordenar .campanha-bar .nome {
+  .admin.pg-campanhas #camp-ant { grid-area: ant; }
+  .admin.pg-campanhas #camp-prox { grid-area: prox; background-image: var(--seta-vai); }
+  .admin.pg-campanhas .campanha-bar .conta { grid-area: conta; text-align: center; font-size: 13px; }
+  .admin.pg-campanhas .campanha-bar .nome {
     grid-area: nome; min-width: 0; text-align: center; font: 700 28px/1 var(--titulo); letter-spacing: 0;
     text-transform: none; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .admin.pg-ordenar .hint { padding: 10px 14px 0; background: none; }
-  .admin.pg-ordenar .wrap { padding: 12px 14px 24px; }
-  .admin.pg-ordenar .cadeia { border: 0; border-left: 3px solid var(--ink); border-radius: 0; background: #ffffff0d; font-size: 14px; }
-  .admin.pg-ordenar .cadeia b { color: var(--ink); }
-  .admin.pg-ordenar .item { gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; clip-path: var(--corte-p); background: var(--placa); }
-  .admin.pg-ordenar .item.alvo { box-shadow: inset 3px 0 0 var(--ink); }
-  .admin.pg-ordenar .item .pos { width: 30px; height: 30px; background: #0c0d0f; color: var(--ink); font: 700 18px/1 var(--titulo); }
-  .admin.pg-ordenar .item .quem .nome { font: 700 21px/1.05 var(--titulo); }
-  .admin.pg-ordenar .item .quem .sub { font-size: 13px; }
-  .admin.pg-ordenar .item .mover button { width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
-  .admin.pg-ordenar .acoes #btn-publicar { flex: 1; min-height: 48px; font-size: 22px; }
+  .admin.pg-campanhas .hint { padding: 10px 14px 0; background: none; }
+  .admin.pg-campanhas .wrap { padding: 12px 14px 24px; }
+  .admin.pg-campanhas .cadeia { border: 0; border-left: 3px solid var(--ink); border-radius: 0; background: #ffffff0d; font-size: 14px; }
+  .admin.pg-campanhas .cadeia b { color: var(--ink); }
+  .admin.pg-campanhas .item { gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; clip-path: var(--corte-p); background: var(--placa); }
+  .admin.pg-campanhas .item.alvo { box-shadow: inset 3px 0 0 var(--ink); }
+  .admin.pg-campanhas .item .pos { width: 30px; height: 30px; background: #0c0d0f; color: var(--ink); font: 700 18px/1 var(--titulo); }
+  .admin.pg-campanhas .item .quem .nome { font: 700 21px/1.05 var(--titulo); }
+  .admin.pg-campanhas .item .quem .sub { font-size: 13px; }
+  .admin.pg-campanhas .item .mover button { width: 40px; min-height: 40px; padding: 0; font-size: 18px; }
+  .admin.pg-campanhas .acoes #btn-publicar { flex: 1; min-height: 48px; font-size: 22px; }
+  .admin.pg-campanhas .gestao { gap: 8px; padding: 10px 14px 0; }
+  .admin.pg-campanhas .gestao button { flex: 1 1 28%; }
+  .admin.pg-campanhas .caixa { margin: 14px 0 0; }
+  .admin.pg-campanhas .linha select { flex: 1 1 100%; }
+  .admin.pg-campanhas .linha button { flex: 1 1 100%; }
+  .admin.pg-campanhas .resumo-drop { font-size: 14px; }
+
+  /* ------------------------------------------------ RECEITAS e DROP DE CAMPANHA
+     A roupa dos Presentes: as caixas em coluna, cada linha uma placa. */
+  .admin:is(.pg-receitas, .pg-dropcampanha) .home { width: auto; padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .home > :is(.topbar, .sub-topo) { margin-inline: -14px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .caixa { margin: 12px 0 0; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .linha > * { flex: 1 1 100%; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .item { gap: 10px; padding: 6px 8px; border: 0; background: #ffffff0d; font-size: 14px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .item .nome small { font-size: 13px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .item :is(button, select) { min-height: 34px; font-size: 16px; }
+  .admin:is(.pg-receitas, .pg-dropcampanha) .item .tipo { font-size: 13px; }
+  .admin.pg-dropcampanha .acoes { margin: 14px 0 0; flex-wrap: wrap; }
+  .admin.pg-dropcampanha .acoes #publicar { flex: 1 1 100%; min-height: 50px; font-size: 24px; }
 
   /* ------------------------------------------------ EDITOR DE CAMPO
      O campo em cima (a altura dele é a escala, `updateScale`) e os controles

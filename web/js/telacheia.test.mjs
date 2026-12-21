@@ -61,7 +61,8 @@ await t('no computador ela entra sempre: na URL, no .exe e instalado — mas nun
 });
 
 const DO_ADMIN = ['teste.html', 'eventos.html', 'npcs.html', 'booster.html', 'estrutural.html', 'campo.html', 'banlist.html', 'listas.html',
-  'icones.html', 'itens.html', 'presentes.html', 'cardbuilder.html', 'cardmaker.html', 'ordenar.html'];
+  'icones.html', 'itens.html', 'presentes.html', 'cardbuilder.html', 'cardmaker.html',
+  'campanhas.html', 'receitas.html', 'dropcampanha.html'];
 
 // O painel do admin segue o layout padrão do jogo (20/12/2026: *"o booster builder
 // ficou muito ruim pq ele só comprimiu o layout antigo, basicamente não consigo

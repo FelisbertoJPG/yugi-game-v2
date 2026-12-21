@@ -95,7 +95,19 @@ export const poolVazio = () => ({ UR: [], SR: [], R: [], N: [] });
  * é IGNORADO em silêncio, e isso é de propósito: um cliente novo configurando
  * um tipo que o banco antigo não entende não pode derrubar a premiação inteira.
  */
-export const TIPOS_DE_ITEM = ['icone', 'estrutural'];
+export const TIPOS_DE_ITEM = ['icone', 'estrutural', 'receita', 'pacote'];
+
+/**
+ * Os dois tipos de 21/12/2026 (pedido do dono): a RECEITA de deck (o id de
+ * `conteudo/receitas` — o jogador ganha a LISTA, não as cartas) e o PACOTE de um
+ * booster para abrir na Loja. O booster não tem slug: ele é o NOME (é por ele
+ * que a Loja compra), então o id do pacote é texto livre, curto. Até a etapa da
+ * entrega o servidor os ignora — é o "tipo que o servidor não conhece" abaixo.
+ */
+const ID_DO_ITEM = {
+  pacote: (id) => id.length > 0 && id.length <= 60,
+};
+const idValido = (tipo, id) => (ID_DO_ITEM[tipo] ?? ((x) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(x)))(id);
 
 /** Teto de cópias por carta do bônus — o mesmo 3 das regras de construção:
  *  dar 4 cópias de algo que nenhum deck pode usar não é prêmio, é lixo. */
@@ -140,7 +152,7 @@ export function normalizarBonus(bruto) {
     // `check` das duas colunas no banco), então uma regra só serve às duas.
     if (typeof it.id !== 'string') continue;
     const id = it.id.trim();
-    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)) continue;
+    if (!idValido(tipo, id)) continue;
     const chave = `${tipo}:${id}`;
     if (vistos.has(chave)) continue;
     vistos.add(chave);

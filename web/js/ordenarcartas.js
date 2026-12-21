@@ -4,8 +4,8 @@
  * que quiser" da Card Advance e de toda carta que chama
  * `Duel.SortDecktop`/`SortDeckbottom`.
  *
- * (Não confundir com `ordenar.js`, que é a tela "Ordenar Trilha" da Área de
- * Teste — a regra dela mora em `trilhaordem.js`.)
+ * (Não confundir com a ordem da Trilha, que se define no editor de Campanhas
+ * da Área de Teste, `editorcampanhas.js` — a regra dela mora em `trilhaordem.js`.)
  *
  * Sem DOM, porque a conversão erra CALADA. O jogador clica as cartas na ordem
  * em que quer que fiquem (a 1ª clicada fica em cima); o motor quer o INVERSO

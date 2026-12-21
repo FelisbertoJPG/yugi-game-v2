@@ -81,6 +81,21 @@
       <span>Adversários (NPCs) — editor</span>
       <span class="why">montar os decks dos NPCs</span>
     </button>
+    <button id="btn-campanhas">
+      <span class="k">C</span>
+      <span>Campanhas</span>
+      <span class="why">pôr os NPCs numa campanha, a ordem (quem libera quem) e o drop de quem termina</span>
+    </button>
+    <button id="btn-dropcampanha">
+      <span class="k">D</span>
+      <span>Drop de campanha</span>
+      <span class="why">o que se ganha ao terminar uma campanha · DP, cartas, pacote, receita, ícone, deck</span>
+    </button>
+    <button id="btn-receitas">
+      <span class="k">R</span>
+      <span>Receitas de deck</span>
+      <span class="why">a lista de um deck, que um NPC ou uma campanha dá ao jogador</span>
+    </button>
     <button id="btn-eventos">
       <span class="k">5</span>
       <span>Eventos</span>
@@ -121,11 +136,7 @@
       <span>Card Maker (layout)</span>
       <span class="why">desenhar a carta: moldura, arte e texto · o efeito é no Card Builder</span>
     </button>
-    <button id="btn-ordenar">
-      <span class="k">T</span>
-      <span>Ordenar Trilha</span>
-      <span class="why">quem libera quem na Trilha de Duelos · por campanha, publicado por id</span>
-    </button>
+
   </div>
 </div>
 
@@ -175,7 +186,9 @@ $('btn-icones').onclick = () => (location.href = 'icones.html');
 $('btn-presentes').onclick = () => (location.href = 'presentes.html');
 $('btn-cardbuilder').onclick = () => (location.href = 'cardbuilder.html');
 $('btn-cardmaker').onclick = () => (location.href = 'cardmaker.html');
-$('btn-ordenar').onclick = () => (location.href = 'ordenar.html');
+$('btn-campanhas').onclick = () => (location.href = 'campanhas.html');
+$('btn-dropcampanha').onclick = () => (location.href = 'dropcampanha.html');
+$('btn-receitas').onclick = () => (location.href = 'receitas.html');
 $('btn-home').onclick = () => (location.href = 'index.html');
 document.addEventListener('keydown', (e) => {
   if (e.key === '1') $('btn-deck').click();
@@ -187,6 +200,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '8') $('btn-listas').click();
   if (e.key === 'b' || e.key === 'B') $('btn-cardbuilder').click();
   if (e.key === 'l' || e.key === 'L') $('btn-cardmaker').click();
+  if (e.key === 'c' || e.key === 'C') $('btn-campanhas').click();
+  if (e.key === 'd' || e.key === 'D') $('btn-dropcampanha').click();
+  if (e.key === 'r' || e.key === 'R') $('btn-receitas').click();
   if (e.key === 'Escape') $('btn-home').click();
 });
 </script>

@@ -44,7 +44,7 @@ const SEM_O_BUILDER = {
   'js/cidade.js': 'o Mundo — fora do menu desde 08/09/2026',
   'js/mundo3d.js': 'o Mundo — fora do menu desde 08/09/2026',
   'js/adversario.js': 'capa de deck de NPC na tela antiga de adversário (a Trilha a substituiu)',
-  'js/ordenar.js': 'ferramenta de admin (ordem da Trilha): mostra só a capa do NPC',
+  'js/editorcampanhas.js': 'ferramenta de admin (Campanhas): mostra só a capa do NPC',
   'js/previaefeito.js': 'a prévia de uma animação, com duas cartas fixas do banco oficial',
   'npcs.html': 'ferramenta de admin: a carta de assinatura do NPC',
   'campo.html': 'ferramenta de admin: a prévia de mão do editor de tabuleiro',

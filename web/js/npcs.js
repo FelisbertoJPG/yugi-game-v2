@@ -93,6 +93,8 @@ function readCustom() {
 // lido o disco, senão um "criar adversário" antes do hydrate correria o risco
 // de um pull posterior sobrescrever o próprio adversário recém-criado.
 let leuCustomDisco = false;
+/** A leitura dos NPCs alcançou a fonte? O editor de Campanhas só publica com ela. */
+export const npcsLidos = () => leuCustomDisco;
 
 function writeCustom(list) {
   writeJson(KEY_CUSTOM, list);
@@ -213,7 +215,10 @@ export function updateNpc(id, { name, theme, campaign, board, level, evento } = 
   const npc = NPCS.find((n) => n.id === id);
   if (!npc) return { ok: false, error: 'adversário inexistente' };
 
-  const finalCampaign = (campaign ?? '').trim() || null;
+  // A campanha se define no editor de Campanhas desde 21/12/2026: o cadastro do NPC
+  // não manda mais o campo, e `undefined` aqui é "não mexe" — sem isto, salvar o
+  // nome de um adversário o tiraria da campanha dele.
+  const finalCampaign = campaign === undefined ? npc.campaign ?? null : (campaign ?? '').trim() || null;
   const finalBoard = board || null;
   const finalLevel = normalizeLevel(level);
 
@@ -244,6 +249,28 @@ export function listCampaignNames() {
     if (n.campaign && !seen.has(n.campaign)) { seen.add(n.campaign); out.push(n.campaign); }
   }
   return out;
+}
+
+/**
+ * Troca a campanha de vários adversários numa gravação só (o editor de Campanhas):
+ * `{ [npcId]: 'Reino dos Duelistas' | null }`. Uma gravação por NPC publicaria o
+ * documento inteiro N vezes, e a última corrida a chegar ao banco venceria.
+ */
+export function definirCampanhas(mudancas) {
+  let mexeu = 0;
+  for (const [id, nome] of Object.entries(mudancas ?? {})) {
+    const npc = NPCS.find((n) => n.id === id);
+    if (!npc) continue;
+    const final = (nome ?? '').trim() || null;
+    if ((npc.campaign ?? null) === final) continue;
+    npc.campaign = final;
+    mexeu++;
+  }
+  if (mexeu) {
+    const porId = new Map(NPCS.map((n) => [n.id, n.campaign ?? null]));
+    writeCustom(readCustom().map((n) => (porId.has(n.id) ? { ...n, campaign: porId.get(n.id) } : n)));
+  }
+  return mexeu;
 }
 
 /** Remove um adversário, com seus decks. */

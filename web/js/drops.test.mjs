@@ -666,9 +666,18 @@ t('o MESMO id em tipos diferentes sao itens diferentes', () => {
   assert.equal(b.itens.length, 2);
 });
 
-t('os dois tipos de hoje estao declarados, e a lista e aberta', () => {
-  assert.deepEqual(TIPOS_DE_ITEM, ['icone', 'estrutural']);
+t('os tipos de hoje estao declarados, e a lista e aberta', () => {
+  // receita e pacote entraram em 21/12/2026 sem migration — e' o que a lista aberta permite
+  assert.deepEqual(TIPOS_DE_ITEM, ['icone', 'estrutural', 'receita', 'pacote']);
   assert.deepEqual(bonusVazio(), { cartas: [], itens: [] });
+});
+
+t('o PACOTE leva o NOME do booster (que nao tem slug); a receita, um slug', () => {
+  const b = normalizarBonus({ itens: [
+    { tipo: 'pacote', id: 'Mestre da Fusão I' }, { tipo: 'receita', id: 'deck-do-wevil' },
+    { tipo: 'receita', id: 'Com Espaco' }, { tipo: 'pacote', id: '' },
+  ] });
+  assert.deepEqual(b.itens, [{ tipo: 'pacote', id: 'Mestre da Fusão I' }, { tipo: 'receita', id: 'deck-do-wevil' }]);
 });
 
 t('bonus vazio vira null — nao grava objeto vazio em todo deck do jogo', () => {

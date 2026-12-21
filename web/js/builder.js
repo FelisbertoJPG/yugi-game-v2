@@ -30,7 +30,9 @@ import { raridadesDosEstruturais } from './ydk.js';
 import { montarAuto } from './automontagem.js';
 import { hydrateBanlist, getBanlist, validateBanlist, textoDoProblema } from './banlist.js';
 import { selosDaBanlist, textoDaBanlist } from './selobanlist.js';
-import { annotateDb, boostersDoFiltro, rarityIndex, hydrateBoosters } from './boosters.js';
+import { annotateDb, boostersDoFiltro, rarityIndex, hydrateBoosters, listBoostersOrdered, boosterSize } from './boosters.js';
+import { carregarReceitas, publicarReceitas, receitaDoDeck } from './receitas.js';
+import { idLivre } from './gravarconteudo.js';
 import { carregarRaridades, completarIndice } from './raridades.js';
 import { ordenarPool } from './poolordem.js';
 // A ordem DENTRO do deck (Ritual → Efeito → Normal → Magia → Armadilha, e as
@@ -94,6 +96,14 @@ let dirty = false;
 // NPC. `npcMode` guarda o NPC; `npcDeckIndex`, qual deck (null = novo);
 // `npcSignature`, a carta que esse deck dropa.
 let npcMode = null;
+// O MODO RECEITA (`?receita=<id>`, ou vazio para uma nova — 21/12/2026): o Deck
+// Builder edita uma RECEITA de deck (`receitas.js`), a lista que um NPC ou uma
+// campanha dá ao jogador. Ferramenta de admin, como o modo NPC: não toca os decks
+// nem a Coleção da conta. `receitasDoc` é o documento inteiro (uma chave só no
+// banco), lido também no modo NPC para o bônus oferecer as receitas.
+let receitaMode = null;          // { id: string|null, origem: string|null }
+let receitasDoc = {};
+let receitasLidas = false;   // a leitura ALCANÇOU a fonte? sem isso, publicar apagaria as outras
 let npcDeckIndex = null;
 let npcSignature = null;
 // ---------------------------------------------------------------- pool de drop
@@ -187,7 +197,7 @@ function toast(msg) {
 
 function markDirty(v = true) {
   dirty = v;
-  const base = npcMode ? 'salvar NPC' : 'salvar deck';
+  const base = npcMode ? 'salvar NPC' : receitaMode ? 'salvar receita' : 'salvar deck';
   $('btn-save').textContent = v ? `${base} *` : base;
 }
 
@@ -572,6 +582,30 @@ function enterNpcModeUI() {
     bonus.itens.push({ tipo, id });
     markDirty();
     renderBonus();
+  };
+  // A DEFINIÇÃO RÁPIDA (pedido do dono): a receita do deck que o próprio NPC usa.
+  // Apertar de novo ATUALIZA a mesma receita (achada pela `origem`), em vez de
+  // criar uma cópia a cada clique; e ela entra no bônus deste deck.
+  $('bonus-receita-rapida').onclick = async () => {
+    const nomeDoDeck = $('deck-name').value.trim() || deck.name;
+    if (!deck.main.length) return void toast('o deck está vazio: monte o deck antes da receita');
+    if (!receitasLidas) return void alert('Não consegui ler as receitas publicadas: recarregue a página antes (publicar agora apagaria as outras).');
+    const origem = `npc:${npcMode.id}:${nomeDoDeck}`;
+    const ja = Object.entries(receitasDoc).find(([, r]) => r.origem === origem)?.[0];
+    const nome = `${npcMode.name} — ${nomeDoDeck}`;
+    const id = ja ?? idLivre(nome, receitasDoc);
+    const doc = { ...receitasDoc, [id]: receitaDoDeck(nome, deck, origem) };
+    $('bonus-receita-rapida').disabled = true;
+    const r = await publicarReceitas(doc);
+    $('bonus-receita-rapida').disabled = false;
+    if (!r.ok) return void alert(`A receita NÃO foi publicada:\n\n${r.erro}`);
+    receitasDoc = doc;
+    if (!bonus.itens.some((x) => x.tipo === 'receita' && x.id === id)) bonus.itens.push({ tipo: 'receita', id });
+    $('bonus-item-tipo').value = 'receita';
+    encherSelectDoItem();
+    markDirty();
+    renderBonus();
+    toast(`receita "${nome}" ${ja ? 'atualizada' : 'criada'} e posta no bônus — salve o NPC`);
   };
   // Abre o quadro que já tem carta; sem nenhuma, o primeiro. Um quadro aberto
   // desde o começo é o que faz o clique no pool da direita ter para onde ir.
@@ -1017,6 +1051,15 @@ function opcoesDoTipo(tipo) {
   }
   if (tipo === 'estrutural') {
     return estruturaisDoBonus.map((d) => ({ id: d.id, nome: d.nome ?? d.id, imagem: null }));
+  }
+  // A RECEITA (a lista de um deck, `conteudo/receitas`) e o PACOTE de um booster
+  // para abrir na Loja (21/12/2026). O pacote é pelo NOME: o booster não tem id.
+  if (tipo === 'receita') {
+    return Object.entries(receitasDoc).map(([id, r]) => ({ id, nome: r.nome, imagem: null }));
+  }
+  if (tipo === 'pacote') {
+    return listBoostersOrdered().filter((b) => boosterSize(b) > 0)
+      .map((b) => ({ id: b.name, nome: (b.nivel ?? 1) > 1 ? `${b.name} (nível ${b.nivel})` : b.name, imagem: null }));
   }
   return [];
 }
@@ -1625,8 +1668,29 @@ function confirmDiscard() {
 
 // ---------------------------------------------------------------- eventos
 
+/** Salva a RECEITA aberta (`?receita=`): o documento inteiro, como os outros conteúdos. */
+async function salvarReceitaDaTela() {
+  const st = deckStatus();
+  if (!st.ok) return void toast(`não é possível salvar: ${st.message}`);
+  if (!receitasLidas) return void alert('Não consegui ler as receitas publicadas: recarregue a página antes de salvar (publicar agora apagaria as outras).');
+  const nome = $('deck-name').value.trim() || 'Receita';
+  const id = receitaMode.id ?? idLivre(nome, receitasDoc);
+  const doc = { ...receitasDoc, [id]: receitaDoDeck(nome, deck, receitaMode.origem) };
+  $('btn-save').disabled = true;
+  const r = await publicarReceitas(doc);
+  $('btn-save').disabled = false;
+  if (!r.ok) return void alert(`A receita NÃO foi publicada:\n\n${r.erro}`);
+  receitasDoc = doc;
+  receitaMode.id = id;
+  // A URL passa a apontar para a receita salva: recarregar abre ela, não uma nova.
+  history.replaceState(null, '', `?receita=${encodeURIComponent(id)}`);
+  markDirty(false);
+  toast(`receita "${nome}" publicada`);
+}
+
 $('btn-save').onclick = () => {
   if (npcMode) return void saveNpcDeckFromUI();
+  if (receitaMode) return void salvarReceitaDaTela();
   const st = deckStatus();   // fora do modo NPC, ignoreBanlist é sempre false
   if (!st.ok) return void toast(`não é possível salvar: ${st.message}`);
   deck.name = $('deck-name').value.trim() || 'Novo Deck';
@@ -1772,7 +1836,7 @@ $('btn-import').onclick = async () => {
 const DO_PAINEL = new URLSearchParams(location.search).has('painel');
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = npcMode ? 'npcs.html' : DO_PAINEL ? 'teste.html' : 'decks.html';
+  location.href = npcMode ? 'npcs.html' : receitaMode ? 'receitas.html' : DO_PAINEL ? 'teste.html' : 'decks.html';
 };
 
 // [decks], no menu do [≡], só no builder aberto pelo PAINEL (21/12/2026, pedido do
@@ -2032,12 +2096,15 @@ configureCardDetail({
 // do gate.
 const params = new URLSearchParams(location.search);
 const npcId = params.get('npc');
+// `?receita=<id>` abre uma receita; `?receita=` (vazio), uma nova.
+const receitaPedida = params.get('receita');
+const ehReceita = !npcId && receitaPedida !== null;
 
 // O modo NPC é ferramenta da Área de Teste: ele edita o deck e o pool de
 // drop de um ADVERSÁRIO, conteúdo publicado para todo mundo, e a RLS de
 // `decks_npc`/`conteudo` exige `eh_admin()`. Sem o guarda, um jogador que
 // digitasse ?npc= montava o baralho inteiro e levava 403 ao salvar.
-if (npcId) {
+if (npcId || ehReceita) {
   if (!(await requireAdmin())) throw new Error('Área de Teste: só admin');
 } else {
   const username = await requireLogin();
@@ -2046,7 +2113,7 @@ if (npcId) {
 
 // Admin na Área de Teste grava direto no banco (ver `gravarLivre`). Falha de
 // rede aqui não é erro: sem perfil, salva pelo caminho normal de sempre.
-if (!npcId && !ownedMode) {
+if (!npcId && !ehReceita && !ownedMode) {
   const perfil = await perfilAtual().catch(() => null);
   gravarLivre = !!perfil?.admin;
 }
@@ -2055,7 +2122,7 @@ if (!npcId && !ownedMode) {
 // o índice — assim elas aparecem no pool e nos decks que já as referenciam.
 // Boosters + carteira do projeto (store/*.json) antes de ler raridade/coleção.
 await hydrateBoosters();
-if (!npcId) {
+if (!npcId && !ehReceita) {
   await hydrateWallet();
   await hydrateDecks();        // decks/users/<u>/player/*.ydk ANTES de qualquer gravação
 }
@@ -2149,12 +2216,34 @@ if (npc) {
   // O catálogo é de leitura aberta e muda pouco: uma vez no boot basta, e é
   // dele que sai o nome e a arte de cada ícone oferecido na aba.
   try { catalogoIcones = await catalogoDeIcones(); } catch { catalogoIcones = []; }
+  // As RECEITAS, para o bônus oferecer e para o [receita deste deck] não duplicar.
+  try { ({ receitas: receitasDoc, alcancou: receitasLidas } = await carregarReceitas()); } catch { receitasDoc = {}; }
   $('npc-drop-qtd').value = dropQtd ? String(dropQtd) : '';
   $('npc-drop-chance-icone').value = dropChanceIcone ? String(dropChanceIcone) : '';
 
   enterNpcModeUI();
   markDirty(false);
   consertarZonas();
+} else if (ehReceita) {
+  // A RECEITA: o deck abre da lista publicada; sem a receita pedida, abre vazio
+  // (e ganha id ao salvar). Os controles dos decks DA CONTA somem, como no NPC.
+  try { ({ receitas: receitasDoc, alcancou: receitasLidas } = await carregarReceitas()); } catch { receitasDoc = {}; }
+  const r = receitaPedida ? receitasDoc[receitaPedida] : null;
+  receitaMode = { id: r ? receitaPedida : null, origem: r?.origem ?? null };
+  // Banlist e lista viram AVISO, não trava: a receita é conteúdo de admin (como o
+  // deck do NPC), e quem decide se ela vai fora da lista é quem a publica. O
+  // tamanho e as 3 cópias continuam barrando.
+  gravarLivre = true;
+  deck = new Deck({ name: r?.nome ?? 'Nova receita', main: r?.main ?? [], extra: r?.extra ?? [] });
+  deckIndex = null;
+  $('deck-name').value = deck.name;
+  for (const id of ['deck-select', 'btn-new', 'btn-delete']) $(id).hidden = true;
+  const h1 = document.querySelector('.topbar h1');
+  if (h1) h1.textContent = '▚ RECEITA DE DECK';
+  $('btn-home').textContent = '← Receitas';
+  $('btn-home').title = 'voltar para as receitas';
+  if (receitaPedida && !r) toast(`a receita "${receitaPedida}" não existe: abrindo uma nova`);
+  markDirty(false);
 } else {
   // carrega o deck pedido em `?deck=<i>` (o Inventário abre por aqui) ou o ativo
   const active = getActiveIndex();

@@ -125,7 +125,19 @@ export const PITY_EVERY = 10;
  */
 export const UR_PITY_PACKS = 30;
 
-/** Garante o formato { name, coverId, inShop, price, order, cards:{...}, updatedAt }. */
+/**
+ * O NÍVEL DO JOGADOR a partir do qual o booster é liberado (21/12/2026, pedido do
+ * dono: "os boosters serem liberados com o decorrer do progresso dos players"). 1 é
+ * liberado para todos — o padrão, e o que todo booster de antes disto continua
+ * sendo. O nível da conta é `perfis.nivel` (migration 0089).
+ */
+export const NIVEL_MAXIMO = 999;
+export function nivelDoBooster(b) {
+  const n = Math.trunc(Number(b?.nivel));
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, NIVEL_MAXIMO) : 1;
+}
+
+/** Garante o formato { name, coverId, inShop, price, order, nivel, cards:{...}, updatedAt }. */
 export function normalize(b = {}) {
   const cards = {};
   for (const r of RARITIES) {
@@ -139,6 +151,7 @@ export function normalize(b = {}) {
     inShop: !!b.inShop,                               // exposto na Loja?
     price: Number.isFinite(price) && price >= 0 ? Math.round(price) : DEFAULT_PRICE,
     order: Number.isFinite(order) ? Math.round(order) : 0,   // prioridade na vitrine
+    nivel: nivelDoBooster(b),                          // nível do jogador que o libera
     cards,
     updatedAt: b.updatedAt ?? null,
   };

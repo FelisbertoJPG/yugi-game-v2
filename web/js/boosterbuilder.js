@@ -10,7 +10,7 @@ import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   RARITIES, RARITY_LABEL, listBoosters, listBoostersOrdered, getBoosterAt, saveBooster, deleteBooster,
   boosterSize, emptyBooster, downloadBooster, importBoosterFile, annotateDb,
-  boostersDoFiltro, hydrateBoosters, salvarNoProjeto, reprintsOf,
+  boostersDoFiltro, hydrateBoosters, salvarNoProjeto, reprintsOf, nivelDoBooster,
 } from './boosters.js';
 import { listCustom } from './customcards.js';
 // As cartas do CARD BUILDER entram no pool: a carta criada ali pode ir para um
@@ -355,6 +355,7 @@ function refresh() {
   // valor pula embaixo do cursor enquanto se digita)
   if (document.activeElement !== $('booster-price')) $('booster-price').value = booster.price;
   if (document.activeElement !== $('booster-order')) $('booster-order').value = booster.order;
+  if (document.activeElement !== $('booster-nivel')) $('booster-nivel').value = booster.nivel ?? 1;
 }
 
 // ---------------------------------------------------------------- arrastar
@@ -480,6 +481,7 @@ function loadBooster(i) {
   boosterIndex = i;
   $('booster-name').value = booster.name;
   $('booster-order').value = booster.order;
+  $('booster-nivel').value = booster.nivel ?? 1;
   markDirty(false);
   refreshBoosterSelect();
   refresh();
@@ -598,6 +600,11 @@ $('booster-price').oninput = () => {
 $('booster-order').oninput = () => {
   const v = Number($('booster-order').value);
   booster.order = Number.isFinite(v) ? Math.round(v) : 0;
+  markDirty();
+};
+// O NÍVEL do jogador que libera o booster (21/12/2026). 1 = liberado para todos.
+$('booster-nivel').oninput = () => {
+  booster.nivel = nivelDoBooster({ nivel: $('booster-nivel').value });
   markDirty();
 };
 

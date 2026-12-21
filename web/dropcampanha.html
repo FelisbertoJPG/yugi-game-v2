@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop de Campanha — Classic Duels</title>
+<link rel="icon" href="img/icone.png?v=2">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  /* Ferramenta de ADMIN (Área de Teste). O DROP DE CAMPANHA (21/12/2026): o que se
+     ganha ao terminar uma campanha — DP, cartas e itens (ícone, deck estrutural,
+     receita, pacote para abrir na Loja). Cada drop tem nome; o menu Campanhas
+     escolhe qual vai em cada campanha. Formato em `js/campanhas.js`. */
+  body { display: flex; justify-content: center; }
+  .home { width: min(760px, 94vw); padding: 0 0 40px; }
+  .caixa { background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; margin-top: 12px; }
+  .caixa h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; }
+  .caixa h2 small { color: var(--dim); letter-spacing: 0; font-weight: normal; }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .linha :is(select, input) { flex: 1 1 180px; min-width: 0; }
+  .lista { display: grid; gap: 4px; margin-top: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 1px solid var(--line); background: var(--bg2); font-size: 12px; }
+  .item img { width: 32px; height: 46px; object-fit: cover; flex: none; }
+  .item img.quadrada { height: 32px; }
+  .item .tipo { color: var(--dim); font-size: 11px; min-width: 64px; }
+  .item .nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item .nome small { display: block; color: var(--dim); font-size: 10px; }
+  .item .nome.sumiu { color: var(--red); }
+  .item :is(button, select) { font-size: 11px; padding: 3px 8px; }
+  .vazio { color: var(--dim); font-size: 12px; }
+  .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  #status { font-size: 12px; color: var(--dim); }
+  #status.erro { color: #e07a7a; }
+  #status.ok { color: #8fd18f; }
+</style>
+<!-- O painel do admin na roupa do jogo, no layout de celular (20/12/2026):
+     `admin-celular.css`. Vem DEPOIS do <style>: sobrepõe regras dele. -->
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/admin-celular.css">
+</head>
+<body class="admin pg-dropcampanha">
+<div class="home">
+  <div class="topbar">
+    <button id="btn-voltar" title="voltar">← <span class="rot-pc">voltar</span></button>
+    <h1>DROP DE CAMPANHA</h1>
+  </div>
+  <p class="sub-topo">o que o jogador ganha ao terminar uma campanha · monte o drop aqui e
+    escolha em qual campanha ele vai no menu <b>Campanhas</b></p>
+
+  <div class="caixa">
+    <h2>QUAL DROP <small id="conta"></small></h2>
+    <div class="linha">
+      <select id="qual"></select>
+      <button id="novo">novo drop</button>
+    </div>
+  </div>
+
+  <div id="editor" hidden>
+    <div class="caixa">
+      <h2>NOME <small>— só para você achar no menu Campanhas</small></h2>
+      <div class="linha"><input id="nome" maxlength="60" placeholder="ex.: Reino dos Duelistas completo" autocomplete="off"></div>
+      <h2 style="margin-top:12px">DP <small>— opcional · até 100.000</small></h2>
+      <div class="linha"><input id="dp" type="number" min="0" max="100000" step="100" placeholder="0"></div>
+    </div>
+
+    <div class="caixa">
+      <h2>ITENS <small>— pacote para abrir na Loja, receita de deck, deck estrutural, ícone</small></h2>
+      <div class="linha">
+        <select id="item-tipo" title="que tipo de item">
+          <option value="pacote">pacote da Loja</option>
+          <option value="receita">receita de deck</option>
+          <option value="estrutural">deck estrutural</option>
+          <option value="icone">ícone</option>
+        </select>
+        <select id="item-id" title="qual"></select>
+        <button id="item-add">adicionar</button>
+      </div>
+      <div class="lista" id="itens"></div>
+    </div>
+
+    <div class="caixa">
+      <h2>CARTAS <small>— até 3 cópias de cada · vão para a Coleção</small></h2>
+      <div class="linha"><input id="carta-termo" placeholder="nome da carta" autocomplete="off"></div>
+      <div class="lista" id="carta-lista"></div>
+      <h2 style="margin-top:12px">NO DROP</h2>
+      <div class="lista" id="cartas"></div>
+    </div>
+
+    <div class="acoes">
+      <button id="publicar" class="btn-primary">publicar drop</button>
+      <button id="apagar" class="btn-danger">apagar drop</button>
+      <span id="status"></span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/bootguard.js"></script>
+<script type="module">import { entrarNaCasca } from './js/telacheia.js'; entrarNaCasca();</script>
+<script type="module">
+import { requireAdmin } from './js/auth.js';
+import { YgoDB } from '../ygo-data/src/ygodb.js';
+import { registrarCartasDoBuilder } from './js/cartasdobuilder.js';
+import { catalogo as catalogoDeIcones, caminhoDoIcone } from './js/icones.js';
+import { listarEstruturaisEx } from './js/estruturais.js';
+import { hydrateBoosters, listBoostersOrdered, boosterSize } from './js/boosters.js';
+import { carregarReceitas } from './js/receitas.js';
+import { carregarDropsDeCampanha, publicarDropsDeCampanha, carregarCampanhas, MAX_DP_DO_DROP } from './js/campanhas.js';
+import { idLivre } from './js/gravarconteudo.js';
+
+// Ferramenta de ADMIN: a trava de verdade é a RLS de `conteudo` (só admin grava).
+if (!(await requireAdmin())) throw new Error('Drop de campanha: só admin');
+
+const $ = (id) => document.getElementById(id);
+const artes = new Map();
+const ART = (id) => artes.get(Number(id)) ?? `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+const status = (txt, tipo = '') => { $('status').textContent = txt; $('status').className = tipo; };
+let toastT = null;
+const toast = (msg) => {
+  $('toast').textContent = msg; $('toast').classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 3000);
+};
+
+// Volta para quem abriu: o menu Campanhas manda `?de=campanhas`.
+const DE_CAMPANHAS = new URLSearchParams(location.search).get('de') === 'campanhas';
+let sujo = false;
+$('btn-voltar').onclick = () => {
+  if (sujo && !confirm('O drop mudou e não foi publicado. Sair mesmo assim?')) return;
+  location.href = DE_CAMPANHAS ? 'campanhas.html' : 'teste.html';
+};
+window.addEventListener('beforeunload', (e) => { if (sujo) { e.preventDefault(); e.returnValue = ''; } });
+const marcar = () => { sujo = true; status('mudou — publique para valer', ''); };
+
+// ------------------------------------------------------------------ catálogos
+const db = await YgoDB.load('../ygo-data/data', { full: false });
+await registrarCartasDoBuilder(db, { arte: artes }).catch(() => 0);
+await hydrateBoosters();
+let icones = [], estruturais = [], receitas = {};
+try { icones = (await catalogoDeIcones()).filter((i) => !i.gratuito); } catch { icones = []; }
+try { const e = await listarEstruturaisEx(); estruturais = e.ok ? e.decks : []; } catch { estruturais = []; }
+try { receitas = (await carregarReceitas()).receitas; } catch { receitas = {}; }
+
+/** As opções de cada tipo de item: `{id, nome, imagem}`. */
+function opcoes(tipo) {
+  if (tipo === 'pacote') {
+    return listBoostersOrdered().filter((b) => boosterSize(b) > 0)
+      .map((b) => ({ id: b.name, nome: (b.nivel ?? 1) > 1 ? `${b.name} (nível ${b.nivel})` : b.name }));
+  }
+  if (tipo === 'receita') return Object.entries(receitas).map(([id, r]) => ({ id, nome: r.nome }));
+  if (tipo === 'estrutural') return estruturais.map((d) => ({ id: d.id, nome: d.nome ?? d.id }));
+  if (tipo === 'icone') return icones.map((i) => ({ id: i.id, nome: i.nome, imagem: caminhoDoIcone(i) }));
+  return [];
+}
+const ROTULO = { pacote: 'pacote', receita: 'receita', estrutural: 'deck', icone: 'ícone' };
+
+function encherItemId() {
+  const lista = opcoes($('item-tipo').value);
+  $('item-id').replaceChildren(...(lista.length
+    ? lista.map((o) => new Option(o.nome, o.id))
+    : [new Option('— nada desse tipo ainda —', '')]));
+}
+$('item-tipo').onchange = encherItemId;
+
+// ------------------------------------------------------------------ estado
+let drops = {};
+let lidos = false;     // a leitura ALCANÇOU a fonte? sem isso, publicar apagaria os outros
+let atualId = null;    // null = drop novo, ainda sem id
+let atual = null;      // { nome, dp, cartas: [{id,qtd}], itens: [{tipo,id}] }
+
+function pintarSelect() {
+  const ids = Object.keys(drops);
+  $('conta').textContent = ids.length ? `— ${ids.length} drop(s)` : '';
+  const opts = [new Option(ids.length ? '— escolha um drop —' : '— nenhum drop ainda —', '')];
+  for (const id of ids) opts.push(new Option(drops[id].nome, id));
+  if (atual && !atualId) opts.push(new Option('(novo, não publicado)', '__novo'));
+  $('qual').replaceChildren(...opts);
+  $('qual').value = atualId ?? (atual ? '__novo' : '');
+}
+
+function abrir(id) {
+  atualId = id;
+  const d = id ? drops[id] : { nome: '', dp: 0, cartas: [], itens: [] };
+  atual = { nome: d.nome, dp: d.dp, cartas: d.cartas.map((c) => ({ ...c })), itens: d.itens.map((i) => ({ ...i })) };
+  $('editor').hidden = false;
+  $('nome').value = atual.nome;
+  $('dp').value = atual.dp ? String(atual.dp) : '';
+  $('apagar').hidden = !id;
+  sujo = false;
+  status('');
+  pintarItens();
+  pintarCartas();
+  pintarSelect();
+}
+
+$('qual').onchange = () => {
+  const v = $('qual').value;
+  if (v === '__novo' || v === (atualId ?? '')) return;
+  if (sujo && !confirm('O drop aberto mudou e não foi publicado. Trocar mesmo assim?')) return void pintarSelect();
+  if (!v) { atual = null; atualId = null; $('editor').hidden = true; sujo = false; return void pintarSelect(); }
+  abrir(v);
+};
+$('novo').onclick = () => {
+  if (sujo && !confirm('O drop aberto mudou e não foi publicado. Começar outro mesmo assim?')) return;
+  abrir(null);
+  $('nome').focus();
+};
+$('nome').oninput = () => { atual.nome = $('nome').value; marcar(); };
+$('dp').oninput = () => { atual.dp = Math.max(0, Math.min(MAX_DP_DO_DROP, Math.trunc(Number($('dp').value) || 0))); marcar(); };
+
+function pintarItens() {
+  const lista = $('itens');
+  if (!atual.itens.length) return void lista.replaceChildren(el('span', 'vazio', 'nenhum item'));
+  lista.replaceChildren(...atual.itens.map((it, i) => {
+    const achado = opcoes(it.tipo).find((o) => o.id === it.id);
+    const linha = el('div', 'item');
+    linha.append(el('span', 'tipo', ROTULO[it.tipo] ?? it.tipo));
+    if (achado?.imagem) { const img = el('img', 'quadrada'); img.src = achado.imagem; img.alt = ''; linha.append(img); }
+    // O item que o catálogo não tem mais continua VISÍVEL, dizendo que sumiu:
+    // escondê-lo deixaria uma configuração fantasma que ninguém consegue tirar.
+    linha.append(el('span', achado ? 'nome' : 'nome sumiu', achado ? achado.nome : `${it.id} — não está mais no catálogo`));
+    const tirar = el('button', null, 'tirar');
+    tirar.onclick = () => { atual.itens.splice(i, 1); marcar(); pintarItens(); };
+    linha.append(tirar);
+    return linha;
+  }));
+}
+$('item-add').onclick = () => {
+  const tipo = $('item-tipo').value, id = $('item-id').value;
+  if (!id) return void toast('nada para adicionar desse tipo');
+  if (atual.itens.some((x) => x.tipo === tipo && x.id === id)) return void toast('esse item já está no drop');
+  atual.itens.push({ tipo, id });
+  marcar();
+  pintarItens();
+};
+
+function pintarCartas() {
+  const lista = $('cartas');
+  if (!atual.cartas.length) return void lista.replaceChildren(el('span', 'vazio', 'nenhuma carta'));
+  lista.replaceChildren(...atual.cartas.map((c, i) => {
+    const it = el('div', 'item');
+    const img = el('img'); img.src = ART(c.id); img.alt = '';
+    const qtd = el('select');
+    for (const n of [1, 2, 3]) { const o = new Option(`${n}x`, String(n)); o.selected = n === c.qtd; qtd.append(o); }
+    qtd.onchange = () => { c.qtd = Number(qtd.value); marcar(); };
+    const tirar = el('button', null, 'tirar');
+    tirar.onclick = () => { atual.cartas.splice(i, 1); marcar(); pintarCartas(); };
+    it.append(img, el('span', 'nome', db.brief(c.id)?.name ?? String(c.id)), qtd, tirar);
+    return it;
+  }));
+}
+
+let espera = null;
+$('carta-termo').oninput = () => {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    const lista = $('carta-lista');
+    lista.replaceChildren();
+    const termo = $('carta-termo').value;
+    if (termo.trim().length < 2) return;
+    for (const c of db.search(termo, { limit: 10 })) {
+      const it = el('div', 'item');
+      const img = el('img'); img.src = ART(c.id); img.alt = ''; img.loading = 'lazy';
+      const nome = el('span', 'nome', c.name);
+      nome.append(el('small', null, `${c.tl ?? ''} · ${c.id}`));
+      const b = el('button', null, '+ pôr');
+      b.onclick = () => {
+        if (!atual.cartas.some((x) => x.id === c.id)) { atual.cartas.push({ id: c.id, qtd: 1 }); marcar(); }
+        pintarCartas();
+      };
+      it.append(img, nome, b);
+      lista.append(it);
+    }
+  }, 150);
+};
+
+// ------------------------------------------------------------------ publicar
+async function gravar(doc, msgOk) {
+  if (!lidos) return void status('não li os drops publicados: recarregue antes de mexer', 'erro');
+  status('publicando…');
+  const r = await publicarDropsDeCampanha(doc);
+  if (!r.ok) { status(`NÃO publicado: ${r.erro}`, 'erro'); return false; }
+  drops = doc;
+  sujo = false;
+  status(msgOk, 'ok');
+  toast(msgOk);
+  return true;
+}
+
+$('publicar').onclick = async () => {
+  const nome = atual.nome.trim();
+  if (!nome) return void toast('dê um nome ao drop');
+  if (!atual.dp && !atual.cartas.length && !atual.itens.length) return void toast('o drop está vazio: ponha DP, uma carta ou um item');
+  const id = atualId ?? idLivre(nome, drops);
+  const doc = { ...drops, [id]: { nome, dp: atual.dp, cartas: atual.cartas, itens: atual.itens } };
+  if (await gravar(doc, `drop "${nome}" publicado`)) { atualId = id; $('apagar').hidden = false; pintarSelect(); }
+};
+
+$('apagar').onclick = async () => {
+  if (!atualId) return;
+  const { campanhas } = await carregarCampanhas().catch(() => ({ campanhas: {} }));
+  const usam = Object.entries(campanhas).filter(([, c]) => c.drop === atualId).map(([n]) => n);
+  const aviso = usam.length ? `\n\nEle está na(s) campanha(s): ${usam.join(', ')} — elas ficam sem drop.` : '';
+  if (!confirm(`Apagar o drop "${drops[atualId].nome}"?${aviso}`)) return;
+  const doc = { ...drops };
+  delete doc[atualId];
+  if (await gravar(doc, 'drop apagado')) { atual = null; atualId = null; $('editor').hidden = true; pintarSelect(); }
+};
+
+// ------------------------------------------------------------------ boot
+encherItemId();
+const lido = await carregarDropsDeCampanha();
+drops = lido.drops;
+lidos = lido.alcancou;
+if (!lidos) status('não consegui ler os drops publicados: recarregue antes de mexer', 'erro');
+pintarSelect();
+// `?id=` abre um drop direto (o link do menu Campanhas).
+const pedido = new URLSearchParams(location.search).get('id');
+if (pedido && drops[pedido]) abrir(pedido);
+</script>
+<script type="module">import { manterVivo } from './js/vivo.js'; manterVivo();</script>
+<script type="module">import { ligarMusicaDasTelas } from './js/musicadastelas.js'; ligarMusicaDasTelas();</script>
+<script type="module">import { exigirVersao } from './js/versao.js'; exigirVersao();</script>
+</body>
+</html>

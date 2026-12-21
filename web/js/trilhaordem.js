@@ -3,7 +3,7 @@
  *
  * Mora num módulo próprio porque TRÊS lugares precisam dela e nenhum pode
  * carregar os outros: a Trilha de Duelos (`trilha.js`, que no topo já pede
- * sessão e mexe no DOM da página dela), a tela de ordenação (`ordenar.js`) e o
+ * sessão e mexe no DOM da página dela), o editor de Campanhas (`editorcampanhas.js`) e o
  * teste em Node (`trilha.test.mjs`). Importar `trilha.js` de dentro da tela de
  * ordenação executaria o boot da trilha na página errada.
  *

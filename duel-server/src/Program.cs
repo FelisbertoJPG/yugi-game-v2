@@ -394,6 +394,11 @@ namespace DuelServer
             if (Array.IndexOf(args, "--test-cerebro-comum") >= 0)
                 return TestCerebroComum.Run(streamingAssets);
 
+            // A TORRE (NpcBrain.Torre.cs): o monstro que o oponente nao tira nao vira
+            // tributo, material de ritual nem custo, a nao ser para ganhar no turno.
+            if (Array.IndexOf(args, "--test-torre") >= 0)
+                return TestTorre.Run(streamingAssets);
+
             // Teste de aceitacao da Invocacao-Xyz (Extra Deck via spsummon).
             if (Array.IndexOf(args, "--test-xyz") >= 0)
                 return TestXyz.Run(streamingAssets);

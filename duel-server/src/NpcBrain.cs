@@ -1434,6 +1434,9 @@ namespace DuelServer
             // sobrando, ela faria uma remocao de Main Phase mirar o alvo "que eu
             // venco" em vez do maior — e uma remocao quer justamente o maior.
             _atacanteAtk = -1;
+            // Ainda há batalha neste turno? É o que diz se gastar a torre pode
+            // ganhar o duelo agora (`MataNesteTurno`).
+            _podeAtacarAgora = q.canBattle;
 
             // O que ele TEM na mao, antes de decidir o que fazer com isso.
             //
@@ -1826,13 +1829,24 @@ namespace DuelServer
             //    Soldier (Nv8 GUERREIRO) e escolheu o Guerreiro, de 3000 de ATK.
             //    Corpo maior, combo morto: em vez de tirar DUAS cartas do campo do
             //    jogador, tirou uma.
+            //    E nunca o ritual que só fecha com a TORRE (21/12/2026,
+            //    `NpcBrain.Torre.cs`): pagar o corpo que o oponente não tira por um
+            //    corpo novo que ele tira era o "entregar a vitória" do relato.
             var acordar = RitualQueAcorda(q, me);
-            if (acordar.HasValue) return acordar.Value;
+            if (acordar.HasValue)
+            {
+                uint magia = q.activatable.FirstOrDefault(a => a.index == acordar.Value.Index).code;
+                if (!RitualGastaTorre(me, magia)) return acordar.Value;
+                _proximoRitualCorpo = 0;   // a marca era desta jogada, que não vai acontecer
+            }
 
-            var ritual = AtivavelSe(q, EhRitual);
+            var ritual = AtivavelSe(q, a => EhRitual(a) && !RitualGastaTorre(me, a));
             if (ritual.code != 0)
                 return new Play("activate", ritual.index,
                     $"Ritual: invoca tributando monstro de nivel alto ({ritual.code})");
+            if (AtivavelSe(q, EhRitual).code != 0 && MinhasTorres(me).Count > 0)
+                _log("ritual: fica na mao — so' fecharia tributando a torre " +
+                     $"({string.Join(", ", MinhasTorres(me).Select(t => t.code))}), que o oponente nao tira");
 
             // 5.1 FUSÃO — mesma lógica do ritual, e por isso vem logo depois: põe
             //     um corpo grande em campo E manda os materiais para o cemitério,
@@ -4249,9 +4263,13 @@ namespace DuelServer
                     // não sai com o corpo. É o mesmo idioma que a 5.4 já usava, e
                     // o erro cai para o lado seguro (poupa um corpo que dava para
                     // gastar, em vez de gastar um que não dava).
-                    return vivo > ValorImpressoNaPosicao(code, m.pos)
+                    int preco = vivo > ValorImpressoNaPosicao(code, m.pos)
                          ? vivo + CUSTO_DA_CARTA_QUE_SAI_JUNTO
                          : vivo;
+                    // A TORRE vai para o fim de toda fila de custo (21/12/2026,
+                    // `NpcBrain.Torre.cs`): o corpo que o oponente não tira é a
+                    // condição de vitória, e não o tributo mais barato da mesa.
+                    return EhTorre(me, code, seq) ? PRECO_DA_TORRE + preco : preco;
                 }
             // Sem casar a zona (testes de decisão isolada, campo montado só com
             // códigos), cai no ATK impresso — o comportamento de antes.
@@ -5388,8 +5406,17 @@ namespace DuelServer
         /// comportamento. Quem escolhe material de Sincro de verdade é o
         /// `CerebroSincro`.
         /// </summary>
-        public int DecideUnselect(InteractiveDuel.Question q, int me) =>
-            q.choices.Count > 0 ? q.choices[0].index : -1;
+        public int DecideUnselect(InteractiveDuel.Question q, int me)
+        {
+            if (q.choices.Count == 0) return -1;
+            // A TORRE por último (21/12/2026, `NpcBrain.Torre.cs`): é por aqui que o
+            // motor pede o material do RITUAL, uma carta por vez, e a primeira da
+            // lista podia ser o Duke of Demise. Sobrando só torre, encerra se o
+            // motor já deixa (a seleção fechou sem ela); senão o motor manda.
+            foreach (var c in q.choices)
+                if (!EhMinhaTorre(c, me)) return c.index;
+            return q.canFinish ? -1 : q.choices[0].index;
+        }
 
         /// <summary>Marca que já se ativou uma carta nesta cadeia. Existe para o
         /// teste poder montar o estado que o duelo produz sozinho — a exceção do
@@ -5936,17 +5963,33 @@ namespace DuelServer
             // O monstro ROUBADO até a End Phase custa ZERO: ele volta ao dono de
             // qualquer jeito, e tributá-lo o manda para o cemitério DELE — é a
             // jogada clássica do Change of Heart (17/12/2026).
+            // A TORRE vai por último, e entrando na conta reprova a jogada — a não ser
+            // que o golpe ganhe o duelo neste turno (`NpcBrain.Torre.cs`). Contando
+            // também a VIRADA: um muro setado é meu, eu sei o que é, e sem esta conta
+            // ele ficava de fora daqui e virava tributo no `DecideSelect`.
+            var corpos = _todoFieldPosOf(me).Where(m => _cards.Stats(m.code).IsMonster).ToList();
+            if (corpos.Any(m => EhTorre(me, m.code, m.seq))
+                && corpos.Count(m => !EhTorre(me, m.code, m.seq)) < n)
+            {
+                var saem = corpos.OrderBy(m => EhTorre(me, m.code, m.seq) ? 1 : 0).Take(n).Select(m => m.seq);
+                return !setando && MataNesteTurno(me, entra.AtkValue, saem);
+            }
             var sacrificados = AbertosDe(me)
-                .Select(m => _voltaAoDono(me, m.seq) || (Ligado("condenado") && SomeHoje(me, m.seq)) ? 0
-                           : setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
-                                     : ValorNaBatalha(m.code, m.pos, me, m.seq))
-                .OrderBy(v => v)                           // os mais baratos vão primeiro
+                .Select(m => (m.seq, torre: EhTorre(me, m.code, m.seq),
+                    v: _voltaAoDono(me, m.seq) || (Ligado("condenado") && SomeHoje(me, m.seq)) ? 0
+                     : setando ? Math.Max(EmCampo(m.code, me, m.seq).atk, EmCampo(m.code, me, m.seq).def)
+                               : ValorNaBatalha(m.code, m.pos, me, m.seq)))
+                .OrderBy(x => x.torre ? 1 : 0)
+                .ThenBy(x => x.v)                          // os mais baratos vão primeiro
                 .Take(n)
                 .ToList();
 
             if (sacrificados.Count == 0) return true;      // nada visível a perder
 
-            int maiorPerdido = sacrificados.Max();
+            if (sacrificados.Any(x => x.torre))
+                return !setando && MataNesteTurno(me, entra.AtkValue, sacrificados.Select(x => x.seq));
+
+            int maiorPerdido = sacrificados.Max(x => x.v);
             int ganho = setando ? entra.DefValue : entra.AtkValue;
             return ganho > maiorPerdido;
         }

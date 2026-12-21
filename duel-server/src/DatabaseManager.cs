@@ -1360,6 +1360,38 @@ public class DatabaseManager : IDisposable
     }
 
     /// <summary>
+    /// **Monstro TORRE pelo próprio efeito** (21/12/2026, `NpcBrain.EhTorre`): ele
+    /// NÃO É DESTRUÍDO em batalha ou por efeito (o The Duke of Demise do Bakura,
+    /// `EFFECT_INDESTRUCTABLE_BATTLE`). O dono: *"monstros q n morrem em batalha ou
+    /// por efeito (esses tb são towers)"*.
+    ///
+    /// O `_COUNT` (o "uma vez por turno não é destruído") fica de fora: esse cai na
+    /// segunda remoção. E o efeito tem de ser do próprio corpo (`EFFECT_TYPE_SINGLE`):
+    /// quem só protege os OUTROS não é a peça que se guarda. Lê EFEITO POR EFEITO, e
+    /// só o INCONDICIONAL conta (sem `SetCondition`).
+    ///
+    /// **A trava de ataque NÃO é torre** — o Thousand-Eyes Restrict, que o dono deu
+    /// de exemplo, foi medido e saiu. A trava dele ("os OUTROS monstros não atacam")
+    /// pega também os do NPC: guardado, só ele ataca, para no primeiro muro, e o
+    /// duelo empata no turno 25. Como torre ele custou 60 vitórias em 1000 ao
+    /// Pegasus (689 contra 749); tributado, o monstro absorvido vai junto, o campo
+    /// do oponente esvazia e o exército inteiro ataca. Sem a trava, 752.
+    /// </summary>
+    public bool TorrePorEfeito(uint code)
+    {
+        if (_torreLua.TryGetValue(code, out var hit)) return hit;
+        if (!Stats(code).IsMonster) return _torreLua[code] = false;
+        bool torre = false;
+        foreach (var ef in (LuaDaCarta(code) ?? "").Split("Effect.CreateEffect"))
+            if (!ef.Contains("SetCondition") && ef.Contains("EFFECT_TYPE_SINGLE")
+                && System.Text.RegularExpressions.Regex.IsMatch(ef, @"EFFECT_INDESTRUCTABLE(_BATTLE|_EFFECT)?\b"))
+                torre = true;
+        return _torreLua[code] = torre;
+    }
+
+    private readonly System.Collections.Generic.Dictionary<uint, bool> _torreLua = new();
+
+    /// <summary>
     /// **Destrói TODAS as outras cartas do campo**, dos dois lados (o efeito do
     /// Festiballoon a 5000+): `GetFieldGroup(tp,LOCATION_ONFIELD,LOCATION_ONFIELD)-c`
     /// seguido de `Duel.Destroy`. Leva as minhas junto — quem decide é a conta

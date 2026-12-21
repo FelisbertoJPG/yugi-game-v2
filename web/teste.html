@@ -162,7 +162,8 @@ if (perfil?.admin) {
   };
 }
 
-$('btn-deck').onclick = () => (location.href = 'deck.html');
+// `?painel=1`: a seta do Deck Builder volta para cá, e não para Meus Decks.
+$('btn-deck').onclick = () => (location.href = 'deck.html?painel=1');
 $('btn-booster').onclick = () => (location.href = 'booster.html');
 $('btn-estrutural').onclick = () => (location.href = 'estrutural.html');
 $('btn-npcs').onclick = () => (location.href = 'npcs.html');

@@ -562,9 +562,11 @@ $('btn-import').onclick = async () => {
   toast(`importado: ${booster.name} (${boosterSize(booster)} cartas)`);
 };
 
+// A seta volta para a Área de Teste, de onde se chega aqui (20/12/2026: ia para a
+// home, e o admin era "expurgado" do painel a cada saída).
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = 'index.html';
+  location.href = 'teste.html';
 };
 
 $('booster-select').onchange = (e) => {

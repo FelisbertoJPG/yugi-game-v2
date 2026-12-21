@@ -1751,11 +1751,14 @@ $('btn-import').onclick = async () => {
   toast(`importado: Main ${deck.main.length}, Extra ${deck.extra.length}`);
 };
 
-// O jogador volta para MEUS DECKS, que é de onde ele veio (home → decks →
-// builder). O admin, no modo NPC, volta para a home como sempre.
+// Cada um volta de onde veio: o jogador para MEUS DECKS (home → decks → builder),
+// o deck do adversário para os NPCs, e o Deck Builder aberto pelo painel do admin
+// (`deck.html?painel=1`, da Área de Teste) para o painel — antes ele caía em Meus
+// Decks, e o admin saía do painel a cada volta (20/12/2026).
+const DO_PAINEL = new URLSearchParams(location.search).has('painel');
 $('btn-home').onclick = () => {
   if (!confirmDiscard()) return;
-  location.href = npcMode ? 'npcs.html' : 'decks.html';
+  location.href = npcMode ? 'npcs.html' : DO_PAINEL ? 'teste.html' : 'decks.html';
 };
 
 // No CELULAR a barra de filtros INTEIRA (busca, famílias, filtro detalhado,

@@ -16,7 +16,7 @@
 import { YgoDB } from '../../ygo-data/src/ygodb.js';
 import {
   listShopBoosters, boosterSize, hydrateBoosters, rarityIndex,
-  chancesDoPacote, DEFAULT_PRICE, PACK_SIZE, PITY_EVERY, UR_PITY_PACKS,
+  chancesDoPacote, DEFAULT_PRICE, PACK_SIZE, PITY_EVERY, UR_PITY_PACKS, nivelDoBooster,
 } from './boosters.js';
 import { renderGavetas, fraseDaColecao } from './gavetas.js';
 import { wireLongPress, injectHoldStyles, HOLD_MS } from './interact.js';
@@ -30,7 +30,7 @@ import { ehIdDoBuilder } from './cardbuilder.js';
 import {
   getDP, getPity, hydrateWallet, abrirPacote, getUrPity, ownedIds, comprarItem, comprarNaMesa,
 } from './wallet.js';
-import { req } from './supabase.js';
+import { req, contaAtual } from './supabase.js';
 import { meusItens } from './itens.js';
 import { ITENS_DA_MESA } from './itensdamesa.js';
 import { animacaoDoItem, TITULO } from './efeitosduelo.js';
@@ -149,6 +149,20 @@ function vazio(texto) {
   return Object.assign(document.createElement('div'), { className: 'vazio', innerHTML: texto });
 }
 
+/**
+ * O NÍVEL do jogador (`perfis.nivel`, migration 0089), lido uma vez no boot. Sem
+ * rede ou sem a coluna, fica no 1 — o nível de quem acabou de entrar. Quem barra
+ * de verdade é `abrir_pacote` (0090); aqui é só para trancar a caixa antes.
+ */
+let meuNivel = 1;
+async function carregarMeuNivel() {
+  const conta = await contaAtual().catch(() => null);
+  if (!conta?.id) return;
+  const r = await req(`perfis?select=nivel&id=eq.${encodeURIComponent(conta.id)}`).catch(() => ({ ok: false }));
+  const n = Number(r.ok ? r.dados?.[0]?.nivel : NaN);
+  if (Number.isInteger(n) && n >= 1) meuNivel = n;
+}
+
 /** O estado de um booster AGORA — saldo e contadores lidos na hora. */
 function estadoDe(b) {
   return estadoDoBooster(b, {
@@ -158,6 +172,8 @@ function estadoDe(b) {
     semUr: getUrPity(pityKey(b)),
     cada: PITY_EVERY,
     tetoUr: UR_PITY_PACKS,
+    nivelExigido: nivelDoBooster(b),
+    meuNivel,
   });
 }
 
@@ -167,7 +183,10 @@ function renderShop() {
   const frag = document.createDocumentFragment();
   for (const b of list) {
     const e = estadoDe(b);
-    const el = caixa({ capa: b.coverId, nome: b.name, linha: `${e.preco} DP`, selo: seloDoBooster(e) });
+    const el = caixa({
+      capa: b.coverId, nome: b.name, linha: e.travado ? `nível ${e.nivelExigido}` : `${e.preco} DP`,
+      selo: seloDoBooster(e), classe: e.travado ? 'travada' : '',
+    });
     el.onclick = () => abrirPopup({ tipo: 'booster', b });
     frag.append(el);
   }
@@ -356,8 +375,10 @@ function pintarPopup() {
     $('pp-nome').textContent = b.name;
     pintarCapa($('pp-capa'), b.coverId);
     $('pp-meta').textContent = `${boosterSize(b)} cartas · pacote de ${PACK_SIZE_TXT} · ${e.preco} DP`;
-    $('pp-situacao').textContent = '';
-    $('pp-falta').textContent = faltaDeDp(getDP(), e.preco);
+    $('pp-situacao').textContent = e.travado
+      ? `libera no nível ${e.nivelExigido} — você está no nível ${meuNivel}` : '';
+    $('pp-situacao').className = `pp-meta${e.travado ? ' dim' : ''}`;
+    $('pp-falta').textContent = e.travado ? '' : faltaDeDp(getDP(), e.preco);
     $('pp-garantias').innerHTML = garantiasHtml(e);
     $('pp-abrir').textContent = `abrir · ${e.preco} DP`;
     $('pp-abrir').disabled = !e.podeUm;
@@ -855,6 +876,7 @@ if (!username) throw new Error('redirecionando para login');
 // Traz boosters + carteira do projeto (store/*.json) antes de desenhar.
 await hydrateBoosters();
 await hydrateWallet();
+await carregarMeuNivel();
 
 // As cartas customizadas do import antigo não existem no `cards.json`: quem
 // sabe delas é o `localStorage` (`customcards.js`). A arte vale até na porta

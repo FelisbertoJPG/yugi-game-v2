@@ -208,6 +208,11 @@
   .grafite.grafite .caixa .selo.sr { background: #c9ccce; color: #0c0d0f; }
   .grafite.grafite .caixa .selo.ur { background: var(--ink); color: #0c0d0f; box-shadow: 0 0 10px #ece7db88; }
   .grafite.grafite .caixa .selo.tem { background: var(--green); color: #0c0d0f; }
+  /* O booster acima do nível do jogador (21/12/2026): aparece, mas apagado e com
+     o selo do nível que o libera. Chapado, sem desfoque. */
+  .grafite.grafite .caixa .selo.nivel { background: #0c0d0f; color: var(--ink); border: 1px solid var(--ink); }
+  .grafite.grafite .caixa.travada .capa { filter: grayscale(1) brightness(.55); }
+  .grafite.grafite .caixa.travada .preco { color: var(--dim); }
 
   /* As duas barras das garantidas. */
   .grafite.grafite .garantias { gap: 12px; margin: 0 0 14px; }

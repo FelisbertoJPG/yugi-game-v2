@@ -36,12 +36,20 @@ const numero = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
  *   `boosters.js`, que não é importável no Node): escrevê-los aqui seria um
  *   segundo lugar para o número, e o servidor só concorda com um.
  */
-export function estadoDoBooster(b, { dp = 0, preco, abertos = 0, semUr = 0, cada, tetoUr }) {
+export function estadoDoBooster(b, {
+  dp = 0, preco, abertos = 0, semUr = 0, cada, tetoUr, nivelExigido = 1, meuNivel = 1,
+}) {
   const temSR = (b?.cards?.SR?.length ?? 0) > 0;
   const temUR = (b?.cards?.UR?.length ?? 0) > 0;
   const passos = numero(abertos) % cada;
   const ur = Math.min(tetoUr, Math.max(0, numero(semUr)));
+  // O NÍVEL (21/12/2026): o booster acima do nível do jogador aparece na vitrine,
+  // mas TRANCADO. `nivelExigido` chega de fora (`nivelDoBooster`, de boosters.js),
+  // como o `cada`; quem barra de verdade é `abrir_pacote` (migration 0090).
+  const travado = numero(nivelExigido) > numero(meuNivel);
   return {
+    travado,
+    nivelExigido: numero(nivelExigido),
     preco,
     cada,
     tetoUr,
@@ -51,8 +59,8 @@ export function estadoDoBooster(b, { dp = 0, preco, abertos = 0, semUr = 0, cada
     temUR,
     semUr: ur,
     urPronta: temUR && ur >= tetoUr - 1,
-    podeUm: dp >= preco,
-    podeDez: dp >= preco * 10,
+    podeUm: !travado && dp >= preco,
+    podeDez: !travado && dp >= preco * 10,
   };
 }
 
@@ -62,6 +70,8 @@ export function estadoDoBooster(b, { dp = 0, preco, abertos = 0, semUr = 0, cada
  * duas juntas não cabem num selo de caixa de 96px).
  */
 export function seloDoBooster(e) {
+  // Trancado vence tudo: prometer a UR de um pacote que não se pode abrir é ruído.
+  if (e.travado) return { texto: `NÍVEL ${e.nivelExigido}`, classe: 'nivel' };
   if (e.urPronta) return { texto: '★★ UR', classe: 'ur' };
   if (e.proxSR) return { texto: '★ SR', classe: 'sr' };
   return null;

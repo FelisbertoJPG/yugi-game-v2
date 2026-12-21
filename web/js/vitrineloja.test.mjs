@@ -83,6 +83,20 @@ t('o selo da caixa: a UR vence a SR, e sem garantida pronta não há selo', () =
   assert.equal(seloDoBooster(estado(COMPLETO, { abertos: 3 })), null);
 });
 
+t('o NIVEL: acima do jogador a caixa tranca, com saldo ou sem, e o selo diz o nivel', () => {
+  const rico = { dp: 99999, nivelExigido: 2, meuNivel: 1 };
+  const e = estado(COMPLETO, { ...rico, abertos: 9, semUr: 29 });
+  assert.equal(e.travado, true);
+  assert.equal(e.podeUm, false);
+  assert.equal(e.podeDez, false);
+  // trancado vence a UR pronta: prometer a UR de um pacote que nao abre e' ruido
+  assert.deepEqual(seloDoBooster(e), { texto: 'NÍVEL 2', classe: 'nivel' });
+  // no nivel, ou acima dele, abre normal
+  assert.equal(estado(COMPLETO, { ...rico, meuNivel: 2 }).podeUm, true);
+  // sem dizer nivel nenhum (o booster antigo), ninguem tranca
+  assert.equal(estado(COMPLETO, { dp: 100 }).travado, false);
+});
+
 t('as barras nunca saem NaN nem passam de 100%', () => {
   for (const [abertos, semUr] of [[0, 0], [9, 29], [273, 44], [NaN, NaN], [undefined, null], ['x', -5]]) {
     const h = garantiasHtml(estado(COMPLETO, { abertos, semUr }));

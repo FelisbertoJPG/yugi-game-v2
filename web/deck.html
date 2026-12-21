@@ -309,6 +309,18 @@
   #npc-bar :is(input, select) { font-size: 11px; }
   #npc-ajustes { display: none; }
 
+  /* O [decks] do painel do admin: a lista dos decks da conta. A janela é a das
+     animações (`dialog.animacoes`, efeitos.css); aqui só as linhas. */
+  dialog.escolher-deck .ed-lista { display: flex; flex-direction: column; gap: 8px; }
+  dialog.escolher-deck .ed-deck {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; min-height: 48px; padding: 6px 12px; text-align: left; font-size: 17px;
+    border: 2px solid var(--line);
+  }
+  dialog.escolher-deck .ed-deck b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dialog.escolher-deck .ed-deck span { flex: none; font-size: 14px; color: var(--dim); }
+  dialog.escolher-deck .ed-deck.aberto { border-color: var(--gold); }
+
   /* --------------------------------- o Deck Builder no CELULAR (11/12/2026)
      Baseado no builder do Duel Links: UMA coluna que rola inteira — o deck em
      cima, a busca e os filtros recolhidos num dropdown, e o pool embaixo. Em
@@ -390,6 +402,9 @@
   <button type="button" id="btn-mais" aria-expanded="false" aria-controls="menu-deck"
           aria-label="mais ações do deck" title="animações, auto montagem, importar e exportar"></button>
   <div class="menu-deck" id="menu-deck">
+    <!-- Só no builder aberto pelo painel do admin (`?painel=1`): escolher um deck
+         da conta sem sair para Meus Decks. builder.js o mostra. -->
+    <button id="btn-decks" hidden title="abrir outro deck desta conta">decks</button>
     <button id="btn-animacoes" title="como este deck invoca e como destrói as cartas do adversário">animações</button>
     <button id="btn-auto" title="monta um deck de 40 com as cartas que você tem — prioriza ATK sem tributo, leva a magia junto do Ritual e só põe Fusão que dá para invocar">auto montagem</button>
     <button id="btn-import">importar .ydk</button>

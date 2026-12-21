@@ -1759,6 +1759,54 @@ $('btn-home').onclick = () => {
   location.href = npcMode ? 'npcs.html' : DO_PAINEL ? 'teste.html' : 'decks.html';
 };
 
+// [decks], no menu do [≡], só no builder aberto pelo PAINEL (21/12/2026, pedido do
+// dono): escolher qualquer deck da conta para editar, salvar ou excluir sem sair
+// para Meus Decks. O jogador continua escolhendo o deck em Meus Decks.
+if (DO_PAINEL) {
+  $('btn-decks').hidden = false;
+  $('btn-decks').onclick = () => abrirEscolhaDeDeck();
+}
+
+/** A janela com os decks da conta: tocar num abre ele aqui. */
+function abrirEscolhaDeDeck() {
+  const d = document.createElement('dialog');
+  d.className = 'animacoes escolher-deck';
+  d.setAttribute('aria-label', 'Decks desta conta');
+  d.innerHTML = '<h2>Decks desta conta</h2>'
+    + '<p>Toque num deck para abrir. Aberto, ele se edita, salva e exclui pelos botões do alto.</p>'
+    + '<div class="ed-lista"></div><button class="an-fechar">Fechar</button>';
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.an-fechar')) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  const lista = d.querySelector('.ed-lista');
+  const decks = listDecks();
+  const emUso = getActiveIndex();
+  if (!decks.length) lista.textContent = 'Nenhum deck salvo nesta conta.';
+  decks.forEach((dk, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ed-deck';
+    b.classList.toggle('aberto', i === deckIndex);
+    // O nome é texto de quem salvou: entra por `textContent`.
+    const nome = document.createElement('b');
+    nome.textContent = dk.name;
+    const info = document.createElement('span');
+    info.textContent = `${dk.main.length}/${dk.extra.length}`
+      + (i === deckIndex ? ' · aberto' : '') + (i === emUso ? ' · em uso' : '');
+    b.append(nome, info);
+    b.onclick = () => {
+      if (i !== deckIndex) {
+        if (!confirmDiscard()) return;
+        loadDeck(i);
+        toast(`"${dk.name}" aberto`);
+      }
+      d.close();
+    };
+    lista.append(b);
+  });
+  document.body.append(d);
+  d.showModal();
+}
+
 // No CELULAR a barra de filtros INTEIRA (busca, famílias, filtro detalhado,
 // filtros rápidos) é um dropdown, a pedido: este botão a abre e fecha. Quem a
 // esconde é o CSS (`.col-pool:not(.filtros-abertos)`); no PC o botão nem

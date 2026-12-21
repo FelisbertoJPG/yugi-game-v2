@@ -57,7 +57,7 @@ const comEstado = (fn) => { const e = estadoVazio(); fn(e); return e; };
 const POTE = 55144522;          // Pot of Greed — Normal Spell, compra
 const OCEANO = 295517;          // A Legendary Ocean — Field Spell
 const SOLEMN = 41420027;        // Solemn Judgment — Counter Trap
-const ESPELHO = 44095762;       // Mirror Force — Normal Trap SEM marcação
+const ESPELHO = 44095762;       // Mirror Force — Normal Trap, category 0 no banco
 const OLHOS_AZUIS = 89631139;   // Blue-Eyes White Dragon — Normal, LUZ, Dragão
 const JINZO = 77585513;         // Jinzo — Effect Monster, TREVAS
 const STARDUST = 44508094;      // Stardust Dragon — Synchro/Effect, VENTO
@@ -131,14 +131,41 @@ for (const ef of EFEITOS) {
   });
 }
 
-t('CONTROLE: sem marca no banco, nenhum efeito acha a carta (Mirror Force)', () => {
-  const espelho = carta(ESPELHO);
-  assert.equal(espelho.c, 0);
+// O bug de 20/12/2026: a `category` do cards.cdb é marcada à mão e falta muito
+// — o "Monstro normal e afins" estava em 30 cartas, e o dono não achou a Heart
+// of the Underdog nem a Two-Man Cell Battle. Hoje o `build.py` soma ao `c` o que
+// o TEXTO da carta diz (`BITS_PELO_TEXTO`). Se alguém regenerar o índice sem
+// essa soma, é aqui que quebra.
+const pelaTexto = {
+  'Monstro normal e afins': [[35762283, 'Heart of the Underdog'], [25578802, 'Two-Man Cell Battle']],
+  'Destruir monstros': [[ESPELHO, 'Mirror Force']],
+};
+for (const [rotulo, cartas] of Object.entries(pelaTexto)) {
+  const ef = EFEITOS.find((x) => x.rotulo === rotulo);
+  for (const [id, nome] of cartas) {
+    t(`"${rotulo}" acha a ${nome} (sem marca no banco, lido do texto)`, () => {
+      const c = carta(id);
+      assert.equal(c.name, nome);
+      assert.ok(casa(c, comEstado((e) => alternar(e, 'efeitos', ef.k))),
+        `${nome} tem c=0x${(c.c >>> 0).toString(16)} — o índice veio sem a leitura do texto`);
+    });
+  }
+}
+
+t('o "Monstro normal e afins" passa de 200 cartas (eram 30 só com o banco)', () => {
+  const ef = EFEITOS.find((x) => x.rotulo === 'Monstro normal e afins');
+  const n = INDICE.filter((c) => ((c.c >>> 0) & ef.k) === ef.k).length;
+  assert.ok(n > 200, `só ${n}`);
+});
+
+t('CONTROLE: o texto de AMBIENTAÇÃO não vira efeito (Blue-Eyes White Dragon)', () => {
+  const be = carta(OLHOS_AZUIS);
+  assert.equal(be.c, 0);
   for (const ef of EFEITOS) {
-    assert.ok(!casa(espelho, comEstado((e) => alternar(e, 'efeitos', ef.k))), ef.rotulo);
+    assert.ok(!casa(be, comEstado((e) => alternar(e, 'efeitos', ef.k))), ef.rotulo);
   }
   // e sem nada marcado ela aparece — o limite é do filtro de efeito, não da tela
-  assert.ok(casa(espelho, estadoVazio()));
+  assert.ok(casa(be, estadoVazio()));
 });
 
 t('CONTROLE: a prova recusa o bit ERRADO (o Pote não "destrói monstros")', () => {

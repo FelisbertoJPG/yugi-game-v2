@@ -25,12 +25,16 @@
  *   de extra deck"). Marcar os dois é todos os monstros.
  * - **Nada marcado = todas as cartas.** Tudo nasce desmarcado.
  *
- * O "Efeito do card" lê a coluna `category` do `cards.cdb`, que chega ao
- * navegador como `c` no `cards.index.json`. Os bits foram conferidos carta a
- * carta (`EFEITOS` abaixo) — e não são os `CATEGORY_*` do Lua, que o
- * `build.py` usa para dar nome a eles: ali os nomes estão trocados. Das 12.462
- * cartas com efeito, ~1.900 vêm sem marca nenhuma (a Mirror Force é uma) e não
- * aparecem em filtro de efeito; a carta do Card Builder também não tem `c`.
+ * O "Efeito do card" lê o `c` do `cards.index.json`: a coluna `category` do
+ * `cards.cdb` SOMADA ao que o texto da carta diz (`BITS_PELO_TEXTO` em
+ * `ygo-data/tools/build.py`). A coluna sozinha falhava demais — marcada à mão,
+ * 2.993 cartas com 0 (a Mirror Force era uma) e o "Monstro normal e afins" em
+ * 30 cartas, sem a Heart of the Underdog nem a Two-Man Cell Battle (20/12/2026).
+ * Os bits foram conferidos carta a carta (`EFEITOS` abaixo) — e não são os
+ * `CATEGORY_*` do Lua, que o `build.py` usa para dar nome a eles: ali os nomes
+ * estão trocados. A leitura do texto é por palavra e erra para o lado de
+ * mostrar a mais (o "banish" de custo conta como Banir); a carta do Card
+ * Builder não tem `c`.
  */
 import { isExtraDeck } from './deck.js';
 

@@ -371,6 +371,176 @@ def marcar_artes_alternativas(cards):
     return alt, distintas
 
 
+# ---------------------------------------------------------------------------
+# O "Efeito do card" lido do TEXTO, somado ao da coluna `category`
+# ---------------------------------------------------------------------------
+#
+# A coluna `category` do cards.cdb e' marcada a mao, e falta muito: 2.993 das
+# 13.728 cartas vem com 0 (a Mirror Force e' uma), e o bit de "Monstro normal e
+# afins" estava em 30 cartas, contra ~300 que citam "Normal Monster" no texto.
+# O dono procurou suporte de monstro Normal e nao achou a Heart of the Underdog
+# nem a Two-Man Cell Battle (20/12/2026). Por isso o indice leva no `c` a
+# coluna OU o que o texto diz, com o MESMO significado de bit do `EFEITOS` de
+# web/js/filtrocartas.js. Soma e nunca tira: a carta que o banco marcou continua
+# marcada. A regra e' de PALAVRA, entao erra para o lado de mostrar a mais
+# ("banish" de custo conta como Banir) — esconder carta foi o que doeu.
+# `cards.json` continua com a `categoryRaw` crua.
+
+# (bit, regex, onde procurar): "tudo" = materiais + efeito; "efeito" = sem a
+# linha de materiais do Deck Adicional (o "1 Tuner + 1+ non-Tuner monsters" de
+# todo Sincro faria de todo Sincro um "Sincro e afins").
+BITS_PELO_TEXTO = [
+    # Destruir monstros / magias e armadilhas ("destroy this card" nao conta)
+    (0x1, r"\b[Dd]estroy (?!this card)[^.;,]{0,80}?\bmonsters?\b"
+          r"|\b[Dd]estroy (?!this card)[^.;,]{0,40}?(?<!this )\bcards?\b", "efeito"),
+    (0x2, r"\b[Dd]estroy (?!this card)[^.;,]{0,80}?\b(?:Spells?|Traps?|Spell/Trap)\b"
+          r"|\b[Dd]estroy (?!this card)[^.;,]{0,40}?(?<!this )\bcards?\b", "efeito"),
+    # Destruicao do deck (mandar do Deck para o GY)
+    (0x4, r"\b[Ss]ends?\b[^.;]{0,80}?\bfrom (?:your|their|either player's|"
+          r"your opponent's|the) (?:Main )?Deck to the (?:GY|Graveyard)"
+          r"|\b[Ss]ends? the top \w+ cards?", "efeito"),
+    (0x8, r"\b[Dd]iscards?\b", "efeito"),
+    (0x20, r"\b[Aa]dd\b[^.;]{0,120}?\bto (?:your|their|its owner's|the owner's|"
+           r"the) hand\b|\b[Rr]eturns?\b[^.;]{0,80}?\bto (?:the|your|their|its "
+           r"owner's|the owner's|their owners'?) hands?\b", "efeito"),
+    (0x40, r"\b(?:[Ss]huffle|[Rr]eturn)s?\b[^.;]{0,80}?\binto (?:the|your|"
+           r"their|its owner's|the owner's|their owners'?) (?:Main )?Decks?\b"
+           r"|\b(?:on|to) the (?:top|bottom) of (?:the|your|their|its owner's|"
+           r"the owner's) Decks?\b|\b[Rr]eturns?\b[^.;]{0,60}?\bto the Extra Deck",
+     "efeito"),
+    (0x80, r"\b[Bb]anish\b", "efeito"),
+    (0x100, r"\b[Dd]raws? (?:\d+|a|one|two|three|cards?|until)\b", "efeito"),
+    (0x200, r"\b[Aa]dd\b[^.;]{0,120}?\bfrom (?:your|their) Deck\b"
+            r"|\bfrom (?:your|their) Deck to (?:your|their) hand", "efeito"),
+    (0x400, r"\b(?:gains?|loses?) (?:\d+ )?(?:ATK|DEF)\b|\bgains? ATK/DEF"
+            r"|\b(?:ATK|DEF)\b[^.;]{0,20}?\b(?:becomes|is halved|is doubled|"
+            r"are halved|are doubled)\b|\b(?:[Ii]ncrease|[Dd]ecrease|[Rr]educe|"
+            r"[Cc]hange)s?\b[^.;]{0,40}?\b(?:ATK|DEF)\b", "efeito"),
+    # "Level 4" e' requisito ("Change all Level 4 monsters to Defense"), nao
+    # mudanca de nivel: o numero logo depois descarta.
+    (0x800, r"\b(?:[Ii]ncrease|[Dd]ecrease|[Rr]educe|[Cc]hange)s?\b[^.;]{0,50}?"
+            r"\b(?:Levels?|Ranks?)\b(?! \d)(?! or )"
+            r"|\b(?:Level|Rank)\b(?! \d)[^.;]{0,30}?\b(?:becomes|"
+            r"is increased|is reduced|is decreased)\b", "efeito"),
+    (0x1000, r"\b[Cc]hange\b[^.;]{0,60}?\b(?:battle )?positions?\b"
+             r"|\b[Cc]hange\b[^.;]{0,40}?\bto (?:face-down |face-up )?"
+             r"(?:Defense|Attack) Position", "efeito"),
+    (0x2000, r"\bpiercing\b", "efeito"),
+    (0x4000, r"(?<![Cc]annot )(?<![Cc]an't )\battacks? (?:your opponent )?directly\b",
+     "efeito"),
+    (0x8000, r"\b(?:second|third) attack|\battack (?:twice|all monsters|"
+             r"each monster)|\bup to (?:\d|two|three) attacks|\bmake (?:up to )?"
+             r"(?:\d|two|three) attacks", "efeito"),
+    (0x10000, r"\b[Nn]egate (?:the|its|their|that|this card's) activation", "efeito"),
+    (0x20000, r"\b[Nn]egate (?:the |its |their |that |those |this card's |"
+              r"that card's |all )?effects?\b|\beffects? (?:is|are) negated\b",
+     "efeito"),
+    (0x40000, r"\binflicts? (?:\d+ |that much |the same amount of )?damage\b",
+     "efeito"),
+    (0x80000, r"\bgains? (?:\d+ |that much )?LP\b|\bgains? LP\b", "efeito"),
+    # Invocacao-Especial: "cannot/can only Special Summon" e' trava, nao efeito
+    # ("Special Summoned"/"Special Summons" nao casam: o \b para no "Summon").
+    (0x100000, r"(?<![Cc]annot )(?<![Cc]an only )\bSpecial Summon\b", "efeito"),
+    (0x200000, r"\bNormal (?:Pendulum )?Monsters?\b|\bnon-Effect Monsters?\b",
+     "tudo"),
+    (0x400000, r"\bTokens?\b", "efeito"),
+    (0x800000, r"\bFusion\b|\bPolymerization\b", "efeito"),
+    (0x1000000, r"\bRitual\b", "efeito"),
+    (0x2000000, r"\bSynchro\b|\b(?:non-)?Tuners?\b", "efeito"),
+    (0x4000000, r"\bXyz\b|\bOverlay\b", "efeito"),
+    (0x8000000, r"\bLink\b|\b(?:co-)?linked\b|\bpoints? to\b", "efeito"),
+    (0x10000000, r"\b[Cc]ounters?\b(?! Traps?\b)", "efeito"),
+    (0x20000000, r"\b(?:[Tt]oss|[Ff]lip)(?:es|s)? (?:a |\d+ )?coins?\b"
+                 r"|\bcoin toss|\b[Rr]olls? (?:a |\d+ )?(?:six-sided )?(?:die|dice)\b"
+                 r"|\bheads or tails\b", "efeito"),
+    (0x40000000, r"\b(?:[Tt]ake|[Gg]ain|[Ss]witch)(?:es|s)? control\b", "efeito"),
+]
+BITS_PELO_TEXTO = [(b, re.compile(rx), onde) for b, rx, onde in BITS_PELO_TEXTO]
+
+# O que nao e' efeito: condicao de invocacao ("Must be Fusion Summoned",
+# "Cannot be Special Summoned") e o "tratado como Normal" de todo Gemini.
+CONDICAO_RE = re.compile(
+    r"(?:Must (?:first )?be|Cannot be|Can only be) [^.]*?Summoned[^.]*\.")
+GEMINI_NORMAL_RE = re.compile(r"[^.]*treated as a Normal Monster[^.]*\.")
+EXTRA_PALAVRAS = {"Fusion", "Synchro", "Xyz", "Link"}
+
+
+def partes_do_texto(c):
+    """(materiais, efeito) do texto da carta, sem o que nao e' efeito."""
+    palavras = set(re.split(r"[\s/]+", c.get("typeLabel") or ""))
+    if "Token" in palavras:
+        return "", ""
+    desc = (c.get("desc") or "").replace("\r\n", "\n")
+    desc = re.split(r"\n\s*\* The above text", desc)[0]
+    if "Normal" in palavras and "Monster" in palavras:
+        # Monstro Normal: o texto e' ambientacao (Magia/Armadilha Normal tem
+        # efeito). No Pendulo Normal sobra o efeito de Pendulo, que vem antes
+        # do "[ Flavor Text ]".
+        if "Pendulum" not in palavras:
+            return "", ""
+        desc = desc.split("[ Flavor Text ]")[0]
+    materiais = ""
+    if palavras & EXTRA_PALAVRAS:
+        # A linha de materiais e' a primeira do texto do MONSTRO (no Pendulo
+        # ela vem depois do "[ Monster Effect ]").
+        cabeca, marca, corpo = desc.rpartition("[ Monster Effect ]")
+        alvo = corpo if marca else desc
+        primeira, _, resto = alvo.lstrip("\n").partition("\n")
+        materiais = primeira
+        desc = (cabeca + marca + "\n" + resto) if marca else resto
+    desc = CONDICAO_RE.sub(" ", desc)
+    if "Gemini" in palavras:
+        desc = GEMINI_NORMAL_RE.sub(" ", desc)
+    return materiais, desc
+
+
+def bits_pelo_texto(c):
+    materiais, efeito = partes_do_texto(c)
+    if not (materiais or efeito):
+        return 0
+    tudo = materiais + "\n" + efeito
+    bits = 0
+    for bit, rx, onde in BITS_PELO_TEXTO:
+        if rx.search(tudo if onde == "tudo" else efeito):
+            bits |= bit
+    return bits
+
+
+def montar_indice(cards):
+    """Indice enxuto: o suficiente para listar, buscar e filtrar no browser."""
+    return [{
+        "id": c["id"],
+        "name": c["name"],
+        "t": c["cardType"][0],           # M / S / T
+        "tl": c["typeLabel"],
+        "atk": c.get("atk"),
+        "def": c.get("def"),
+        "lv": c.get("level"),
+        "at": c.get("attribute"),
+        "r": c.get("race"),
+        "a": [a["name"] or a["hex"] for a in c["archetypes"]],
+        # arte alternativa: mesmo nome, id diferente, sem script proprio.
+        # A UI normalmente deve esconder essas para nao duplicar a listagem.
+        "alt": 1 if c["isAlternateArt"] else 0,
+        # A coluna `category` OU o que o texto diz (ver BITS_PELO_TEXTO): o
+        # filtro "Efeito do card" das telas de montar (web/js/filtrocartas.js)
+        # le os bits dela. Os nomes que `decode_flags` da a coluna (as
+        # CATEGORY_* do Lua) estao trocados; quem sabe o que cada bit quer
+        # dizer e' o `EFEITOS` daquele modulo, conferido carta a carta.
+        "c": ((c["categoryRaw"] or 0) | bits_pelo_texto(c)) & 0xFFFFFFFF,
+    } for c in cards]
+
+
+def so_indice(out_dir):
+    """Refaz so' o cards.index.json a partir do cards.json ja gerado (sem
+    precisar da pasta do Unity nem recopiar 12 mil .lua)."""
+    with open(os.path.join(out_dir, "cards.json"), encoding="utf-8") as fh:
+        cards = json.load(fh)
+    size = write_json(os.path.join(out_dir, "cards.index.json"),
+                      montar_indice(cards), compact=True)
+    print(f"cards.index.json refeito: {len(cards)} cartas, {human(size)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=DEFAULT_SOURCE,
@@ -378,10 +548,14 @@ def main():
     ap.add_argument("--out", default=DEFAULT_OUT, help="pasta de saida")
     ap.add_argument("--skip-scripts", action="store_true",
                     help="nao copia os arquivos .lua")
+    ap.add_argument("--so-indice", action="store_true",
+                    help="refaz so' o cards.index.json a partir do cards.json")
     args = ap.parse_args()
 
     source = os.path.abspath(args.source)
     out_dir = os.path.abspath(args.out)
+    if args.so_indice:
+        return so_indice(out_dir)
     cdb = os.path.join(source, "cards.cdb")
 
     if not os.path.isfile(cdb):
@@ -454,30 +628,8 @@ def main():
 
     size_full = write_json(os.path.join(out_dir, "cards.json"), cards)
 
-    # Indice enxuto: o suficiente para listar, buscar e filtrar no browser
-    index = [{
-        "id": c["id"],
-        "name": c["name"],
-        "t": c["cardType"][0],           # M / S / T
-        "tl": c["typeLabel"],
-        "atk": c.get("atk"),
-        "def": c.get("def"),
-        "lv": c.get("level"),
-        "at": c.get("attribute"),
-        "r": c.get("race"),
-        "a": [a["name"] or a["hex"] for a in c["archetypes"]],
-        # arte alternativa: mesmo nome, id diferente, sem script proprio.
-        # A UI normalmente deve esconder essas para nao duplicar a listagem.
-        "alt": 1 if c["isAlternateArt"] else 0,
-        # A coluna `category` CRUA: o filtro "Efeito do card" das telas de
-        # montar (web/js/filtrocartas.js) le os bits dela. Crua de proposito —
-        # os nomes que `decode_flags` da a ela (as CATEGORY_* do Lua) estao
-        # trocados para esta coluna; quem sabe o que cada bit quer dizer e' o
-        # `EFEITOS` daquele modulo, conferido carta a carta pelo teste.
-        "c": c["categoryRaw"] or 0,
-    } for c in cards]
     size_index = write_json(os.path.join(out_dir, "cards.index.json"),
-                            index, compact=True)
+                            montar_indice(cards), compact=True)
 
     size_const = write_json(os.path.join(out_dir, "constants.json"), {
         "raw": constants,

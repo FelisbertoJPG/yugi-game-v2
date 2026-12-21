@@ -260,9 +260,9 @@ export function montarFiltro({ barra, aoMudar, aoLimpar = null, grade = null, ba
     } else {
       corpo.replaceChildren(
         secao('✦', 'Efeito do card', seletorModo('efeitos'), 'efeitos', true),
-        h('div', { class: 'fb-aviso' }, 'Vale para monstro, magia e armadilha. Lido da marcação do banco de cartas: '
-          + 'uma parte das cartas com efeito vem sem marcação nenhuma e não aparece aqui (a Mirror Force é uma '
-          + 'delas), e as cartas do Card Builder também não têm.'),
+        h('div', { class: 'fb-aviso' }, 'Vale para monstro, magia e armadilha. Lido da marcação do banco de cartas '
+          + 'e do texto de cada carta, por palavra: pode trazer uma carta a mais (um "banir" que é só custo conta '
+          + 'como Banir). As cartas do Card Builder não entram.'),
       );
     }
     contaPe.textContent = total == null ? '—' : `${total} carta${total === 1 ? '' : 's'}`;
